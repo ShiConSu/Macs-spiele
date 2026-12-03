@@ -1,0 +1,54 @@
+<!doctype html>
+<!--
+  SARKH – Prototyp (2 Räume)
+  ==========================
+  Dark-Fantasy-Point-and-Click. Die Dateien:
+  - js/daten.js       → Inhalt: Räume, Hotspots, Gegenstände, Texte, Rätsel-Regeln
+  - js/spiel.js       → Technik: Zustand, Laufen, Klicks, Makel-Regel, Zeichnen
+  - js/platzhalter.js → Ersatz-Grafik, solange keine echten Bilder da sind
+  - assets/           → hier kommen später die Bilder hinein (siehe assets/README.md)
+  Taste H oder Knopf „Hotspots“ zeigt Klickbereiche und Mauskoordinaten.
+-->
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SARKH – MACS Spiele</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <a href="../../">← Spiele</a>
+      <h1>SARKH</h1>
+      <span>
+        <button id="hotspots-knopf" title="Taste H">Hotspots</button>
+        <button id="neustart">Neu starten</button>
+      </span>
+    </header>
+
+    <div class="buehne-rahmen">
+      <canvas id="buehne" width="960" height="540"></canvas>
+      <div id="ende" hidden>
+        <h2>Das Asche-Astrolabium</h2>
+        <p>Malakors Schrei hallt durch das Ertrunkene Sarkh. Sard steigt bereits die Sprossen hinauf.</p>
+        <p><em>Ende des Prototyps.</em></p>
+        <button id="nochmal">Nochmal spielen</button>
+      </div>
+    </div>
+
+    <div id="aktion">Gehe zu</div>
+    <div id="dialog"></div>
+
+    <section class="steuerung">
+      <div id="verben"></div>
+      <div id="inventar"></div>
+    </section>
+    <p id="bildstatus"></p>
+  </main>
+
+  <script src="js/daten.js"></script>
+  <script src="js/platzhalter.js"></script>
+  <script src="js/spiel.js"></script>
+</body>
+</html>
