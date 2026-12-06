@@ -87,7 +87,7 @@ const REGELN = [
   { verb: 'GEBEN', a: 'strick', b: 'alchemist', dann: s => {
       s.weg('strick'); s.gib('salz'); s.gib('fusel'); s.setze('handel');
       s.npc('Alchemist', 'Galgenhanf! Frisch! Hier – Knochensalz, das Beste aus den Kesseln der Asche-Gilde. Und Fusel für den Weg nach unten.');
-      s.npc('Alchemist', 'Der Schacht hinter mir führt zu den Zisternen. Der Riegel ist Archonten-Eisen. Ohne Makel. Keiner kriegt ihn auf.');
+      s.npc('Alchemist', 'Der Schacht dort vorne im Pflaster führt zu den Zisternen. Der Riegel ist Archonten-Eisen. Ohne Makel. Keiner kriegt ihn auf.');
   }},
   { verb: 'BENUTZEN', a: 'paste', b: 'riegel', dann: s => {
       if (s.hatMakel('riegel')) return s.sard('Der Riegel ist schon morsch. Mehr Paste wäre Verschwendung.');
@@ -159,31 +159,31 @@ const RAEUME = {
   richtplatz: {
     name: 'Richtplatz auf den Klippen',
     bild: 'assets/hintergruende/richtplatz.jpg',
-    begehbar: { x: 40, y: 390, w: 880, h: 130 },
-    start: { x: 330, y: 470 },
+    begehbar: { x: 40, y: 405, w: 880, h: 120 },
+    start: { x: 150, y: 480 },
     figuren: [
-      { id: 'soeldner', bild: 'assets/figuren/soeldner.png', x: 630, y: 420, h: 190, farbe: '#5a4a3a' },
-      { id: 'alchemist', bild: 'assets/figuren/alchemist.png', x: 760, y: 430, h: 180, farbe: '#4a3b2b' }
+      { id: 'soeldner', bild: 'assets/figuren/soeldner.png', x: 800, y: 365, h: 160, farbe: '#5a4a3a', imBild: true },
+      { id: 'alchemist', bild: 'assets/figuren/alchemist.png', x: 585, y: 385, h: 185, farbe: '#4a3b2b', imBild: true }
     ],
     hotspots: [
-      { id: 'galgen', name: 'Galgen', rect: { x: 110, y: 110, w: 160, h: 290 }, stand: { x: 220, y: 420 },
+      { id: 'galgen', name: 'Galgen', rect: { x: 75, y: 20, w: 110, h: 320 }, stand: { x: 170, y: 430 },
         BETRACHTEN: s => {
-          if (s.ist('strickGenommen')) return s.sard('Leer jetzt. Der Tote liegt im Salz, sein Strick ist meiner.');
-          s.sard('Ein Gehenkter, die Zunge schwarz vom Salzwind. Die Möwen haben ihm die Augen gelassen. Seltsam.');
+          if (s.ist('strickGenommen')) return s.sard('Ein Stück Strick weniger. Den Gerippen ist es gleich.');
+          s.sard('Zwei Galgen, zwei Gerippe. Salzwind und Möwen haben sie blank genagt. Der Strick hält noch, zäher als die Männer daran.');
         },
         NEHMEN: s => {
           if (s.ist('strickGenommen')) return s.sard('Hier gibt es nichts mehr, was jemand vermissen würde.');
           s.setze('strickGenommen'); s.gib('strick');
-          s.sard('Ein Schnitt mit Veyra. Der Tote fällt, der Strick bleibt mir.');
+          s.sard('Ein Schnitt mit Veyra, und ein gutes Stück Galgenhanf gehört mir.');
           s.veyra('Ich bin ein Schwert, kein Brotmesser.');
         },
-        BEWEGEN: s => s.sard('Der Gehenkte schwingt. Er hat es nicht eilig.'),
+        BEWEGEN: s => s.sard('Das Gerippe schwingt und klappert. Es hat es nicht eilig.'),
         SPRECHEN: s => s.sard('Er hat sein letztes Wort schon gesagt. Vermutlich war es ein Fluch.')
       },
-      { id: 'altar', name: 'Opferaltar', rect: { x: 390, y: 300, w: 160, h: 100 }, stand: { x: 470, y: 420 },
+      { id: 'altar', name: 'Opferaltar', rect: { x: 645, y: 270, w: 135, h: 125 }, stand: { x: 690, y: 430 },
         BETRACHTEN: s => {
           s.setze('schaleEntdeckt');
-          s.sard('Kalkstein, braun von altem Blut. Darauf eine Schale aus Schädelknochen – gesprungen, ein Riss quer durch.');
+          s.sard('Kalkstein, nass von frischem Blut, darauf abgenagte Knochen. Dazwischen eine Schale aus Schädelknochen – gesprungen, ein Riss quer durch.');
         },
         NEHMEN: s => {
           if (s.ist('schaleGenommen')) return s.sard('Nur noch Kalk und alte Flecken.');
@@ -192,8 +192,8 @@ const RAEUME = {
         },
         ERZWINGEN: null // kein Makel → Standard-Absage
       },
-      { id: 'soeldner', name: 'Söldner', rect: { x: 595, y: 230, w: 70, h: 190 }, stand: { x: 580, y: 450 },
-        BETRACHTEN: s => s.sard('Ein Söldner der Archonten, die Hand am Griff, die Knöchel weiß. Er hat Angst. Nicht vor dem Galgen. Vor mir.'),
+      { id: 'soeldner', name: 'Söldner', rect: { x: 745, y: 205, w: 125, h: 160 }, stand: { x: 800, y: 430 },
+        BETRACHTEN: s => s.sard('Söldner der Archonten, einer steht, einer hockt. Die Hände am Griff, die Knöchel weiß. Sie haben Angst. Nicht vor dem Galgen. Vor mir.'),
         SPRECHEN: s => {
           s.npc('Söldner', 'Bleib mir vom Leib, Graukopf. Ich hab gesehen, wie du hier raufgekommen bist.');
           s.npc('Söldner', 'Willst du runter in die Zisternen? Frag den Alchemisten. Der kauft alles, was vom Galgen kommt – und verkauft Salz, das Eisen frisst.');
@@ -201,15 +201,23 @@ const RAEUME = {
         BEWEGEN: s => { s.sard('Ich mache einen Schritt auf ihn zu.'); s.npc('Söldner', 'Bleib, wo du bist!'); },
         ERZWINGEN: null
       },
-      { id: 'alchemist', name: 'Alchemist-Händler', rect: { x: 722, y: 250, w: 76, h: 180 }, stand: { x: 700, y: 460 },
-        BETRACHTEN: s => s.sard('Fett, verschwitzt, Finger gelb vom Schwefel. Um den Hals Phiolen wie Fischeier. Ein Aasgeier mit Waage.'),
+      { id: 'alchemist', name: 'Alchemist-Händler', rect: { x: 530, y: 195, w: 112, h: 190 }, stand: { x: 540, y: 430 },
+        BETRACHTEN: s => s.sard('Gebeugt unter einer nassen Kutte, die Finger gelb vom Schwefel, Phiolen am Gürtel wie Fischeier. Er befingert die Knochen auf dem Altar. Ein Aasgeier mit Waage.'),
         SPRECHEN: s => {
           if (s.ist('handel')) return s.npc('Alchemist', 'Wir sind quitt. Und der Schacht frisst dich ohnehin. Geh nur.');
           s.npc('Alchemist', 'Knochensalz? Gewiss, gewiss. Aber nicht für Worte. Bring mir etwas vom Galgen – Hanf vom Gehenkten bringt bei der Asche-Gilde gutes Geld.');
         },
         GEBEN: null // → wird über REGELN geregelt
       },
-      { id: 'riegel', name: 'Schacht-Riegel', rect: { x: 820, y: 395, w: 120, h: 95 }, stand: { x: 830, y: 470 },
+      { id: 'statue', name: 'Steinerner Riese', rect: { x: 632, y: 12, w: 156, h: 180 }, stand: { x: 690, y: 430 },
+        BETRACHTEN: s => s.sard('Ein Riese aus Stein, die Bronzehaut voller Sprünge. Archonten-Kunst. Sie verehren, was sie nicht verstehen.'),
+        ERZWINGEN: s => { s.sard('Risse hat er genug. Aber was soll ich mit einem umgestürzten Götzen?'); s.veyra('Endlich ein Makel, den du nicht ausnutzt. Ich bin gerührt.'); }
+      },
+      { id: 'glut', name: 'Glutschale', rect: { x: 876, y: 200, w: 80, h: 175 }, stand: { x: 880, y: 440 },
+        BETRACHTEN: s => s.sard('Feuer im Regen, mit Leichenfett genährt. Jemand gibt sich Mühe, dass die Toten gesehen werden.'),
+        NEHMEN: s => s.sard('Glut habe ich schon. Die hier stinkt nur schöner.')
+      },
+      { id: 'riegel', name: 'Schacht-Riegel', rect: { x: 250, y: 445, w: 130, h: 65 }, stand: { x: 400, y: 475 },
         ausgang: { wenn: 'riegelOffen', ziel: 'zisterne', x: 170, y: 460, name: 'Schacht hinab' },
         BETRACHTEN: s => {
           if (s.ist('riegelOffen')) return s.sard('Der Schacht. Kalte, nasse Luft steigt herauf.');
@@ -246,7 +254,7 @@ const RAEUME = {
         }
       },
       { id: 'leiter', name: 'Schacht hinauf', rect: { x: 60, y: 130, w: 90, h: 280 }, stand: { x: 110, y: 450 },
-        ausgang: { wenn: null, ziel: 'richtplatz', x: 800, y: 470, name: 'Schacht hinauf' },
+        ausgang: { wenn: null, ziel: 'richtplatz', x: 410, y: 480, name: 'Schacht hinauf' },
         BETRACHTEN: s => s.sard('Rostige Sprossen nach oben, zum Richtplatz.')
       },
       { id: 'basalt', name: 'Basaltwände', rect: { x: 170, y: 60, w: 230, h: 260 }, stand: { x: 280, y: 440 },

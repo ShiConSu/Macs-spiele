@@ -63,7 +63,7 @@ const PLATZHALTER = {
     g.fillStyle = '#9a8668'; g.fillRect(392, 320, 156, 14);
     pinsel(g, rnd, 395, 320, 150, 80, ['#5a2a20', '#b5a080', '#4a3a2c'], 120, 10, 3);
     // Schacht im Boden
-    g.fillStyle = '#0c0a09'; g.beginPath(); g.ellipse(880, 445, 56, 26, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#0c0a09'; g.beginPath(); g.ellipse(315, 478, 56, 26, 0, 0, Math.PI * 2); g.fill();
     // Fackel beim Alchemisten
     const l = g.createRadialGradient(800, 280, 5, 800, 280, 220);
     l.addColorStop(0, 'rgba(255,170,80,.45)'); l.addColorStop(1, 'rgba(255,120,40,0)');
@@ -129,14 +129,15 @@ const ZUSTANDS_DETAILS = {
       g.strokeStyle = '#3a2a1a'; g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(462, 318); g.lineTo(470, 326); g.lineTo(466, 330); g.stroke();
     }
-    // Gitter über dem Schacht
+    // Gitter über dem Schacht (Loch auch auf echtem Bild)
+    if (!platzhalter) { g.fillStyle = 'rgba(5,4,4,.85)'; g.beginPath(); g.ellipse(315, 478, 56, 26, 0, 0, Math.PI * 2); g.fill(); }
     if (!s.ist('riegelOffen')) {
       g.strokeStyle = s.hatMakel('riegel') ? '#7a6a50' : '#6a7078'; g.lineWidth = 4;
-      for (let x = 838; x <= 922; x += 14) { g.beginPath(); g.moveTo(x, 425); g.lineTo(x, 466); g.stroke(); }
+      for (let x = 273; x <= 357; x += 14) { g.beginPath(); g.moveTo(x, 458); g.lineTo(x, 499); g.stroke(); }
       g.fillStyle = s.hatMakel('riegel') ? '#8a5a2a' : '#8a9098';
-      g.fillRect(860, 438, 40, 10);
+      g.fillRect(295, 471, 40, 10);
     } else {
-      g.fillStyle = 'rgba(0,0,0,.8)'; g.beginPath(); g.ellipse(880, 445, 50, 22, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(0,0,0,.8)'; g.beginPath(); g.ellipse(315, 478, 50, 22, 0, 0, Math.PI * 2); g.fill();
     }
   },
   zisterne(g, s, platzhalter) {

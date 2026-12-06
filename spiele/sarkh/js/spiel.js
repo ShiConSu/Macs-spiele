@@ -343,6 +343,7 @@ function zeichneSard() {
 
 function zeichneFigur(f, s) {
   const img = BILDER.figuren[f.id];
+  if (!img && f.imBild && BILDER.hintergrund[z.raum]) return;   // Figur ist schon ins Hintergrundbild gemalt
   const kniet = f.id === 'wache' && s.ist('wacheVerwirrt');
   const h = kniet ? f.h * 0.62 : f.h;
   if (img) {
