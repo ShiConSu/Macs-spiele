@@ -17,6 +17,13 @@ du kannst also jederzeit einzelne Bilder hinzufügen. Dateinamen genau so schrei
 | `sard/` | `sard_idle_s_f01.png` | wie oben | Stehen, Blick nach Süden |
 | `items/` | `<id>.png` (z. B. `paste.png`) | PNG, quadratisch | Inventar-Symbol (optional) |
 
+## Schon eingebaut (Stand 2026-12-06)
+
+- `hintergruende/richtplatz.jpg` – Alchemist, Söldner, Galgen und Statue sind ins Bild gemalt, darum zeichnet das Spiel dort keine eigenen Figuren.
+- `sard/sard_walk_o_f01–f08.png` – Gehzyklus nach Osten (Seitenansicht), aus einem Greenscreen-Sheet ausgeschnitten. Westen ist gespiegelt, die übrigen Richtungen nehmen vorerst die nächstliegende.
+
+Tipp für Gemini: Sheets mit **knallgrünem Hintergrund** lassen sich sauber freistellen.
+
 ## Richtungen und Spiegeln
 
 Kürzel: `n`, `no`, `o`, `so`, `s`, `sw`, `w`, `nw`.
