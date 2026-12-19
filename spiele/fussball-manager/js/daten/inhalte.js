@@ -1,39 +1,42 @@
 // Inhalte für Tabellenführer. Texte und Zahlen hier ändern, ohne die Technik anzufassen.
-// Stärke 1–99. eigen: true = dein Verein. Farben als Zahl (0xRRGGBB) für Wappen und Trikots.
+// Alle Vereine, Orte und Personen sind erfunden.
+
+// staerke = Durchschnitt der Spielerwerte (1–20), aus dem der Kader erzeugt wird. eigen: true = dein Verein.
 export const VEREINE = [
-  { id: 'gru', name: 'SV Grünwiese', kurz: 'GRÜ', staerke: 66, farbe1: 0x2f9e5b, farbe2: 0xffffff, eigen: true },
-  { id: 'mue', name: 'FC Mühlbach', kurz: 'MÜH', staerke: 64, farbe1: 0x2b5fb3, farbe2: 0xffffff },
-  { id: 'eic', name: 'TuS Eichenhain', kurz: 'EIC', staerke: 69, farbe1: 0x7a4a24, farbe2: 0xf2d16b },
-  { id: 'kie', name: 'Rot-Weiß Kieselstadt', kurz: 'KIE', staerke: 71, farbe1: 0xc8312f, farbe2: 0xffffff },
-  { id: 'ber', name: 'SC Bergfeld', kurz: 'BER', staerke: 57, farbe1: 0x5b5b5b, farbe2: 0xf28c28 },
-  { id: 'see', name: 'VfL Seeufer', kurz: 'SEE', staerke: 62, farbe1: 0x27a4c4, farbe2: 0x123a5c },
-  { id: 'haf', name: 'Blau-Gelb Hafenau', kurz: 'HAF', staerke: 77, farbe1: 0x1f3f99, farbe2: 0xf5d020 },
-  { id: 'lin', name: 'Eintracht Lindenau', kurz: 'LIN', staerke: 55, farbe1: 0x6b2c91, farbe2: 0xffffff }
+  { id: 'gru', name: 'SV Grünwiese', kurz: 'GRÜ', staerke: 9.0, farbe1: 0x2f9e5b, farbe2: 0xffffff, formation: '4-4-2', zuschauer: 420, eigen: true },
+  { id: 'mue', name: 'FC Mühlbach', kurz: 'MÜH', staerke: 8.6, farbe1: 0x2b5fb3, farbe2: 0xffffff, formation: '4-4-2', zuschauer: 380 },
+  { id: 'eic', name: 'TuS Eichenhain', kurz: 'EIC', staerke: 9.3, farbe1: 0x7a4a24, farbe2: 0xf2d16b, formation: '4-3-3', zuschauer: 450 },
+  { id: 'kie', name: 'Rot-Weiß Kieselstadt', kurz: 'KIE', staerke: 9.6, farbe1: 0xc8312f, farbe2: 0xffffff, formation: '4-2-3-1', zuschauer: 520 },
+  { id: 'ber', name: 'SC Bergfeld', kurz: 'BER', staerke: 7.9, farbe1: 0x5b5b5b, farbe2: 0xf28c28, formation: '5-3-2', zuschauer: 300 },
+  { id: 'see', name: 'VfL Seeufer', kurz: 'SEE', staerke: 8.4, farbe1: 0x27a4c4, farbe2: 0x123a5c, formation: '4-4-2', zuschauer: 360 },
+  { id: 'haf', name: 'Blau-Gelb Hafenau', kurz: 'HAF', staerke: 10.4, farbe1: 0x1f3f99, farbe2: 0xf5d020, formation: '4-3-3', zuschauer: 640 },
+  { id: 'lin', name: 'Eintracht Lindenau', kurz: 'LIN', staerke: 7.6, farbe1: 0x6b2c91, farbe2: 0xffffff, formation: '3-5-2', zuschauer: 280 }
 ];
+export const LIGA = { name: 'Kreisliga Grünland', saisonStart: 2027 };
 
-// Dein Kader. pos: TW Tor, AB Abwehr, MF Mittelfeld, ST Sturm.
-export const KADER = [
-  { name: 'Paul Brettschneider', pos: 'TW', staerke: 71 },
-  { name: 'Ole Fangmann', pos: 'TW', staerke: 61 },
-  { name: 'Lukas Mauerer', pos: 'AB', staerke: 69 },
-  { name: 'Finn Grätsch', pos: 'AB', staerke: 66 },
-  { name: 'Emil Querfeld', pos: 'AB', staerke: 64 },
-  { name: 'Jan Stopperich', pos: 'AB', staerke: 60 },
-  { name: 'Moritz Passlack', pos: 'MF', staerke: 73 },
-  { name: 'Leon Achter', pos: 'MF', staerke: 68 },
-  { name: 'Tim Laufer', pos: 'MF', staerke: 65 },
-  { name: 'Noah Flanke', pos: 'MF', staerke: 63 },
-  { name: 'Ben Zehner', pos: 'MF', staerke: 59 },
-  { name: 'Max Weber', pos: 'ST', staerke: 72 },
-  { name: 'Felix Knipser', pos: 'ST', staerke: 67 },
-  { name: 'Theo Volley', pos: 'ST', staerke: 58 }
-];
+// Namensbausteine: Nachnamen entstehen aus Anfang + Ende. SPERRE verhindert Namen bekannter Personen.
+export const VORNAMEN = ['Lukas', 'Jonas', 'Finn', 'Leon', 'Paul', 'Ben', 'Elias', 'Noah', 'Felix', 'Max', 'Tim', 'Jan', 'Moritz', 'Emil', 'Ole', 'Theo', 'Henri', 'Luis', 'Anton', 'Jakob', 'Mats', 'Nils', 'Kai', 'Tom', 'Erik', 'Lars', 'Malte', 'Simon', 'David', 'Fabian', 'Jannik', 'Till', 'Bastian', 'Robin', 'Marco', 'Sven', 'Dennis', 'Kevin', 'Pascal', 'Yannick', 'Can', 'Deniz', 'Milan', 'Luca', 'Arda', 'Mika', 'Levin', 'Hannes', 'Karl', 'Oskar'];
+export const NAMEN_ANFANG = ['Acker', 'Bach', 'Birk', 'Brück', 'Busch', 'Eich', 'Feld', 'Fink', 'Gras', 'Hain', 'Holz', 'Kamp', 'Kies', 'Klee', 'Moor', 'Ross', 'Sand', 'Tann', 'Wies', 'Zaun', 'Mühl', 'Hecken', 'Kranz', 'Lehm', 'Rasen', 'Torf', 'Weiden', 'Ahorn', 'Distel', 'Kalk'];
+export const NAMEN_ENDE = ['mann', 'meier', 'bauer', 'hofer', 'städt', 'ling', 'inger', 'wald', 'brink', 'rieder', 'huber', 'ecker', 'horst', 'schmidt', 'kötter', 'wieser', 'beck', 'reuther', 'feld', 'haus'];
+export const SPERRE = ['Holzmann', 'Bachmann', 'Feldmann', 'Kampmann'];
 
+// Positionen: Gewichte der Werte für die Stärke auf dieser Position.
 export const POSITIONEN = {
-  TW: { name: 'Tor', farbe: 0xf2c230 },
-  AB: { name: 'Abwehr', farbe: 0x3d7be0 },
-  MF: { name: 'Mittelfeld', farbe: 0x3fae5a },
-  ST: { name: 'Sturm', farbe: 0xe0483d }
+  TW: { name: 'Tor', farbe: 0xf2c230, gewichte: { tor: 0.7, ueb: 0.2, kra: 0.1 } },
+  AB: { name: 'Abwehr', farbe: 0x3d7be0, gewichte: { kra: 0.35, tmp: 0.25, ueb: 0.25, tec: 0.15 } },
+  MF: { name: 'Mittelfeld', farbe: 0x3fae5a, gewichte: { ueb: 0.35, tec: 0.35, tmp: 0.15, kra: 0.15 } },
+  ST: { name: 'Sturm', farbe: 0xe0483d, gewichte: { tec: 0.35, tmp: 0.35, kra: 0.15, ueb: 0.15 } }
+};
+export const WERTNAMEN = { tec: 'Technik', tmp: 'Tempo', kra: 'Kraft', ueb: 'Übersicht', tor: 'Torwart' };
+
+// Formationen: Plätze mit Position und Lage auf dem Feld (x 0–1 von links, y 0–1 von gegnerischem Tor bis eigenem Tor).
+const reihe = (pos, y, anzahl) => Array.from({ length: anzahl }, (_, i) => ({ pos, x: (i + 1) / (anzahl + 1), y }));
+export const FORMATIONEN = {
+  '4-4-2': [{ pos: 'TW', x: 0.5, y: 0.92 }, ...reihe('AB', 0.72, 4), ...reihe('MF', 0.46, 4), ...reihe('ST', 0.18, 2)],
+  '4-3-3': [{ pos: 'TW', x: 0.5, y: 0.92 }, ...reihe('AB', 0.72, 4), ...reihe('MF', 0.48, 3), ...reihe('ST', 0.18, 3)],
+  '4-2-3-1': [{ pos: 'TW', x: 0.5, y: 0.92 }, ...reihe('AB', 0.74, 4), ...reihe('MF', 0.56, 2), ...reihe('MF', 0.36, 3), ...reihe('ST', 0.14, 1)],
+  '3-5-2': [{ pos: 'TW', x: 0.5, y: 0.92 }, ...reihe('AB', 0.72, 3), ...reihe('MF', 0.46, 5), ...reihe('ST', 0.18, 2)],
+  '5-3-2': [{ pos: 'TW', x: 0.5, y: 0.92 }, ...reihe('AB', 0.72, 5), ...reihe('MF', 0.46, 3), ...reihe('ST', 0.18, 2)]
 };
 
 export const TAKTIKEN = [
@@ -42,7 +45,20 @@ export const TAKTIKEN = [
   { id: 'off', name: 'Offensiv', angriff: 1.15, abwehr: 0.9 }
 ];
 
-// Tickertexte mit Platzhaltern {spieler}, {verein}, {gegner}.
+// Geld (Kreisliga: Aufwandsentschädigungen statt Profigehälter). Beträge in Euro.
+export const GELD = {
+  startKasse: 40000,
+  ticketpreis: 8,
+  sponsorJeSpieltag: 1500,    // vorläufig fest, Sponsorenverträge kommen in Meilenstein 4
+  gehaltBasis: 40,            // Wochengehalt = gehaltBasis + gehaltJePunkt * (Stärke - 5)^1.6
+  gehaltJePunkt: 22,
+  marktwertBasis: 25,         // Marktwert = marktwertBasis * Stärke^2.3 * Altersfaktor
+  praemieMeister: 20000,      // Saisonprämie des Verbands, je Platz 2000 weniger
+  praemieAbzug: 2000
+};
+export const KADER_AUFBAU = { TW: 2, AB: 6, MF: 6, ST: 4 }; // 18 Spieler je Verein
+
+// Tickertexte mit Platzhaltern {spieler}, {verein}, {gegner}, {tore}.
 export const TICKER = {
   anpfiff: ['Anpfiff! {verein} gegen {gegner}, die Kreide ist frisch.', 'Los geht’s! Der Schiri pfeift, die Bratwurst brutzelt.'],
   tor: ['TOR! {spieler} trifft für {verein}!', 'TOR! {spieler} schiebt eiskalt ein!', 'TOR! Abstauber von {spieler}, egal, zählt!', 'TOR! {spieler} zirkelt den Ball ins Eck!'],
@@ -65,3 +81,15 @@ export const ABSCHLUSS = [
   'Platz sieben. Immerhin nicht Letzter.',
   'Letzter. Der Vorstand bittet zum Gespräch – mit Kuchen, zum Glück.'
 ];
+
+// Nachrichten im Posteingang. {platz}, {ziel}, {kasse} usw. werden ersetzt.
+export const POST = {
+  willkommen: { von: 'Vorstand', titel: 'Willkommen beim {verein}!', text: 'Schön, dass Sie da sind, Trainer. Unser Ziel für diese Saison: mindestens Platz {ziel}. Die Kasse ist überschaubar, also bitte keine Goldkettchen-Gehälter. Viel Erfolg!' },
+  bericht: { von: 'Co-Trainer', titel: '{spieltag}. Spieltag: {heimKurz} {th}:{tg} {gastKurz}', text: '{heim} gegen {gast} {th}:{tg}. {fazit} Tore: {torschuetzen}. Zuschauer: {zuschauer}. Einnahmen heute: {einnahmen}, Gehälter: {gehaelter}. Wir stehen auf Platz {platz}.' },
+  halbzeitGut: { von: 'Vorstand', titel: 'Halbzeitbilanz: Weiter so!', text: 'Platz {platz} zur Winterpause, Ziel war Platz {ziel}. Der Vorstand ist zufrieden und hat sogar die Vereinsheim-Heizung reparieren lassen.' },
+  halbzeitSchlecht: { von: 'Vorstand', titel: 'Halbzeitbilanz: Da geht mehr', text: 'Platz {platz} zur Winterpause, Ziel war Platz {ziel}. Der Vorstand erwartet in der Rückrunde eine Steigerung.' },
+  kasseKnapp: { von: 'Kassenwart', titel: 'Die Kasse wird knapp', text: 'Nur noch {kasse} auf dem Konto. Wenn das so weitergeht, verkaufen wir bald die Rasenmäher.' },
+  saisonende: { von: 'Vorstand', titel: 'Saison {saison} beendet: Platz {platz}', text: '{abschluss} Ziel war Platz {ziel}. Prämie vom Verband: {praemie}. Verträge, die ausliefen, haben wir um zwei Jahre verlängert ({verlaengert}).' },
+  saisonstart: { von: 'Vorstand', titel: 'Auf in die Saison {saison}!', text: 'Neue Saison, neues Glück. Unser Ziel diesmal: mindestens Platz {ziel}. Die Spieler sind ein Jahr älter, die Jungen haben dazugelernt.' }
+};
+export const FAZIT = { sieg: 'Starker Auftritt, Trainer!', remis: 'Ein Punkt, immerhin.', niederlage: 'Das war nichts. Mund abwischen, weiter.' };

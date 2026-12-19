@@ -1,0 +1,77 @@
+// Speichern in drei Speicherplätzen (localStorage), Export als Datei und Import mit strenger Prüfung.
+// Nichts wird blind übernommen: jeder Stand wird vor dem Laden vollständig geprüft.
+import { VEREINE, FORMATIONEN, TAKTIKEN, POSITIONEN } from '../daten/inhalte.js';
+import { SPEICHER_PRAEFIX, SPEICHERPLAETZE, WERTE } from '../daten.js';
+import { STAND_VERSION, spielplan, platz, vereinsDaten } from './liga.js';
+import { WERTE_LISTE } from './spieler.js';
+
+export const EXPORT_FORMAT = 'macs-tabellenfuehrer';
+export const MAX_DATEI = 400000; // Zeichen; ein Spielstand hat etwa 40 000
+const schluessel = nr => SPEICHER_PRAEFIX + nr;
+const speicherOk = s => s ?? globalThis.localStorage;
+
+export function speichern(stand, nr, speicher) {
+  try { speicherOk(speicher).setItem(schluessel(nr), JSON.stringify(stand)); return true; } catch { return false; }
+}
+export function laden(nr, speicher) {
+  try { return pruefeStand(JSON.parse(speicherOk(speicher).getItem(schluessel(nr)))); } catch { return null; }
+}
+export function loeschen(nr, speicher) { try { speicherOk(speicher).removeItem(schluessel(nr)); return true; } catch { return false; } }
+
+// Kurzinfo für die Speicherplatz-Auswahl.
+export function platzInfo(nr, speicher) {
+  const s = laden(nr, speicher);
+  if (!s) return null;
+  return { verein: vereinsDaten(s.eigen).name, saison: s.saison, spieltag: s.spieltag, spieltage: s.plan.length, platz: s.spieltag ? platz(s) : null };
+}
+export const alleplaetze = speicher => Array.from({ length: SPEICHERPLAETZE }, (_, i) => platzInfo(i + 1, speicher));
+
+export function exportText(stand) { return JSON.stringify({ format: EXPORT_FORMAT, version: STAND_VERSION, stand }); }
+export function importText(text) {
+  if (typeof text !== 'string' || text.length > MAX_DATEI) return { ok: false, grund: 'Datei ist zu groß oder leer' };
+  let d; try { d = JSON.parse(text); } catch { return { ok: false, grund: 'Datei ist kein Tabellenführer-Spielstand' }; }
+  if (!d || d.format !== EXPORT_FORMAT) return { ok: false, grund: 'Datei ist kein Tabellenführer-Spielstand' };
+  if (d.version !== STAND_VERSION) return { ok: false, grund: 'Spielstand stammt aus einer anderen Version' };
+  const stand = pruefeStand(d.stand);
+  return stand ? { ok: true, stand } : { ok: false, grund: 'Spielstand ist beschädigt' };
+}
+
+// ---------- Prüfung ----------
+const ganz = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
+const zahl = (x, a, b) => typeof x === 'number' && Number.isFinite(x) && x >= a && x <= b;
+const textOk = (x, max = 400) => typeof x === 'string' && x.length <= max;
+
+function pruefeSpieler(s, ids) {
+  if (!s || !ganz(s.id, 1, 1e6) || ids.has(s.id)) return false;
+  ids.add(s.id);
+  return textOk(s.vorname, 40) && textOk(s.name, 40) && s.pos in POSITIONEN && ganz(s.alter, 15, 45) && ganz(s.talent, 1, 5) && zahl(s.frische, 0, 100)
+    && s.werte && WERTE_LISTE.every(k => ganz(s.werte[k], 1, 20))
+    && s.vertrag && ganz(s.vertrag.gehalt, 0, 1e6) && ganz(s.vertrag.bis, 2000, 2200) && ganz(s.marktwert, 0, 1e9);
+}
+
+export function pruefeStand(s) {
+  try {
+    const vids = VEREINE.map(v => v.id), n = vids.length;
+    if (!s || s.version !== STAND_VERSION || !vids.includes(s.eigen)) return null;
+    if (!ganz(s.seed, 0, 2 ** 32) || !ganz(s.zufall, 0, 2 ** 32 - 1) || !ganz(s.saison, 2000, 2200) || !ganz(s.spieltag, 0, 2 * (n - 1))) return null;
+    if (!zahl(s.kasse, -1e9, 1e9) || !ganz(s.ziel, 1, n) || !ganz(s.naechsteId, 1, 1e6) || !ganz(s.postNr, 0, 1e9)) return null;
+    const spielerIds = new Set();
+    for (const id of vids) {
+      const v = s.vereine?.[id], t = s.tabelle?.[id];
+      if (!v || v.id !== id || !FORMATIONEN[v.formation] || !TAKTIKEN.some(x => x.id === v.taktik)) return null;
+      if (!Array.isArray(v.kader) || v.kader.length < 11 || v.kader.length > 40 || !v.kader.every(sp => pruefeSpieler(sp, spielerIds))) return null;
+      if (!Array.isArray(v.aufstellung) || v.aufstellung.length !== 11 || !v.aufstellung.every(x => x === null || v.kader.some(sp => sp.id === x))) return null;
+      if (!t || !['sp', 's', 'u', 'n', 'tf', 'tg', 'pkt'].every(k => ganz(t[k], 0, 999)) || t.sp !== s.spieltag) return null;
+    }
+    if (Object.keys(s.vereine).length !== n || Object.keys(s.tabelle).length !== n) return null;
+    if (!Array.isArray(s.post) || s.post.length > WERTE.postMax || !s.post.every(p => p && ganz(p.nr, 1, 1e9) && textOk(p.von, 40) && textOk(p.titel, 200) && textOk(p.text, 1000) && typeof p.gelesen === 'boolean')) return null;
+    if (!Array.isArray(s.buchungen) || s.buchungen.length > 200 || !s.buchungen.every(b => b && textOk(b.art, 20) && zahl(b.betrag, -1e8, 1e8) && ganz(b.saison, 2000, 2200))) return null;
+    if (!Array.isArray(s.ergebnisse) || s.ergebnisse.length !== s.spieltag) return null;
+    if (!s.ergebnisse.every(tag => Array.isArray(tag) && tag.length === n / 2 && tag.every(e => e && vids.includes(e.heim) && vids.includes(e.gast) && ganz(e.th, 0, 99) && ganz(e.tg, 0, 99)))) return null;
+    const a = s.abschluss, abschluss = a && ganz(a.platz, 1, n) && ganz(a.praemie, 0, 1e7) && ganz(a.ziel, 1, n) ? { platz: a.platz, praemie: a.praemie, ziel: a.ziel } : undefined;
+    // Spielplan wird nie aus der Datei übernommen, sondern neu berechnet
+    const stand = { ...s, plan: spielplan(vids), warnungKasse: ganz(s.warnungKasse, -99, 99) ? s.warnungKasse : -99, abschluss };
+    if (!abschluss) delete stand.abschluss;
+    return stand;
+  } catch { return null; }
+}

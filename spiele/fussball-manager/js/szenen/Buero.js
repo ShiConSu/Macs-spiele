@@ -1,114 +1,295 @@
-import { text, knopf, wappen, tafel, stummKnopf } from '../ui.js';
-import { POSITIONEN, TAKTIKEN } from '../daten/inhalte.js';
-import { pruefeAufstellung, besteElf, tabelleSortiert, naechsterGegner, verein, eigenerVerein, platz, speichern, regelTests, spieltagSpielen } from '../liga.js';
+import { text, knopf, wappen, tafel, stummKnopf, tippflaeche, balken, kuerze } from '../ui.js';
+import { POSITIONEN, TAKTIKEN, FORMATIONEN, GELD, LIGA } from '../daten/inhalte.js';
+import {
+  vereinsDaten, eigenerVerein, spielerVon, plaetze, besteElf, setzeFormation, setzeSpieler, pruefeAufstellung,
+  tabelleSortiert, platz, naechstesSpiel, saisonVorbei, spieltagSpielen, wochenGehaelter, saisonFinanzen, ungelesen, euro
+} from '../kern/liga.js';
+import { positionsStaerke, staerke, frischeFaktor } from '../kern/spieler.js';
+import { speichern, exportText, importText, MAX_DATEI } from '../kern/speicher.js';
+import { regelTests } from '../kern/tests.js';
+import { dateiSpeichern, dateiLaden } from '../datei.js';
 import { meldeBereit } from '../test.js';
 
-// Das Trainerbüro: Kader aufstellen, Taktik wählen, Gegner und Tabelle sehen, Anpfiff.
+const BEREICHE = ['Aufstellung', 'Kader', 'Post', 'Tabelle', 'Finanzen', 'Menü'];
+const OBEN = 92, UNTEN = 632; // Inhaltsfläche zwischen Kopfleiste und Reitern
+const POS_REIHE = ['TW', 'AB', 'MF', 'ST'];
+const runde1 = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',');
+
+// Das Trainerbüro: Kopfleiste, sechs Bereiche unten, Inhalt dazwischen.
 export class Buero extends Phaser.Scene {
   constructor() { super('Buero'); }
-  create({ stand }) {
-    this.stand = stand;
+  create({ stand, nr, bereich = 'Aufstellung' }) {
+    this.stand = stand; this.nr = nr;
+    this.auswahl = { platz: -1, spieler: 0 }; this.seite = { liste: 0, kader: 0, post: 0 }; this.postOffen = stand.post[0]?.nr ?? 0;
+    this.menueWunsch = ''; this.meldungText = '';
     const { width: b, height: h } = this.scale;
-    this.add.image(b / 2, h / 2, 'spielfeld');
+    this.add.image(b / 2, h / 2, 'spielfeld').setAlpha(0.35);
+    this.add.rectangle(0, 0, b, h, 0x0f1a14, 0.55).setOrigin(0);
 
-    // Linke Seite: Kader in zwei Spalten
-    tafel(this, 16, 16, 760, h - 32);
-    this.kopf = text(this, 36, 30, '', 30, '#ffffff', { fontStyle: 'bold' });
-    this.hinweis = text(this, 36, 68, '', 24, '#f2c230');
-    knopf(this, 660, 52, 200, 64, 'Beste Elf', () => { besteElf(this.stand.kader); this.zeichneKader(); }, { farbe: 0x24352b, groesse: 26 });
-    this.zeilen = this.stand.kader.map((s, i) => this.zeile(s, 36 + (i < 7 ? 0 : 372), 104 + (i % 7) * 84));
+    // Kopfleiste
+    this.add.rectangle(0, 0, b, 84, 0x0b130e, 0.95).setOrigin(0);
+    const vd = vereinsDaten(stand.eigen);
+    wappen(this, 44, 42, vd, 60);
+    text(this, 86, 8, vd.name, 30, '#ffffff', { fontStyle: 'bold' });
+    this.kopfInfo = text(this, 86, 46, '', 24, '#cfe3d4');
+    this.kasseText = text(this, 820, 42, '', 28, '#ffffff', { fontStyle: 'bold' }).setOrigin(1, 0.5);
+    stummKnopf(this, 905, 42);
+    this.spielKnopf = knopf(this, 1130, 42, 260, 64, '', () => this.zumSpiel(), { groesse: 28 });
 
-    // Rechte Seite: Spieltag, Gegner, Taktik, Tabelle, Anpfiff
-    tafel(this, 792, 16, 472, h - 32);
-    text(this, 812, 30, `Spieltag ${this.stand.spieltag + 1} von 7`, 30, '#ffffff', { fontStyle: 'bold' });
-    stummKnopf(this, 1186, 50);
-    const g = naechsterGegner(this.stand), heim = verein(g.heim), gast = verein(g.gast);
-    wappen(this, 880, 140, heim, 64); wappen(this, 1176, 140, gast, 64);
-    text(this, 1028, 140, 'gegen', 26, '#bbbbbb').setOrigin(0.5);
-    text(this, 880, 186, heim.name, 24, '#ffffff', { align: 'center', wordWrap: { width: 200 } }).setOrigin(0.5, 0);
-    text(this, 1176, 186, gast.name, 24, '#ffffff', { align: 'center', wordWrap: { width: 200 } }).setOrigin(0.5, 0);
-
-    this.taktikKnoepfe = TAKTIKEN.map((t, i) => knopf(this, 870 + i * 158, 282, 148, 64, t.name, () => { this.stand.taktik = t.id; this.zeichneTaktik(); }, { groesse: 24 }));
-    this.zeichneTabelle(812, 326);
-    this.anpfiff = knopf(this, 1028, 650, 432, 80, 'Anpfiff!', () => this.anpfeifen(), { groesse: 34 });
-    this.zeichneKader(); this.zeichneTaktik();
+    // Reiter unten
+    this.reiter = BEREICHE.map((name, i) => knopf(this, 107 + i * 213, 680, 205, 68, name, () => this.zeige(name), { farbe: 0x24352b, groesse: 26 }));
+    this.inhalt = this.add.container(0, 0);
+    this.zeige(bereich);
     meldeBereit(this);
   }
 
-  zeile(s, x, y) {
-    const c = this.add.container(x, y), p = POSITIONEN[s.pos];
-    const grund = this.add.rectangle(0, 0, 360, 76, 0xffffff, 0.06).setOrigin(0).setStrokeStyle(2, 0xffffff, 0.1);
-    const kreis = this.add.circle(36, 38, 24, p.farbe);
-    const kuerzel = text(this, 36, 38, s.pos, 24, '#0f1a14', { fontStyle: 'bold' }).setOrigin(0.5);
-    const name = text(this, 72, 8, s.name, 24);
-    const staerke = text(this, 72, 42, 'Stärke ' + s.staerke, 24, '#cfe3d4');
-    const frischeRahmen = this.add.rectangle(214, 54, 90, 12, 0x000000, 0.4).setOrigin(0, 0.5);
-    const frische = this.add.rectangle(214, 54, 90, 12, 0x7fd37f).setOrigin(0, 0.5);
-    const haken = text(this, 336, 38, '', 34, '#7fd37f', { fontStyle: 'bold' }).setOrigin(0.5);
-    c.add([grund, kreis, kuerzel, name, staerke, frischeRahmen, frische, haken]);
-    c.setSize(360, 76).setInteractive({ hitArea: new Phaser.Geom.Rectangle(0, 0, 360, 76), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
-    c.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => this.umschalten(s));
-    c.teile = { grund, frische, haken };
-    return c;
+  aktualisiereKopf() {
+    const s = this.stand, n = s.plan.length;
+    this.kopfInfo.setText(`Saison ${s.saison} · ` + (saisonVorbei(s) ? 'Saison beendet' : `Spieltag ${s.spieltag + 1}/${n}`) + (s.spieltag ? ` · Platz ${platz(s)}` : '') + ` · Ziel: Platz ${s.ziel}`);
+    this.kasseText.setText(euro(s.kasse)).setColor(s.kasse < 0 ? '#ff8a80' : '#ffffff');
+    this.spielKnopf.t.setText(saisonVorbei(s) ? 'Saisonabschluss' : 'Zum Spiel ▶');
+    const post = ungelesen(s);
+    this.reiter[2].t.setText(post ? `Post (${post})` : 'Post');
+    BEREICHE.forEach((name, i) => this.reiter[i].setFarbe(name === this.bereich ? 0x2f9e5b : 0x24352b));
   }
 
-  umschalten(s) {
-    s.auf = !s.auf;
-    if (this.cache.audio.exists('klick')) this.sound.play('klick', { volume: 0.4 });
-    this.zeichneKader();
+  zeige(bereich) {
+    this.bereich = bereich;
+    this.inhalt.removeAll(true);
+    this[`zeichne${{ Aufstellung: 'Aufstellung', Kader: 'Kader', Post: 'Post', Tabelle: 'Tabelle', Finanzen: 'Finanzen', 'Menü': 'Menue' }[bereich]}`]();
+    this.aktualisiereKopf();
+  }
+  neu() { this.zeige(this.bereich); }
+  rein(...objekte) { this.inhalt.add(objekte.flat()); return objekte[0]; }
+  sichern() { speichern(this.stand, this.nr); }
+
+  // ---------- Aufstellung ----------
+  zeichneAufstellung() {
+    const v = eigenerVerein(this.stand), slots = plaetze(v);
+    const fx = 16, fy = OBEN + 6, fb = 640, fh = UNTEN - OBEN - 6;
+    const g = this.rein(this.add.graphics());
+    for (let i = 0; i < 8; i++) g.fillStyle(i % 2 ? 0x2a7440 : 0x2e7d43).fillRect(fx + i * fb / 8, fy, fb / 8, fh);
+    g.lineStyle(3, 0xffffff, 0.75).strokeRect(fx, fy, fb, fh).lineBetween(fx + fb / 2, fy, fx + fb / 2, fy + fh).strokeCircle(fx + fb / 2, fy + fh / 2, 58);
+    g.strokeRect(fx, fy + fh / 2 - 130, 96, 260).strokeRect(fx + fb - 96, fy + fh / 2 - 130, 96, 260);
+    this.rein(text(this, fx + fb - 12, fy + 8, 'Angriff ▶', 24, '#e1f0e1').setOrigin(1, 0));
+
+    // Plätze: eigenes Tor links, Angriff rechts
+    slots.forEach((sl, i) => {
+      const x = fx + 44 + (1 - sl.y) * (fb - 88), y = fy + sl.x * fh, sp = spielerVon(v, v.aufstellung[i]);
+      const gewaehlt = this.auswahl.platz === i, fremd = sp && sp.pos !== sl.pos;
+      const kreis = this.rein(this.add.circle(x, y - 10, 30, POSITIONEN[sl.pos].farbe).setStrokeStyle(gewaehlt ? 6 : 3, gewaehlt ? 0xf2c230 : 0xffffff, gewaehlt ? 1 : 0.8));
+      kreis.setInteractive({ useHandCursor: true }).on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => this.tippePlatz(i));
+      this.rein(text(this, x, y - 10, sp ? String(Math.round(positionsStaerke(sp, sl.pos) * frischeFaktor(sp))) : sl.pos, 26, '#0f1a14', { fontStyle: 'bold' }).setOrigin(0.5));
+      this.rein(text(this, x, y + 24, sp ? kuerze(sp.name, 11) : '–', 22, fremd ? '#f2c230' : '#ffffff', { stroke: '#0f1a14', strokeThickness: 4 }).setOrigin(0.5, 0));
+    });
+
+    // Rechts: Formation, Taktik, Spielerliste
+    const rx = 672;
+    Object.keys(FORMATIONEN).forEach((f, i) => this.rein(knopf(this, rx + 57 + i * 119, OBEN + 40, 113, 64, f, () => { setzeFormation(v, f); this.auswahl.platz = -1; this.sichern(); this.neu(); }, { farbe: f === v.formation ? 0x2f9e5b : 0x24352b, groesse: 24 })));
+    TAKTIKEN.forEach((t, i) => this.rein(knopf(this, rx + 72 + i * 150, OBEN + 112, 144, 64, t.name, () => { v.taktik = t.id; this.sichern(); this.neu(); }, { farbe: t.id === v.taktik ? 0x2f9e5b : 0x24352b, groesse: 22 })));
+    this.rein(knopf(this, rx + 518, OBEN + 112, 140, 64, 'Beste Elf', () => { besteElf(v); this.auswahl.platz = -1; this.sichern(); this.neu(); }, { farbe: 0x24352b, groesse: 24 }));
+
+    const p = pruefeAufstellung(v), sl = slots[this.auswahl.platz];
+    this.rein(text(this, rx, OBEN + 156, sl ? `Spieler für ${POSITIONEN[sl.pos].name} wählen` : 'Erst Platz, dann Spieler antippen', 24, sl ? '#f2c230' : '#cfe3d4'));
+    this.rein(text(this, rx, OBEN + 186, p.grund, 24, p.warnung ? '#f2c230' : '#7fd37f'));
+
+    const liste = this.sortierteListe(v, sl?.pos), proSeite = 6, seiten = Math.ceil(liste.length / proSeite);
+    this.seite.liste = Math.min(this.seite.liste, seiten - 1);
+    this.rein(text(this, rx + 436, OBEN + 180, `${this.seite.liste + 1}/${seiten}`, 24, '#9fb8a6').setOrigin(1, 0.5));
+    this.rein(knopf(this, rx + 478, OBEN + 180, 64, 56, '◀', () => { this.seite.liste = (this.seite.liste + seiten - 1) % seiten; this.neu(); }, { farbe: 0x24352b, groesse: 26 }));
+    this.rein(knopf(this, rx + 556, OBEN + 180, 64, 56, '▶', () => { this.seite.liste = (this.seite.liste + 1) % seiten; this.neu(); }, { farbe: 0x24352b, groesse: 26 }));
+    liste.slice(this.seite.liste * proSeite, (this.seite.liste + 1) * proSeite).forEach((sp, i) => {
+      const y = OBEN + 216 + i * 52, imTeam = v.aufstellung.includes(sp.id), gewaehlt = this.auswahl.spieler === sp.id;
+      this.rein(tippflaeche(this, rx, y, 592, 48, () => this.tippeSpieler(sp.id), { farbe: gewaehlt ? 0xf2c230 : imTeam ? 0x2f9e5b : 0xffffff, alpha: gewaehlt ? 0.35 : imTeam ? 0.28 : 0.06 }));
+      this.rein(this.add.circle(rx + 24, y + 24, 19, POSITIONEN[sp.pos].farbe), text(this, rx + 24, y + 24, sp.pos, 20, '#0f1a14', { fontStyle: 'bold' }).setOrigin(0.5));
+      this.rein(text(this, rx + 52, y + 24, kuerze(`${sp.vorname[0]}. ${sp.name}`, 17), 24).setOrigin(0, 0.5));
+      if (imTeam) this.rein(text(this, rx + 300, y + 24, '✓', 26, '#7fd37f', { fontStyle: 'bold' }).setOrigin(0.5));
+      this.rein(text(this, rx + 330, y + 24, `${sp.alter} J.`, 24, '#cfe3d4').setOrigin(0, 0.5));
+      this.rein(balken(this, rx + 410, y + 24, 80, 12, sp.frische / 100));
+      const wert = sl ? positionsStaerke(sp, sl.pos) : staerke(sp);
+      this.rein(text(this, rx + 580, y + 24, runde1(wert), 26, '#ffffff', { fontStyle: 'bold' }).setOrigin(1, 0.5));
+    });
   }
 
+  sortierteListe(v, pos) {
+    const l = [...v.kader];
+    if (pos) return l.sort((a, b) => positionsStaerke(b, pos) * frischeFaktor(b) - positionsStaerke(a, pos) * frischeFaktor(a));
+    return l.sort((a, b) => POS_REIHE.indexOf(a.pos) - POS_REIHE.indexOf(b.pos) || staerke(b) - staerke(a));
+  }
+
+  // Erst Platz, dann Spieler, oder umgekehrt. Zweimal derselbe Platz hebt die Auswahl auf.
+  tippePlatz(i) {
+    const v = eigenerVerein(this.stand);
+    if (this.auswahl.spieler) { setzeSpieler(v, i, this.auswahl.spieler); this.auswahl = { platz: -1, spieler: 0 }; this.sichern(); }
+    else this.auswahl.platz = this.auswahl.platz === i ? -1 : i;
+    this.seite.liste = 0; this.neu();
+  }
+  tippeSpieler(id) {
+    const v = eigenerVerein(this.stand);
+    if (this.auswahl.platz >= 0) { setzeSpieler(v, this.auswahl.platz, id); this.auswahl = { platz: -1, spieler: 0 }; this.sichern(); }
+    else this.auswahl.spieler = this.auswahl.spieler === id ? 0 : id;
+    this.neu();
+  }
+
+  // ---------- Kader ----------
   zeichneKader() {
-    this.stand.kader.forEach((s, i) => {
-      const { grund, frische, haken } = this.zeilen[i].teile;
-      grund.setFillStyle(s.auf ? 0x2f9e5b : 0xffffff, s.auf ? 0.35 : 0.06);
-      haken.setText(s.auf ? '✓' : '');
-      frische.width = 90 * s.frische / 100;
-      frische.setFillStyle(s.frische >= 75 ? 0x7fd37f : s.frische >= 55 ? 0xf2c230 : 0xe0483d);
+    const v = eigenerVerein(this.stand), liste = this.sortierteListe(v), proSeite = 9, seiten = Math.ceil(liste.length / proSeite);
+    const x = 16, y0 = OBEN + 8;
+    this.rein(tafel(this, x, y0, 1248, UNTEN - y0));
+    const spalten = [['Pos', 12], ['Name', 92], ['Alter', 360], ['Tec', 450], ['Tmp', 520], ['Kra', 590], ['Üb', 660], ['Tor', 720], ['Stärke', 800], ['Lohn/Wo.', 900], ['Vertrag', 1015], ['Marktwert', 1236]];
+    spalten.forEach(([n, sx], i) => this.rein(text(this, x + sx, y0 + 12, n, 24, '#9fb8a6').setOrigin(i === spalten.length - 1 ? 1 : 0, 0)));
+    liste.slice(this.seite.kader * proSeite, (this.seite.kader + 1) * proSeite).forEach((sp, i) => {
+      const y = y0 + 48 + i * 44, imTeam = v.aufstellung.includes(sp.id);
+      this.rein(this.add.rectangle(x + 4, y, 1240, 40, imTeam ? 0x2f9e5b : 0xffffff, imTeam ? 0.2 : 0.04).setOrigin(0));
+      this.rein(this.add.circle(x + 34, y + 20, 17, POSITIONEN[sp.pos].farbe), text(this, x + 34, y + 20, sp.pos, 20, '#0f1a14', { fontStyle: 'bold' }).setOrigin(0.5));
+      const zelle = (inhalt, sx, rechts = false, farbe = '#ffffff') => this.rein(text(this, x + sx, y + 20, String(inhalt), 24, farbe).setOrigin(rechts ? 1 : 0, 0.5));
+      zelle(kuerze(`${sp.vorname} ${sp.name}`, 20), 92);
+      zelle(sp.alter, 360);
+      ['tec', 'tmp', 'kra', 'ueb', 'tor'].forEach((k, j) => zelle(sp.werte[k], [450, 520, 590, 660, 720][j], false, sp.werte[k] >= 14 ? '#7fd37f' : sp.werte[k] <= 5 ? '#9fb8a6' : '#ffffff'));
+      zelle(runde1(staerke(sp)), 800, false, '#f2c230');
+      zelle(euro(sp.vertrag.gehalt), 900);
+      zelle(sp.vertrag.bis, 1015, false, sp.vertrag.bis <= this.stand.saison ? '#f2c230' : '#ffffff');
+      zelle(euro(sp.marktwert), 1236, true);
     });
-    const p = pruefeAufstellung(this.stand.kader), anz = this.stand.kader.filter(s => s.auf).length;
-    this.kopf.setText(`Dein Kader · ${anz}/11 aufgestellt`);
-    this.hinweis.setText(p.ok ? 'Antippen = tauschen · Balken = Frische' : p.grund);
-    this.hinweis.setColor(p.ok ? '#cfe3d4' : '#f2c230');
-    this.anpfiff?.setAktiv(p.ok);
+    this.rein(text(this, x + 12, UNTEN - 20, `Grün = in der Elf · Vertrag gelb = läuft diese Saison aus · Gehälter gesamt ${euro(wochenGehaelter(v))} pro Woche`, 22, '#9fb8a6').setOrigin(0, 1));
+    this.rein(knopf(this, 1100, UNTEN - 36, 64, 56, '◀', () => { this.seite.kader = (this.seite.kader + seiten - 1) % seiten; this.neu(); }, { farbe: 0x24352b, groesse: 26 }));
+    this.rein(knopf(this, 1180, UNTEN - 36, 64, 56, '▶', () => { this.seite.kader = (this.seite.kader + 1) % seiten; this.neu(); }, { farbe: 0x24352b, groesse: 26 }));
   }
 
-  zeichneTaktik() {
-    TAKTIKEN.forEach((t, i) => this.taktikKnoepfe[i].setFarbe(t.id === this.stand.taktik ? 0x2f9e5b : 0x24352b));
-  }
-
-  zeichneTabelle(x, y) {
-    const eigen = eigenerVerein().id;
-    text(this, x, y, 'Pl  Verein', 24, '#9fb8a6');
-    text(this, x + 330, y, 'Sp  Pkt', 24, '#9fb8a6');
-    tabelleSortiert(this.stand).forEach((z, i) => {
-      const v = verein(z.id), yy = y + 32 + i * 30, farbe = z.id === eigen ? '#f2c230' : '#ffffff';
-      text(this, x, yy, `${String(i + 1).padStart(2, ' ')}.  ${v.name}`, 24, farbe);
-      text(this, x + 336, yy, String(z.sp), 24, farbe);
-      text(this, x + 444, yy, String(z.pkt), 24, farbe).setOrigin(1, 0);
+  // ---------- Post ----------
+  zeichnePost() {
+    const post = this.stand.post, proSeite = 7, seiten = Math.max(1, Math.ceil(post.length / proSeite));
+    this.rein(tafel(this, 16, OBEN + 8, 500, UNTEN - OBEN - 8), tafel(this, 532, OBEN + 8, 732, UNTEN - OBEN - 8));
+    post.slice(this.seite.post * proSeite, (this.seite.post + 1) * proSeite).forEach((p, i) => {
+      const y = OBEN + 18 + i * 66, offen = p.nr === this.postOffen;
+      this.rein(tippflaeche(this, 26, y, 480, 60, () => { this.postOffen = p.nr; p.gelesen = true; this.sichern(); this.neu(); }, { farbe: offen ? 0x2f9e5b : 0xffffff, alpha: offen ? 0.3 : 0.05 }));
+      if (!p.gelesen) this.rein(this.add.circle(44, y + 30, 8, 0xf2c230));
+      this.rein(text(this, 62, y + 6, kuerze(p.titel, 30), 24, '#ffffff', { fontStyle: p.gelesen ? 'normal' : 'bold' }));
+      this.rein(text(this, 62, y + 34, `${p.von} · Saison ${p.saison}`, 20, '#9fb8a6'));
     });
+    if (seiten > 1) {
+      this.rein(knopf(this, 380, UNTEN - 34, 64, 52, '◀', () => { this.seite.post = (this.seite.post + seiten - 1) % seiten; this.neu(); }, { farbe: 0x24352b, groesse: 24 }));
+      this.rein(knopf(this, 456, UNTEN - 34, 64, 52, '▶', () => { this.seite.post = (this.seite.post + 1) % seiten; this.neu(); }, { farbe: 0x24352b, groesse: 24 }));
+    }
+    const p = post.find(x => x.nr === this.postOffen);
+    if (!p) { this.rein(text(this, 898, 360, 'Keine Nachricht ausgewählt', 26, '#9fb8a6').setOrigin(0.5)); return; }
+    if (!p.gelesen) { p.gelesen = true; this.sichern(); }
+    this.rein(text(this, 556, OBEN + 26, `Von: ${p.von}`, 24, '#9fb8a6'));
+    this.rein(text(this, 556, OBEN + 62, p.titel, 30, '#ffffff', { fontStyle: 'bold', wordWrap: { width: 690 } }));
+    this.rein(text(this, 556, OBEN + 150, p.text, 26, '#e1f0e1', { wordWrap: { width: 690 }, lineSpacing: 8 }));
   }
 
-  anpfeifen() {
-    if (!pruefeAufstellung(this.stand.kader).ok) return;
+  // ---------- Tabelle ----------
+  zeichneTabelle() {
+    const s = this.stand, y0 = OBEN + 8;
+    this.rein(tafel(this, 16, y0, 760, UNTEN - y0), tafel(this, 792, y0, 472, UNTEN - y0));
+    this.rein(text(this, 32, y0 + 12, LIGA.name, 26, '#ffffff', { fontStyle: 'bold' }));
+    const kopf = [['Pl', 32], ['Verein', 120], ['Sp', 450], ['S', 505], ['U', 550], ['N', 595], ['Tore', 640], ['Pkt', 760]];
+    kopf.forEach(([n, x], i) => this.rein(text(this, x, y0 + 52, n, 24, '#9fb8a6').setOrigin(i === kopf.length - 1 ? 1 : 0, 0)));
+    tabelleSortiert(s).forEach((z, i) => {
+      const y = y0 + 86 + i * 52, f = z.id === s.eigen ? '#f2c230' : '#ffffff', vd = vereinsDaten(z.id);
+      if (z.id === s.eigen) this.rein(this.add.rectangle(24, y, 744, 48, 0xf2c230, 0.12).setOrigin(0));
+      this.rein(text(this, 32, y + 24, `${i + 1}.`, 26, f).setOrigin(0, 0.5), wappen(this, 92, y + 24, vd, 36));
+      this.rein(text(this, 120, y + 24, vd.name, 26, f).setOrigin(0, 0.5));
+      [[z.sp, 450], [z.s, 505], [z.u, 550], [z.n, 595], [`${z.tf}:${z.tg}`, 640]].forEach(([w, x]) => this.rein(text(this, x, y + 24, String(w), 26, f).setOrigin(0, 0.5)));
+      this.rein(text(this, 760, y + 24, String(z.pkt), 26, f, { fontStyle: 'bold' }).setOrigin(1, 0.5));
+    });
+    // Rechts: nächster und letzter Spieltag
+    const kurz = id => vereinsDaten(id).kurz;
+    const naechster = s.plan[s.spieltag], letzter = s.ergebnisse[s.ergebnisse.length - 1];
+    this.rein(text(this, 812, y0 + 12, naechster ? `${s.spieltag + 1}. Spieltag` : 'Saison beendet', 26, '#ffffff', { fontStyle: 'bold' }));
+    (naechster ?? []).forEach(([h, g], i) => this.rein(text(this, 812, y0 + 52 + i * 36, `${kurz(h)} – ${kurz(g)}`, 26, h === s.eigen || g === s.eigen ? '#f2c230' : '#e1f0e1')));
+    if (letzter) {
+      this.rein(text(this, 812, y0 + 214, `${s.ergebnisse.length}. Spieltag (Ergebnisse)`, 26, '#ffffff', { fontStyle: 'bold' }));
+      letzter.forEach((e, i) => this.rein(text(this, 812, y0 + 254 + i * 36, `${kurz(e.heim)} ${e.th}:${e.tg} ${kurz(e.gast)}`, 26, e.heim === s.eigen || e.gast === s.eigen ? '#f2c230' : '#e1f0e1')));
+    }
+    this.rein(text(this, 812, UNTEN - 20, 'Kürzel: erste Buchstaben des Ortes', 22, '#9fb8a6').setOrigin(0, 1));
+  }
+
+  // ---------- Finanzen ----------
+  zeichneFinanzen() {
+    const s = this.stand, v = eigenerVerein(s), f = saisonFinanzen(s), y0 = OBEN + 8;
+    this.rein(tafel(this, 16, y0, 616, UNTEN - y0), tafel(this, 648, y0, 616, UNTEN - y0));
+    this.rein(text(this, 40, y0 + 18, 'Kontostand', 26, '#9fb8a6'));
+    this.rein(text(this, 40, y0 + 52, euro(s.kasse), 56, s.kasse < 0 ? '#ff8a80' : '#ffffff', { fontStyle: 'bold' }));
+    this.rein(text(this, 40, y0 + 140, `Saison ${s.saison} bisher`, 26, '#ffffff', { fontStyle: 'bold' }));
+    [['Zuschauer', f.zuschauer], ['Sponsor', f.sponsor], ['Prämie', f.praemie], ['Gehälter', f.gehaelter]].forEach(([n, w], i) => {
+      this.rein(text(this, 40, y0 + 184 + i * 40, n, 26, '#e1f0e1'), text(this, 600, y0 + 184 + i * 40, (w > 0 ? '+' : '') + euro(w), 26, w < 0 ? '#ff8a80' : '#7fd37f').setOrigin(1, 0));
+    });
+    this.rein(this.add.rectangle(40, y0 + 348, 560, 2, 0xffffff, 0.3).setOrigin(0));
+    this.rein(text(this, 40, y0 + 360, 'Ergebnis', 26, '#ffffff', { fontStyle: 'bold' }), text(this, 600, y0 + 360, (f.saldo > 0 ? '+' : '') + euro(f.saldo), 26, f.saldo < 0 ? '#ff8a80' : '#7fd37f', { fontStyle: 'bold' }).setOrigin(1, 0));
+    this.rein(text(this, 40, y0 + 420, `Gehälter pro Woche: ${euro(wochenGehaelter(v))}\nEintritt: ${euro(GELD.ticketpreis)} · Sponsor je Spieltag: ${euro(GELD.sponsorJeSpieltag)}`, 24, '#cfe3d4', { lineSpacing: 8 }));
+    this.rein(text(this, 672, y0 + 18, 'Letzte Buchungen', 26, '#ffffff', { fontStyle: 'bold' }));
+    const namen = { zuschauer: 'Zuschauer', sponsor: 'Sponsor', gehaelter: 'Gehälter', praemie: 'Prämie' };
+    s.buchungen.slice(-12).reverse().forEach((b, i) => {
+      this.rein(text(this, 672, y0 + 62 + i * 38, `${b.saison} · Sp. ${b.spieltag} · ${namen[b.art] ?? b.art}`, 24, '#e1f0e1'));
+      this.rein(text(this, 1240, y0 + 62 + i * 38, (b.betrag > 0 ? '+' : '') + euro(b.betrag), 24, b.betrag < 0 ? '#ff8a80' : '#7fd37f').setOrigin(1, 0));
+    });
+    if (!s.buchungen.length) this.rein(text(this, 672, y0 + 62, 'Noch keine Buchungen. Nach dem ersten Spieltag geht es los.', 24, '#9fb8a6', { wordWrap: { width: 570 } }));
+  }
+
+  // ---------- Menü ----------
+  zeichneMenue() {
+    const b = this.scale.width, y0 = OBEN + 8;
+    this.rein(tafel(this, 290, y0, 700, UNTEN - y0));
+    this.rein(text(this, b / 2, y0 + 30, `Spielstand ${this.nr}`, 32, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5));
+    this.rein(text(this, b / 2, y0 + 74, 'Wird nach jeder Änderung automatisch gespeichert.', 24, '#cfe3d4').setOrigin(0.5));
+    this.rein(knopf(this, b / 2, y0 + 150, 520, 72, 'Spielstand als Datei sichern', () => this.exportieren(), { groesse: 28 }));
+    const wirklich = this.menueWunsch === 'import';
+    this.rein(knopf(this, b / 2, y0 + 240, 520, 72, wirklich ? 'Wirklich ersetzen? Datei wählen' : 'Spielstand aus Datei laden', () => this.importieren(), { farbe: wirklich ? 0xb03a2e : 0x24352b, groesse: 28 }));
+    this.rein(knopf(this, b / 2, y0 + 330, 520, 72, 'Zum Titelbild', () => { this.sichern(); this.scene.start('Titel'); }, { farbe: 0x24352b, groesse: 28 }));
+    this.rein(text(this, b / 2, y0 + 410, this.meldungText, 26, '#f2c230', { align: 'center', wordWrap: { width: 640 } }).setOrigin(0.5, 0));
+  }
+  exportieren() {
+    const ok = dateiSpeichern(exportText(this.stand), `tabellenfuehrer-saison-${this.stand.saison}-spieltag-${this.stand.spieltag}.json`);
+    this.meldungText = ok ? 'Datei wird heruntergeladen. Bewahre sie gut auf.' : 'Sichern hat nicht geklappt.';
+    this.menueWunsch = ''; this.neu();
+  }
+  async importieren() {
+    if (this.menueWunsch !== 'import') { this.menueWunsch = 'import'; this.meldungText = 'Der aktuelle Spielstand wird dabei ersetzt.'; this.neu(); return; }
+    this.menueWunsch = '';
+    const inhalt = await dateiLaden(MAX_DATEI);
+    const e = inhalt === null ? { ok: false, grund: 'Keine Datei geladen' } : importText(inhalt);
+    if (!e.ok) { this.meldungText = e.grund + '.'; this.neu(); return; }
+    speichern(e.stand, this.nr);
+    this.scene.start('Buero', { stand: e.stand, nr: this.nr, bereich: 'Post' });
+  }
+
+  // ---------- Spieltag ----------
+  zumSpiel() {
+    if (saisonVorbei(this.stand)) { this.scene.start('Ende', { stand: this.stand, nr: this.nr }); return; }
     const spiel = spieltagSpielen(this.stand); // Ergebnis steht fest und wird sofort gespeichert
-    speichern(this.stand);
-    this.scene.start('Spiel', { stand: this.stand, spiel });
+    this.sichern();
+    this.scene.start('Spiel', { stand: this.stand, nr: this.nr, spiel });
   }
 
   zustand() {
-    return { szene: 'Buero', spieltag: this.stand.spieltag + 1, platz: platz(this.stand), aufgestellt: this.stand.kader.filter(s => s.auf).length, taktik: this.stand.taktik, gueltig: pruefeAufstellung(this.stand.kader).ok };
+    const v = eigenerVerein(this.stand);
+    return { szene: 'Buero', bereich: this.bereich, saison: this.stand.saison, spieltag: this.stand.spieltag + 1, platz: platz(this.stand), formation: v.formation, taktik: v.taktik, gueltig: pruefeAufstellung(v).ok, kasse: this.stand.kasse, ungelesen: ungelesen(this.stand) };
   }
+
+  // Selbsttest: Spielregeln plus Oberfläche. Stellt seinen Zustand selbst her und setzt danach alles zurück.
   async selbsttest() {
-    const t = regelTests();
-    // Oberfläche: Antippen eines Spielers schaltet ihn um und sperrt den Anpfiff
-    // (unabhängig davon, was vorher angetippt wurde: Aufstellung sichern, testen, zurücksetzen)
-    const vorher = this.stand.kader.map(x => x.auf);
-    besteElf(this.stand.kader); this.zeichneKader(); const frei = this.anpfiff.aktiv;
-    const s = this.stand.kader.find(x => x.auf && x.pos !== 'TW');
-    this.umschalten(s); const gesperrt = !this.anpfiff.aktiv;
-    this.stand.kader.forEach((x, i) => (x.auf = vorher[i])); this.zeichneKader();
-    t.push({ name: 'Oberfläche: 11 Spieler geben den Anpfiff frei, 10 sperren ihn', ok: frei && gesperrt });
+    const t = regelTests(), ok = (name, b, info) => t.push({ name, ok: !!b, ...(info !== undefined ? { info } : {}) });
+    const v = eigenerVerein(this.stand), sicherung = JSON.stringify({ v, post: this.stand.post }), vorher = this.bereich;
+    try {
+      let fehler = '';
+      for (const b of BEREICHE) { try { this.zeige(b); } catch (e) { fehler += b + ': ' + e.message + ' '; } }
+      ok('Oberfläche: alle sechs Bereiche lassen sich öffnen', !fehler, fehler || undefined);
+      this.zeige('Aufstellung'); besteElf(v); this.auswahl = { platz: -1, spieler: 0 };
+      const bank = v.kader.find(s => !v.aufstellung.includes(s.id));
+      this.tippePlatz(4); this.tippeSpieler(bank.id);
+      ok('Oberfläche: Platz antippen, dann Spieler, setzt ihn ein', v.aufstellung[4] === bank.id && pruefeAufstellung(v).ok);
+      const zweiter = v.kader.find(s => !v.aufstellung.includes(s.id));
+      this.tippeSpieler(zweiter.id); this.tippePlatz(6);
+      ok('Oberfläche: Spieler antippen, dann Platz, setzt ihn ein', v.aufstellung[6] === zweiter.id && pruefeAufstellung(v).ok);
+      setzeFormation(v, '4-3-3'); this.neu();
+      ok('Oberfläche: Formation 4-3-3 hat 3 Stürmer auf dem Feld', plaetze(v).filter(p => p.pos === 'ST').length === 3 && pruefeAufstellung(v).ok);
+    } finally {
+      const alt = JSON.parse(sicherung);
+      Object.assign(v, alt.v); this.stand.post = alt.post; this.auswahl = { platz: -1, spieler: 0 };
+      this.zeige(vorher);
+    }
     return t;
   }
 }
