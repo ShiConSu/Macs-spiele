@@ -48,3 +48,22 @@ export function stummKnopf(s, x, y) {
   const k = knopf(s, x, y, 130, 64, beschr(), () => { s.sound.mute = !s.sound.mute; k.t.setText(beschr()); }, { farbe: 0x24352b, groesse: 24 });
   return k;
 }
+
+// Text kürzen, damit er in eine Spalte passt.
+export const kuerze = (s, n) => (s.length > n ? s.slice(0, n - 1) + '.' : s);
+
+// Fortschrittsbalken (z. B. Frische). Farbe wechselt von Grün über Gelb nach Rot.
+export function balken(s, x, y, b, h, anteil) {
+  const rahmen = s.add.rectangle(x, y, b, h, 0x000000, 0.45).setOrigin(0, 0.5);
+  const farbe = anteil >= 0.75 ? 0x7fd37f : anteil >= 0.55 ? 0xf2c230 : 0xe0483d;
+  const fuell = s.add.rectangle(x, y, Math.max(2, b * anteil), h, farbe).setOrigin(0, 0.5);
+  return [rahmen, fuell];
+}
+
+// Antippbare Fläche ohne Beschriftung (für Tabellenzeilen und Spielerplätze).
+export function tippflaeche(s, x, y, b, h, aktion, { farbe = 0xffffff, alpha = 0.06, rand = 0.1 } = {}) {
+  const r = s.add.rectangle(x, y, b, h, farbe, alpha).setOrigin(0).setStrokeStyle(2, 0xffffff, rand);
+  r.setInteractive({ useHandCursor: true });
+  r.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => { ton(s, 'klick', 0.4); aktion(); });
+  return r;
+}

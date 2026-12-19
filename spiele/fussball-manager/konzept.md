@@ -115,7 +115,7 @@ Was wir aus Tests der Vorbilder lernen: Spieler lieben die Breite (Sport und Wir
 - Reihenfolge der Meilensteine nach Spielspaß je Aufwand, jederzeit umsortierbar.
 
 ## Stand
-- Datum: 2026-12-19 · Ampel: GELB (nur Bildrate im Test-Browser) · live: ja (PR 6)
-- Fertig: Probelauf-Version mit Aufstellung, Taktik, Liveticker, 7 Spieltagen
-- Offen: Meilensteine 1–7 dieses Konzepts
-- Nächster Schritt: spiel-technik – Meilenstein 1 (Fundament)
+- Datum: 2026-12-19 · Ampel: GELB (nur Bildrate im Test-Browser) · live: Probelauf ja (PR 6), Meilenstein 1 im Pull Request
+- Fertig: Meilenstein 1 (Fundament): Spieler mit Werten, Alter, Talent, Vertrag und Marktwert; Kader aus Namensbausteinen; 5 Formationen mit Aufstellung auf dem Spielfeld; Posteingang; Kasse mit Gehältern, Zuschauern, Sponsor und Prämie; 14 Spieltage und Saisonwechsel; 3 Speicherplätze mit Datei-Export und -Import; 45 Selbsttests
+- Offen: Meilensteine 2–7
+- Nächster Schritt: Meilenstein 2 (Spieltag mit Wechseln und Live-Ergebnissen, Training)

@@ -1,27 +1,28 @@
 import { text, knopf, wappen, tafel, ton, stummKnopf } from '../ui.js';
 import { TICKER } from '../daten/inhalte.js';
 import { WERTE } from '../daten.js';
-import { verein, eigenerVerein, zufall } from '../liga.js';
+import { vereinsDaten, saisonVorbei } from '../kern/liga.js';
+import { zufall } from '../kern/zufall.js';
 import { meldeBereit } from '../test.js';
 
 // Liveticker: das feststehende Ergebnis wird Minute für Minute erzählt.
 export class Spiel extends Phaser.Scene {
   constructor() { super('Spiel'); }
-  create({ stand, spiel }) {
-    this.stand = stand; this.spiel = spiel;
+  create({ stand, nr, spiel }) {
+    this.stand = stand; this.nr = nr; this.spiel = spiel;
     const { width: b, height: h } = this.scale;
-    this.eigenSeite = spiel.heim === eigenerVerein().id ? 0 : 1;
+    this.eigenSeite = spiel.heim === stand.eigen ? 0 : 1;
     this.r = zufall(stand.zufall ^ 0x5eed);  // nur für Textauswahl
     this.minute = 0; this.tore = [0, 0]; this.schnell = false; this.fertig = false; this.zeilen = [];
     this.add.image(b / 2, h / 2, 'spielfeld');
     this.ball = this.add.image(b / 2, h / 2, 'ball').setDisplaySize(40, 40);
 
     // Anzeigetafel
-    tafel(this, 240, 16, 800, 132);
-    const heim = verein(spiel.heim), gast = verein(spiel.gast);
-    wappen(this, 300, 82, heim, 80); wappen(this, 980, 82, gast, 80);
-    text(this, 360, 62, heim.name, 26).setOrigin(0, 0.5);
-    text(this, 920, 62, gast.name, 26).setOrigin(1, 0.5);
+    tafel(this, 200, 16, 880, 132);
+    const heim = vereinsDaten(spiel.heim), gast = vereinsDaten(spiel.gast);
+    wappen(this, 256, 82, heim, 80); wappen(this, 1024, 82, gast, 80);
+    text(this, 308, 62, heim.name, 24).setOrigin(0, 0.5);
+    text(this, 972, 62, gast.name, 24).setOrigin(1, 0.5);
     this.stand_ = text(this, b / 2, 92, '0 : 0', 56, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
     this.uhr = text(this, b / 2, 132, "0'", 24, '#cfe3d4').setOrigin(0.5);
     stummKnopf(this, 1196, 50);
@@ -47,7 +48,7 @@ export class Spiel extends Phaser.Scene {
   }
 
   satz(art, seite, e = {}) {
-    const v = verein(seite === 0 ? this.spiel.heim : this.spiel.gast), g = verein(seite === 0 ? this.spiel.gast : this.spiel.heim);
+    const v = vereinsDaten(seite === 0 ? this.spiel.heim : this.spiel.gast), g = vereinsDaten(seite === 0 ? this.spiel.gast : this.spiel.heim);
     const spieler = art === 'parade' ? e.keeper : e.schuetze;
     return this.r.wahl(TICKER[art]).replaceAll('{verein}', v.name).replaceAll('{gegner}', g.name).replaceAll('{spieler}', spieler ?? 'jemand')
       .replaceAll('{tore}', `${this.tore[0]} : ${this.tore[1]}`);
@@ -100,8 +101,9 @@ export class Spiel extends Phaser.Scene {
     ton(this, 'abpfiff', 0.9);
     const eigen = this.tore[this.eigenSeite], fremd = this.tore[1 - this.eigenSeite];
     this.hinweis.setText(eigen > fremd ? 'Sieg! 3 Punkte' : eigen === fremd ? 'Unentschieden, 1 Punkt' : 'Niederlage');
-    const vorbei = this.stand.spieltag >= this.stand.plan.length;
-    knopf(this, this.scale.width / 2, 250, 360, 80, vorbei ? 'Zur Abschlusstabelle' : 'Zurück ins Büro', () => this.scene.start(vorbei ? 'Ende' : 'Buero', { stand: this.stand }), { groesse: 30 });
+    const vorbei = saisonVorbei(this.stand);
+    if (this.spiel.zuschauer) this.zeige(`${this.spiel.zuschauer.toLocaleString('de-DE')} Zuschauer waren heute da.`, '#cfe3d4');
+    knopf(this, this.scale.width / 2, 250, 360, 80, vorbei ? 'Zur Abschlusstabelle' : 'Zurück ins Büro', () => this.scene.start(vorbei ? 'Ende' : 'Buero', { stand: this.stand, nr: this.nr, bereich: 'Post' }), { groesse: 30 });
   }
 
   zustand() { return { szene: 'Spiel', minute: this.minute, tore: [...this.tore], ergebnis: [this.spiel.th, this.spiel.tg], fertig: this.fertig }; }
