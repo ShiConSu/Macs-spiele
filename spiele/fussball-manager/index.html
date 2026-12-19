@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="theme-color" content="#0f1a14">
+<title>Tabellenführer</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0f1a14;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#spiel{position:fixed;inset:0}
+canvas{display:block}
+#drehen{display:none;position:fixed;inset:0;z-index:2;background:#0f1a14;color:#e1f0e1;font:600 22px system-ui,sans-serif;align-items:center;justify-content:center;text-align:center;padding:24px}
+@media (orientation:portrait) and (max-width:900px){#drehen{display:flex}}
+</style>
+</head>
+<body>
+<div id="spiel"></div>
+<div id="drehen">Bitte das Handy quer halten ↻</div>
+<script src="../../lib/phaser-4.3.0/phaser.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
