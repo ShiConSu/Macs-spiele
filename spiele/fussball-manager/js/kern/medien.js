@@ -126,10 +126,10 @@ export function neuePresse(stand, r) {
   const m = medien(stand);
   if (m.presse || karriere(stand).entlassen || saisonVorbei(stand)) return null;
   const lage = presseLage(stand); if (!lage) return null;
-  if (lage === 'normal' && r.zahl() >= MEDIEN.presseChance) return null;
+  if (r.zahl() >= (lage === 'normal' ? MEDIEN.presseChance : MEDIEN.presseChanceBesonders)) return null;
   const n = naechstesSpiel(stand), gegner = vereinsDaten(n.gegner).name;
   const frage = fuelle(PRESSE_FRAGEN[lage], { gegner, n: Math.abs(serie(stand)) });
-  const nr = post(stand, ZEITUNG, `Pressekonferenz vor dem Spiel gegen ${vereinsDaten(n.gegner).kurz}`, `Die Reporter fragen: „${frage}“ Wählen Sie Ihre Antwort. Ohne Antwort sagt der Pressesprecher nur „kein Kommentar“.`);
+  const nr = post(stand, ZEITUNG, `Pressefrage: Spiel gegen ${vereinsDaten(n.gegner).kurz}`, `Die Reporter fragen: „${frage}“ Wählen Sie Ihre Antwort. Ohne Antwort sagt der Pressesprecher nur „kein Kommentar“.`);
   m.presse = { nr, lage, gegner: n.gegner, antwort: '' };
   return m.presse;
 }

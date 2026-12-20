@@ -422,7 +422,7 @@ export function regelTests() {
   ok('Pokal: nach Spieltag 2 läuft die 1. Runde mit 8 Partien, 8 kommen weiter', vorPokal === 0 && K.pokal.runde === 1 && K.pokal.spiele[0].length === 8 && K.pokal.dabei.length === 8);
   ok('Pokal: Klassentieferer hat Heimrecht, Unentschieden gehen ins Elfmeterschießen', K.pokal.spiele[0].every(x => stufeVon(K, x.heim) <= stufeVon(K, x.gast) && (x.th !== x.tg || (x.elf && x.elf[0] !== x.elf[1]))));
   const eigenePokal = K.pokal.spiele[0].find(x => x.heim === K.eigen || x.gast === K.eigen);
-  ok('Pokal: eigenes Spiel steht in der Post, Sieg bringt Prämie', !!eigenePokal && K.post.some(p => p.titel.startsWith('Pokal, 1. Runde')) && (imPokal(K) === K.buchungen.some(b => b.art === 'praemie' && b.betrag === POKAL.praemie[0])));
+  ok('Pokal: eigenes Spiel steht in der Post, Sieg bringt Prämie', !!eigenePokal && K.post.some(p => p.titel.startsWith('Pokal: ') && p.text.startsWith('1. Runde im Verbandspokal')) && (imPokal(K) === K.buchungen.some(b => b.art === 'praemie' && b.betrag === POKAL.praemie[0])));
   while (!saisonVorbei(K)) spieltagSpielen(K);
   ok('Pokal: Landesligisten steigen im Achtelfinale ein, am Ende gibt es genau einen Sieger', K.pokal.spiele[1].length === 8 && K.pokal.spiele[1].some(x => stufeVon(K, x.gast) === 2) && K.pokal.runde === 5 && K.pokal.spiele[4].length === 1 && !!K.pokal.sieger);
   let aussenseiter = 0, spiele = 0;

@@ -102,7 +102,8 @@ export const ENTWICKLUNG = {
 // Meilenstein 7: Medien und Ereignisse (Texte in daten/medien.js).
 export const MEDIEN = {
   ereignisChance: 0.3,   // je Spieltag: Wahrscheinlichkeit für ein neues Ereignis (höchstens eins offen)
-  presseChance: 0.3,     // Pressekonferenz bei gewöhnlichen Spielen (Spitzenspiel, Serie usw. immer)
+  presseChance: 0.2,     // Pressefrage vor gewöhnlichen Spielen
+  presseChanceBesonders: 0.6, // vor Spitzenspiel, Kellerduell, Serie, klarem Favoriten oder Außenseiter
   favorit: 1.5,          // so viel stärker (Schnitt der besten Elf) gilt als klarer Favorit
   zeitungMax: 30         // so viele Schlagzeilen bleiben im Archiv
 };

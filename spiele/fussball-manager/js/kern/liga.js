@@ -18,7 +18,7 @@ export const vereinsDaten = id => VEREINE.find(v => v.id === id);
 export const eigeneId = stand => stand.eigen;
 export const eigenerVerein = stand => stand.vereine[stand.eigen];
 export const spielerVon = (v, id) => v.kader.find(s => s.id === id);
-export const euro = x => (x < 0 ? '−' : '') + Math.abs(Math.round(x)).toLocaleString('de-DE') + ' €';
+export const euro = x => (x < 0 ? '−' : '') + Math.abs(Math.round(x)).toLocaleString('de-DE') + '\u00a0€'; // geschütztes Leerzeichen: kein Zeilenumbruch vor €
 const fuelle = (vorlage, werte) => vorlage.replace(/\{(\w+)\}/g, (m, k) => (werte[k] ?? m));
 
 // Jeder gegen jeden mit Hin- und Rückrunde (Kreisverfahren): 2·(n−1) Spieltage, je n/2 Spiele.
