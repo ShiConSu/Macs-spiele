@@ -99,6 +99,14 @@ export const ENTWICKLUNG = {
   alterVersatz: [[20, -2], [23, -0.6], [26, 0.3], [30, 0.6], [99, 0.2]]   // [bis Alter, Versatz]
 };
 
+// Meilenstein 7: Medien und Ereignisse (Texte in daten/medien.js).
+export const MEDIEN = {
+  ereignisChance: 0.3,   // je Spieltag: Wahrscheinlichkeit für ein neues Ereignis (höchstens eins offen)
+  presseChance: 0.3,     // Pressekonferenz bei gewöhnlichen Spielen (Spitzenspiel, Serie usw. immer)
+  favorit: 1.5,          // so viel stärker (Schnitt der besten Elf) gilt als klarer Favorit
+  zeitungMax: 30         // so viele Schlagzeilen bleiben im Archiv
+};
+
 // Meilenstein 6: Ligapyramide, Pokal, Karriere.
 export const POKAL = {
   nachSpieltag: [2, 5, 8, 11, 13],      // nach diesen Spieltagen wird eine Pokalrunde gespielt

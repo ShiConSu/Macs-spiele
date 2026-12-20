@@ -1,0 +1,200 @@
+// Meilenstein 7: Ereignisse mit kleinen Entscheidungen, Pressekonferenzen und die Lokalzeitung.
+// Ablauf je Spieltag: Anpfiff → offene Ereignisse ohne Entscheidung bekommen ihre Standardwahl, die Moral aus
+// Ereignis und Presse wirkt aufs Spiel → nach dem Spiel löst sich die Presse nach dem Ergebnis auf, die Zeitung
+// schreibt Schlagzeilen, eventuell kommen ein neues Ereignis und eine Pressefrage fürs nächste Spiel.
+import { EREIGNISSE, PRESSE_FRAGEN, PRESSE_ANTWORTEN, ZEITUNG, ZEITUNG_SPIEL, ZEITUNG_LIGA } from '../daten/medien.js';
+import { LIGEN } from '../daten/inhalte.js';
+import { MEDIEN, WERTE } from '../daten.js';
+import { vereinsDaten, eigenerVerein, platz, tabelleSortiert, naechstesSpiel, buche, euro, stufeVon, schnittStaerke, saisonVorbei, ligaIds } from './liga.js';
+import { staerke } from './spieler.js';
+import { karriere } from './karriere.js';
+
+const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
+const fuelle = (vorlage, werte) => vorlage.replace(/\{(\w+)\}/g, (m, k) => (werte[k] ?? m));
+export const PRESSE_ARTEN = Object.keys(PRESSE_ANTWORTEN);
+
+export function neueMedien() { return { ereignis: null, presse: null, moral: 1, gegnerMoral: 1, gesehen: [], zeitung: [] }; }
+export const medien = stand => (stand.medien ??= neueMedien());
+export const ereignisDaten = id => EREIGNISSE.find(e => e.id === id);
+
+// Geldbeträge wachsen mit der Liga (wie die Sponsoren), gerundet auf 50 €.
+export const geldWert = (stand, betrag) => Math.round(betrag * LIGEN[stufeVon(stand)].sponsor / 50) * 50;
+
+function spielerName(stand, id) { const s = eigenerVerein(stand).kader.find(x => x.id === id); return s ? s.name : 'ein Spieler'; }
+function werteFuer(stand, e, spielerId) {
+  return { spieler: spielerName(stand, spielerId), verein: vereinsDaten(stand.eigen).name, geld: euro(Math.abs(geldWert(stand, e.wahl[0].wirkung.kasse ?? 0))) };
+}
+
+// Wirkung als kurzer Text für die Knöpfe, z. B. „−400 €, Fans +1“.
+export function wirkungText(stand, w) {
+  const teile = [], zahl = n => (n > 0 ? '+' : '−') + Math.abs(n);
+  if (w.kasse) teile.push((w.kasse > 0 ? '+' : '−') + euro(Math.abs(geldWert(stand, w.kasse))));
+  if (w.fans) teile.push('Fans ' + zahl(w.fans));
+  if (w.vertrauen) teile.push('Vorstand ' + zahl(w.vertrauen));
+  if (w.ruf) teile.push('Ruf ' + zahl(w.ruf));
+  if (w.moral && w.moral !== 1) teile.push('Moral ' + zahl(Math.round((w.moral - 1) * 100)) + ' %');
+  if (w.frische) teile.push('Frische Team ' + zahl(w.frische));
+  if (w.spielerFrische) teile.push('Frische Spieler ' + zahl(w.spielerFrische));
+  return teile.join(', ') || 'keine Folgen';
+}
+
+export function wirkeAus(stand, w, spielerId = 0) {
+  const m = medien(stand), k = karriere(stand), v = eigenerVerein(stand);
+  if (w.kasse) buche(stand, 'sonstiges', geldWert(stand, w.kasse));
+  if (w.fans && stand.verein) stand.verein.fans = Math.round(begrenze(stand.verein.fans + w.fans, 0, 100) * 10) / 10;
+  if (w.vertrauen) k.vertrauen = begrenze(Math.round(k.vertrauen + w.vertrauen), 0, 100);
+  if (w.ruf) k.ruf = begrenze(Math.round(k.ruf + w.ruf), 0, 100);
+  if (w.moral) m.moral = Math.round(m.moral * w.moral * 1000) / 1000;
+  if (w.frische) for (const s of v.kader) s.frische = begrenze(Math.round(s.frische + w.frische), WERTE.frischeMin, 100);
+  if (w.spielerFrische) { const s = v.kader.find(x => x.id === spielerId); if (s) s.frische = begrenze(Math.round(s.frische + w.spielerFrische), WERTE.frischeMin, 100); }
+}
+
+function post(stand, von, titel, text) {
+  stand.post.unshift({ nr: ++stand.postNr, saison: stand.saison, spieltag: stand.spieltag, von, titel, text, gelesen: false });
+  if (stand.post.length > WERTE.postMax) stand.post.length = WERTE.postMax;
+  return stand.postNr;
+}
+const postVon = (stand, nr) => stand.post.find(p => p.nr === nr);
+export function schlagzeile(stand, titel) {
+  const z = medien(stand).zeitung;
+  z.unshift({ saison: stand.saison, spieltag: stand.spieltag, titel });
+  if (z.length > MEDIEN.zeitungMax) z.length = MEDIEN.zeitungMax;
+}
+
+// ---------- Ereignisse ----------
+function moeglich(stand, e) {
+  const n = naechstesSpiel(stand);
+  if (medien(stand).gesehen.includes(e.id)) return false;
+  if (e.nur === 'heim') return !!n?.zuhause;
+  if (e.nur === 'auswaerts') return !!n && !n.zuhause;
+  if (e.nur === 'flutlicht') return !!stand.verein?.stadion?.flutlicht;
+  return true;
+}
+export function neuesEreignis(stand, r, id) {
+  const m = medien(stand);
+  if (m.ereignis || karriere(stand).entlassen || saisonVorbei(stand)) return null;
+  const liste = EREIGNISSE.filter(e => (id ? e.id === id : true) && moeglich(stand, e));
+  if (!liste.length) return null;
+  const e = r.wahl(liste);
+  const kandidaten = eigenerVerein(stand).kader.filter(s => !s.verletzt).sort((a, b) => staerke(b) - staerke(a)).slice(0, 6);
+  const spieler = kandidaten.length ? r.wahl(kandidaten).id : 0, w = werteFuer(stand, e, spieler);
+  const standard = e.wahl[e.standard];
+  const nr = post(stand, 'Manager-Assistent', fuelle(e.titel, w), `${fuelle(e.text, w)} Entscheiden Sie bis zum Anpfiff, sonst gilt: ${standard.name}.`);
+  m.ereignis = { nr, id: e.id, spieler };
+  m.gesehen.push(e.id);
+  return m.ereignis;
+}
+export function entscheide(stand, wahl, automatisch = false) {
+  const m = medien(stand), o = m.ereignis;
+  if (!o) return { ok: false, grund: 'Keine offene Entscheidung' };
+  if (stand.lauf) return { ok: false, grund: 'Der Spieltag läuft schon' };
+  const e = ereignisDaten(o.id), w = e?.wahl[wahl];
+  if (!w) return { ok: false, grund: 'Diese Wahl gibt es nicht' };
+  wirkeAus(stand, w.wirkung, o.spieler);
+  const werte = werteFuer(stand, e, o.spieler), folge = fuelle(w.folge, werte), p = postVon(stand, o.nr);
+  if (p) p.text = `${p.text.replace(/ Entscheiden Sie bis zum Anpfiff.*$/, '')} ${automatisch ? 'Keine Entscheidung, also' : 'Entschieden'}: ${w.name}. ${folge}`.slice(0, 1000);
+  if (w.schlagzeile) schlagzeile(stand, fuelle(w.schlagzeile, werte));
+  m.ereignis = null;
+  return { ok: true, folge, wahl: w.name };
+}
+
+// ---------- Pressekonferenz ----------
+export function serie(stand) { // positive Zahl = Siege in Folge, negative = Niederlagen in Folge
+  let n = 0;
+  for (let i = stand.ergebnisse.length - 1; i >= 0; i--) {
+    const e = stand.ergebnisse[i].find(x => x.heim === stand.eigen || x.gast === stand.eigen);
+    if (!e) break;
+    const d = (e.heim === stand.eigen ? 1 : -1) * (e.th - e.tg);
+    if (d === 0 || (n > 0 && d < 0) || (n < 0 && d > 0)) break;
+    n += d > 0 ? 1 : -1;
+  }
+  return n;
+}
+export function presseLage(stand) {
+  const n = naechstesSpiel(stand); if (!n) return null;
+  const t = tabelleSortiert(stand).map(x => x.id), ich = t.indexOf(stand.eigen) + 1, du = t.indexOf(n.gegner) + 1, gr = t.length, s = serie(stand);
+  if (stand.spieltag >= 3 && ich <= 3 && du <= 3) return 'spitze';
+  if (stand.spieltag >= 3 && ich > gr - 3 && du > gr - 3) return 'keller';
+  if (s >= 3) return 'serieSieg';
+  if (s <= -3) return 'serieNiederlage';
+  const d = schnittStaerke(eigenerVerein(stand)) - schnittStaerke(stand.vereine[n.gegner]);
+  if (d >= MEDIEN.favorit) return 'favorit';
+  if (d <= -MEDIEN.favorit) return 'aussenseiter';
+  return 'normal';
+}
+export function neuePresse(stand, r) {
+  const m = medien(stand);
+  if (m.presse || karriere(stand).entlassen || saisonVorbei(stand)) return null;
+  const lage = presseLage(stand); if (!lage) return null;
+  if (lage === 'normal' && r.zahl() >= MEDIEN.presseChance) return null;
+  const n = naechstesSpiel(stand), gegner = vereinsDaten(n.gegner).name;
+  const frage = fuelle(PRESSE_FRAGEN[lage], { gegner, n: Math.abs(serie(stand)) });
+  const nr = post(stand, ZEITUNG, `Pressekonferenz vor dem Spiel gegen ${vereinsDaten(n.gegner).kurz}`, `Die Reporter fragen: „${frage}“ Wählen Sie Ihre Antwort. Ohne Antwort sagt der Pressesprecher nur „kein Kommentar“.`);
+  m.presse = { nr, lage, gegner: n.gegner, antwort: '' };
+  return m.presse;
+}
+export function antworte(stand, art) {
+  const m = medien(stand), p = m.presse, a = PRESSE_ANTWORTEN[art];
+  if (!p || p.antwort) return { ok: false, grund: 'Keine offene Pressefrage' };
+  if (stand.lauf) return { ok: false, grund: 'Der Spieltag läuft schon' };
+  if (!a) return { ok: false, grund: 'Diese Antwort gibt es nicht' };
+  p.antwort = art;
+  m.moral = Math.round(m.moral * a.moral * 1000) / 1000;
+  m.gegnerMoral = Math.round(m.gegnerMoral * a.gegnerMoral * 1000) / 1000;
+  const pt = postVon(stand, p.nr);
+  if (pt) pt.text = `${pt.text.replace(/ Wählen Sie Ihre Antwort.*$/, '')} Ihre Antwort: „${a.antwort}“`.slice(0, 1000);
+  return { ok: true };
+}
+
+// ---------- Anpfiff und Abpfiff ----------
+// Beim Anpfiff: offenes Ereignis bekommt die Standardwahl. Liefert die Moral für beide Seiten.
+export function vorDemSpiel(stand) {
+  const m = medien(stand);
+  if (m.ereignis) entscheide(stand, ereignisDaten(m.ereignis.id)?.standard ?? 0, true);
+  return { moral: m.moral, gegnerMoral: m.gegnerMoral };
+}
+// Nach dem Spiel (stand.spieltag ist schon weitergezählt): Presse auflösen, Zeitung, neue Ereignisse.
+export function nachDemSpiel(stand, sp, r) {
+  const m = medien(stand), i = sp.heim === stand.eigen ? 0 : 1, ich = sp.tore[i], du = sp.tore[1 - i];
+  const gegner = i === 0 ? sp.gast : sp.heim, werte = { verein: vereinsDaten(stand.eigen).name, gegner: vereinsDaten(gegner).name, ich, du };
+  m.moral = 1; m.gegnerMoral = 1;
+  // Presse: Wirkung je nach Ergebnis, dazu eine passende Schlagzeile
+  if (m.presse?.antwort && m.presse.gegner === gegner) {
+    const a = PRESSE_ANTWORTEN[m.presse.antwort], gut = ich > du || (ich === du && m.presse.antwort === 'bescheiden');
+    if (ich !== du || m.presse.antwort === 'bescheiden') wirkeAus(stand, gut ? a.sieg : a.niederlage);
+    if (ich !== du) schlagzeile(stand, fuelle(gut ? a.titelSieg : a.titelNiederlage, werte));
+  }
+  else if (m.presse) { const pt = postVon(stand, m.presse.nr); if (pt) pt.text = pt.text.replace(/ Wählen Sie Ihre Antwort.*$/, ' Der Pressesprecher sagte nur: „Kein Kommentar.“'); }
+  m.presse = null;
+  // Zeitung: eigenes Spiel
+  const d = ich - du, art = d >= 3 ? 'kantersieg' : d > 0 ? 'sieg' : d === 0 ? 'remis' : d > -3 ? 'niederlage' : 'debakel';
+  if (!m.zeitung.some(z => z.saison === stand.saison && z.spieltag === stand.spieltag)) schlagzeile(stand, fuelle(r.wahl(ZEITUNG_SPIEL[art]), werte));
+  // Zeitung: Wechsel an der Tabellenspitze der eigenen Liga
+  const vorne = tabelleSortiert(stand)[0]?.id;
+  if (stand.spieltag >= 2 && m.fuehrer && vorne !== m.fuehrer) schlagzeile(stand, fuelle(ZEITUNG_LIGA.tabellenfuehrer, { verein: vereinsDaten(vorne).name }));
+  m.fuehrer = vorne;
+  // Zeitung: Torjäger der Liga zur Saisonmitte und am Ende
+  if (stand.spieltag === stand.plan.length / 2 || stand.spieltag === stand.plan.length) {
+    const t = torjaeger(stand);
+    if (t) schlagzeile(stand, fuelle(ZEITUNG_LIGA.torjaeger, t));
+  }
+}
+// Neue Ereignisse und Pressefragen fürs nächste Spiel (ganz am Ende des Spieltags).
+export function neueMedienFragen(stand, r) {
+  if (saisonVorbei(stand) || karriere(stand).entlassen) return;
+  if (r.zahl() < MEDIEN.ereignisChance) neuesEreignis(stand, r);
+  neuePresse(stand, r);
+}
+export function torjaeger(stand) {
+  let best = null;
+  for (const id of ligaIds(stand)) for (const s of stand.vereine[id].kader) {
+    const tore = stand.statistik?.[s.id]?.[1] ?? 0;
+    if (tore > 0 && (!best || tore > best.n)) best = { spieler: `${s.vorname} ${s.name}`, verein: vereinsDaten(id).name, n: tore };
+  }
+  return best;
+}
+// Saisonwechsel und Vereinswechsel: offene Fragen verfallen, Wiederholungssperre beginnt neu.
+export function medienNeueSaison(stand) {
+  const m = medien(stand);
+  m.ereignis = null; m.presse = null; m.moral = 1; m.gegnerMoral = 1; m.gesehen = []; delete m.fuehrer;
+}

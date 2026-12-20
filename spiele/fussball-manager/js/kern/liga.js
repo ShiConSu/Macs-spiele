@@ -3,6 +3,7 @@
 import { VEREINE, LIGA, LIGEN, AUFSTEIGER, FORMATIONEN, TAKTIKEN, GELD, POST, FAZIT, ABSCHLUSS, SCHLAGZEILEN } from '../daten/inhalte.js';
 import { WERTE, TRAINING, KARRIERE } from '../daten.js';
 import { neuerPokal } from './pokal.js';
+import { neueMedien, medienNeueSaison } from './medien.js';
 import { neueKarriere, karriereSaisonende, anfragenVerteilen } from './karriere.js';
 import { neuesTraining, merkeSaisonstart, veraenderung } from './training.js';
 import { leereJugend, neuerJahrgang, jugendSaisonwechsel } from './jugend.js';
@@ -84,7 +85,7 @@ export function neuesSpiel(seed = Math.floor(Math.random() * 1e9), eigen = VEREI
   stand.jugend = leereJugend(stand.saison);
   neuerJahrgang(stand, zufall(seed ^ 0x7a9e));
   stand.statistik = {}; stand.chronik = [];
-  neuerPokal(stand); neueKarriere(stand);
+  neuerPokal(stand); neueKarriere(stand); stand.medien = neueMedien();
   merkeSaisonstart(stand);
   schreibePost(stand, 'willkommen', { verein: vereinsDaten(eigen).name, ziel: stand.ziel });
   fensterPruefen(stand);
@@ -193,7 +194,7 @@ export function buche(stand, art, betrag) {
   if (stand.buchungen.length > 120) stand.buchungen.splice(0, stand.buchungen.length - 120);
 }
 export function saisonFinanzen(stand, saison = stand.saison) {
-  const f = { zuschauer: 0, sponsor: 0, fernsehen: 0, fanartikel: 0, praemie: 0, transfers: 0, gehaelter: 0, personal: 0, stadion: 0, aktionen: 0, scout: 0, zinsen: 0 };
+  const f = { zuschauer: 0, sponsor: 0, fernsehen: 0, fanartikel: 0, praemie: 0, transfers: 0, gehaelter: 0, personal: 0, stadion: 0, aktionen: 0, scout: 0, zinsen: 0, sonstiges: 0 };
   for (const b of stand.buchungen) if (b.saison === saison && b.art in f) f[b.art] += b.betrag;
   f.saldo = Object.values(f).reduce((a, b) => a + b, 0);
   return f;
@@ -277,6 +278,7 @@ export function naechsteSaison(stand) {
   if (jetzt < vorher) schreibePost(stand, 'abstieg', { liga: LIGEN[jetzt].name, ligaKurz: LIGEN[jetzt].kurz });
   stand.plan = spielplan(ligaIds(stand));
   anfragenVerteilen(stand);
+  medienNeueSaison(stand);
   stand.saison++; stand.spieltag = 0; stand.tabelle = leereTabelle(Object.keys(stand.vereine)); stand.ergebnisse = [];
   neuerPokal(stand);
   stand.zufall = r.s; delete stand.abschluss; stand.warnungKasse = -99;

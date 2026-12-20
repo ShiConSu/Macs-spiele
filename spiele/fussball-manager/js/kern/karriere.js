@@ -8,6 +8,7 @@ import {
   vereinsDaten, eigenerVerein, stufeVon, ligaIds, spielplan, platz, vorstandsZiel, schreibePost, euro, besteElf, schnittStaerke
 } from './liga.js';
 import { neuerVerein } from './verein.js';
+import { medienNeueSaison } from './medien.js';
 import { neuesTraining, merkeSaisonstart } from './training.js';
 import { leereJugend, neuerJahrgang } from './jugend.js';
 
@@ -109,6 +110,7 @@ export function wechsleVerein(stand, id) {
   if (stand.markt) { stand.markt.eigeneListe = []; stand.markt.angebote = []; }
   stand.verein = undefined; neuerVerein(stand);
   stand.training = neuesTraining();
+  medienNeueSaison(stand);
   stand.jugend = leereJugend(stand.saison); neuerJahrgang(stand, zufall((stand.seed ^ stand.saison ^ id.charCodeAt(0)) >>> 0));
   besteElf(stand.vereine[alt]); besteElf(eigenerVerein(stand));
   merkeSaisonstart(stand);
