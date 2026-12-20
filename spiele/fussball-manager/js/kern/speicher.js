@@ -1,6 +1,6 @@
 // Speichern in drei Speicherplätzen (localStorage), Export als Datei und Import mit strenger Prüfung.
 // Nichts wird blind übernommen: jeder Stand wird vor dem Laden vollständig geprüft.
-import { VEREINE, LIGEN, FORMATIONEN, TAKTIKEN, POSITIONEN, ANSPRACHE, STADION, PERSONAL, AKTIONEN } from '../daten/inhalte.js';
+import { VEREINE, LIGEN, FORMATIONEN, TAKTIKEN, PRESSING, HAERTE, POSITIONEN, ANSPRACHE, STADION, PERSONAL, AKTIONEN } from '../daten/inhalte.js';
 import { SPEICHER_PRAEFIX, SPEICHERPLAETZE, WERTE, VEREIN, TRAINING, POKAL, KARRIERE } from '../daten.js';
 import { STAND_VERSION, spielplan, platz, vereinsDaten, startLigen, ligaIds, besteElf, eintragen, LIGA_GROESSE } from './liga.js';
 import { erzeugeKader } from './spieler.js';
@@ -54,21 +54,27 @@ export function importText(text) {
 // Laufender Spieltag: Struktur und Wertebereiche prüfen. Ist er kaputt, wird er verworfen (Spieltag beginnt neu).
 function pruefeLauf(l, s) {
   try {
-    const n = LIGA_GROESSE, vids = ligaIds(s), idListe = x => Array.isArray(x) && x.length <= 40 && x.every(id => ganz(id, 1, 1e6));
-    if (!l || l.spieltag !== s.spieltag || !ganz(l.minute, 0, 90) || !ganz(l.zufall, 0, 2 ** 32) || typeof l.halbzeit !== 'boolean') return false;
+    const idListe = x => Array.isArray(x) && x.length <= 40 && x.every(id => ganz(id, 1, 1e6));
+    // Pokalabend (art 'pokal'): die Partien der laufenden Runde, bis zur 120. Minute
+    const pokal = l?.art === 'pokal';
+    if (!l || !(l.art === undefined || pokal)) return false;
+    if (pokal && (!s.pokal || !Array.isArray(s.pokal.dabei) || l.runde !== s.pokal.runde || !ganz(l.verl, -1, 1))) return false;
+    const vids = pokal ? s.pokal.dabei : ligaIds(s), n = pokal ? s.pokal.dabei.length : LIGA_GROESSE, ende = pokal ? 120 : 90, maxW = WERTE.maxWechsel + (pokal ? 1 : 0);
+    if (l.spieltag !== s.spieltag || !ganz(l.minute, 0, ende) || !ganz(l.zufall, 0, 2 ** 32) || typeof l.halbzeit !== 'boolean') return false;
     const nachOk = n => n === undefined || (Array.isArray(n) && n.length === 2 && n.every(x => ganz(x, -1, 10)));
     if (!(l.plus === undefined || ganz(l.plus, 0, 10)) || !nachOk(l.nach)) return false;
     if (!(l.ansprache === '' || l.ansprache in ANSPRACHE) || !Array.isArray(l.ticker) || l.ticker.length > 60 || !l.ticker.every(t => t && textOk(t.text, 300) && textOk(t.farbe, 10))) return false;
     if (!Array.isArray(l.spiele) || l.spiele.length !== n / 2) return false;
     return l.spiele.every(sp => sp && vids.includes(sp.heim) && vids.includes(sp.gast) && Array.isArray(sp.tore) && sp.tore.every(t => ganz(t, 0, 99))
-      && Array.isArray(sp.tore_liste) && sp.tore_liste.length <= 99 && sp.tore_liste.every(t => t && ganz(t.minute, 1, 90) && (t.plus === undefined || ganz(t.plus, 1, 10)) && ganz(t.seite, 0, 1) && textOk(t.name, 40)) && nachOk(sp.nach)
-      && Array.isArray(sp.stat) && sp.stat.length === 2 && sp.stat.every(st => st && ['schuesse', 'aufsTor', 'ecken', 'gelb', 'rot'].every(k => ganz(st[k], 0, 999)) && zahl(st.besitz, 0, 90))
+      && (sp.nv === undefined || typeof sp.nv === 'boolean')
+      && Array.isArray(sp.tore_liste) && sp.tore_liste.length <= 99 && sp.tore_liste.every(t => t && ganz(t.minute, 1, ende) && (t.plus === undefined || ganz(t.plus, 1, 10)) && ganz(t.seite, 0, 1) && textOk(t.name, 40)) && nachOk(sp.nach)
+      && Array.isArray(sp.stat) && sp.stat.length === 2 && sp.stat.every(st => st && ['schuesse', 'aufsTor', 'ecken', 'gelb', 'rot'].every(k => ganz(st[k], 0, 999)) && zahl(st.besitz, 0, ende + 20))
       && Array.isArray(sp.seiten) && sp.seiten.length === 2 && sp.seiten.every((se, i) => {
         const v = s.vereine[se?.id], kader = new Set(v?.kader.map(x => x.id));
         return se.id === (i ? sp.gast : sp.heim) && FORMATIONEN[se.formation] && TAKTIKEN.some(t => t.id === se.taktik)
           && Array.isArray(se.auf) && se.auf.length === 11 && se.auf.every(id => id === null || kader.has(id))
-          && idListe(se.raus) && idListe(se.gelb) && Array.isArray(se.gesperrt) && se.gesperrt.every(p => ganz(p, 0, 10)) && ganz(se.wechsel, 0, 5) && zahl(se.moral, 0.5, 1.5)
-          && se.einsatz && Object.entries(se.einsatz).every(([id, e]) => kader.has(Number(id)) && Array.isArray(e) && ganz(e[0], 0, 90) && ganz(e[1], 0, 90))
+          && idListe(se.raus) && idListe(se.gelb) && Array.isArray(se.gesperrt) && se.gesperrt.every(p => ganz(p, 0, 10)) && ganz(se.wechsel, 0, maxW) && (se.pressing === undefined || PRESSING.some(t => t.id === se.pressing)) && (se.haerte === undefined || HAERTE.some(t => t.id === se.haerte)) && (se.umgestellt === undefined || ganz(se.umgestellt, 0, 11)) && zahl(se.moral, 0.5, 1.5)
+          && se.einsatz && Object.entries(se.einsatz).every(([id, e]) => kader.has(Number(id)) && Array.isArray(e) && ganz(e[0], 0, ende) && ganz(e[1], 0, ende))
           && se.kond && Object.entries(se.kond).every(([id, k]) => kader.has(Number(id)) && zahl(k, 0, 100))
           && Array.isArray(se.neueVerletzte) && se.neueVerletzte.every(x => x && kader.has(x.id) && ganz(x.dauer, 1, 9))
           && Array.isArray(se.platte) && se.platte.every(x => x && kader.has(x.id) && ganz(x.sperre, 1, 3));

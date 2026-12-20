@@ -5,7 +5,8 @@ import {
   vereinsDaten, eigenerVerein, spielerVon, plaetze, besteElf, setzeFormation, setzeSpieler, pruefeAufstellung,
   tabelleSortiert, platz, naechstesSpiel, saisonVorbei, stufeVon, wochenGehaelter, saisonFinanzen, ungelesen, euro, verfuegbar, ausfallGrund
 } from '../kern/liga.js';
-import { starteSpieltag } from '../kern/spieltag.js';
+import { starteSpieltag, startePokal } from '../kern/spieltag.js';
+import { pokalFaellig, imPokal, rundenName } from '../kern/pokal.js';
 import { positionsStaerke, staerke, frischeFaktor } from '../kern/spieler.js';
 import { speichern, exportText, importText, MAX_DATEI } from '../kern/speicher.js';
 import { regelTests } from '../kern/tests.js';
@@ -95,11 +96,12 @@ export class Buero extends Phaser.Scene {
 
   aktualisiereKopf() {
     const s = this.stand, n = s.plan.length;
-    this.kopfInfo.setText(`${s.saison} · ${LIGEN[stufeVon(s)].kurz} · ` + (saisonVorbei(s) ? 'Saison beendet' : `Spieltag ${s.spieltag + 1}/${n}`) + (s.spieltag ? ` · Platz ${platz(s)}` : ''));
+    const pokalAbend = pokalFaellig(s) && imPokal(s);
+    this.kopfInfo.setText(`${s.saison} · ${LIGEN[stufeVon(s)].kurz} · ` + (pokalAbend ? `Pokal, ${rundenName(s.pokal.runde)}` : saisonVorbei(s) ? 'Saison beendet' : `Spieltag ${s.spieltag + 1}/${n}`) + (s.spieltag ? ` · Platz ${platz(s)}` : ''));
     this.zielChip.setInhalt(`Ziel Platz ${s.ziel}`).setX(this.kopfInfo.x + this.kopfInfo.width + 12);
     this.kasseText.setText(euro(s.kasse)).setColor(s.kasse < 0 ? T.schlecht : T.text);
     const raus = karriere(s).entlassen;
-    this.spielKnopf.t.setText(raus ? 'ENTLASSEN' : saisonVorbei(s) ? 'SAISONABSCHLUSS' : 'ZUM SPIEL ▶');
+    this.spielKnopf.t.setText(raus ? 'ENTLASSEN' : pokalAbend ? 'ZUM POKAL ▶' : saisonVorbei(s) ? 'SAISONABSCHLUSS' : 'ZUM SPIEL ▶');
     this.spielKnopf.setAktiv(!raus && (saisonVorbei(s) || pruefeAufstellung(eigenerVerein(s)).ok));
     const post = ungelesen(s);
     const frage = offeneEntscheidungen(s);
@@ -264,9 +266,11 @@ export class Buero extends Phaser.Scene {
   // ---------- Spieltag ----------
   zumSpiel() {
     if (karriere(this.stand).entlassen) { this.zeige('Verein'); return; }
-    if (saisonVorbei(this.stand)) { this.scene.start('Ende', { stand: this.stand, nr: this.nr }); return; }
+    const pokalAbend = pokalFaellig(this.stand) && imPokal(this.stand);
+    if (!pokalAbend && saisonVorbei(this.stand)) { this.scene.start('Ende', { stand: this.stand, nr: this.nr }); return; }
     if (!pruefeAufstellung(eigenerVerein(this.stand)).ok) { this.zeige('Aufstellung'); return; }
-    starteSpieltag(this.stand); // ab jetzt läuft der Spieltag und wird mitgespeichert
+    if (pokalAbend) startePokal(this.stand); // Pokal unter der Woche, eigener Termin vor dem nächsten Ligaspiel
+    else starteSpieltag(this.stand); // ab jetzt läuft der Spieltag und wird mitgespeichert
     this.sichern();
     this.scene.start('Spiel', { stand: this.stand, nr: this.nr });
   }

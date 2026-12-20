@@ -19,7 +19,8 @@ import { entwickle } from './spieler.js';
 import { LIGEN, AUFSTEIGER } from '../daten/inhalte.js';
 import { POKAL, KARRIERE } from '../daten.js';
 import { stufeVon, ligaIds, tabelleSortiert, ligenWechsel, schnittStaerke, basisStaerke } from './liga.js';
-import { pokalRunde, imPokal, neuerPokal } from './pokal.js';
+import { pokalRunde, imPokal, neuerPokal, pokalFaellig, elfmeterSchiessen } from './pokal.js';
+import { startePokal, beendePokal, verlaengerungSteht, maxWechselJetzt, spielAus, spielLaeuft, tauschePlaetze, stelleUm, setzePressing, setzeHaerte, istPokal } from './spieltag.js';
 import { neuesEreignis, entscheide, neuePresse, antworte, serie, geldWert, medien, presseLage } from './medien.js';
 import { EREIGNISSE } from '../daten/medien.js';
 import { MEDIEN } from '../daten.js';
@@ -667,6 +668,94 @@ export function regelTests() {
   }
   const mittel = (verlauf[0] + verlauf[1]) / 2;
   ok('Langzeit: Stärke der Computer-Vereine bleibt über 8 Saisons stabil (Anstieg unter 0,5)', Math.abs(mittel) < 0.5, mittel.toFixed(2));
+  }
+
+  // ---------- Pokal als eigener Termin, live mit Verlängerung; Taktik im Spiel ----------
+  {
+  const zweiTage = seed => { const s = neuesSpiel(seed); for (let i = 0; i < 2; i++) { starteSpieltag(s); beendeSpieltag(s); } return s; };
+  const PA = zweiTage(951);
+  ok('Pokal-Termin: nach Spieltag 2 steht die 1. Runde an und wird nicht mit dem Ligaspiel zusammen gespielt', imPokal(PA) && pokalFaellig(PA) && PA.pokal.runde === 0 && PA.pokal.spiele.length === 0);
+  const PS = kopie(PA); starteSpieltag(PS);
+  ok('Pokal-Termin: wer die Runde überspringt, bekommt sie vor dem nächsten Ligaspiel im Hintergrund gespielt', PS.pokal.runde === 1 && !pokalFaellig(PS) && !istPokal(PS.lauf));
+  const PR2 = neuesSpiel(951); PR2.pokal.dabei = PR2.pokal.dabei.filter(id => id !== PR2.eigen).concat(PR2.ligen[2][0]); for (let i = 0; i < 2; i++) { starteSpieltag(PR2); beendeSpieltag(PR2); }
+  ok('Pokal-Termin: ohne uns läuft die Runde direkt im Hintergrund', !imPokal(PR2) && PR2.pokal.runde === 1 && !pokalFaellig(PR2));
+  // Live-Pokal: alle Partien der Runde, eigene dabei
+  const PL = kopie(PA); const l = startePokal(PL);
+  ok('Pokal live: Konferenz mit allen 8 Partien der 1. Runde, unsere ist dabei', istPokal(l) && l.spiele.length === 8 && !!meinSpiel(PL) && l.runde === 0);
+  ok('Pokal live (Gegenprobe): kein zweiter Pokalabend und kein Ligaspiel, solange er läuft', startePokal(PL) === l && starteSpieltag(PL) === l);
+  // Verlängerung: Seeds suchen, bis nach 90 Minuten Partien unentschieden sind
+  let gesehen = null;
+  for (let seed = 1; seed < 40 && !gesehen; seed++) {
+    const X = kopie(PA); X.zufall = seed * 7919; startePokal(X);
+    bis(X, () => laufVorbei(X) || verlaengerungSteht(X.lauf));
+    if (verlaengerungSteht(X.lauf)) gesehen = X;
+  }
+  ok('Pokal live: nach 90 Minuten plus Nachspielzeit steht bei Gleichstand die Verlängerung an', !!gesehen && !laufVorbei(gesehen) && gesehen.lauf.minute === 90);
+  if (gesehen) {
+    const X = gesehen, unent = X.lauf.spiele.filter(x => x.tore[0] === x.tore[1]), entsch = X.lauf.spiele.filter(x => x.tore[0] !== x.tore[1]);
+    naechsteMinute(X);
+    ok('Pokal live: nur unentschiedene Partien gehen in die Verlängerung (91. Minute)', X.lauf.minute === 91 && X.lauf.verl === 1 && unent.every(x => x.nv && spielLaeuft(X.lauf, x)) && entsch.every(x => !x.nv && !spielLaeuft(X.lauf, x) && spielAus(X.lauf, x)));
+    ok('Pokal live: in der Verlängerung gibt es einen zusätzlichen Wechsel', maxWechselJetzt(X.lauf) === WERTE.maxWechsel + 1 && maxWechselJetzt({}) === WERTE.maxWechsel);
+    const mem = speicherAttrappe(); speichern(X, 2, mem); const X2 = laden(2, mem);
+    ok('Speichern: Pokalabend mitten in der Verlängerung übersteht Laden', X2?.lauf?.art === 'pokal' && X2.lauf.minute === 91 && X2.lauf.spiele.filter(x => x.nv).length === unent.length);
+    const X3 = kopie(X); X3.lauf.minute = 130; const X4 = kopie(X); X4.lauf.runde = 3;
+    ok('Speichern: manipulierter Pokalabend wird verworfen', !importText(exportText(X3)).stand?.lauf && !importText(exportText(X4)).stand?.lauf);
+    bis(X, () => laufVorbei(X));
+    ok('Pokal live: die Verlängerung endet nach der 120. Minute', laufVorbei(X) && X.lauf.minute === 120);
+    const frischeVorher = Object.fromEntries(eigenerVerein(X).kader.map(s => [s.id, s.frische])), postVorher = X.post.length, runde = X.pokal.runde;
+    const kartenVorher = JSON.stringify(Object.values(X.vereine).map(v => v.kader.map(s => [s.sperre, s.gelb])));
+    const karten = X.lauf.spiele.reduce((a, x) => a + x.stat[0].gelb + x.stat[1].gelb + x.stat[0].rot + x.stat[1].rot, 0);
+    const meineSe = meineSeite(X), gespielt = Object.entries(meineSe.einsatz).filter(([, e]) => e[1] > e[0]).map(([id]) => Number(id));
+    const e = beendePokal(X);
+    ok('Pokal live: Auswertung nach dem Abpfiff (Runde weiter, Brief, Spielstand ohne laufenden Abend)', !X.lauf && X.pokal.runde === runde + 1 && X.post.length > postVorher && X.post.some(p => p.titel.startsWith('Pokal: ')) && typeof e.gewonnen === 'boolean');
+    ok('Pokal live: unentschieden nach 120 Minuten entscheidet das Elfmeterschießen', X.pokal.spiele[runde].every(x => (x.th === x.tg) === !!x.elf && (!x.elf || x.nv)));
+    ok('Pokal: Einsatz im Pokal kostet Frische (englische Woche)', gespielt.length >= 11 && gespielt.every(id => { const s = spielerVon(eigenerVerein(X), id); return s.frische < frischeVorher[id] || s.frische === WERTE.frischeMin; }));
+    ok('Pokal: Karten aus dem Pokal führen nicht zu Ligasperren', karten > 0 && JSON.stringify(Object.values(X.vereine).map(v => v.kader.map(s => [s.sperre, s.gelb]))) === kartenVorher, karten);
+  }
+  // Elfmeterschießen
+  let vorzeitig = 0, sudden = 0, regelOk = true;
+  for (let i = 0; i < 400; i++) {
+    const e = elfmeterSchiessen(zufall(5000 + i)), n = e.folge.length;
+    if (e.tore[0] === e.tore[1]) regelOk = false;
+    const t = [0, 0]; e.folge.forEach(([s, d]) => { if (d) t[s]++; }); if (t[0] !== e.tore[0] || t[1] !== e.tore[1]) regelOk = false;
+    if (n < 10) vorzeitig++; if (n > 10) sudden++;
+    if (n > 10 && n % 2) regelOk = false;
+  }
+  ok('Elfmeterschießen: immer ein Sieger, manchmal vorzeitig entschieden, manchmal Sudden Death', regelOk && vorzeitig > 20 && sudden > 20, { vorzeitig, sudden });
+  // Positionen tauschen und umstellen
+  const TA = neuesSpiel(961); starteSpieltag(TA); const se = meineSeite(TA), a = se.auf[9], b = se.auf[5];
+  ok('Aufstellung live: zwei Spieler tauschen ihre Plätze', tauschePlaetze(TA, se, 9, 5) && se.auf[9] === b && se.auf[5] === a);
+  ok('Aufstellung live (Gegenprobe): ungültige Plätze werden abgelehnt', !tauschePlaetze(TA, se, 3, 3) && !tauschePlaetze(TA, se, 0, 11));
+  const elf = new Set(se.auf), alt = se.formation, neu = Object.keys(FORMATIONEN).find(f => f !== alt);
+  ok('Aufstellung live: Umstellen behält dieselben elf Spieler, der Torwart bleibt im Tor', stelleUm(TA, se, neu) && se.formation === neu && se.auf.every(id => elf.has(id)) && new Set(se.auf).size === 11 && spielerVon(eigenerVerein(TA), se.auf[0]).pos === 'TW');
+  se.auf[3] = null; se.gesperrt = [3];
+  ok('Aufstellung live: nach Rot lässt sich die Lücke auf eine andere Position schieben', tauschePlaetze(TA, se, 3, 10) && se.auf[3] && !se.auf[10] && se.gesperrt.includes(10) && !se.gesperrt.includes(3));
+  // Pressing und Härte: Wirkung über viele Minuten (gleicher Zufall, nur die Einstellung ändert sich)
+  const messe = (press, hart) => {
+    let kond = 0, gelb = 0, tore = 0;
+    for (let i = 0; i < 160; i++) {
+      const Q = neuesSpiel(970); starteSpieltag(Q); Q.lauf.zufall = 1000 + i; const m = meineSeite(Q); setzePressing(m, press); setzeHaerte(m, hart);
+      bis(Q, () => laufVorbei(Q)); const sp = meinSpiel(Q), ich = sp.heim === Q.eigen ? 0 : 1;
+      kond += Object.values(m.kond).reduce((x, y) => x + y, 0) / Object.values(m.kond).length; gelb += sp.stat[ich].gelb + sp.stat[ich].rot; tore += sp.tore[ich];
+    }
+    return { kond, gelb, tore };
+  };
+  const nn = messe('normal', 'normal'), hoch = messe('hoch', 'normal'), tief = messe('tief', 'normal'), hart = messe('normal', 'hart'), fair = messe('normal', 'fair');
+  ok('Taktik: hohes Pressing bringt mehr Tore, kostet aber mehr Kondition als tiefes', hoch.tore > tief.tore && hoch.kond < nn.kond && nn.kond < tief.kond, { hoch, nn, tief });
+  ok('Taktik: harte Gangart bringt mehr Karten als normale, faire weniger', hart.gelb > nn.gelb && nn.gelb > fair.gelb, { hart: hart.gelb, nn: nn.gelb, fair: fair.gelb });
+  ok('Taktik (Gegenprobe): ungültige Werte ändern nichts', setzePressing(meineSeite(TA), 'turbo') === (meineSeite(TA).pressing ?? 'normal') && setzeHaerte(meineSeite(TA), 'brutal') === (meineSeite(TA).haerte ?? 'normal'));
+  // Gegner reagiert: wer ab der 75. hinten liegt, stürmt mit hohem Pressing; unsere Einstellung fasst der Computer nie an
+  let faelle = 0, reagiert = 0, unsereFest = true;
+  for (let i = 0; i < 60; i++) {
+    const G = neuesSpiel(980); starteSpieltag(G); G.lauf.zufall = 2000 + i; const m = meineSeite(G); setzeLaufTaktik(m, 'def');
+    bis(G, () => G.lauf.minute >= 76);
+    for (const sp of G.lauf.spiele) for (const k of [0, 1]) { const x = sp.seiten[k]; if (x.id === G.eigen) { if (x.taktik !== 'def' || (x.pressing ?? 'normal') !== 'normal') unsereFest = false; continue; } if (sp.tore[k] < sp.tore[1 - k]) { faelle++; if (x.taktik === 'off' && x.pressing === 'hoch') reagiert++; } }
+  }
+  ok('Gegner reagiert: Computer-Trainer stürmt bei Rückstand in der Schlussphase, unsere Taktik bleibt unberührt', faelle > 20 && reagiert / faelle > 0.8 && unsereFest, { faelle, reagiert });
+  // Realismus: Tore und Heimsiege je Spiel bleiben im echten Rahmen
+  let tg = 0, hs = 0, re = 0, n = 0; const RS = neuesSpiel(990);
+  for (const liga of RS.ligen) for (let i = 0; i < 200; i++) { const h = liga[i % 8], g = liga[(i * 3 + 1 + Math.floor(i / 8)) % 8]; if (h === g) continue; const e = testSpiel(RS, h, g, zufall(7000 + i)); n++; tg += e.th + e.tg; hs += e.th > e.tg; re += e.th === e.tg; }
+  ok('Realismus: im Schnitt 2,5 bis 3,6 Tore je Spiel, 38 bis 50 % Heimsiege, 18 bis 30 % Remis', n > 400 && tg / n > 2.5 && tg / n < 3.6 && hs / n > 0.38 && hs / n < 0.5 && re / n > 0.18 && re / n < 0.3, { n, tore: (tg / n).toFixed(2), heim: (hs / n).toFixed(2), remis: (re / n).toFixed(2) });
   }
   return t;
 }

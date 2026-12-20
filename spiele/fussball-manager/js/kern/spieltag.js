@@ -1,9 +1,9 @@
 // Spieltag 2.0: alle Partien eines Spieltags laufen Minute für Minute gleichzeitig (Konferenz).
 // Der Trainer kann wechseln, die Taktik ändern und in der Halbzeit eine Ansprache halten.
 // Der laufende Spieltag steht in stand.lauf und wird mitgespeichert, damit Neuladen nichts zurückdreht.
-import { FORMATIONEN, TAKTIKEN, GELD, FAZIT, ANSPRACHE, LIGEN } from '../daten/inhalte.js';
+import { FORMATIONEN, TAKTIKEN, PRESSING, HAERTE, GELD, FAZIT, ANSPRACHE, LIGEN } from '../daten/inhalte.js';
 import { WERTE, VEREIN, TRAINING, POKAL } from '../daten.js';
-import { pokalRunde } from './pokal.js';
+import { pokalRunde, pokalFaellig, imPokal, pokalAuslosung, pokalLiveAuswerten } from './pokal.js';
 import { karriere, vertrauenSpieltag } from './karriere.js';
 import { trainingsWoche } from './training.js';
 import { jugendWoche } from './jugend.js';
@@ -21,6 +21,10 @@ import {
 
 const KI_WECHSEL = 3;
 const taktik = id => TAKTIKEN.find(t => t.id === id) ?? TAKTIKEN[1];
+const pressing = id => PRESSING.find(t => t.id === id) ?? PRESSING[1];
+const haerte = id => HAERTE.find(t => t.id === id) ?? HAERTE[1];
+// Gemeinsame Wirkung von Pressing und Härte einer Seite (ältere Spielstände ohne diese Werte spielen „normal“).
+const spielweise = seite => { const p = pressing(seite.pressing), h = haerte(seite.haerte); return { angriff: p.angriff * h.angriff, abwehr: p.abwehr * h.abwehr, kond: p.kond * h.kond, foul: p.foul * h.foul }; };
 const neueStatistik = () => ({ schuesse: 0, aufsTor: 0, ecken: 0, besitz: 0, gelb: 0, rot: 0 });
 
 function neueSeite(v) {
@@ -29,7 +33,7 @@ function neueSeite(v) {
   return {
     id: v.id, formation: v.formation, taktik: v.taktik, auf: [...v.aufstellung],
     raus: [], gesperrt: [], wechsel: 0, gelb: [], einsatz: Object.fromEntries(v.aufstellung.map(id => [id, [0, 90]])),
-    kond, moral: 1, neueVerletzte: [], platte: []
+    kond, moral: 1, neueVerletzte: [], platte: [], pressing: 'normal', haerte: 'normal'
   };
 }
 
@@ -37,6 +41,7 @@ function neueSeite(v) {
 export function starteSpieltag(stand) {
   if (saisonVorbei(stand)) throw new Error('Saison ist vorbei');
   if (stand.lauf) return stand.lauf;
+  if (pokalFaellig(stand)) pokalRunde(stand); // Sicherheitsnetz: eine offene Pokalrunde wird vorher im Hintergrund gespielt
   for (const v of Object.values(stand.vereine)) if (v.id !== stand.eigen) besteElf(v);
   const eigen = eigenerVerein(stand);
   if (!pruefeAufstellung(eigen).ok) { ersetzeAusfaelle(eigen); if (!pruefeAufstellung(eigen).ok) besteElf(eigen); }
@@ -54,6 +59,24 @@ export function starteSpieltag(stand) {
   return stand.lauf;
 }
 
+// Pokalabend unter der Woche: alle Partien der Runde laufen live als Konferenz, mit Verlängerung und Elfmeterschießen.
+export function startePokal(stand) {
+  if (stand.lauf) return stand.lauf;
+  if (!pokalFaellig(stand) || !imPokal(stand)) return null;
+  const r = zufall((stand.zufall ^ 0x90ca1) >>> 0), paare = pokalAuslosung(stand, r), seed = r.ganz(1, 2 ** 31);
+  stand.zufall = (stand.zufall ^ r.s) >>> 0;
+  stand.lauf = {
+    art: 'pokal', runde: stand.pokal.runde, spieltag: stand.spieltag, minute: 0, plus: 0, nach: [-1, -1], verl: -1, zufall: seed, halbzeit: false, ansprache: '', ticker: [],
+    spiele: paare.map(([h, g]) => ({ heim: h, gast: g, tore: [0, 0], stat: [neueStatistik(), neueStatistik()], seiten: [neueSeite(stand.vereine[h]), neueSeite(stand.vereine[g])], tore_liste: [], nach: [-1, -1], nv: false }))
+  };
+  const meine = meineSeite(stand);
+  if (meine) meine.moral = grundMoral(stand);
+  return stand.lauf;
+}
+export const istPokal = l => l?.art === 'pokal';
+// In der Verlängerung gibt es einen zusätzlichen Wechsel (wie im echten Pokal).
+export const maxWechselJetzt = l => WERTE.maxWechsel + (l?.verl === 1 ? 1 : 0);
+
 export const grundMoral = stand => Math.round((stand.training?.teamgeist > 0 ? TRAINING.teamgeist : 1) * (stand.medien?.moral ?? 1) * 1000) / 1000;
 export const meinSpiel = stand => stand.lauf?.spiele.find(sp => sp.heim === stand.eigen || sp.gast === stand.eigen);
 export const meineSeite = stand => { const sp = meinSpiel(stand); return sp ? sp.seiten[sp.heim === stand.eigen ? 0 : 1] : null; };
@@ -68,20 +91,35 @@ function ordne(l) { // Spielstände von vor der Nachspielzeit laufen ohne sie we
   return l;
 }
 export const istHalbzeit = l => !!l && l.minute === 45 && (ordne(l).nach[0] >= 0 && l.plus >= l.nach[0]);
-export const laufVorbei = stand => !!stand.lauf && stand.lauf.minute >= 90 && ordne(stand.lauf).nach[1] >= 0 && stand.lauf.plus >= stand.lauf.nach[1];
+const regulaerVorbei = l => l.minute >= 90 && ordne(l).nach[1] >= 0 && (l.minute > 90 || l.plus >= l.nach[1]);
+const remis = sp => sp.tore[0] === sp.tore[1];
+// Pokal: Nach 90 Minuten (plus Nachspielzeit) steht die Verlängerung an, wenn mindestens eine Partie unentschieden ist.
+export const verlaengerungSteht = l => istPokal(l) && l.verl < 0 && l.minute === 90 && regulaerVorbei(l) && l.spiele.some(remis);
+export const laufVorbei = stand => {
+  const l = stand.lauf;
+  if (!l || !regulaerVorbei(l)) return false;
+  if (!istPokal(l)) return true;
+  return l.minute >= 120 || l.verl === 0 || (l.verl < 0 && !l.spiele.some(remis));
+};
 export const minutenText = l => (l.plus > 0 ? `${l.minute}+${l.plus}` : String(l.minute));
 export const torMinute = t => (t.plus ? `${t.minute}+${t.plus}` : String(t.minute));
 // Spielt die Partie gerade noch? (In der Nachspielzeit pfeifen manche Partien früher ab.)
-export const spielLaeuft = (l, sp) => l.plus === 0 || l.plus <= sp.nach[l.minute >= 90 ? 1 : 0];
+export const spielLaeuft = (l, sp) => (l.minute > 90 ? !!sp.nv : l.plus === 0 || l.plus <= sp.nach[l.minute >= 90 ? 1 : 0]);
 // Hat die eigene (oder eine bestimmte) Partie schon abgepfiffen?
-export const spielAus = (l, sp) => l.minute >= 90 && sp.nach[1] >= 0 && l.plus >= sp.nach[1];
+export const spielAus = (l, sp) => {
+  if (l.minute < 90 || sp.nach[1] < 0) return false;
+  if (sp.nv) return l.minute >= 120;
+  if (l.minute > 90) return true;
+  if (l.plus < sp.nach[1]) return false;
+  return !istPokal(l) || !remis(sp) || l.verl === 0; // unentschiedene Pokalspiele gehen in die Verlängerung
+};
 
 // ---------- Werte während des Spiels ----------
 function seitenWerte(stand, seite) {
   const v = stand.vereine[seite.id];
   const w = werteAus(v, FORMATIONEN[seite.formation], seite.auf, s => seite.kond[s.id] ?? s.frische);
-  const t = taktik(seite.taktik);
-  return { angriff: w.angriff * t.angriff * seite.moral, abwehr: w.abwehr * t.abwehr * seite.moral };
+  const t = taktik(seite.taktik), sw = spielweise(seite);
+  return { angriff: w.angriff * t.angriff * sw.angriff * seite.moral, abwehr: w.abwehr * t.abwehr * sw.abwehr * seite.moral };
 }
 export function spielerAufPlatz(stand, seite) {
   const v = stand.vereine[seite.id];
@@ -110,7 +148,7 @@ export function bankVon(stand, seite) {
   const v = stand.vereine[seite.id];
   return v.kader.filter(s => !seite.auf.includes(s.id) && !seite.raus.includes(s.id) && verfuegbar(s));
 }
-export function wechsle(stand, seite, platzIndex, reinId, minute = stand.lauf?.minute ?? 0, grenze = WERTE.maxWechsel) {
+export function wechsle(stand, seite, platzIndex, reinId, minute = stand.lauf?.minute ?? 0, grenze = maxWechselJetzt(stand.lauf)) {
   if (laufVorbei(stand)) return { ok: false, grund: 'Das Spiel ist vorbei' };
   if (seite.wechsel >= grenze) return { ok: false, grund: `Alle ${grenze} Wechsel sind aufgebraucht` };
   if (platzIndex < 0 || platzIndex > 10 || seite.gesperrt.includes(platzIndex)) return { ok: false, grund: 'Nach einer Roten Karte bleibt der Platz leer' };
@@ -119,11 +157,37 @@ export function wechsle(stand, seite, platzIndex, reinId, minute = stand.lauf?.m
   const raus = seite.auf[platzIndex] ? spielerVon(stand.vereine[seite.id], seite.auf[platzIndex]) : null;
   if (raus) verlaesst(seite, platzIndex, minute);
   seite.auf[platzIndex] = rein.id;
-  seite.einsatz[rein.id] = [minute, 90];
+  seite.einsatz[rein.id] = [minute, istPokal(stand.lauf) && stand.lauf.verl === 1 ? 120 : 90];
   seite.wechsel++;
   return { ok: true, rein, raus };
 }
 export function setzeLaufTaktik(seite, id) { if (TAKTIKEN.some(t => t.id === id)) seite.taktik = id; return seite.taktik; }
+export function setzePressing(seite, id) { if (PRESSING.some(t => t.id === id)) seite.pressing = id; return seite.pressing ?? 'normal'; }
+export function setzeHaerte(seite, id) { if (HAERTE.some(t => t.id === id)) seite.haerte = id; return seite.haerte ?? 'normal'; }
+
+// Zwei Plätze tauschen (auch mit einem leeren Platz nach Roter Karte: dann fehlt eben eine andere Position).
+export function tauschePlaetze(stand, seite, a, b) {
+  if (laufVorbei(stand) || a === b || ![a, b].every(p => Number.isInteger(p) && p >= 0 && p <= 10)) return false;
+  if (!seite.auf[a] && !seite.auf[b]) return false;
+  [seite.auf[a], seite.auf[b]] = [seite.auf[b], seite.auf[a]];
+  const ga = seite.gesperrt.includes(a), gb = seite.gesperrt.includes(b);
+  if (ga !== gb) seite.gesperrt = seite.gesperrt.map(p => (p === a ? b : p === b ? a : p));
+  return true;
+}
+// Neue Formation: die Spieler auf dem Platz werden passend verteilt (beste Eignung zuerst). Leere Plätze (Rot, Verletzung) bleiben leer.
+export function stelleUm(stand, seite, formation) {
+  const slots = FORMATIONEN[formation];
+  if (!slots || laufVorbei(stand) || formation === seite.formation) return false;
+  const v = stand.vereine[seite.id], spieler = seite.auf.filter(Boolean).map(id => spielerVon(v, id)), gesperrt = seite.gesperrt.length;
+  const paare = [];
+  for (const s of spieler) slots.forEach((sl, i) => paare.push({ s, i, w: wertAuf(s, sl.pos, seite.kond[s.id] ?? s.frische) + (sl.pos === 'TW' ? (s.pos === 'TW' ? 100 : -100) : 0) }));
+  paare.sort((x, y) => y.w - x.w);
+  const auf = Array(11).fill(null), vergeben = new Set();
+  for (const p of paare) if (!auf[p.i] && !vergeben.has(p.s.id)) { auf[p.i] = p.s.id; vergeben.add(p.s.id); }
+  seite.formation = formation; seite.auf = auf;
+  seite.gesperrt = auf.map((id, i) => (id ? -1 : i)).filter(i => i >= 0).slice(0, gesperrt);
+  return true;
+}
 
 // Halbzeitansprache: wirkt auf die zweite Hälfte, je nach Spielstand.
 export function halbzeitAnsprache(stand, art) {
@@ -139,12 +203,13 @@ export function halbzeitAnsprache(stand, art) {
 // ---------- Eine Minute ----------
 function ki(stand, sp, i, m, r, ereignisse) {
   const seite = sp.seiten[i];
-  if (seite.id === stand.eigen || seite.wechsel >= KI_WECHSEL) return;
+  const grenze = KI_WECHSEL + (m > 90 ? 1 : 0);
+  if (seite.id === stand.eigen || seite.wechsel >= grenze) return;
   const slots = FORMATIONEN[seite.formation];
   // Leerer Platz (Verletzung): passenden Ersatz bringen
   let platzIndex = seite.auf.findIndex((id, p) => !id && !seite.gesperrt.includes(p));
   // Ab der 60. Minute: müdesten Spieler auswechseln
-  if (platzIndex < 0 && [60, 70, 80].includes(m)) {
+  if (platzIndex < 0 && [60, 70, 80, 100].includes(m)) {
     const muede = seite.auf.map((id, p) => ({ p, k: id ? seite.kond[id] : 999 })).filter(x => slots[x.p].pos !== 'TW').sort((a, b) => a.k - b.k)[0];
     if (muede && muede.k < 75) platzIndex = muede.p;
   }
@@ -152,8 +217,29 @@ function ki(stand, sp, i, m, r, ereignisse) {
   const pos = slots[platzIndex].pos, bank = bankVon(stand, seite);
   const best = bank.sort((a, b) => wertAuf(b, pos, seite.kond[b.id]) - wertAuf(a, pos, seite.kond[a.id]))[0];
   if (!best) return;
-  const e = wechsle(stand, seite, platzIndex, best.id, m, KI_WECHSEL);
+  const e = wechsle(stand, seite, platzIndex, best.id, m, grenze);
   if (e.ok) ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'wechsel', spieler: e.rein.name, raus: e.raus?.name ?? 'den Verletzten' });
+}
+
+// Der Computer-Trainer reagiert auf den Spielstand: hinten = alles nach vorn, knapp vorne = Ergebnis halten.
+// Nach einer Roten Karte stellt er auf eine Viererkette mit weniger Sturm um.
+export const KI_TAKTIK_MINUTEN = [60, 70, 75, 80, 85, 100];
+function kiTaktik(stand, sp, i, m, ereignisse) {
+  const seite = sp.seiten[i];
+  if (seite.id === stand.eigen) return;
+  if (seite.platte.length > (seite.umgestellt ?? 0)) { // nach Rot: Formation mit einem Stürmer weniger
+    seite.umgestellt = seite.platte.length;
+    const ziel = { '4-3-3': '4-4-2', '4-4-2': '4-2-3-1', '3-5-2': '4-2-3-1' }[seite.formation];
+    if (ziel && stelleUm(stand, seite, ziel)) ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'umstellung', text: ziel });
+  }
+  if (!KI_TAKTIK_MINUTEN.includes(m)) return;
+  const d = sp.tore[i] - sp.tore[1 - i];
+  const grund = stand.vereine[seite.id].taktik ?? 'aus';
+  const [t, p] = d < 0 ? (m >= 75 ? ['off', 'hoch'] : ['off', 'normal']) : d === 1 && m >= 80 ? ['def', 'tief'] : [grund, 'normal'];
+  if (t === seite.taktik && p === (seite.pressing ?? 'normal')) return;
+  const vorher = seite.taktik;
+  seite.taktik = t; seite.pressing = p;
+  if (t !== vorher) ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'kiTaktik', text: TAKTIKEN.find(x => x.id === t).name });
 }
 
 // Anzeige der Nachspielzeit am Ende einer Halbzeit (h = 0 erste, 1 zweite). Mehr Unterbrechungen = mehr Nachspielzeit.
@@ -170,7 +256,7 @@ export const MINUTEN_FAKTOR = 90 / (90 + WERTE.nachspielzeit.schnitt);
 
 function spielMinute(stand, sp, m, r, plus = 0) {
   const ereignisse = [], w = sp.seiten.map(seite => seitenWerte(stand, seite)), mf = MINUTEN_FAKTOR;
-  if (!plus) for (const i of [0, 1]) ki(stand, sp, i, m, r, ereignisse);
+  if (!plus) for (const i of [0, 1]) { kiTaktik(stand, sp, i, m, ereignisse); ki(stand, sp, i, m, r, ereignisse); }
   // Ballbesitz
   const b0 = (w[0].angriff + w[0].abwehr) * 1.04, b1 = w[1].angriff + w[1].abwehr, anteil = b0 / Math.max(0.1, b0 + b1);
   sp.stat[0].besitz += anteil; sp.stat[1].besitz += 1 - anteil;
@@ -190,8 +276,9 @@ function spielMinute(stand, sp, m, r, plus = 0) {
     }
   }
   // Fouls und Karten
-  if (r.zahl() < WERTE.foulJeMinute * mf) {
-    const i = r.ganz(0, 1), seite = sp.seiten[i], k = zufallsSpieler(stand, seite, r, { ST: 1, MF: 1.5, AB: 2, TW: 0.1 });
+  const f0 = spielweise(sp.seiten[0]).foul, f1 = spielweise(sp.seiten[1]).foul;
+  if (r.zahl() < WERTE.foulJeMinute * mf * (f0 + f1) / 2) {
+    const i = f0 === f1 ? r.ganz(0, 1) : r.zahl() < f0 / (f0 + f1) ? 0 : 1, seite = sp.seiten[i], k = zufallsSpieler(stand, seite, r, { ST: 1, MF: 1.5, AB: 2, TW: 0.1 });
     if (k?.s) {
       const x = r.zahl();
       if (x < WERTE.rotAnteil) { verlaesst(seite, k.platz, m, true); sp.stat[i].rot++; seite.platte.push({ id: k.s.id, sperre: 2 }); ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'rot', spieler: k.s.name }); }
@@ -209,7 +296,7 @@ function spielMinute(stand, sp, m, r, plus = 0) {
     }
   }
   // Kondition sinkt bei allen auf dem Platz
-  for (const seite of sp.seiten) for (const id of seite.auf) if (id) seite.kond[id] = Math.max(0, seite.kond[id] - WERTE.konditionJeMinute * mf);
+  for (const seite of sp.seiten) { const k = spielweise(seite).kond; for (const id of seite.auf) if (id) seite.kond[id] = Math.max(0, seite.kond[id] - WERTE.konditionJeMinute * mf * k); }
   return ereignisse;
 }
 
@@ -220,7 +307,12 @@ export function naechsteMinute(stand) {
   if (!lauf || laufVorbei(stand)) return [];
   ordne(lauf);
   const r = zufall(lauf.zufall), alle = [], h = lauf.minute >= 90 ? 1 : 0;
-  if ((lauf.minute === 45 || lauf.minute === 90) && lauf.nach[h] >= 0 && lauf.plus < lauf.nach[h]) lauf.plus++;
+  if (verlaengerungSteht(lauf)) { // Anpfiff zur Verlängerung für alle unentschiedenen Partien
+    lauf.verl = 1;
+    for (const sp of lauf.spiele) if (remis(sp)) { sp.nv = true; bisZurVerlaengerung(sp); alle.push({ minute: 90, spiel: sp, seite: 0, art: 'verlaengerung' }); }
+  }
+  if (lauf.minute < 90 && (lauf.minute === 45) && lauf.nach[0] >= 0 && lauf.plus < lauf.nach[0]) lauf.plus++;
+  else if (lauf.minute === 90 && lauf.verl !== 1 && lauf.nach[1] >= 0 && lauf.plus < lauf.nach[1]) lauf.plus++;
   else { lauf.minute++; lauf.plus = 0; }
   const m = lauf.minute;
   for (const sp of lauf.spiele) if (spielLaeuft(lauf, sp)) alle.push(...spielMinute(stand, sp, m, r, lauf.plus));
@@ -229,6 +321,8 @@ export function naechsteMinute(stand) {
     for (const sp of lauf.spiele) { sp.nach[hh] = nachspielzeit(sp, hh, r); alle.push({ minute: m, spiel: sp, seite: 0, art: 'nachspielzeit', nach: sp.nach[hh] }); }
     lauf.nach[hh] = Math.max(...lauf.spiele.map(sp => sp.nach[hh]));
   }
+  if (m === 105 && lauf.verl === 1) for (const sp of lauf.spiele) if (sp.nv) alle.push({ minute: m, spiel: sp, seite: 0, art: 'seitenwechsel' });
+  if (istPokal(lauf) && lauf.verl < 0 && regulaerVorbei(lauf) && !lauf.spiele.some(remis)) lauf.verl = 0;
   lauf.zufall = r.s;
   if (istHalbzeit(lauf)) lauf.halbzeit = true;
   return alle;
@@ -243,8 +337,11 @@ function ganzesSpiel(stand, sp, r) {
   }
 }
 // Verlängerung im Pokal: zweimal 15 Minuten (91.–120.), danach entscheidet bei Gleichstand das Elfmeterschießen.
+// Wer zur Verlängerung auf dem Platz steht, spielt bis zur 120. Minute (sofern er nicht vorher raus muss).
+function bisZurVerlaengerung(sp) { for (const se of sp.seiten) for (const id of se.auf) if (id && se.einsatz[id]) se.einsatz[id][1] = 120; }
 export function verlaengerung(stand, sp, r) {
   const vorher = [...sp.tore];
+  bisZurVerlaengerung(sp);
   for (let m = 91; m <= 120; m++) spielMinute(stand, sp, m, r);
   sp.nv = true;
   return [sp.tore[0] - vorher[0], sp.tore[1] - vorher[1]];
@@ -327,8 +424,8 @@ export function beendeSpieltag(stand) {
   if (!k.entlassen && k.angebote.length) k.angebote = [];
   nachDemSpiel(stand, sp, r); // Presse nach dem Ergebnis, Schlagzeilen
   vertrauenSpieltag(stand, ergebnis);
-  // Pokalrunde unter der Woche
-  if (POKAL.nachSpieltag.includes(stand.spieltag)) pokalRunde(stand);
+  // Pokalrunde unter der Woche: ohne uns im Hintergrund, mit uns als eigener Termin (startePokal)
+  if (pokalFaellig(stand) && !imPokal(stand)) pokalRunde(stand);
   fensterPruefen(stand);
   angeboteErzeugen(stand);
   if (saisonVorbei(stand)) saisonAbschluss(stand);
@@ -351,7 +448,22 @@ export function andereLigen(stand, r) {
 }
 
 // Ganzer Spieltag ohne Eingreifen (für Tests, Massensimulation und KI-Partien).
-export function spieltagSpielen(stand) { starteSpieltag(stand); return beendeSpieltag(stand); }
+// Ganzer Spieltag ohne Eingreifen (Tests, Simulation): eine anstehende Pokalrunde wird danach gleich mitgespielt.
+export function spieltagSpielen(stand) { starteSpieltag(stand); const e = beendeSpieltag(stand); if (pokalFaellig(stand)) pokalRunde(stand); return e; }
+
+// Pokalabend beenden: Restminuten (auch der Verlängerung) spielen, Elfmeterschießen, Auswertung, Post.
+export function beendePokal(stand) {
+  const lauf = stand.lauf;
+  if (!istPokal(lauf)) return null;
+  for (let i = 0; i < 300 && !laufVorbei(stand); i++) naechsteMinute(stand);
+  const r = zufall(lauf.zufall);
+  // Wer bis zum Ende auf dem Platz stand, hat bis zum Abpfiff seiner Partie gespielt
+  for (const sp of lauf.spiele) for (const se of sp.seiten) for (const e of Object.values(se.einsatz)) e[1] = Math.min(e[1], sp.nv ? 120 : 90);
+  const e = pokalLiveAuswerten(stand, lauf, r);
+  stand.zufall = (stand.zufall ^ r.s) >>> 0;
+  delete stand.lauf;
+  return e;
+}
 
 // Einzelnes Spiel ohne Wertung (für Tests der Spielstärke): liefert nur die Tore.
 export function testSpiel(stand, heimId, gastId, r) {
