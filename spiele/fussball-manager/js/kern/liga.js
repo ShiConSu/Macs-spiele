@@ -10,6 +10,7 @@ import { leereJugend, neuerJahrgang, jugendSaisonwechsel } from './jugend.js';
 import { zufall } from './zufall.js';
 import { fensterPruefen, vertraegeZumSaisonende, leererMarkt, angeboteErzeugen } from './transfer.js';
 import { neuerVerein, saisonwechselVerein } from './verein.js';
+import { neueRekorde, rekordeSaison, akteSchreiben } from './rekorde.js';
 import { erzeugeKader, positionsStaerke, frischeFaktor, staerke, gehalt, entwickle } from './spieler.js';
 
 export const STAND_VERSION = 2;
@@ -85,7 +86,7 @@ export function neuesSpiel(seed = Math.floor(Math.random() * 1e9), eigen = VEREI
   stand.jugend = leereJugend(stand.saison);
   neuerJahrgang(stand, zufall(seed ^ 0x7a9e));
   stand.statistik = {}; stand.chronik = [];
-  neuerPokal(stand); neueKarriere(stand); stand.medien = neueMedien();
+  neuerPokal(stand); neueKarriere(stand); stand.medien = neueMedien(); neueRekorde(stand);
   merkeSaisonstart(stand);
   schreibePost(stand, 'willkommen', { verein: vereinsDaten(eigen).name, ziel: stand.ziel });
   fensterPruefen(stand);
@@ -242,6 +243,7 @@ export function saisonAbschluss(stand) {
   stand.chronik.push({ saison: stand.saison, platz: p, pkt: stand.tabelle[stand.eigen].pkt, meister: tabelleSortiert(stand)[0].id, saldo, verein: stand.eigen, liga: stufe, bewegung, pokal: stand.abschluss.pokal });
   if (stand.chronik.length > TRAINING.chronikMax) stand.chronik.shift();
   karriereSaisonende(stand, { platz: p, ziel: stand.ziel, bewegung, pokalSieg: stand.abschluss.pokal });
+  rekordeSaison(stand); // Rekorde und Erfolge der Saison (zählt nur, verändert nichts)
 }
 
 // Auf- und Abstieg: die besten AUFSTEIGER jeder unteren Liga tauschen mit den letzten der Liga darüber.
@@ -261,6 +263,7 @@ export function ligenWechsel(stand) {
 
 export function naechsteSaison(stand) {
   if (!saisonVorbei(stand)) return false;
+  akteSchreiben(stand); // Spielerakte: Saison abschließen, bevor die Spieler altern und wechseln
   const r = zufall(stand.zufall), alt = stand.saison;
   const aelter = [];
   for (const v of Object.values(stand.vereine)) for (const s of v.kader) {

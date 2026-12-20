@@ -5,6 +5,7 @@ import { zufall } from './zufall.js';
 import { testSpiel } from './spieltag.js';
 import { vereinsDaten, eigenerVerein, stufeVon, buche, schreibePost, euro, ersetzeAusfaelle, besteElf, pruefeAufstellung } from './liga.js';
 import { FAZIT } from '../daten/inhalte.js';
+import { rekordePokal } from './rekorde.js';
 
 export function neuerPokal(stand) {
   return (stand.pokal = { runde: 0, dabei: [...stand.ligen[0], ...stand.ligen[1]], spiele: [], sieger: '' });
@@ -54,6 +55,7 @@ export function pokalRunde(stand, r = zufall((stand.zufall ^ 0x90ca1) >>> 0)) {
       fazit: gewonnen ? (p.sieger ? 'Pokalsieg!' : `Wir sind eine Runde weiter, Prämie: ${euro(POKAL.praemie[runde])}.`) : `${FAZIT.niederlage} Für uns ist der Pokal vorbei.`
     });
     if (gewonnen && p.sieger === stand.eigen) schreibePost(stand, 'pokalSieg', { gegner: vereinsDaten(gegner).name, praemie: euro(POKAL.praemie[runde]) });
+    rekordePokal(stand, meins, gewonnen);
   }
   return { runde, spiele };
 }

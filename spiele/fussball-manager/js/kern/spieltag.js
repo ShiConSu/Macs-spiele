@@ -12,6 +12,7 @@ import { zufall } from './zufall.js';
 import { fensterPruefen, angeboteErzeugen } from './transfer.js';
 import { positionsStaerke } from './spieler.js';
 import { vorDemSpiel, nachDemSpiel, neueMedienFragen } from './medien.js';
+import { rekordeSpieltag } from './rekorde.js';
 import {
   vereinsDaten, eigenerVerein, spielerVon, besteElf, pruefeAufstellung, ersetzeAusfaelle, werteAus, verfuegbar, wertAuf,
   leereTabelle, eintragen, tabelleSortiert, platz, saisonVorbei, naechstesSpiel, wochenGehaelter, buche, schreibePost, saisonAbschluss, euro,
@@ -264,6 +265,7 @@ export function beendeSpieltag(stand) {
   const haelfte = stand.plan.length / 2;
   if (stand.spieltag === haelfte) schreibePost(stand, platz(stand) <= stand.ziel ? 'halbzeitGut' : 'halbzeitSchlecht', { platz: platz(stand), ziel: stand.ziel });
   if (stand.kasse < lohn * 4 && stand.spieltag - stand.warnungKasse >= 4) { schreibePost(stand, 'kasseKnapp', { kasse: euro(stand.kasse) }); stand.warnungKasse = stand.spieltag; }
+  rekordeSpieltag(stand, sp, zuschauer); // Rekorde, Bestenliste, Erfolge (zählt nur, verändert nichts)
   delete stand.lauf;
   // Karriere: Vertrauen des Vorstands; Anfragen anderer Vereine gelten nur bis zum ersten Spieltag
   const k = karriere(stand);

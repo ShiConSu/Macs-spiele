@@ -162,6 +162,7 @@ export const POST = {
   abstieg: { von: 'Vorstand', titel: 'Abstieg in die {ligaKurz}', text: 'Es hat nicht gereicht. Wir spielen nächste Saison in der {liga}. Kopf hoch, Trainer, aber der Vorstand erwartet eine Reaktion.' },
   pokal: { von: 'Co-Trainer', titel: 'Pokal: {heimKurz} {th}:{tg} {gastKurz}', text: '{runde} im Verbandspokal: {heim} gegen {gast} {th}:{tg}{elf}. {fazit}' },
   pokalSieg: { von: 'Vorstand', titel: 'Pokalsieger!', text: 'Der Verbandspokal gehört uns! {gegner} im Finale geschlagen. Prämie: {praemie}. Die Vitrine wird umgeräumt.' },
+  erfolg: { von: 'Vereinschronist', titel: 'Erfolg: {name}', text: 'Neuer Eintrag in der Ruhmeshalle: {name} ({text}). Alle Erfolge und Rekorde finden Sie unter Tabelle → Erfolge und Rekorde. Es gibt dafür keine Prämie, nur Ehre.' },
   vorstandWarnung: { von: 'Vorstand', titel: 'Der Vorstand ist unruhig', text: 'Trainer, so geht es nicht weiter. Das Vertrauen ist auf {vertrauen} von 100 gefallen. Wir erwarten Ergebnisse, sonst müssen wir handeln.' },
   entlassen: { von: 'Vorstand', titel: 'Sie sind entlassen', text: '{grund} Wir trennen uns mit sofortiger Wirkung. Danke für alles. Es gibt aber schon Anfragen anderer Vereine für Sie.' },
   jobAngebot: { von: 'Spielerberater', titel: 'Anfrage von {verein}', text: '{verein} möchte Sie als Trainer. Die Angebote finden Sie unter Verein → Vorstand. Sie gelten bis zum ersten Spieltag.' },

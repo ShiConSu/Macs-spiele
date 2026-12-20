@@ -10,6 +10,7 @@ import {
   fenster, fensterHinweis, marktListe, schaetzung, scoute, istGescoutet, besitzer, ablose, gehaltsWunsch, wunschLaufzeit,
   bieten, verlaengern, aufListe, setzeAufListe, angebotAnnehmen, angebotAblehnen, absageGrund, unverkaeuflich
 } from '../kern/transfer.js';
+import { laufbahnKnopf } from './akte.js';
 
 const OBEN = 92, UNTEN = 632;
 const GRAU = 0x24352b, GRUEN = 0x2f9e5b;
@@ -146,6 +147,7 @@ export function zeichneVerhandlung(sz) {
   const v = besitzer(st, s), offen = !!fenster(st);
   rahmen(sz, `${s.vorname} ${s.name}`);
   spielerKopf(sz, s, 120, v ? vereinsDaten(v.id).name : 'vereinslos');
+  laufbahnKnopf(sz, 975, 190, s.id);
   if (!istGescoutet(st, s)) sz.rein(knopf(sz, 850, 100, 240, 56, `Scout (${euro(scoutKosten(st))})`, () => { const e = scoute(st, s); f.meldung = e.ok ? 'Der Scout hat ihn genau angeschaut.' : e.grund; f.farbe = e.ok ? '#7fd37f' : '#ff8a80'; sz.sichern(); sz.neu(); }, { farbe: GRAU, groesse: 22 }));
   let y = 290;
   if (v) {
@@ -187,6 +189,7 @@ export function zeichneProfil(sz) {
   if (!s) { sz.fenster = null; return; }
   rahmen(sz, `${s.vorname} ${s.name}`);
   spielerKopf(sz, s, 120, 'dein Spieler');
+  laufbahnKnopf(sz, 900, 100, s.id);
   sz.rein(text(sz, 228, 226, `Vertrag bis ${s.vertrag.bis} · ${euro(s.vertrag.gehalt)} pro Woche · Marktwert ${euro(s.marktwert)}`, 24, s.vertrag.bis <= st.saison ? '#f2c230' : '#ffffff'));
   if (s.vertrag.bis <= st.saison) sz.rein(text(sz, 228, 256, 'Der Vertrag endet nach dieser Saison. Ohne Verlängerung geht er ablösefrei.', 22, '#f2c230'));
   sz.rein(text(sz, 228, 288, 'Vertrag verlängern', 26, '#ffffff', { fontStyle: 'bold' }));

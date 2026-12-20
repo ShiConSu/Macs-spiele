@@ -5,15 +5,16 @@ import { LIGEN, AUFSTEIGER } from '../daten/inhalte.js';
 import { POKAL } from '../daten.js';
 import { vereinsDaten, tabelleSortiert, stufeVon, ligaIds } from '../kern/liga.js';
 import { imPokal, rundenName } from '../kern/pokal.js';
+import { zeichneRekorde, zeichneErfolge } from './ruhmeshalle.js';
 
 const OBEN = 92, UNTEN = 632, GRAU = 0x24352b, GRUEN = 0x2f9e5b;
-export const TABELLEN_ANSICHTEN = [['liga', 'Meine Liga'], ['andere', 'Andere Ligen'], ['pokal', 'Pokal']];
+export const TABELLEN_ANSICHTEN = [['liga', 'Meine Liga'], ['andere', 'Andere Ligen'], ['pokal', 'Pokal'], ['rekorde', 'Rekorde'], ['erfolge', 'Erfolge']];
 const kurz = id => vereinsDaten(id).kurz;
 
 export function zeichneTabelle(sz) {
   const y0 = OBEN + 8;
   TABELLEN_ANSICHTEN.forEach(([id, name], i) => sz.rein(knopf(sz, 124 + i * 208, y0 + 34, 200, 56, name, () => { sz.tabellenAnsicht = id; sz.neu(); }, { farbe: sz.tabellenAnsicht === id ? GRUEN : GRAU, groesse: 22 })));
-  const f = { liga, andere, pokal }[sz.tabellenAnsicht] ?? liga;
+  const f = { liga, andere, pokal, rekorde: zeichneRekorde, erfolge: zeichneErfolge }[sz.tabellenAnsicht] ?? liga;
   f(sz, y0 + 72);
 }
 
