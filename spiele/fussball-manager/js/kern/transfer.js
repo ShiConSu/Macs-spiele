@@ -1,6 +1,7 @@
 // Transfermarkt und Verträge: Fenster, Markt, Scout, Verhandlung, Verkauf, Vertragsverlängerung, Computer-Transfers.
 // Ohne Phaser, damit Selbsttest und Node alles direkt prüfen können.
 import { VEREINE, KADER_AUFBAU } from '../daten/inhalte.js';
+import { besterAus, hochziehen } from './jugend.js';
 import { TRANSFER } from '../daten.js';
 import { zufall } from './zufall.js';
 import { erzeugeSpieler, staerke, gehalt, marktwert, WERTE_LISTE } from './spieler.js';
@@ -49,10 +50,11 @@ export function fensterPruefen(stand) {
 }
 
 // ---------- Vereinslose Spieler ----------
-function alleNamen(stand) {
+export function alleNamen(stand) {
   const n = new Set();
   for (const v of Object.values(stand.vereine)) for (const s of v.kader) n.add(s.vorname + ' ' + s.name);
-  for (const s of stand.markt.vereinslos) n.add(s.vorname + ' ' + s.name);
+  for (const s of stand.markt?.vereinslos ?? []) n.add(s.vorname + ' ' + s.name);
+  for (const s of stand.jugend?.spieler ?? []) n.add(s.vorname + ' ' + s.name);
   return n;
 }
 function fuellePool(stand, r) {
@@ -354,9 +356,11 @@ function nachwuchs(stand, v, r) {
     return s;
   };
   const geholt = [];
-  for (const [pos, min] of Object.entries(MIN_POS)) while (v.kader.filter(s => s.pos === pos).length < min) geholt.push(neu(pos));
+  // Eigener Verein: Lücken zuerst mit dem besten Talent aus der Jugendabteilung füllen
+  const ausJugend = pos => { const j = eigen ? besterAus(stand, pos) : null; return j && hochziehen(stand, j.id).ok ? j : null; };
+  for (const [pos, min] of Object.entries(MIN_POS)) while (v.kader.filter(s => s.pos === pos).length < min) geholt.push(ausJugend(pos) ?? neu(pos));
   const positionen = Object.entries(KADER_AUFBAU).flatMap(([p, n]) => Array(n).fill(p));
-  if (v.id === stand.eigen) { while (v.kader.length < TRANSFER.kaderMin) geholt.push(neu(r.wahl(positionen))); return geholt; } // eigener Verein: nur Lücken füllen
+  if (v.id === stand.eigen) { while (v.kader.length < TRANSFER.kaderMin) { const pos = r.wahl(positionen); geholt.push(ausJugend(pos) ?? neu(pos)); } return geholt; } // eigener Verein: nur Lücken füllen
     for (let i = r.ganz(1, 2); i > 0 && v.kader.length < TRANSFER.kaderMax - 2; i--) neu(r.wahl(positionen));
   while (v.kader.length < TRANSFER.kaderMin) neu(r.wahl(positionen));
   // Zu großer Kader: schwächste Ergänzungsspieler werden vereinslos

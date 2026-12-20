@@ -11,11 +11,17 @@ import { WERTE, TRANSFER, VEREIN } from '../daten.js';
 import { kapazitaet, zuschauer as zuschauerVon, setzePreis, bauen, bestellen, sponsorAnnehmen, spieltagFinanzen, saisonwechselVerein, setzePersonal, aktionPlanen, personalKosten } from './verein.js';
 import { fenster, marktListe, schaetzung, scoute, istGescoutet, gehaltsWunsch, bieten, verlaengern, setzeAufListe, angeboteErzeugen, angebotAnnehmen, angebotAblehnen, absageGrund, unverkaeuflich, besitzer, ablose } from './transfer.js';
 import { speichern, laden, loeschen, alleplaetze, exportText, importText } from './speicher.js';
+import { TRAINING } from '../daten.js';
+import { setzeTraining, trainingsWoche, trainingslager, lagerMoeglich, jahresPlus, lerne, veraenderung } from './training.js';
+import { neuerJahrgang, jahrgangsGroesse, talentSchaetzung, hochziehen, entlassen, jugendWoche } from './jugend.js';
+import { entwickle } from './spieler.js';
 
 export function speicherAttrappe() {
   return { d: {}, setItem(k, v) { this.d[k] = String(v); }, getItem(k) { return this.d[k] ?? null; }, removeItem(k) { delete this.d[k]; } };
 }
 const kopie = x => JSON.parse(JSON.stringify(x));
+
+function naechsteSaisonNach(stand) { while (!saisonVorbei(stand)) spieltagSpielen(stand); naechsteSaison(stand); }
 
 export function regelTests() {
   const t = [], ok = (name, b, info) => t.push({ name, ok: !!b, ...(info !== undefined ? { info } : {}) });
@@ -299,6 +305,84 @@ export function regelTests() {
   ok('Speichern: manipulierte Vereinsdaten werden abgelehnt', !importText(exportText(X1)).ok && !importText(exportText(X2)).ok && !importText(exportText(X3)).ok);
   const alt3 = kopie(V); delete alt3.verein; const ai = importText(exportText(alt3));
   ok('Speichern: Spielstand ohne Vereinsdaten (Meilenstein 3) bekommt Stadion und Sponsoren', ai.ok && ai.stand.verein && ai.stand.verein.sponsoren.haupt && kapazitaet(ai.stand).steh === VEREIN.basisSteh);
+  }
+
+  { // ---------- Meilenstein 5: Training, Jugend, Saisonwechsel ----------
+  const N = neuesSpiel(301), ne = eigenerVerein(N);
+  ok('Training: neues Spiel startet ausgewogen/normal mit Jugendjahrgang (16–17 Jahre), leerer Statistik und Chronik',
+    N.training.schwerpunkt === 'ausgewogen' && N.training.intensitaet === 'normal' && N.jugend.spieler.length === TRAINING.jahrgang && N.jugend.spieler.every(x => x.alter >= 16 && x.alter <= 17)
+    && Object.keys(N.statistik).length === 0 && N.chronik.length === 0 && ne.kader.every(x => N.saisonstart[x.id] === staerke(x)));
+  ok('Training: Jahresfortschritt nach Alter (jung mit Talent viel, über 30 nichts)', jahresPlus({ alter: 20, talent: 5 }) > jahresPlus({ alter: 25, talent: 5 }) && jahresPlus({ alter: 25, talent: 5 }) > jahresPlus({ alter: 29, talent: 5 }) && jahresPlus({ alter: 31, talent: 5 }) === 0);
+  const lp = { werte: { tec: 10 } }; lerne(lp, 'tec', 0.6); const l1 = lp.werte.tec; lerne(lp, 'tec', 0.6); const l20 = { werte: { tec: 20 } }; lerne(l20, 'tec', 2.5);
+  ok('Training: Bruchteile sammeln sich, ein voller Punkt hebt den Wert, höchstens 20', l1 === 10 && lp.werte.tec === 11 && Math.abs(lp.fort.tec - 0.2) < 1e-9 && l20.werte.tec === 20);
+  // gleicher junger Kader, verschiedene Pläne, gleicher Zufall
+  const jung = seed => { const J = neuesSpiel(seed); for (const x of eigenerVerein(J).kader) { x.alter = 19; x.talent = 5; x.verletzt = 0; } return J; };
+  const summe = (J, ks) => eigenerVerein(J).kader.filter(x => x.pos !== 'TW').reduce((a, x) => a + ks.reduce((b, k) => b + x.werte[k] + (x.fort?.[k] || 0), 0), 0);
+  const woche = (J, n, minuten = null) => { const rr = zufall(77); for (let i = 0; i < n; i++) trainingsWoche(J, rr, minuten, { ohneRisiko: true }); return J; };
+  const A0 = jung(302), At = kopie(A0); setzeTraining(At, { schwerpunkt: 'technik' }); woche(At, 14);
+  const gTec = summe(At, ['tec', 'ueb']) - summe(A0, ['tec', 'ueb']), gKon = summe(At, ['tmp', 'kra']) - summe(A0, ['tmp', 'kra']);
+  ok('Training: Schwerpunkt Technik bringt Technik und Übersicht mehr als Tempo und Kraft', gTec > 2 * gKon && gKon > 0, { gTec, gKon });
+  const alles = J => summe(J, ['tec', 'ueb', 'tmp', 'kra']);
+  const mk = o => { const x = kopie(A0); setzeTraining(x, o); return woche(x, 14); };
+  const Hh = mk({ intensitaet: 'hart' }), Hn = mk({ intensitaet: 'normal' }), Hl = mk({ intensitaet: 'locker' }), He = mk({ schwerpunkt: 'erholung' });
+  ok('Training: hart bringt mehr als normal, normal mehr als locker, Erholung nichts', alles(Hh) > alles(Hn) && alles(Hn) > alles(Hl) && alles(He) === alles(A0), [alles(A0), alles(Hl), alles(Hn), alles(Hh)]);
+  const F1 = kopie(A0); for (const x of eigenerVerein(F1).kader) x.frische = 70; setzeTraining(F1, { intensitaet: 'hart' }); trainingsWoche(F1, zufall(3), null, { ohneRisiko: true });
+  const F2 = kopie(A0); for (const x of eigenerVerein(F2).kader) x.frische = 70; setzeTraining(F2, { schwerpunkt: 'erholung' }); trainingsWoche(F2, zufall(3), null);
+  ok('Training: hart kostet Frische, Erholung bringt Frische', eigenerVerein(F1).kader.every(x => x.frische === 64) && eigenerVerein(F2).kader.every(x => x.frische === 78));
+  const R1 = kopie(A0), R2 = kopie(A0); setzeTraining(R1, { intensitaet: 'hart' }); setzeTraining(R2, { intensitaet: 'locker' }); let v1 = 0, v2 = 0;
+  for (let i = 0; i < 30; i++) { v1 += trainingsWoche(R1, zufall(500 + i)).length; v2 += trainingsWoche(R2, zufall(500 + i)).length; for (const x of [...eigenerVerein(R1).kader, ...eigenerVerein(R2).kader]) x.verletzt = 0; }
+  ok('Training: hartes Training verletzt Spieler, lockeres nicht', v1 > 0 && v2 === 0, { v1, v2 });
+  const alle90 = Object.fromEntries(eigenerVerein(A0).kader.map(x => [x.id, 90])), alle0 = Object.fromEntries(eigenerVerein(A0).kader.map(x => [x.id, 0]));
+  ok('Training: wer spielt, lernt mehr als die Bank', alles(woche(kopie(A0), 14, alle90)) > alles(woche(kopie(A0), 14, alle0)));
+  const C3 = kopie(A0); setzePersonal(C3, 'co', 3); const C0 = kopie(A0); setzePersonal(C0, 'co', 0);
+  ok('Training: guter Co-Trainer bringt mehr Fortschritt', alles(woche(C3, 14)) > alles(woche(C0, 14)));
+  const Ki = kopie(A0), fremd = Object.keys(Ki.vereine).find(id => id !== Ki.eigen), vorKi = JSON.stringify(Ki.vereine[fremd]); woche(Ki, 5);
+  ok('Training: Computer-Vereine bleiben vom eigenen Training unberührt', JSON.stringify(Ki.vereine[fremd]) === vorKi);
+  const pj = { alter: 20, talent: 5, pos: 'MF', werte: { tec: 10, ueb: 10, tmp: 10, kra: 10, tor: 2 } }, pa = { alter: 33, talent: 3, pos: 'MF', werte: { tec: 10, ueb: 10, tmp: 10, kra: 10, tor: 2 } };
+  entwickle(zufall(1), pj, true); entwickle(zufall(1), pa, true);
+  ok('Saisonwechsel: eigene Junge wachsen nicht von selbst (nur im Training), Alte lassen nach', pj.werte.tec === 10 && pj.alter === 21 && pa.werte.tec < 10);
+  // Trainingslager
+  const Lg = neuesSpiel(303), k0 = Lg.kasse, lg = trainingslager(Lg, zufall(4));
+  ok('Trainingslager: in der Vorbereitung buchbar, kostet 3.000 €, nur einmal', lg.ok && Lg.kasse === k0 - TRAINING.lagerKosten && !lagerMoeglich(Lg).ok && Lg.training.teamgeist === TRAINING.lagerTeamgeist);
+  starteSpieltag(Lg); const moral = meineSeite(Lg).moral; beendeSpieltag(Lg);
+  ok('Trainingslager: Teamgeist stärkt die Elf und läuft nach drei Spieltagen aus', moral === TRAINING.teamgeist && Lg.training.teamgeist === TRAINING.lagerTeamgeist - 1 && !lagerMoeglich(Lg).ok);
+  for (let i = 1; i < 7; i++) spieltagSpielen(Lg);
+  ok('Trainingslager: in der Winterpause wieder möglich', Lg.spieltag === 7 && Lg.training.teamgeist === 0 && lagerMoeglich(Lg).ok);
+  // Jugend
+  const J1 = neuesSpiel(304); J1.jugend.spieler = [];
+  const g0 = jahrgangsGroesse(J1); J1.verein.stadion.internat = 1; setzePersonal(J1, 'jugend', 2);
+  ok('Jugend: Jahrgang hat 3 Talente, mit Internat und gutem Jugendtrainer 5', g0 === 3 && jahrgangsGroesse(J1) === 5);
+  const schnittJugend = stufe => { const J = neuesSpiel(305); setzePersonal(J, 'jugend', stufe); let sum = 0, n = 0; for (let i = 0; i < 40; i++) { J.jugend.spieler = []; for (const x of neuerJahrgang(J, zufall(900 + i))) { sum += staerke(x) + x.talent; n++; } } return sum / n; };
+  ok('Jugend: besserer Jugendtrainer bringt bessere Talente', schnittJugend(3) > schnittJugend(0) + 1);
+  const J3 = neuesSpiel(306); setzePersonal(J3, 'jugend', 3); setzePersonal(J1, 'jugend', 0);
+  ok('Jugend: Profi-Jugendtrainer schätzt das Talent genau, sonst höchstens ± 2 Sterne', J3.jugend.spieler.every(x => talentSchaetzung(J3, x).sterne === x.talent) && J1.jugend.spieler.every(x => Math.abs(talentSchaetzung(J1, x).sterne - x.talent) <= 2));
+  const Hz = neuesSpiel(307), tal = Hz.jugend.spieler[0], kz = eigenerVerein(Hz).kader.length, hz = hochziehen(Hz, tal.id);
+  ok('Jugend: Hochziehen gibt einen Profivertrag über 3 Jahre', hz.ok && eigenerVerein(Hz).kader.length === kz + 1 && !Hz.jugend.spieler.includes(tal) && tal.vertrag.bis === Hz.saison + 3 && tal.vertrag.gehalt > 0);
+  const Hv = neuesSpiel(308); while (eigenerVerein(Hv).kader.length < TRANSFER.kaderMax) eigenerVerein(Hv).kader.push({ ...kopie(eigenerVerein(Hv).kader[5]), id: ++Hv.naechsteId });
+  ok('Jugend: Hochziehen scheitert bei vollem Kader, Entlassen geht', !hochziehen(Hv, Hv.jugend.spieler[0].id).ok && entlassen(Hv, Hv.jugend.spieler[0].id).ok && Hv.jugend.spieler.length === TRAINING.jahrgang - 1);
+  const Jw = neuesSpiel(309); for (const x of Jw.jugend.spieler) x.talent = 5; const vorJ = Jw.jugend.spieler.map(x => staerke(x)); for (let i = 0; i < 14; i++) jugendWoche(Jw, zufall(i));
+  ok('Jugend: Talente lernen jede Woche dazu', Jw.jugend.spieler.every((x, i) => staerke(x) > vorJ[i]));
+  // Statistik, Rückblick, Chronik, Saisonwechsel
+  const Sz = neuesSpiel(310); spieltagSpielen(Sz);
+  const toreTag = Sz.ergebnisse[0].reduce((a, e) => a + e.th + e.tg, 0), toreStat = Object.values(Sz.statistik).reduce((a, w) => a + w[1], 0), einsaetze = Object.values(Sz.statistik).reduce((a, w) => a + w[0], 0);
+  ok('Statistik: Tore und Einsätze je Spieler werden gezählt', toreStat === toreTag && einsaetze >= 8 * 11, { toreTag, toreStat, einsaetze });
+  while (!saisonVorbei(Sz)) spieltagSpielen(Sz);
+  const ab = Sz.abschluss;
+  ok('Rückblick: Torjäger absteigend sortiert, Schlagzeile mit Vereinsnamen, Chronik-Eintrag', ab.torjaeger.length === 5 && ab.torjaeger.every((t, i, a) => !i || a[i - 1].tore >= t.tore) && ab.schlagzeile.includes('Grünwiese') && Sz.chronik.length === 1 && Sz.chronik[0].platz === ab.platz && ab.dauerbrenner.wert >= 1);
+  const Sv5 = kopie(Sz), sv5 = importText(exportText(Sv5));
+  ok('Speichern: Rückblick, Training, Jugend, Statistik und Chronik überstehen Export und Import', sv5.ok && ['abschluss', 'training', 'jugend', 'statistik', 'chronik', 'saisonstart'].every(k => JSON.stringify(sv5.stand[k]) === JSON.stringify(Sv5[k])));
+  const altJ = Sz.jugend.spieler.map(x => ({ id: x.id, alter: x.alter })), tw = eigenerVerein(Sz).kader.filter(x => x.pos === 'TW');
+  Sz.jugend.spieler = Sz.jugend.spieler.filter(x => x.pos !== 'TW'); const ersatzTW = { ...kopie(Sz.jugend.spieler[0]), id: ++Sz.naechsteId, pos: 'TW', alter: 18, vorname: 'Ersatz', name: 'Torwart' }; Sz.jugend.spieler.push(ersatzTW);
+  eigenerVerein(Sz).kader = eigenerVerein(Sz).kader.filter(x => x !== tw[1]); besteElf(eigenerVerein(Sz));
+  naechsteSaison(Sz);
+  ok('Saisonwechsel: Lücke im Kader füllt zuerst ein Talent aus der Jugend', eigenerVerein(Sz).kader.some(x => x.id === ersatzTW.id) && !Sz.jugend.spieler.some(x => x.id === ersatzTW.id));
+  ok('Saisonwechsel: Jugend wird älter, neuer Jahrgang kommt, Post vom Jugendtrainer, Statistik neu', altJ.every(a => { const x = Sz.jugend.spieler.find(y => y.id === a.id); return !x || x.alter === a.alter + 1; }) && Sz.jugend.spieler.some(x => !altJ.some(a => a.id === x.id)) && Sz.post.some(p => p.titel.startsWith('Jugend:')) && Object.keys(Sz.statistik).length === 0 && eigenerVerein(Sz).kader.every(x => veraenderung(Sz, x) === 0));
+  for (const x of Sz.jugend.spieler) x.alter = 18; naechsteSaisonNach(Sz);
+  ok('Saisonwechsel: mit 19 geht ein Jugendspieler ohne Profivertrag', Sz.jugend.spieler.every(x => x.alter <= 17) && Sz.post.some(p => p.text.includes('Ohne Profivertrag verlassen uns')));
+  const M1 = kopie(N); M1.training.schwerpunkt = 'doping'; const M2 = kopie(N); M2.jugend.spieler[0].alter = 25; const M3 = kopie(N); eigenerVerein(M3).kader[0].fort = { tec: 3 }; const M4 = kopie(Sv5); M4.chronik[0].platz = 99;
+  ok('Speichern: manipulierte Trainings-, Jugend- und Chronikdaten werden abgelehnt', [M1, M2, M3, M4].every(x => !importText(exportText(x)).ok));
+  const alt4 = kopie(N); for (const k of ['training', 'jugend', 'statistik', 'chronik', 'saisonstart']) delete alt4[k]; const a4 = importText(exportText(alt4));
+  ok('Speichern: Spielstand aus Meilenstein 4 bekommt Training, Jugendjahrgang und Chronik', a4.ok && a4.stand.training.schwerpunkt === 'ausgewogen' && a4.stand.jugend.spieler.length === TRAINING.jahrgang && Array.isArray(a4.stand.chronik) && Object.keys(a4.stand.saisonstart).length === eigenerVerein(a4.stand).kader.length);
   }
   return t;
 }
