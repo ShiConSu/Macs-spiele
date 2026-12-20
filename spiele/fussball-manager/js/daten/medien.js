@@ -134,10 +134,10 @@ export const PRESSE_ANTWORTEN = {
     sieg: { fans: 1 }, niederlage: {}, hinweis: 'kein Risiko',
     titelSieg: 'Bescheiden und erfolgreich: {verein} schlägt {gegner}', titelNiederlage: '{verein} verliert gegen {gegner}, der Trainer bleibt gelassen' },
   selbstbewusst: { name: 'Selbstbewusst', antwort: 'Wir sind gut drauf und wollen die drei Punkte. Punkt.', moral: 1.02, gegnerMoral: 1,
-    sieg: { fans: 2, ruf: 1 }, niederlage: { fans: -1, vertrauen: -1 }, hinweis: 'Moral +2 %',
+    sieg: { fans: 2, ruf: 1 }, niederlage: { fans: -2, vertrauen: -1, ruf: -1 }, hinweis: 'Moral +2 %',
     titelSieg: 'Gesagt, getan: {verein} hält Wort gegen {gegner}', titelNiederlage: 'Große Worte, keine Punkte: {verein} unterliegt {gegner}' },
   angriffslustig: { name: 'Angriffslustig', antwort: 'Die sollen sich warm anziehen. Wir schießen die aus dem Stadion!', moral: 1.04, gegnerMoral: 1.03,
-    sieg: { fans: 3, ruf: 2 }, niederlage: { fans: -3, vertrauen: -2, ruf: -1 }, hinweis: 'Moral +4 %, Gegner +3 %',
+    sieg: { fans: 3, ruf: 2 }, niederlage: { fans: -3, vertrauen: -2, ruf: -2 }, hinweis: 'Moral +4 %, Gegner +3 %',
     titelSieg: 'Kampfansage eingelöst! {verein} fegt {gegner} vom Platz', titelNiederlage: 'Großmaul-Alarm: {verein} blamiert sich gegen {gegner}' }
 };
 

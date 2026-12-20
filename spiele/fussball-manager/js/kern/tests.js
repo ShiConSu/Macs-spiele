@@ -420,7 +420,8 @@ export function regelTests() {
   // Pokal
   const K = neuesSpiel(603); spieltagSpielen(K); const vorPokal = K.pokal.runde; spieltagSpielen(K);
   ok('Pokal: nach Spieltag 2 läuft die 1. Runde mit 8 Partien, 8 kommen weiter', vorPokal === 0 && K.pokal.runde === 1 && K.pokal.spiele[0].length === 8 && K.pokal.dabei.length === 8);
-  ok('Pokal: Klassentieferer hat Heimrecht, Unentschieden gehen ins Elfmeterschießen', K.pokal.spiele[0].every(x => stufeVon(K, x.heim) <= stufeVon(K, x.gast) && (x.th !== x.tg || (x.elf && x.elf[0] !== x.elf[1]))));
+  const KH = neuesSpiel(631); while (!saisonVorbei(KH)) spieltagSpielen(KH); const alleRunden = [...K.pokal.spiele.flat(), ...KH.pokal.spiele.flat()];
+  ok('Pokal: Klassentieferer hat Heimrecht, Unentschieden gehen ins Elfmeterschießen', alleRunden.some(x => stufeVon(KH, x.heim) !== stufeVon(KH, x.gast)) && alleRunden.every(x => stufeVon(KH, x.heim) <= stufeVon(KH, x.gast) && (x.th !== x.tg || (x.elf && x.elf[0] !== x.elf[1]))));
   const eigenePokal = K.pokal.spiele[0].find(x => x.heim === K.eigen || x.gast === K.eigen);
   ok('Pokal: eigenes Spiel steht in der Post, Sieg bringt Prämie', !!eigenePokal && K.post.some(p => p.titel.startsWith('Pokal: ') && p.text.startsWith('1. Runde im Verbandspokal')) && (imPokal(K) === K.buchungen.some(b => b.art === 'praemie' && b.betrag === POKAL.praemie[0])));
   while (!saisonVorbei(K)) spieltagSpielen(K);
@@ -509,7 +510,7 @@ export function regelTests() {
   const sp7 = meinSpiel(P7), gs = sp7.seiten[sp7.heim === P7.eigen ? 1 : 0];
   ok('Presse: angriffslustig motiviert beide Mannschaften', Math.abs(meineSeite(P7).moral - 1.04) < 0.001 && Math.abs(gs.moral - 1.03) < 0.001);
   const erg = beendeSpieltag(P7), ich = erg.heim === P7.eigen ? erg.th : erg.tg, du = erg.heim === P7.eigen ? erg.tg : erg.th, dr = karriere(P7).ruf - ruf0;
-  ok('Presse: Wirkung nach dem Ergebnis (Sieg Ruf +2, Niederlage Ruf −1) und Schlagzeile', (ich > du ? dr === 2 && medien(P7).zeitung.some(z => z.titel.startsWith('Kampfansage')) : ich < du ? dr === -1 && medien(P7).zeitung.some(z => z.titel.startsWith('Großmaul')) : dr === 0) && medien(P7).presse?.nr !== pr.nr, { ich, du, dr });
+  ok('Presse: Wirkung nach dem Ergebnis (Sieg Ruf +2, Niederlage Ruf −2) und Schlagzeile', (ich > du ? dr === 2 && medien(P7).zeitung.some(z => z.titel.startsWith('Kampfansage')) : ich < du ? dr === -2 && medien(P7).zeitung.some(z => z.titel.startsWith('Großmaul')) : dr === 0) && medien(P7).presse?.nr !== pr.nr, { ich, du, dr });
   ok('Zeitung: nach jedem Spieltag mindestens eine Schlagzeile', medien(P7).zeitung.some(z => z.spieltag === 1 && z.saison === P7.saison));
   const P8 = neuesSpiel(716); const pr8 = neuePresse(P8, immer); spieltagSpielen(P8);
   ok('Presse: ohne Antwort bleibt es bei „Kein Kommentar“ und ohne Folgen', P8.post.find(p => p.nr === pr8.nr).text.includes('Kein Kommentar'));
