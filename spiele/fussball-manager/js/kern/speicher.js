@@ -17,6 +17,7 @@ import { neuerVerein, PLAETZE } from './verein.js';
 import { neuesTraining, merkeSaisonstart, SCHWERPUNKTE, INTENSITAETEN } from './training.js';
 import { leereJugend, neuerJahrgang } from './jugend.js';
 import { zufall } from './zufall.js';
+import { neueRekorde, pruefeRekorde, pruefeAkte } from './rekorde.js';
 
 export const EXPORT_FORMAT = 'macs-tabellenfuehrer';
 export const MAX_DATEI = 1500000; // Zeichen; ein Spielstand hat etwa 150 000
@@ -84,7 +85,8 @@ function pruefeSpieler(s, ids) {
   return ['verletzt', 'sperre', 'gelb'].every(k => ganz(s[k], 0, 20)) && textOk(s.vorname, 40) && textOk(s.name, 40) && s.pos in POSITIONEN && ganz(s.alter, 15, 45) && ganz(s.talent, 1, 5) && zahl(s.frische, 0, 100)
     && s.werte && WERTE_LISTE.every(k => ganz(s.werte[k], 1, 20))
     && s.vertrag && ganz(s.vertrag.gehalt, 0, 1e6) && ganz(s.vertrag.bis, 2000, 2200) && ganz(s.marktwert, 0, 1e9)
-    && (s.fort === undefined || (s.fort && typeof s.fort === 'object' && Object.entries(s.fort).every(([k, f]) => WERTE_LISTE.includes(k) && zahl(f, 0, 1))));
+    && (s.fort === undefined || (s.fort && typeof s.fort === 'object' && Object.entries(s.fort).every(([k, f]) => WERTE_LISTE.includes(k) && zahl(f, 0, 1))))
+    && pruefeAkte(s.akte); // Spielerakte (fehlt bei älteren Spielständen)
 }
 
 // Meilenstein 5: Training, Jugend, Statistik, Chronik, Stärke zu Saisonbeginn. Liefert saubere Kopien oder null.
@@ -271,6 +273,8 @@ export function pruefeStand(s) {
     if ((s.pokal !== undefined && !pokal) || (s.karriere !== undefined && !karriere)) return null;
     const medien = s.medien === undefined ? neueMedien() : pruefeMedien(s.medien, vids); // Meilenstein 7
     if (!medien) return null;
+    const rek = s.rekorde === undefined ? undefined : pruefeRekorde(s.rekorde); // Rekorde und Erfolge (fehlen bei älteren Spielständen)
+    if (rek === null) return null;
     const hoechste = Math.max(0, ...spielerIds);
     // Spielplan wird nie aus der Datei übernommen, sondern neu berechnet
     const stand = { ...s, markt, naechsteId: Math.max(s.naechsteId, hoechste), plan: spielplan(ligen.find(l => l.includes(s.eigen))), warnungKasse: ganz(s.warnungKasse, -99, 99) ? s.warnungKasse : -99, abschluss, training, statistik, chronik, medien };
@@ -279,6 +283,7 @@ export function pruefeStand(s) {
     if (jugend) stand.jugend = jugend; else { stand.jugend = leereJugend(stand.saison); neuerJahrgang(stand, zufall((stand.seed ^ 0x7a9e) >>> 0)); }
     if (saisonstart) stand.saisonstart = saisonstart; else merkeSaisonstart(stand);
     if (karriere) stand.karriere = karriere; else neueKarriere(stand);
+    if (rek) stand.rekorde = rek; else { delete stand.rekorde; neueRekorde(stand); }
     if (pokal) stand.pokal = pokal;
     else { // ältere Spielstände: neuer Pokal, verpasste Runden werden nachgeholt
       neuerPokal(stand);

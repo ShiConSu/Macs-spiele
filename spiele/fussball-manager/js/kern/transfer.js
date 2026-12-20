@@ -8,6 +8,7 @@ import { erzeugeSpieler, staerke, gehalt, marktwert, WERTE_LISTE } from './spiel
 import { scoutKosten, scoutFehler, personal } from './verein.js';
 import { VEREIN } from '../daten.js';
 import { vereinsDaten, eigenerVerein, spielerVon, besteElf, plaetze, schnittStaerke, buche, schreibePost, euro, verfuegbar, ligaIds, basisStaerke } from './liga.js';
+import { rekordeTransfer } from './rekorde.js';
 
 const runde = (x, s) => Math.round(x / s) * s;
 const MIN_POS = { TW: 2, AB: 5, MF: 5, ST: 3 };
@@ -262,6 +263,7 @@ export function entferneAusElf(v, id) {
 function merke(stand, s, von, nach, betrag) {
   stand.markt.transfers.unshift({ saison: stand.saison, spieltag: stand.spieltag, name: `${s.vorname} ${s.name}`, von, nach, betrag });
   if (stand.markt.transfers.length > 40) stand.markt.transfers.length = 40;
+  rekordeTransfer(stand, s, von, nach, betrag);
 }
 
 // ---------- Computer-Vereine ----------

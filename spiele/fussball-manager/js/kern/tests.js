@@ -22,6 +22,8 @@ import { pokalRunde, imPokal } from './pokal.js';
 import { neuesEreignis, entscheide, neuePresse, antworte, serie, geldWert, medien, presseLage } from './medien.js';
 import { EREIGNISSE } from '../daten/medien.js';
 import { MEDIEN } from '../daten.js';
+import { rekorde, rekordeSpiel, rekordeTransfer, akteZeilen, bestenliste, trainerBilanz, erfolgeAnzahl, BUCHFUEHRUNG, AKTE_MAX } from './rekorde.js';
+import { ERFOLGE } from '../daten/erfolge.js';
 import { karriere, vertrauenSpieltag, karriereSaisonende, entlassen as trainerEntlassen, wechsleVerein, angebotAblehnen as jobAblehnen } from './karriere.js';
 
 export function speicherAttrappe() {
@@ -537,6 +539,64 @@ export function regelTests() {
   ok('Speichern: manipulierte Medien werden abgelehnt', [C1, C2, C3, C4].every(x => !importText(exportText(x)).ok));
   const A6 = kopie(SP); delete A6.medien; const i6m = importText(exportText(A6));
   ok('Speichern: Spielstand aus Meilenstein 6 bekommt leere Medien', i6m.ok && i6m.stand.medien.ereignis === null && i6m.stand.medien.zeitung.length === 0);
+  }
+
+  // ---------- Rekorde, Erfolge, Spielerakte ----------
+  {
+  const R = neuesSpiel(801), rk = rekorde(R), gegner = R.ligen[0].find(id => id !== R.eigen);
+  ok('Rekorde: neues Spiel startet leer', rk.bilanz.sp === 0 && Object.values(rk.liste).every(x => x === null) && erfolgeAnzahl(R) === 0);
+  const postVorher = R.post.length;
+  rekordeSpiel(R, { gegner, ich: 6, du: 0, wett: 'Liga', zuschauer: 500 });
+  ok('Rekorde: 6:0 ist höchster Sieg und Zuschauerrekord', rk.liste.sieg?.info.startsWith('6:0') && rk.liste.zuschauer?.wert === 500 && rk.liste.niederlage === null);
+  ok('Erfolge: 6:0 bringt Erster Dreier, Die Null steht, Schützenfest (je ein Brief)', ['erster_sieg', 'zu_null', 'schuetzenfest'].every(id => rk.erfolge[id] === R.saison) && R.post.length === postVorher + 3 && R.post[0].titel === 'Erfolg: Schützenfest');
+  rekordeSpiel(R, { gegner, ich: 3, du: 0, wett: 'Pokal' });
+  ok('Rekorde: kleinerer Sieg ersetzt den Rekord nicht, Erfolg kommt nur einmal', rk.liste.sieg.info.startsWith('6:0') && R.post.length === postVorher + 3);
+  for (let i = 0; i < 3; i++) rekordeSpiel(R, { gegner, ich: 2, du: 1, wett: 'Liga' });
+  ok('Erfolge: 5 Siege in Folge = Siegesserie, Serie steht im Rekord', rk.erfolge.serie === R.saison && rk.liste.siegserie.wert === 5);
+  rekordeSpiel(R, { gegner, ich: 1, du: 4, wett: 'Liga' });
+  ok('Rekorde: Niederlage beendet beide Serien und wird höchste Niederlage', rk.serie.s === 0 && rk.serie.ug === 0 && rk.liste.niederlage.info.startsWith('1:4') && rk.liste.siegserie.wert === 5);
+  ok('Rekorde: Bilanz zählt Liga und Pokal', rk.bilanz.sp === 6 && rk.bilanz.s === 5 && rk.bilanz.n === 1 && rk.bilanz.tf === 6 + 3 + 6 + 1 && trainerBilanz(R).sp === 6);
+  const fremderS = R.vereine[gegner].kader[0];
+  rekordeTransfer(R, fremderS, gegner, R.eigen, 12000); rekordeTransfer(R, fremderS, gegner, R.eigen, 8000); rekordeTransfer(R, fremderS, R.eigen, '', 0);
+  ok('Rekorde: teuerster Einkauf bleibt der höchste, ablösefreie Wechsel zählen nicht', rk.liste.kauf?.wert === 12000 && rk.liste.verkauf === null);
+  // Gegenprobe: Ein Unentschieden ist kein Sieg und kein Zu-Null ohne 0 Gegentore
+  const G = neuesSpiel(802); rekordeSpiel(G, { gegner, ich: 1, du: 1, wett: 'Liga' });
+  ok('Erfolge (Gegenprobe): 1:1 bringt keinen Erfolg und keinen Siegrekord', erfolgeAnzahl(G) === 0 && rekorde(G).liste.sieg === null && rekorde(G).serie.ug === 1);
+  // Echte Saison: Bestenliste und Akte
+  const S = neuesSpiel(803); while (!saisonVorbei(S)) { spieltagSpielen(S); S.karriere.entlassen = false; }
+  const ichS = eigenerVerein(S), statVorher = JSON.parse(JSON.stringify(S.statistik)), stVorher = Object.fromEntries(Object.values(S.vereine).flatMap(v => v.kader.map(p => [p.id, Math.round(staerke(p) * 10)])));
+  const beste = bestenliste(S, 'spiele', 1)[0];
+  ok('Bestenliste: Einsätze und Tore für den eigenen Verein, kommt in der Saison vor', beste && beste.spiele >= 10 && beste.spiele === statVorher[beste.id]?.[0] && rekorde(S).bilanz.sp >= S.plan.length);
+  const spielerMitTor = bestenliste(S, 'tore', 50);
+  ok('Bestenliste: Tore stimmen mit der Saisonstatistik überein', spielerMitTor.length > 0 && spielerMitTor.every(z => z.tore === statVorher[z.id]?.[1]));
+  ok('Rekorde: Saisonrekorde für Punkte und Tore stehen nach dem letzten Spieltag', rekorde(S).liste.punkte?.wert === S.tabelle[S.eigen].pkt && rekorde(S).liste.tore?.wert === S.tabelle[S.eigen].tf);
+  const alteSaison = S.saison; naechsteSaison(S);
+  const alleS = Object.values(S.vereine).flatMap(v => v.kader).filter(p => stVorher[p.id] !== undefined);
+  ok('Akte: jeder Spieler hat eine Zeile für die abgeschlossene Saison mit Einsätzen, Toren und Stärke', alleS.length > 300 && alleS.every(p => { const z = p.akte?.find(x => x[0] === alteSaison); return z && z[2] === (statVorher[p.id]?.[0] ?? 0) && z[3] === (statVorher[p.id]?.[1] ?? 0) && z[4] === stVorher[p.id]; }));
+  const pz = akteZeilen(S, ichS.kader[0], S.eigen);
+  ok('Akte: laufende Saison oben, danach die alten Saisons', pz[0].laeuft && pz[0].saison === S.saison && pz[1].saison === alteSaison && !pz[1].laeuft);
+  const lang = { ...ichS.kader[0], akte: Array.from({ length: 25 }, (_, i) => [2000 + i, S.eigen, 1, 0, 90]) }; S.statistik = {};
+  ok('Akte: höchstens ' + AKTE_MAX + ' Saisons werden behalten (Prüfung lehnt mehr ab)', !importText(exportText({ ...S, vereine: { ...S.vereine, [S.eigen]: { ...ichS, kader: [lang, ...ichS.kader.slice(1)] } } })).ok);
+  // Speichern
+  const ir = importText(exportText(S));
+  ok('Speichern: Rekorde, Erfolge und Akte überstehen Export und Import', ir.ok && JSON.stringify(ir.stand.rekorde) === JSON.stringify(S.rekorde) && JSON.stringify(eigenerVerein(ir.stand).kader[0].akte) === JSON.stringify(ichS.kader[0].akte), ir.grund);
+  const K1 = kopie(S); K1.rekorde.erfolge.gibtsnicht = 2027; const K2 = kopie(S); K2.rekorde.bilanz.s += 1; const K3 = kopie(S); K3.rekorde.liste.sieg = { wert: 1, info: 'x'.repeat(300), saison: 2027, verein: S.eigen };
+  const K4 = kopie(S); eigenerVerein(K4).kader[0].akte = [[2027, 'quatsch', 1, 1, 90]]; const K5 = kopie(S); eigenerVerein(K5).kader[0].akte = [[2027, S.eigen, -1, 0, 90]];
+  ok('Speichern: manipulierte Rekorde und Akten werden abgelehnt', [K1, K2, K3, K4, K5].every(x => !importText(exportText(x)).ok));
+  const A7 = kopie(S); delete A7.rekorde; for (const v of Object.values(A7.vereine)) for (const p of v.kader) delete p.akte; const i7 = importText(exportText(A7));
+  ok('Speichern: Spielstand aus Meilenstein 7 bekommt Rekorde (Saisonpunkte aus der Chronik nachgetragen)', i7.ok && rekorde(i7.stand).bilanz.sp === 0 && rekorde(i7.stand).liste.punkte?.wert === S.chronik.at(-1).pkt);
+  ok('Erfolge: jeder Name passt in einen Brief-Titel (höchstens 20 Zeichen), jeder Text in eine Zeile (höchstens 30)', ERFOLGE.every(e => e.name.length <= 20 && e.text.length <= 30) && new Set(ERFOLGE.map(e => e.id)).size === ERFOLGE.length);
+  }
+  if (typeof window === 'undefined') { // nur in Node: ganze Saisons mit und ohne Buchführung vergleichen
+  const lauf = an => {
+    BUCHFUEHRUNG.an = an;
+    try {
+      const B = neuesSpiel(804);
+      for (let sa = 0; sa < 2; sa++) { while (!saisonVorbei(B)) { if (medien(B).ereignis) entscheide(B, 0); if (medien(B).presse) antworte(B, 'bescheiden'); spieltagSpielen(B); } naechsteSaison(B); }
+      return JSON.stringify({ t: B.tabelle, k: B.kasse, z: B.zufall, l: B.ligen, c: B.chronik, ka: B.karriere, ve: B.verein, sp: Object.values(B.vereine).map(v => v.kader.map(p => [p.id, p.werte, p.alter, p.vertrag, p.frische, p.marktwert])) });
+    } finally { BUCHFUEHRUNG.an = true; }
+  };
+  ok('Balance: Rekorde, Erfolge und Akte verändern das Spiel nicht (2 Saisons mit und ohne Buchführung gleich)', lauf(true) === lauf(false));
   }
   // ---------- Meilenstein 7 ----------
   if (typeof window === 'undefined') { // nur in Node (dauert einige Sekunden, im Browser-Selbsttest zu lang)

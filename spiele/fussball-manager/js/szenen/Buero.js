@@ -17,6 +17,7 @@ import { zeichneVerein, ANSICHTEN } from './verein.js';
 import { setzePreis, setzePersonal, aktionPlanen, kapazitaet } from '../kern/verein.js';
 import { zeichneTraining, TRAINING_ANSICHTEN, waehleTraining, lagerBuchen, jugendHoch, jugendWeg } from './training.js';
 import { zeichneTabelle, TABELLEN_ANSICHTEN } from './ligen.js';
+import { zeichneAkte, oeffneAkte, schliesseAkte } from './akte.js';
 import { annehmen as jobAnnehmen, ablehnen as jobAblehnen } from './vorstand.js';
 import { karriere } from '../kern/karriere.js';
 import { zeichnePost, POST_ANSICHTEN, offeneEntscheidungen, entscheidungZu, optionen, waehle } from './post.js';
@@ -117,6 +118,7 @@ export class Buero extends Phaser.Scene {
     this[`zeichne${{ Aufstellung: 'Aufstellung', Kader: 'Kader', Training: 'Training', Transfers: 'Transfers', Post: 'Post', Tabelle: 'Tabelle', Verein: 'Verein', 'Menü': 'Menue' }[bereich]}`]();
     if (this.fenster?.art === 'verhandlung') zeichneVerhandlung(this);
     else if (this.fenster?.art === 'profil') zeichneProfil(this);
+    else if (this.fenster?.art === 'akte') zeichneAkte(this);
     this.aktualisiereKopf();
   }
   neu() { this.zeige(this.bereich); }
@@ -314,6 +316,14 @@ export class Buero extends Phaser.Scene {
       this.fenster.laufzeit = 3; this.fenster.gehalt = gehaltsWunsch(this.stand, eigener, false, 3);
       const ve = verlaengernKlick(this);
       ok('Oberfläche: Vertrag im Spielerprofil verlängern', ve.ok && eigener.vertrag.bis === this.stand.saison + 3, ve.grund);
+      oeffneAkte(this, eigener.id);
+      const akteOffen = this.fenster?.art === 'akte' && this.fenster.zurueck?.art === 'profil';
+      schliesseAkte(this);
+      ok('Oberfläche: Laufbahn öffnet sich aus dem Profil und kehrt dorthin zurück', akteOffen && this.fenster?.art === 'profil');
+      const fremd1 = Object.values(this.stand.vereine).find(x => x.id !== this.stand.eigen).kader[0];
+      oeffneVerhandlung(this, fremd1.id); oeffneAkte(this, fremd1.id);
+      ok('Oberfläche: Laufbahn eines fremden Spielers zeichnet aus der Verhandlung', this.fenster?.art === 'akte' && this.fenster.zurueck?.art === 'verhandlung');
+      this.fenster = null;
       schliesse(this);
       ok('Oberfläche: Fenster schließt', this.fenster === null && this.zustand().overlay === '');
       // Verein: alle Ansichten, Preis, Personal, Aktion
