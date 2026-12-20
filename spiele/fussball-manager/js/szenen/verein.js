@@ -3,6 +3,7 @@
 import { text, knopf, tafel, balken } from '../ui.js';
 import { STADION, PERSONAL, AKTIONEN, STUFEN } from '../daten/inhalte.js';
 import { VEREIN } from '../daten.js';
+import { zeichneVorstand } from './vorstand.js';
 import { vereinsDaten, eigenerVerein, wochenGehaelter, saisonFinanzen, euro } from '../kern/liga.js';
 import {
   PLAETZE, platzName, kapazitaet, zuschauer, bauen, naechsteStufe, setzePreis, bestellen, aktionPlanen, aktionMoeglich,
@@ -10,7 +11,7 @@ import {
 } from '../kern/verein.js';
 
 const OBEN = 92, UNTEN = 632, GRAU = 0x24352b, GRUEN = 0x2f9e5b;
-export const ANSICHTEN = [['finanzen', 'Finanzen'], ['sponsoren', 'Sponsoren'], ['stadion', 'Stadion'], ['fans', 'Fans & Shop'], ['personal', 'Personal']];
+export const ANSICHTEN = [['finanzen', 'Finanzen'], ['sponsoren', 'Sponsoren'], ['stadion', 'Stadion'], ['fans', 'Fans & Shop'], ['personal', 'Personal'], ['vorstand', 'Vorstand']];
 const plus = w => (w > 0 ? '+' : '') + euro(w);
 const farbe = w => (w < 0 ? '#ff8a80' : w > 0 ? '#7fd37f' : '#cfe3d4');
 const ART = { sicher: 'Sicher', ausgewogen: 'Ausgewogen', erfolg: 'Erfolgsabhängig' };
@@ -27,7 +28,7 @@ export function naechstesHeimspiel(stand) {
 export function zeichneVerein(sz) {
   const y0 = OBEN + 8;
   ANSICHTEN.forEach(([id, name], i) => sz.rein(knopf(sz, 124 + i * 208, y0 + 34, 200, 56, name, () => { sz.vereinAnsicht = id; sz.meldung = ''; sz.neu(); }, { farbe: sz.vereinAnsicht === id ? GRUEN : GRAU, groesse: 22 })));
-  const f = { finanzen, sponsoren, stadion, fans, personal }[sz.vereinAnsicht] ?? finanzen;
+  const f = { finanzen, sponsoren, stadion, fans, personal, vorstand: zeichneVorstand }[sz.vereinAnsicht] ?? finanzen;
   f(sz, y0 + 72);
   if (sz.meldung) sz.rein(text(sz, 640, UNTEN - 18, sz.meldung, 22, '#f2c230').setOrigin(0.5));
 }
@@ -39,16 +40,16 @@ function finanzen(sz, y) {
   sz.rein(tafel(sz, 16, y, 616, h), tafel(sz, 648, y, 616, h));
   sz.rein(text(sz, 36, y + 14, 'Kontostand', 24, '#9fb8a6'), text(sz, 612, y + 6, euro(s.kasse), 40, s.kasse < 0 ? '#ff8a80' : '#ffffff', { fontStyle: 'bold' }).setOrigin(1, 0));
   sz.rein(text(sz, 36, y + 64, `Saison ${s.saison} bisher`, 24, '#ffffff', { fontStyle: 'bold' }));
-  const ein = [['Eintritt', f.zuschauer], ['Sponsoren', f.sponsor], ['Fanartikel, Imbiss', f.fanartikel], ['Transfers', f.transfers], ['Prämie', f.praemie]];
+  const ein = [['Eintritt', f.zuschauer], ['Sponsoren', f.sponsor], ['Fernsehgeld', f.fernsehen], ['Fanartikel, Imbiss', f.fanartikel], ['Transfers', f.transfers], ['Prämien', f.praemie]];
   const aus = [['Gehälter', f.gehaelter], ['Personal', f.personal], ['Stadion', f.stadion], ['Aktionen, Scout', f.aktionen + f.scout], ['Zinsen', f.zinsen]];
   [ein, aus].forEach((liste, sp) => liste.forEach(([n, w], i) => {
-    const x = 36 + sp * 300, yy = y + 100 + i * 32;
+    const x = 36 + sp * 300, yy = y + 98 + i * 30;
     sz.rein(text(sz, x, yy, n, 22, '#e1f0e1'), text(sz, x + 276, yy, plus(w), 22, farbe(w)).setOrigin(1, 0));
   }));
-  sz.rein(sz.add.rectangle(36, y + 268, 576, 2, 0xffffff, 0.3).setOrigin(0));
-  sz.rein(text(sz, 36, y + 280, 'Ergebnis', 26, '#ffffff', { fontStyle: 'bold' }), text(sz, 612, y + 280, plus(f.saldo), 26, farbe(f.saldo), { fontStyle: 'bold' }).setOrigin(1, 0));
-  sz.rein(text(sz, 36, y + 330, `Fest je Spieltag: Gehälter ${euro(wochenGehaelter(v))}, Personal ${euro(personalKosten(s))}`, 22, '#cfe3d4', { wordWrap: { width: 580 } }));
-  if (s.kasse < 0) sz.rein(text(sz, 36, y + 386, `Im Minus kostet jeder Spieltag ${String(VEREIN.zins * 100).replace('.', ',')} % Dispozinsen.`, 22, '#ff8a80'));
+  sz.rein(sz.add.rectangle(36, y + 286, 576, 2, 0xffffff, 0.3).setOrigin(0));
+  sz.rein(text(sz, 36, y + 296, 'Ergebnis', 26, '#ffffff', { fontStyle: 'bold' }), text(sz, 612, y + 296, plus(f.saldo), 26, farbe(f.saldo), { fontStyle: 'bold' }).setOrigin(1, 0));
+  sz.rein(text(sz, 36, y + 340, `Fest je Spieltag: Gehälter ${euro(wochenGehaelter(v))}, Personal ${euro(personalKosten(s))}`, 22, '#cfe3d4', { wordWrap: { width: 580 } }));
+  if (s.kasse < 0) sz.rein(text(sz, 36, y + 396, `Im Minus kostet jeder Spieltag ${String(VEREIN.zins * 100).replace('.', ',')} % Dispozinsen.`, 22, '#ff8a80'));
   // Rechts: Ergebnis der letzten Spieltage als Balken
   const verlauf = s.verein.verlauf, max = Math.max(1000, ...verlauf.map(x => Math.abs(x.saldo)));
   sz.rein(text(sz, 668, y + 14, 'Plus und Minus der letzten Spieltage', 24, '#ffffff', { fontStyle: 'bold' }));

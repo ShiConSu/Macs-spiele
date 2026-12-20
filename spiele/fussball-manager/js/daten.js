@@ -6,7 +6,7 @@ export const SPEICHERPLAETZE = 3;
 export const ALTER_SCHLUESSEL = 'macs-fussball-manager-v1';      // Spielstand der ersten Version (wird nicht mehr gelesen)
 export const TRANSFER = {
   fensterSpieltage: 2,      // so viele Spieltage bleibt ein Fenster offen (Sommer vor Spieltag 1–2, Winter vor 8–9)
-  poolGroesse: 14, poolMax: 30, // vereinslose Spieler auf dem Markt
+  poolGroesse: 18, poolMax: 45, // vereinslose Spieler auf dem Markt
   kaderMin: 16, kaderMax: 25,
   scoutFehler: 1.5,         // Schätzung fremder Spieler: ± so viele Stärkepunkte
   scoutKosten: 300,
@@ -87,4 +87,22 @@ export const TRAINING = {
   talentFehler: [2, 1.5, 1, 0],          // Schätzung des Talents je Jugendtrainer-Stufe (± Sterne)
   jugendGehalt: 0.8, jugendVertrag: 3,
   chronikMax: 30
+};
+
+// Meilenstein 6: Ligapyramide, Pokal, Karriere.
+export const POKAL = {
+  nachSpieltag: [2, 5, 8, 11, 13],      // nach diesen Spieltagen wird eine Pokalrunde gespielt
+  runden: ['1. Runde', 'Achtelfinale', 'Viertelfinale', 'Halbfinale', 'Finale'],
+  praemie: [1000, 2000, 4000, 7000, 12000], // für jede gewonnene Runde
+  elfmeter: 0.75
+};
+export const KARRIERE = {
+  vertrauenStart: 60, vertrauenNeu: 55, rufStart: 30,
+  sieg: 2, niederlage: 2, hinterZiel: 1,  // je Spieltag (hinterZiel ab Spieltag 4, wenn 3+ Plätze hinter dem Ziel)
+  minus: 1, tiefMinus: 4,                  // Kasse unter 0 bzw. unter der Warngrenze
+  zielErreicht: 10, zielVerfehlt: 12, aufstieg: 20, meister: 10, abstieg: 30, pokalSieg: 10,
+  warnung: 25,                             // Vorstand warnt unter diesem Vertrauen
+  pleite: [-30000, -60000, -120000],       // Kasse darunter: sofortige Entlassung (je Liga)
+  startKasse: [40000, 90000, 200000],      // Kasse eines neuen Vereins je Liga
+  angeboteEntlassen: 3, rufFuerAngebot: 50
 };

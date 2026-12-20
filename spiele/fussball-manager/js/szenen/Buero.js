@@ -1,8 +1,8 @@
 import { text, knopf, wappen, tafel, stummKnopf, tippflaeche, balken, kuerze } from '../ui.js';
-import { POSITIONEN, TAKTIKEN, FORMATIONEN, GELD, LIGA } from '../daten/inhalte.js';
+import { POSITIONEN, TAKTIKEN, FORMATIONEN, GELD, LIGEN } from '../daten/inhalte.js';
 import {
   vereinsDaten, eigenerVerein, spielerVon, plaetze, besteElf, setzeFormation, setzeSpieler, pruefeAufstellung,
-  tabelleSortiert, platz, naechstesSpiel, saisonVorbei, wochenGehaelter, saisonFinanzen, ungelesen, euro, verfuegbar, ausfallGrund
+  tabelleSortiert, platz, naechstesSpiel, saisonVorbei, stufeVon, wochenGehaelter, saisonFinanzen, ungelesen, euro, verfuegbar, ausfallGrund
 } from '../kern/liga.js';
 import { starteSpieltag } from '../kern/spieltag.js';
 import { positionsStaerke, staerke, frischeFaktor } from '../kern/spieler.js';
@@ -15,6 +15,9 @@ import { aufListe, fenster, gehaltsWunsch } from '../kern/transfer.js';
 import { zeichneVerein, ANSICHTEN } from './verein.js';
 import { setzePreis, setzePersonal, aktionPlanen, kapazitaet } from '../kern/verein.js';
 import { zeichneTraining, TRAINING_ANSICHTEN, waehleTraining, lagerBuchen, jugendHoch, jugendWeg } from './training.js';
+import { zeichneTabelle, TABELLEN_ANSICHTEN } from './ligen.js';
+import { annehmen as jobAnnehmen, ablehnen as jobAblehnen } from './vorstand.js';
+import { karriere } from '../kern/karriere.js';
 
 const BEREICHE = ['Aufstellung', 'Kader', 'Training', 'Transfers', 'Post', 'Tabelle', 'Verein', 'Menü'];
 const OBEN = 92, UNTEN = 632; // Inhaltsfläche zwischen Kopfleiste und Reitern
@@ -29,7 +32,7 @@ export class Buero extends Phaser.Scene {
     if (stand.lauf) { this.scene.start('Spiel', { stand, nr }); return; } // laufender Spieltag geht vor
     this.auswahl = { platz: -1, spieler: 0 }; this.seite = { liste: 0, kader: 0, post: 0 }; this.postOffen = stand.post[0]?.nr ?? 0;
     this.menueWunsch = ''; this.meldungText = '';
-    this.transfer = { ansicht: 'markt', pos: '', alter: '', sortierung: 'staerke', nurListe: false, seite: 0 }; this.fenster = null; this.meldung = ''; this.vereinAnsicht = 'finanzen'; this.trainingAnsicht = 'plan'; this.jugendFrage = 0;
+    this.transfer = { ansicht: 'markt', pos: '', alter: '', sortierung: 'staerke', nurListe: false, seite: 0 }; this.fenster = null; this.meldung = ''; this.vereinAnsicht = 'finanzen'; this.trainingAnsicht = 'plan'; this.jugendFrage = 0; this.tabellenAnsicht = 'liga'; this.wechselFrage = '';
     const { width: b, height: h } = this.scale;
     this.add.image(b / 2, h / 2, 'spielfeld').setAlpha(0.35);
     this.add.rectangle(0, 0, b, h, 0x0f1a14, 0.55).setOrigin(0);
@@ -53,10 +56,11 @@ export class Buero extends Phaser.Scene {
 
   aktualisiereKopf() {
     const s = this.stand, n = s.plan.length;
-    this.kopfInfo.setText(`Saison ${s.saison} · ` + (saisonVorbei(s) ? 'Saison beendet' : `Spieltag ${s.spieltag + 1}/${n}`) + (s.spieltag ? ` · Platz ${platz(s)}` : '') + ` · Ziel: Platz ${s.ziel}`);
+    this.kopfInfo.setText(`${s.saison} · ${LIGEN[stufeVon(s)].kurz} · ` + (saisonVorbei(s) ? 'Saison beendet' : `Spieltag ${s.spieltag + 1}/${n}`) + (s.spieltag ? ` · Platz ${platz(s)}` : '') + ` · Ziel ${s.ziel}`);
     this.kasseText.setText(euro(s.kasse)).setColor(s.kasse < 0 ? '#ff8a80' : '#ffffff');
-    this.spielKnopf.t.setText(saisonVorbei(s) ? 'Saisonabschluss' : 'Zum Spiel ▶');
-    this.spielKnopf.setAktiv(saisonVorbei(s) || pruefeAufstellung(eigenerVerein(s)).ok);
+    const raus = karriere(s).entlassen;
+    this.spielKnopf.t.setText(raus ? 'Entlassen' : saisonVorbei(s) ? 'Saisonabschluss' : 'Zum Spiel ▶');
+    this.spielKnopf.setAktiv(!raus && (saisonVorbei(s) || pruefeAufstellung(eigenerVerein(s)).ok));
     const post = ungelesen(s);
     this.reiter[BEREICHE.indexOf('Post')].t.setText(post ? `Post (${post})` : 'Post');
     const ang = s.markt.angebote.length;
@@ -65,6 +69,9 @@ export class Buero extends Phaser.Scene {
   }
 
   zeige(bereich) {
+    // Nach der Entlassung zählt nur noch die Wahl des neuen Vereins (Post, Tabellen und Menü bleiben offen)
+    if (karriere(this.stand).entlassen && !['Post', 'Tabelle', 'Menü', 'Verein'].includes(bereich)) bereich = 'Verein';
+    if (karriere(this.stand).entlassen && bereich === 'Verein') this.vereinAnsicht = 'vorstand';
     this.bereich = bereich;
     this.inhalt.removeAll(true);
     this[`zeichne${{ Aufstellung: 'Aufstellung', Kader: 'Kader', Training: 'Training', Transfers: 'Transfers', Post: 'Post', Tabelle: 'Tabelle', Verein: 'Verein', 'Menü': 'Menue' }[bereich]}`]();
@@ -197,32 +204,8 @@ export class Buero extends Phaser.Scene {
     this.rein(text(this, 556, OBEN + 150, p.text, 26, '#e1f0e1', { wordWrap: { width: 690 }, lineSpacing: 8 }));
   }
 
-  // ---------- Tabelle ----------
-  zeichneTabelle() {
-    const s = this.stand, y0 = OBEN + 8;
-    this.rein(tafel(this, 16, y0, 760, UNTEN - y0), tafel(this, 792, y0, 472, UNTEN - y0));
-    this.rein(text(this, 32, y0 + 12, LIGA.name, 26, '#ffffff', { fontStyle: 'bold' }));
-    const kopf = [['Pl', 32], ['Verein', 120], ['Sp', 450], ['S', 505], ['U', 550], ['N', 595], ['Tore', 640], ['Pkt', 760]];
-    kopf.forEach(([n, x], i) => this.rein(text(this, x, y0 + 52, n, 24, '#9fb8a6').setOrigin(i === kopf.length - 1 ? 1 : 0, 0)));
-    tabelleSortiert(s).forEach((z, i) => {
-      const y = y0 + 86 + i * 52, f = z.id === s.eigen ? '#f2c230' : '#ffffff', vd = vereinsDaten(z.id);
-      if (z.id === s.eigen) this.rein(this.add.rectangle(24, y, 744, 48, 0xf2c230, 0.12).setOrigin(0));
-      this.rein(text(this, 32, y + 24, `${i + 1}.`, 26, f).setOrigin(0, 0.5), wappen(this, 92, y + 24, vd, 36));
-      this.rein(text(this, 120, y + 24, vd.name, 26, f).setOrigin(0, 0.5));
-      [[z.sp, 450], [z.s, 505], [z.u, 550], [z.n, 595], [`${z.tf}:${z.tg}`, 640]].forEach(([w, x]) => this.rein(text(this, x, y + 24, String(w), 26, f).setOrigin(0, 0.5)));
-      this.rein(text(this, 760, y + 24, String(z.pkt), 26, f, { fontStyle: 'bold' }).setOrigin(1, 0.5));
-    });
-    // Rechts: nächster und letzter Spieltag
-    const kurz = id => vereinsDaten(id).kurz;
-    const naechster = s.plan[s.spieltag], letzter = s.ergebnisse[s.ergebnisse.length - 1];
-    this.rein(text(this, 812, y0 + 12, naechster ? `${s.spieltag + 1}. Spieltag` : 'Saison beendet', 26, '#ffffff', { fontStyle: 'bold' }));
-    (naechster ?? []).forEach(([h, g], i) => this.rein(text(this, 812, y0 + 52 + i * 36, `${kurz(h)} – ${kurz(g)}`, 26, h === s.eigen || g === s.eigen ? '#f2c230' : '#e1f0e1')));
-    if (letzter) {
-      this.rein(text(this, 812, y0 + 214, `${s.ergebnisse.length}. Spieltag (Ergebnisse)`, 26, '#ffffff', { fontStyle: 'bold' }));
-      letzter.forEach((e, i) => this.rein(text(this, 812, y0 + 254 + i * 36, `${kurz(e.heim)} ${e.th}:${e.tg} ${kurz(e.gast)}`, 26, e.heim === s.eigen || e.gast === s.eigen ? '#f2c230' : '#e1f0e1')));
-    }
-    this.rein(text(this, 812, UNTEN - 20, 'Kürzel: erste Buchstaben des Ortes', 22, '#9fb8a6').setOrigin(0, 1));
-  }
+  // ---------- Tabelle (eigene Liga, andere Ligen, Pokal) ----------
+  zeichneTabelle() { zeichneTabelle(this); }
 
   // ---------- Verein (Finanzen, Sponsoren, Stadion, Fans & Shop, Personal) ----------
   zeichneVerein() { zeichneVerein(this); }
@@ -256,6 +239,7 @@ export class Buero extends Phaser.Scene {
 
   // ---------- Spieltag ----------
   zumSpiel() {
+    if (karriere(this.stand).entlassen) { this.zeige('Verein'); return; }
     if (saisonVorbei(this.stand)) { this.scene.start('Ende', { stand: this.stand, nr: this.nr }); return; }
     if (!pruefeAufstellung(eigenerVerein(this.stand)).ok) { this.zeige('Aufstellung'); return; }
     starteSpieltag(this.stand); // ab jetzt läuft der Spieltag und wird mitgespeichert
@@ -265,13 +249,13 @@ export class Buero extends Phaser.Scene {
 
   zustand() {
     const v = eigenerVerein(this.stand);
-    return { szene: 'Buero', bereich: this.bereich, saison: this.stand.saison, spieltag: this.stand.spieltag + 1, platz: platz(this.stand), formation: v.formation, taktik: v.taktik, gueltig: pruefeAufstellung(v).ok, kasse: this.stand.kasse, ungelesen: ungelesen(this.stand), fenster: fenster(this.stand), kader: v.kader.length, angebote: this.stand.markt.angebote.length, overlay: this.fenster?.art ?? '' };
+    return { szene: 'Buero', bereich: this.bereich, saison: this.stand.saison, spieltag: this.stand.spieltag + 1, platz: platz(this.stand), formation: v.formation, taktik: v.taktik, gueltig: pruefeAufstellung(v).ok, kasse: this.stand.kasse, ungelesen: ungelesen(this.stand), fenster: fenster(this.stand), kader: v.kader.length, angebote: this.stand.markt.angebote.length, overlay: this.fenster?.art ?? '', liga: stufeVon(this.stand), verein: this.stand.eigen, entlassen: karriere(this.stand).entlassen };
   }
 
   // Selbsttest: Spielregeln plus Oberfläche. Stellt seinen Zustand selbst her und setzt danach den ganzen Spielstand zurück.
   async selbsttest() {
     const t = regelTests(), ok = (name, b, info) => t.push({ name, ok: !!b, ...(info !== undefined ? { info } : {}) });
-    const sicherung = JSON.stringify(this.stand), vorher = this.bereich, filter = { ...this.transfer }, vAnsicht = this.vereinAnsicht, tAnsicht = this.trainingAnsicht;
+    const sicherung = JSON.stringify(this.stand), vorher = this.bereich, filter = { ...this.transfer }, vAnsicht = this.vereinAnsicht, tAnsicht = this.trainingAnsicht, tabAnsicht = this.tabellenAnsicht;
     try {
       const v = eigenerVerein(this.stand);
       let fehler = '';
@@ -328,12 +312,25 @@ export class Buero extends Phaser.Scene {
       const hz = tal ? jugendHoch(this, tal.id) : { ok: false, grund: 'keine Jugend' };
       const w1 = tal2 ? jugendWeg(this, tal2.id) : null, w2 = tal2 ? jugendWeg(this, tal2.id) : null;
       ok('Oberfläche: Talent zu den Profis holen, Entlassen braucht zweites Tippen', hz.ok && v.kader.includes(tal) && w1?.frage && w2?.ok && !this.stand.jugend.spieler.includes(tal2), hz.grund);
+      // Tabellen, Pokal, Vorstand
+      let lfehler = '';
+      for (const [id] of TABELLEN_ANSICHTEN) { try { this.tabellenAnsicht = id; this.zeige('Tabelle'); } catch (e) { lfehler += id + ': ' + e.message + ' '; } }
+      ok('Oberfläche: Tabelle mit eigener Liga, anderen Ligen und Pokal zeichnet', !lfehler, lfehler || undefined);
+      const k = karriere(this.stand), fremd = this.stand.ligen[0].find(id => id !== this.stand.eigen);
+      k.angebote = [fremd]; this.vereinAnsicht = 'vorstand'; this.zeige('Verein');
+      const nein = jobAblehnen(this, fremd);
+      ok('Oberfläche: Vorstand zeigt Angebote, Absage entfernt sie', nein.ok && !k.angebote.length);
+      k.entlassen = true; k.grund = 'Test.'; k.angebote = [fremd]; this.zeige('Transfers');
+      const gesperrt = this.bereich === 'Verein' && this.vereinAnsicht === 'vorstand' && !this.spielKnopf.aktiv;
+      const frage = jobAnnehmen(this, fremd);
+      ok('Oberfläche: nach der Entlassung führt alles zum Vorstand, Annehmen fragt nach', gesperrt && frage.frage && this.stand.eigen !== fremd);
+      k.entlassen = false; k.angebote = []; this.wechselFrage = '';
       ok('Oberfläche: Eintrittspreis, Personal und Aktion lassen sich setzen', vs.preise.steh === preisVorher + 2 && vs.personal.physio === 2 && ap.ok && vs.aktion === 'autogramm' && kapazitaet(this.stand).steh > 0);
     } finally {
       const alt = JSON.parse(sicherung);
       for (const k of Object.keys(this.stand)) if (!(k in alt)) delete this.stand[k];
       Object.assign(this.stand, alt);
-      this.auswahl = { platz: -1, spieler: 0 }; this.fenster = null; this.meldung = ''; this.transfer = filter; this.vereinAnsicht = vAnsicht; this.trainingAnsicht = tAnsicht; this.jugendFrage = 0;
+      this.auswahl = { platz: -1, spieler: 0 }; this.fenster = null; this.meldung = ''; this.transfer = filter; this.vereinAnsicht = vAnsicht; this.trainingAnsicht = tAnsicht; this.jugendFrage = 0; this.tabellenAnsicht = tabAnsicht; this.wechselFrage = '';
       this.zeige(vorher);
     }
     return t;

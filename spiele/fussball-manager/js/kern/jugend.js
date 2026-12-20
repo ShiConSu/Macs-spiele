@@ -8,7 +8,7 @@ import { erzeugeSpieler, staerke, gehalt, marktwert } from './spieler.js';
 import { personal } from './verein.js';
 import { jahresPlus, lerne } from './training.js';
 import { alleNamen } from './transfer.js';
-import { eigenerVerein, vereinsDaten } from './liga.js';
+import { eigenerVerein, vereinsDaten, basisStaerke } from './liga.js';
 import { POSITIONEN } from '../daten/inhalte.js';
 
 const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -24,7 +24,7 @@ export function jahrgangsGroesse(stand) {
 export function neuerJahrgang(stand, r) {
   const j = jugend(stand), stufe = personal(stand, 'jugend'), vergeben = alleNamen(stand);
   const positionen = Object.entries(KADER_AUFBAU).flatMap(([p, n]) => Array(n).fill(p));
-  const basis = vereinsDaten(stand.eigen).staerke - TRAINING.jugendAbstand + stufe * VEREIN.jugend + internat(stand);
+  const basis = basisStaerke(stand, stand.eigen) - TRAINING.jugendAbstand + stufe * VEREIN.jugend + internat(stand);
   const neu = [];
   for (let i = jahrgangsGroesse(stand); i > 0 && j.spieler.length < TRAINING.jugendMax; i--) {
     const s = erzeugeSpieler(r, { id: ++stand.naechsteId, pos: r.wahl(positionen), ziel: begrenze(basis + r.normal(0, 1), 2, 16), saison: stand.saison, vergeben });

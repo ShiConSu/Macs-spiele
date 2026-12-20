@@ -108,14 +108,14 @@ Was wir aus Tests der Vorbilder lernen: Spieler lieben die Breite (Sport und Wir
 - **Recht:** nur erfundene Namen, keine echten Ligen, Vereine, Spieler, Sponsoren oder Marken. Spielernamen aus Bausteinen so mischen, dass keine bekannten Personen entstehen. Kein Bezahl- oder Glücksspiel-Element.
 
 ## Annahmen
-- Karriere startet in der Kreisliga beim SV Grünwiese. Ein freier Vereinswechsel kommt mit Meilenstein 6.
-- Erfundene Ligapyramide mit 8 Stufen statt echter Ligen (Rechte, Anonymität).
+- Karriere startet in der Kreisliga beim SV Grünwiese. Ein Vereinswechsel ist nur über Angebote möglich (nach starker Saison oder nach einer Entlassung).
+- Erfundene Ligapyramide statt echter Ligen (Rechte, Anonymität). Seit Meilenstein 6 mit 3 Stufen zu je 8 Vereinen (Kreisliga, Bezirksliga, Landesliga), damit alle Ligen im Browser flott mitlaufen; weitere Stufen später.
 - Spielwerte 1–20, weil sie auf dem Handy gut lesbar sind.
 - Kein Server: alles läuft und speichert im Browser, kostenlos auf GitHub Pages.
 - Reihenfolge der Meilensteine nach Spielspaß je Aufwand, jederzeit umsortierbar.
 
 ## Stand
-- Datum: 2026-12-20 · Ampel: GELB (nur Bildrate im Test-Browser) · live: Meilensteine 1 bis 4 ja (PR 8, 9, 10, 11), Meilenstein 5 im Pull Request
-- Fertig: Meilensteine 1 bis 4 (Fundament, Spieltag 2.0, Transfermarkt und Verträge, Geld/Marketing/Stadion) und Meilenstein 5 (Training, Jugend, Saisonwechsel): neuer Bereich „Training“ mit Wochenplan (Schwerpunkt Ausgewogen, Technik, Kondition, Torwart oder Erholung; Intensität locker, normal oder hart mit Frische und Verletzungsrisiko), Entwicklung nach Alter, Talent, Einsatzzeit und Co-Trainer, Übersicht „Entwicklung seit Saisonbeginn“, Trainingslager in Vorbereitung und Winterpause (Teamgeist für drei Spieltage); Jugendabteilung mit jährlichem Talentejahrgang (Größe und Qualität je nach Jugendtrainer und Internat), geschätztes Talent, Hochziehen und Entlassen, Abschied mit 19; Saisonwechsel mit Rückblick (Torjäger der Liga, eigene Besten, Finanzergebnis, Schlagzeile), Vereinsgeschichte, Post zu Alterung und neuem Jahrgang; 155 Selbsttests, 142 Regeltests
-- Offen: Meilensteine 6–7; aus Meilenstein 5 noch Spielerwerte für Moral und Form, Trainingsplan je Spieler; aus Meilenstein 4 noch Kredit, Fernsehgeld je Liga, Vorstandsbudget, Wirtschaft der Computer-Vereine; aus Meilenstein 3 noch Leihen, Prämien, Ausstiegsklauseln; aus Meilenstein 2 noch Spielweise und Härte, Draufsicht und Noten
-- Nächster Schritt: Meilenstein 6 (Ligapyramide, Pokal, Karriere)
+- Datum: 2026-12-20 · Ampel: GELB (nur Bildrate im Test-Browser) · live: Meilensteine 1 bis 5 ja (PR 8 bis 12), Meilenstein 6 im Pull Request
+- Fertig: Meilensteine 1 bis 5 (Fundament, Spieltag 2.0, Transfermarkt und Verträge, Geld/Marketing/Stadion, Training/Jugend/Saisonwechsel) und Meilenstein 6 (Ligapyramide, Pokal, Karriere): drei Ligen mit 24 erfundenen Vereinen, die anderen Ligen spielen im Hintergrund mit; je zwei Auf- und Absteiger; höhere Ligen bringen mehr Zuschauer, Sponsorengeld, Prämien und Fernsehgeld; Verbandspokal im K.-o.-System (Landesligisten ab Achtelfinale, Klassentieferer hat Heimrecht, Elfmeterschießen, Prämie je Runde); Vorstand mit Vertrauen (Ergebnisse, Saisonziel, Kasse), Warnung, Entlassung bei Pleite oder aufgebrauchtem Vertrauen; Trainerruf und Anfragen von Vereinen eine Liga höher, Vereinswechsel mit neuem Kader und neuer Kasse; neue Ansichten „Andere Ligen“, „Pokal“ und „Vorstand“; ältere Spielstände werden automatisch auf drei Ligen erweitert; 187 Selbsttests, 171 Regeltests
+- Offen: Meilenstein 7; aus Meilenstein 6 noch mehr Ligastufen, Rekorde, Schwierigkeitsstufen, leichter Stärke-Anstieg aller Vereine über viele Saisons (schon vor Meilenstein 6 vorhanden); aus Meilenstein 5 noch Moral und Form, Trainingsplan je Spieler; aus Meilenstein 4 noch Kredit, Vorstandsbudget, Wirtschaft der Computer-Vereine; aus Meilenstein 3 noch Leihen, Prämien, Ausstiegsklauseln; aus Meilenstein 2 noch Spielweise und Härte, Draufsicht und Noten
+- Nächster Schritt: Meilenstein 7 (Medien, Ereignisse, Feinschliff)

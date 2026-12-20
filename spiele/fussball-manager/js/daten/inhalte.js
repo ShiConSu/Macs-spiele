@@ -2,17 +2,41 @@
 // Alle Vereine, Orte und Personen sind erfunden.
 
 // staerke = Durchschnitt der Spielerwerte (1–20), aus dem der Kader erzeugt wird. eigen: true = dein Verein.
+// stufe: Liga zu Spielbeginn (0 = Kreisliga, 1 = Bezirksliga, 2 = Landesliga). Alle Vereine sind erfunden.
 export const VEREINE = [
-  { id: 'gru', name: 'SV Grünwiese', kurz: 'GRÜ', staerke: 9.0, farbe1: 0x2f9e5b, farbe2: 0xffffff, formation: '4-4-2', zuschauer: 420, eigen: true },
-  { id: 'mue', name: 'FC Mühlbach', kurz: 'MÜH', staerke: 8.6, farbe1: 0x2b5fb3, farbe2: 0xffffff, formation: '4-4-2', zuschauer: 380 },
-  { id: 'eic', name: 'TuS Eichenhain', kurz: 'EIC', staerke: 9.3, farbe1: 0x7a4a24, farbe2: 0xf2d16b, formation: '4-3-3', zuschauer: 450 },
-  { id: 'kie', name: 'Rot-Weiß Kieselstadt', kurz: 'KIE', staerke: 9.6, farbe1: 0xc8312f, farbe2: 0xffffff, formation: '4-2-3-1', zuschauer: 520 },
-  { id: 'ber', name: 'SC Bergfeld', kurz: 'BER', staerke: 7.9, farbe1: 0x5b5b5b, farbe2: 0xf28c28, formation: '5-3-2', zuschauer: 300 },
-  { id: 'see', name: 'VfL Seeufer', kurz: 'SEE', staerke: 8.4, farbe1: 0x27a4c4, farbe2: 0x123a5c, formation: '4-4-2', zuschauer: 360 },
-  { id: 'haf', name: 'Blau-Gelb Hafenau', kurz: 'HAF', staerke: 10.4, farbe1: 0x1f3f99, farbe2: 0xf5d020, formation: '4-3-3', zuschauer: 640 },
-  { id: 'lin', name: 'Eintracht Lindenau', kurz: 'LIN', staerke: 7.6, farbe1: 0x6b2c91, farbe2: 0xffffff, formation: '3-5-2', zuschauer: 280 }
+  { id: 'gru', name: 'SV Grünwiese', kurz: 'GRÜ', staerke: 9.0, farbe1: 0x2f9e5b, farbe2: 0xffffff, formation: '4-4-2', zuschauer: 420, stufe: 0, eigen: true },
+  { id: 'mue', name: 'FC Mühlbach', kurz: 'MÜH', staerke: 8.6, farbe1: 0x2b5fb3, farbe2: 0xffffff, formation: '4-4-2', zuschauer: 380, stufe: 0 },
+  { id: 'eic', name: 'TuS Eichenhain', kurz: 'EIC', staerke: 9.3, farbe1: 0x7a4a24, farbe2: 0xf2d16b, formation: '4-3-3', zuschauer: 450, stufe: 0 },
+  { id: 'kie', name: 'Rot-Weiß Kieselstadt', kurz: 'KIE', staerke: 9.6, farbe1: 0xc8312f, farbe2: 0xffffff, formation: '4-2-3-1', zuschauer: 520, stufe: 0 },
+  { id: 'ber', name: 'SC Bergfeld', kurz: 'BER', staerke: 7.9, farbe1: 0x5b5b5b, farbe2: 0xf28c28, formation: '5-3-2', zuschauer: 300, stufe: 0 },
+  { id: 'see', name: 'VfL Seeufer', kurz: 'SEE', staerke: 8.4, farbe1: 0x27a4c4, farbe2: 0x123a5c, formation: '4-4-2', zuschauer: 360, stufe: 0 },
+  { id: 'haf', name: 'Blau-Gelb Hafenau', kurz: 'HAF', staerke: 10.4, farbe1: 0x1f3f99, farbe2: 0xf5d020, formation: '4-3-3', zuschauer: 640, stufe: 0 },
+  { id: 'lin', name: 'Eintracht Lindenau', kurz: 'LIN', staerke: 7.6, farbe1: 0x6b2c91, farbe2: 0xffffff, formation: '3-5-2', zuschauer: 280, stufe: 0 },
+  { id: 'tan', name: 'SV Tannenbrück', kurz: 'TAN', staerke: 11.0, farbe1: 0x1d5e3a, farbe2: 0xd9c27a, formation: '4-4-2', zuschauer: 820, stufe: 1 },
+  { id: 'wei', name: 'FC Weidenau', kurz: 'WEI', staerke: 10.6, farbe1: 0xe3e3e3, farbe2: 0x2c6bd1, formation: '4-2-3-1', zuschauer: 760, stufe: 1 },
+  { id: 'roh', name: 'TSV Rohrbachtal', kurz: 'ROH', staerke: 11.4, farbe1: 0xa82424, farbe2: 0x222222, formation: '4-3-3', zuschauer: 900, stufe: 1 },
+  { id: 'fal', name: 'SpVgg Falkenried', kurz: 'FAL', staerke: 11.8, farbe1: 0x33335c, farbe2: 0xe8b23a, formation: '4-4-2', zuschauer: 980, stufe: 1 },
+  { id: 'mos', name: 'VfR Moosheim', kurz: 'MOS', staerke: 10.3, farbe1: 0x6f8f2f, farbe2: 0xffffff, formation: '5-3-2', zuschauer: 700, stufe: 1 },
+  { id: 'kle', name: 'Germania Kleefeld', kurz: 'KLE', staerke: 11.2, farbe1: 0x0f0f0f, farbe2: 0xffffff, formation: '4-4-2', zuschauer: 860, stufe: 1 },
+  { id: 'ste', name: 'SC Steinwalde', kurz: 'STE', staerke: 12.3, farbe1: 0x7d7d7d, farbe2: 0x2f9e5b, formation: '4-3-3', zuschauer: 1150, stufe: 1 },
+  { id: 'auw', name: 'Union Auwiesen', kurz: 'AUW', staerke: 10.9, farbe1: 0xd96a1e, farbe2: 0x1c2f5c, formation: '3-5-2', zuschauer: 780, stufe: 1 },
+  { id: 'hoh', name: 'FC Hohenfurt', kurz: 'HOH', staerke: 13.4, farbe1: 0x8c1f3c, farbe2: 0xffffff, formation: '4-2-3-1', zuschauer: 1900, stufe: 2 },
+  { id: 'bur', name: 'SV Burgwalden', kurz: 'BUR', staerke: 12.9, farbe1: 0x2a4a2a, farbe2: 0xc9a227, formation: '4-4-2', zuschauer: 1650, stufe: 2 },
+  { id: 'adl', name: 'TuS Adlershöhe', kurz: 'ADL', staerke: 13.8, farbe1: 0x2c6bd1, farbe2: 0xe3e3e3, formation: '4-3-3', zuschauer: 2100, stufe: 2 },
+  { id: 'nor', name: 'Viktoria Nordstrand', kurz: 'NOR', staerke: 14.4, farbe1: 0x13315c, farbe2: 0x7fd3f2, formation: '4-3-3', zuschauer: 2600, stufe: 2 },
+  { id: 'sil', name: 'SC Silberau', kurz: 'SIL', staerke: 12.6, farbe1: 0xb8b8b8, farbe2: 0x1d1d1d, formation: '5-3-2', zuschauer: 1500, stufe: 2 },
+  { id: 'esc', name: 'Sportfreunde Eschengrund', kurz: 'ESC', staerke: 13.1, farbe1: 0x3f7f4a, farbe2: 0xf2f2f2, formation: '4-4-2', zuschauer: 1750, stufe: 2 },
+  { id: 'kro', name: 'Borussia Kronental', kurz: 'KRO', staerke: 14.0, farbe1: 0xe8c21f, farbe2: 0x111111, formation: '4-2-3-1', zuschauer: 2400, stufe: 2 },
+  { id: 'ler', name: 'FV Lerchenstein', kurz: 'LER', staerke: 12.8, farbe1: 0x5a2a7a, farbe2: 0xf2c230, formation: '3-5-2', zuschauer: 1600, stufe: 2 }
 ];
 export const LIGA = { name: 'Kreisliga Grünland', saisonStart: 2027 };
+// Meilenstein 6: Ligapyramide. Faktoren gegenüber der Kreisliga; Fernsehgeld je Spieltag.
+export const LIGEN = [
+  { name: 'Kreisliga Grünland', kurz: 'Kreisliga', zuschauer: 1, sponsor: 1, praemie: 1, fernsehen: 0 },
+  { name: 'Bezirksliga Mittelland', kurz: 'Bezirksliga', zuschauer: 1, sponsor: 1.8, praemie: 1.4, fernsehen: 1200 },
+  { name: 'Landesliga Nord', kurz: 'Landesliga', zuschauer: 1, sponsor: 2.2, praemie: 1.8, fernsehen: 1200 }
+];
+export const AUFSTEIGER = 2; // je Liga steigen so viele auf und ab
 
 // Namensbausteine: Nachnamen entstehen aus Anfang + Ende. SPERRE verhindert Namen bekannter Personen.
 export const VORNAMEN = ['Lukas', 'Jonas', 'Finn', 'Leon', 'Paul', 'Ben', 'Elias', 'Noah', 'Felix', 'Max', 'Tim', 'Jan', 'Moritz', 'Emil', 'Ole', 'Theo', 'Henri', 'Luis', 'Anton', 'Jakob', 'Mats', 'Nils', 'Kai', 'Tom', 'Erik', 'Lars', 'Malte', 'Simon', 'David', 'Fabian', 'Jannik', 'Till', 'Bastian', 'Robin', 'Marco', 'Sven', 'Dennis', 'Kevin', 'Pascal', 'Yannick', 'Can', 'Deniz', 'Milan', 'Luca', 'Arda', 'Mika', 'Levin', 'Hannes', 'Karl', 'Oskar'];
@@ -134,6 +158,14 @@ export const POST = {
   saisonende: { von: 'Vorstand', titel: 'Saison {saison} beendet: Platz {platz}', text: '{abschluss} Ziel war Platz {ziel}. Prämie vom Verband: {praemie}. Abgänge: {abgaenge}.{jugend}' },
   saisonstart: { von: 'Vorstand', titel: 'Auf in die Saison {saison}!', text: 'Neue Saison, neues Glück. Unser Ziel diesmal: mindestens Platz {ziel}. Die Spieler sind ein Jahr älter. Tipp: Vor dem ersten Spieltag lohnt sich ein Trainingslager (Bereich Training).' },
   vorbereitung: { von: 'Co-Trainer', titel: 'Wer hat nachgelassen?', text: 'Nach der Sommerpause merkt man das Alter: {aelter}. Unsere Jungen müssen jetzt im Training zulegen. Schwerpunkt und Intensität stellen Sie unter Training ein.' },
+  aufstieg: { von: 'Vorstand', titel: 'Aufstieg in die {ligaKurz}!', text: 'Was für eine Saison! Ab sofort spielen wir in der {liga}. Die Gegner sind stärker, dafür gibt es mehr Zuschauer, bessere Sponsoren{fernsehen}.' },
+  abstieg: { von: 'Vorstand', titel: 'Abstieg in die {ligaKurz}', text: 'Es hat nicht gereicht. Wir spielen nächste Saison in der {liga}. Kopf hoch, Trainer, aber der Vorstand erwartet eine Reaktion.' },
+  pokal: { von: 'Co-Trainer', titel: 'Pokal, {runde}: {heimKurz} {th}:{tg} {gastKurz}', text: '{heim} gegen {gast} {th}:{tg}{elf}. {fazit}' },
+  pokalSieg: { von: 'Vorstand', titel: 'Pokalsieger!', text: 'Der Verbandspokal gehört uns! {gegner} im Finale geschlagen. Prämie: {praemie}. Die Vitrine wird umgeräumt.' },
+  vorstandWarnung: { von: 'Vorstand', titel: 'Der Vorstand ist unruhig', text: 'Trainer, so geht es nicht weiter. Das Vertrauen ist auf {vertrauen} von 100 gefallen. Wir erwarten Ergebnisse, sonst müssen wir handeln.' },
+  entlassen: { von: 'Vorstand', titel: 'Sie sind entlassen', text: '{grund} Wir trennen uns mit sofortiger Wirkung. Danke für alles. Es gibt aber schon Anfragen anderer Vereine für Sie.' },
+  jobAngebot: { von: 'Spielerberater', titel: 'Anfrage von {verein}', text: '{verein} möchte Sie als Trainer. Die Angebote finden Sie unter Verein → Vorstand. Sie gelten bis zum ersten Spieltag.' },
+  neuerVerein: { von: 'Vorstand', titel: 'Willkommen im neuen Verein!', text: 'Schön, dass Sie bei {verein} unterschrieben haben. Wir spielen in der {liga}. Ziel für diese Saison: mindestens Platz {ziel}. Die Kasse: {kasse}.' },
   jugendJahrgang: { von: 'Jugendtrainer', titel: 'Jugend: {anzahl} neue Talente', text: 'Aus der Jugend kommen neu dazu: {namen}. {weg}Unter Training → Jugend können Sie Talente in den Profikader holen.' }
 };
 // Halbzeitansprache: Wirkung auf die zweite Hälfte hängt vom Spielstand ab (führend, remis, hinten).
