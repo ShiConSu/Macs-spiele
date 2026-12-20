@@ -1,10 +1,11 @@
 // Speichern in drei Speicherplätzen (localStorage), Export als Datei und Import mit strenger Prüfung.
 // Nichts wird blind übernommen: jeder Stand wird vor dem Laden vollständig geprüft.
-import { VEREINE, FORMATIONEN, TAKTIKEN, POSITIONEN, ANSPRACHE } from '../daten/inhalte.js';
-import { SPEICHER_PRAEFIX, SPEICHERPLAETZE, WERTE } from '../daten.js';
+import { VEREINE, FORMATIONEN, TAKTIKEN, POSITIONEN, ANSPRACHE, STADION, PERSONAL, AKTIONEN } from '../daten/inhalte.js';
+import { SPEICHER_PRAEFIX, SPEICHERPLAETZE, WERTE, VEREIN } from '../daten.js';
 import { STAND_VERSION, spielplan, platz, vereinsDaten } from './liga.js';
 import { WERTE_LISTE } from './spieler.js';
 import { leererMarkt } from './transfer.js';
+import { neuerVerein, PLAETZE } from './verein.js';
 
 export const EXPORT_FORMAT = 'macs-tabellenfuehrer';
 export const MAX_DATEI = 400000; // Zeichen; ein Spielstand hat etwa 40 000
@@ -94,6 +95,35 @@ function pruefeMarkt(m, s, ids) {
     fensterId: m.fensterId, angebotNr: m.angebotNr };
 }
 
+// Wirtschaft des eigenen Vereins (Meilenstein 4). Liefert eine saubere Kopie oder null.
+function pruefeVerein(v) {
+  if (!v || typeof v !== 'object') return null;
+  const st = v.stadion, g = VEREIN.preisGrenzen, p = v.preise;
+  if (!st || !STADION.every(a => ganz(st[a.id], 0, a.max))) return null;
+  if (v.bau !== null && !(v.bau && STADION.some(a => a.id === v.bau.id && st[a.id] < a.max) && ganz(v.bau.rest, 1, 10))) return null;
+  if (!zahl(v.investiert, 0, 1e8) || !p || !['steh', 'sitz', 'shirt'].every(k => ganz(p[k], g[k][0], g[k][1]))) return null;
+  if (!ganz(v.lager, 0, VEREIN.lagerMax) || typeof v.autoBestellen !== 'boolean' || !zahl(v.fans, 0, 100)) return null;
+  if (!(v.aktion === '' || AKTIONEN.some(a => a.id === v.aktion)) || !v.aktionZuletzt || !AKTIONEN.every(a => ganz(v.aktionZuletzt[a.id], -99, 1e6))) return null;
+  if (!v.personal || !PERSONAL.every(x => ganz(v.personal[x.id], 0, 3))) return null;
+  const vertrag = x => x && ganz(x.nr, 1, 1e9) && textOk(x.name, 60) && ganz(x.betrag, 0, 1e5) && ganz(x.praemie, 0, 1e5);
+  if (!v.sponsoren || !PLAETZE.every(k => v.sponsoren[k] === null || (vertrag(v.sponsoren[k]) && ganz(v.sponsoren[k].bis, 2000, 2200)))) return null;
+  if (!v.sponsorAngebote || !PLAETZE.every(k => Array.isArray(v.sponsorAngebote[k]) && v.sponsorAngebote[k].length <= 3 && v.sponsorAngebote[k].every(a => vertrag(a) && ['sicher', 'ausgewogen', 'erfolg'].includes(a.art) && ganz(a.laufzeit, 1, 3)))) return null;
+  if (!v.sponsorLeer || !PLAETZE.every(k => ganz(v.sponsorLeer[k], 0, 99))) return null;
+  if (!Array.isArray(v.verlauf) || v.verlauf.length > VEREIN.verlaufMax || !v.verlauf.every(x => x && ganz(x.saison, 2000, 2200) && ganz(x.spieltag, 0, 99) && zahl(x.saldo, -1e9, 1e9))) return null;
+  if (!ganz(v.sponsorNr, 0, 1e9) || !ganz(v.zaehler, 0, 1e6)) return null;
+  const kopie = x => x && { nr: x.nr, name: x.name, betrag: x.betrag, praemie: x.praemie, ...(x.bis !== undefined ? { bis: x.bis } : {}), ...(x.art ? { art: x.art, laufzeit: x.laufzeit } : {}) };
+  return {
+    stadion: Object.fromEntries(STADION.map(a => [a.id, st[a.id]])), bau: v.bau && { id: v.bau.id, rest: v.bau.rest }, investiert: v.investiert,
+    preise: { steh: p.steh, sitz: p.sitz, shirt: p.shirt }, lager: v.lager, autoBestellen: v.autoBestellen, fans: v.fans,
+    aktion: v.aktion, aktionZuletzt: Object.fromEntries(AKTIONEN.map(a => [a.id, v.aktionZuletzt[a.id]])),
+    sponsoren: Object.fromEntries(PLAETZE.map(k => [k, v.sponsoren[k] && kopie(v.sponsoren[k])])),
+    sponsorAngebote: Object.fromEntries(PLAETZE.map(k => [k, v.sponsorAngebote[k].map(a => ({ nr: a.nr, art: a.art, name: a.name, betrag: a.betrag, praemie: a.praemie, laufzeit: a.laufzeit }))])),
+    sponsorLeer: Object.fromEntries(PLAETZE.map(k => [k, v.sponsorLeer[k]])),
+    personal: Object.fromEntries(PERSONAL.map(x => [x.id, v.personal[x.id]])), verlauf: v.verlauf.map(x => ({ saison: x.saison, spieltag: x.spieltag, saldo: x.saldo })),
+    sponsorNr: v.sponsorNr, zaehler: v.zaehler
+  };
+}
+
 export function pruefeStand(s) {
   try {
     const vids = VEREINE.map(v => v.id), n = vids.length;
@@ -115,12 +145,15 @@ export function pruefeStand(s) {
     if (!s.ergebnisse.every(tag => Array.isArray(tag) && tag.length === n / 2 && tag.every(e => e && vids.includes(e.heim) && vids.includes(e.gast) && ganz(e.th, 0, 99) && ganz(e.tg, 0, 99)))) return null;
     const markt = s.markt === undefined ? leererMarkt() : pruefeMarkt(s.markt, s, spielerIds); // Spielstände aus Meilenstein 2 bekommen einen leeren Markt
     if (!markt) return null;
+    const verein = s.verein === undefined ? undefined : pruefeVerein(s.verein); // fehlt bei Spielständen aus Meilenstein 3
+    if (verein === null) return null;
     const hoechste = Math.max(0, ...spielerIds);
     if (s.lauf !== undefined && !pruefeLauf(s.lauf, s)) delete s.lauf;
     const a = s.abschluss, abschluss = a && ganz(a.platz, 1, n) && ganz(a.praemie, 0, 1e7) && ganz(a.ziel, 1, n) ? { platz: a.platz, praemie: a.praemie, ziel: a.ziel } : undefined;
     // Spielplan wird nie aus der Datei übernommen, sondern neu berechnet
     const stand = { ...s, markt, naechsteId: Math.max(s.naechsteId, hoechste), plan: spielplan(vids), warnungKasse: ganz(s.warnungKasse, -99, 99) ? s.warnungKasse : -99, abschluss };
     if (!abschluss) delete stand.abschluss;
+    if (verein) stand.verein = verein; else { delete stand.verein; neuerVerein(stand); }
     return stand;
   } catch { return null; }
 }

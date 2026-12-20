@@ -5,6 +5,7 @@ import { POSITIONEN } from '../daten/inhalte.js';
 import { TRANSFER } from '../daten.js';
 import { vereinsDaten, eigenerVerein, spielerVon, euro } from '../kern/liga.js';
 import { staerke } from '../kern/spieler.js';
+import { scoutKosten } from '../kern/verein.js';
 import {
   fenster, fensterHinweis, marktListe, schaetzung, scoute, istGescoutet, besitzer, ablose, gehaltsWunsch, wunschLaufzeit,
   bieten, verlaengern, aufListe, setzeAufListe, angebotAnnehmen, angebotAblehnen, absageGrund, unverkaeuflich
@@ -145,7 +146,7 @@ export function zeichneVerhandlung(sz) {
   const v = besitzer(st, s), offen = !!fenster(st);
   rahmen(sz, `${s.vorname} ${s.name}`);
   spielerKopf(sz, s, 120, v ? vereinsDaten(v.id).name : 'vereinslos');
-  if (!istGescoutet(st, s)) sz.rein(knopf(sz, 850, 100, 240, 56, `Scout (${euro(TRANSFER.scoutKosten)})`, () => { const e = scoute(st, s); f.meldung = e.ok ? 'Der Scout hat ihn genau angeschaut.' : e.grund; f.farbe = e.ok ? '#7fd37f' : '#ff8a80'; sz.sichern(); sz.neu(); }, { farbe: GRAU, groesse: 22 }));
+  if (!istGescoutet(st, s)) sz.rein(knopf(sz, 850, 100, 240, 56, `Scout (${euro(scoutKosten(st))})`, () => { const e = scoute(st, s); f.meldung = e.ok ? 'Der Scout hat ihn genau angeschaut.' : e.grund; f.farbe = e.ok ? '#7fd37f' : '#ff8a80'; sz.sichern(); sz.neu(); }, { farbe: GRAU, groesse: 22 }));
   let y = 290;
   if (v) {
     regler(sz, y, 'Ablöse', euro(f.betrag), () => { f.betrag = Math.max(0, f.betrag - schritt(f.betrag)); sz.neu(); }, () => { f.betrag += schritt(f.betrag); sz.neu(); }, `Forderung ${euro(ablose(st, s))}`);

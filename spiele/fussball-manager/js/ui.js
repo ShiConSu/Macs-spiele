@@ -50,7 +50,7 @@ export function stummKnopf(s, x, y) {
 }
 
 // Text kürzen, damit er in eine Spalte passt.
-export const kuerze = (s, n) => (s.length > n ? s.slice(0, n - 1) + '.' : s);
+export const kuerze = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '.' : s);
 
 // Fortschrittsbalken (z. B. Frische). Farbe wechselt von Grün über Gelb nach Rot.
 export function balken(s, x, y, b, h, anteil) {

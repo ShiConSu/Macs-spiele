@@ -38,3 +38,25 @@ export const WERTE = {
   gelbSperre: 5,            // so viele Gelbe Karten = 1 Spiel Sperre
   postMax: 40               // so viele Nachrichten bleiben im Posteingang
 };
+
+// Meilenstein 4: Geld, Marketing, Stadion. Alle Beträge in Euro, „je Spieltag“ = je Woche.
+export const VEREIN = {
+  basisSteh: 400, basisSitz: 80,       // Plätze im Stadion zu Beginn
+  stehAnteil: 0.86, sitzAnteil: 0.4,    // Anteil der Nachfrage je Bereich
+  refSteh: 8, refSitz: 12, refShirt: 15, // „faire“ Preise: darüber sinkt die Nachfrage, darunter steigt sie
+  elastizitaet: 1.5, shirtElastizitaet: 1.8,
+  preisGrenzen: { steh: [3, 30], sitz: [5, 50], shirt: [5, 60] },
+  shirtEinkauf: 6, bestellMenge: 100, lagerMax: 2000, lagerKosten: 0.05, nachbestellenUnter: 20,
+  shirtQuote: 0.06, auswaertsShop: 0.3, // Anteil der Zuschauer, die ein Fanartikel kaufen; auswärts nur Online-Verkauf
+  fansStart: 55, fansSieg: 3, fansNiederlage: 3, fansPreisZuHoch: 1.25, fansPreisNiedrig: 0.8,
+  stadionBetrieb: 250, unterhalt: 0.0015, // je Heimspiel fest, je Spieltag Anteil der Ausbaukosten
+  imbissJeZuschauer: 1,                 // mit Vereinsheim
+  zins: 0.015,                          // Dispozins je Spieltag auf ein Minus
+  sponsorHaupt: 900, sponsorBande: 260, praemieHaupt: 150, praemieBande: 40, flutlichtSponsor: 1.15,
+  sponsorAutoNach: 2,                   // so viele Spieltage ohne Sponsor, dann unterschreibt der Assistent
+  aktionAbstand: 3,                     // Spieltage zwischen zwei gleichen Aktionen
+  personalGehalt: [0, 90, 200, 380],    // je Spieltag, Stufe 0–3
+  coErholung: 5, physio: 0.25, twTrainer: 0.03, heizung: 0.02, jugend: 0.6,
+  scoutKosten: [300, 220, 150, 80], scoutFehler: [1.5, 1.2, 0.9, 0.6],
+  verlaufMax: 14
+};
