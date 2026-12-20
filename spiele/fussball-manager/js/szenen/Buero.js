@@ -1,5 +1,6 @@
+import { BREITE, HOEHE } from '../daten.js';
 import { T, F, K } from '../ui/thema.js';
-import { text, zahl, knopf, wappen, tafel, stummKnopf, tippflaeche, balken, kuerze, hintergrund, chip, ton } from '../ui.js';
+import { text, zahl, knopf, wappen, tafel, stummKnopf, tippflaeche, balken, kuerze, hintergrund, chip, ton, hd } from '../ui.js';
 import { POSITIONEN, TAKTIKEN, FORMATIONEN, GELD, LIGEN } from '../daten/inhalte.js';
 import {
   vereinsDaten, eigenerVerein, spielerVon, plaetze, besteElf, setzeFormation, setzeSpieler, pruefeAufstellung,
@@ -65,12 +66,13 @@ const runde1 = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',');
 export class Buero extends Phaser.Scene {
   constructor() { super('Buero'); }
   create({ stand, nr, bereich = 'Aufstellung' }) {
+    hd(this);
     this.stand = stand; this.nr = nr;
     if (stand.lauf) { this.scene.start('Spiel', { stand, nr }); return; } // laufender Spieltag geht vor
     this.auswahl = { platz: -1, spieler: 0 }; this.seite = { liste: 0, kader: 0, post: 0, zeitung: 0 }; this.postAnsicht = 'briefe'; this.postOffen = stand.post[0]?.nr ?? 0;
     this.menueWunsch = ''; this.meldungText = '';
     this.transfer = { ansicht: 'markt', pos: '', alter: '', sortierung: 'staerke', nurListe: false, seite: 0 }; this.fenster = null; this.meldung = ''; this.vereinAnsicht = 'finanzen'; this.trainingAnsicht = 'plan'; this.jugendFrage = 0; this.tabellenAnsicht = 'liga'; this.wechselFrage = '';
-    const { width: b, height: h } = this.scale;
+    const b = BREITE, h = HOEHE;
     hintergrund(this);
 
     // Kopfleiste
@@ -238,7 +240,7 @@ export class Buero extends Phaser.Scene {
 
   // ---------- Menü ----------
   zeichneMenue() {
-    const b = this.scale.width, y0 = OBEN + 8;
+    const b = BREITE, y0 = OBEN + 8;
     this.rein(tafel(this, 290, y0, 700, UNTEN - y0));
     this.rein(text(this, b / 2, y0 + 30, `Spielstand ${this.nr}`, 32, T.text, { fontStyle: 'bold' }).setOrigin(0.5));
     this.rein(text(this, b / 2, y0 + 74, 'Wird nach jeder Änderung automatisch gespeichert.', 24, T.text2).setOrigin(0.5));

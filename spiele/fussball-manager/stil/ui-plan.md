@@ -28,3 +28,5 @@ Von jedem Büro-Bereich ist „Zum Spiel“ ein Tipper entfernt (oben rechts).
 - 2026-12-20 · Reiter mit gezeichneten Symbolen statt Schriftzeichen · Schriftzeichen fehlten in manchen Schriften
 - 2026-12-20 · Zähler als Kreis statt „(3)“ im Namen · Namen bleiben kurz und gleich breit
 - 2026-12-20 · Knopflage unverändert gelassen · alle Tippziele bleiben, Tests und Gewohnheit brechen nicht
+- 2026-12-20 · Auf scharfen Bildschirmen (Retina, Handy) wird intern in doppelter Auflösung gezeichnet, Schrift 10 % kleiner (mindestens 20 px) · Schrift war unscharf und wirkte zu groß
+- 2026-12-20 · Halbzeitfenster: Kabinenbild links, Ansprache rechts untereinander · Bild braucht Platz, Knöpfe bleiben 64 px hoch

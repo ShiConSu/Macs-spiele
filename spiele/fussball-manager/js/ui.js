@@ -1,10 +1,17 @@
 // Bausteine für die Oberfläche im Stil „Flutlicht“: Text, Knopf, Tafel, Wappen, Ton, Balken.
 // Farben und Schriften kommen aus ui/thema.js (Quelle: stil/palette.json).
-import { T, F, K, SCHRIFT, SCHRIFT_ZAHL, RADIUS, farbeVon } from './ui/thema.js';
+import { T, F, K, SCHRIFT, SCHRIFT_ZAHL, RADIUS, SCHAERFE, SCHRIFT_FAKTOR, SCHRIFT_MIN, farbeVon } from './ui/thema.js';
+import { BREITE, HOEHE } from './daten.js';
 export { T, F, K, SCHRIFT, SCHRIFT_ZAHL } from './ui/thema.js';
 
+export const schriftGroesse = g => Math.max(Math.min(g, SCHRIFT_MIN), Math.round(g * SCHRIFT_FAKTOR));
 export const text = (s, x, y, inhalt, groesse = 26, farbe = T.text, extra = {}) =>
-  s.add.text(x, y, inhalt, { fontFamily: SCHRIFT, fontSize: groesse + 'px', color: farbe, ...extra });
+  s.add.text(x, y, inhalt, { fontFamily: SCHRIFT, fontSize: schriftGroesse(groesse) + 'px', color: farbe, resolution: SCHAERFE, ...extra });
+
+// Jede Szene rechnet weiter in 1280 × 720; die Kamera vergrößert auf die interne Auflösung.
+export function hd(s) {
+  s.cameras.main.setZoom(SCHAERFE).centerOn(BREITE / 2, HOEHE / 2);
+}
 
 // Zahlen und Überschriften: schmale, kräftige Schrift (Barlow Condensed).
 export const zahl = (s, x, y, inhalt, groesse = 28, farbe = T.text, extra = {}) =>
@@ -12,11 +19,11 @@ export const zahl = (s, x, y, inhalt, groesse = 28, farbe = T.text, extra = {}) 
 
 // Hintergrund: dunkles Stadionblau mit Lichtkegel von oben (Textur entsteht einmal in Laden.js).
 export function hintergrund(s) {
-  const { width: b, height: h } = s.scale;
+  const b = BREITE, h = HOEHE;
   return s.add.image(b / 2, h / 2, 'flutlicht');
 }
 export function erzeugeHintergrund(s) {
-  const { width: b, height: h } = s.scale;
+  const b = BREITE, h = HOEHE;
   if (s.textures.exists('flutlicht')) return;
   const t = s.textures.createCanvas('flutlicht', b, h), c = t.getContext();
   const grund = c.createLinearGradient(0, 0, 0, h);
