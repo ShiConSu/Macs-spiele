@@ -49,7 +49,6 @@ export const TAKTIKEN = [
 export const GELD = {
   startKasse: 40000,
   ticketpreis: 8,
-  sponsorJeSpieltag: 1500,    // vorläufig fest, Sponsorenverträge kommen in Meilenstein 4
   gehaltBasis: 40,            // Wochengehalt = gehaltBasis + gehaltJePunkt * (Stärke - 5)^1.6
   gehaltJePunkt: 22,
   marktwertBasis: 25,         // Marktwert = marktwertBasis * Stärke^2.3 * Altersfaktor
@@ -90,11 +89,44 @@ export const ABSCHLUSS = [
 ];
 
 // Nachrichten im Posteingang. {platz}, {ziel}, {kasse} usw. werden ersetzt.
+// Stadion: jede Ausbaustufe kostet Geld und dauert einige Spieltage. Nur eine Baustelle gleichzeitig.
+export const STADION = [
+  { id: 'steh', name: 'Stehplätze', max: 3, kosten: [9000, 16000, 26000], bau: [2, 3, 4], text: '+200 Stehplätze' },
+  { id: 'tribuene', name: 'Sitztribüne', max: 2, kosten: [22000, 40000], bau: [4, 5], text: '+150 Sitzplätze' },
+  { id: 'dach', name: 'Überdachung', max: 1, kosten: [14000], bau: [3], text: '8 % mehr Zuschauer bei jedem Wetter' },
+  { id: 'flutlicht', name: 'Flutlicht', max: 1, kosten: [18000], bau: [3], text: 'Bessere Sponsorenangebote, 4 % mehr Zuschauer' },
+  { id: 'heizung', name: 'Rasenheizung', max: 1, kosten: [12000], bau: [2], text: 'Stärkerer Heimvorteil' },
+  { id: 'heim', name: 'Vereinsheim', max: 1, kosten: [16000], bau: [4], text: 'Imbiss: 1 € je Zuschauer, Fans zufriedener' },
+  { id: 'shop', name: 'Fanshop', max: 1, kosten: [10000], bau: [2], text: '50 % mehr Fanartikel verkauft' },
+  { id: 'internat', name: 'Jugendinternat', max: 1, kosten: [25000], bau: [6], text: 'Bessere Talente aus der eigenen Jugend' }
+];
+export const PERSONAL = [
+  { id: 'co', name: 'Co-Trainer', text: 'Spieler erholen sich schneller' },
+  { id: 'tw', name: 'Torwarttrainer', text: 'Weniger Gegentore' },
+  { id: 'physio', name: 'Physiotherapeut', text: 'Verletzungen heilen schneller' },
+  { id: 'scout', name: 'Scout', text: 'Genauere und günstigere Scout-Berichte' },
+  { id: 'jugend', name: 'Jugendtrainer', text: 'Bessere Talente aus der eigenen Jugend' }
+];
+export const STUFEN = ['keiner', 'Amateur', 'Erfahren', 'Profi'];
+export const AKTIONEN = [
+  { id: 'familientag', name: 'Familientag', kosten: 800, fans: 4, zuschauer: 1.15, shop: 1, text: '15 % mehr Zuschauer, Fans +4' },
+  { id: 'autogramm', name: 'Autogrammstunde', kosten: 300, fans: 2, zuschauer: 1, shop: 1.4, text: '40 % mehr Fanartikel, Fans +2' },
+  { id: 'freibier', name: 'Freibier', kosten: 1200, fans: 6, zuschauer: 1.05, shop: 1, text: 'Fans +6' }
+];
+// Sponsoren: erfundene Betriebe aus Branche + Nachnamen-Baustein (keine echten Firmen).
+export const BRANCHEN = ['Bäckerei', 'Autohaus', 'Getränke', 'Metzgerei', 'Fliesen', 'Elektro', 'Gärtnerei', 'Brauerei', 'Sanitär', 'Optik', 'Holzbau', 'Reisebüro', 'Malerbetrieb', 'Landhandel', 'Fahrschule', 'Hofladen'];
+export const SPONSOR_PLAETZE = [['haupt', 'Trikot (Hauptsponsor)'], ['bande1', 'Bande Nord'], ['bande2', 'Bande Süd']];
+
 export const POST = {
   willkommen: { von: 'Vorstand', titel: 'Willkommen beim {verein}!', text: 'Schön, dass Sie da sind, Trainer. Unser Ziel für diese Saison: mindestens Platz {ziel}. Die Kasse ist überschaubar, also bitte keine Goldkettchen-Gehälter. Viel Erfolg!' },
   bericht: { von: 'Co-Trainer', titel: '{spieltag}. Spieltag: {heimKurz} {th}:{tg} {gastKurz}', text: '{heim} gegen {gast} {th}:{tg}. {fazit} Tore: {torschuetzen}. Zuschauer: {zuschauer}. {karten}Einnahmen heute: {einnahmen}, Gehälter: {gehaelter}. Wir stehen auf Platz {platz}.' },
   halbzeitGut: { von: 'Vorstand', titel: 'Halbzeitbilanz: Weiter so!', text: 'Platz {platz} zur Winterpause, Ziel war Platz {ziel}. Der Vorstand ist zufrieden und hat sogar die Vereinsheim-Heizung reparieren lassen.' },
   halbzeitSchlecht: { von: 'Vorstand', titel: 'Halbzeitbilanz: Da geht mehr', text: 'Platz {platz} zur Winterpause, Ziel war Platz {ziel}. Der Vorstand erwartet in der Rückrunde eine Steigerung.' },
+  sponsorAngebot: { von: 'Manager-Assistent', titel: 'Sponsorenangebote: {platz}', text: 'Für {platz} liegen neue Angebote vor. Unter Verein → Sponsoren können Sie wählen. Entscheiden Sie sich nicht, nehme ich in {tage} Spieltagen das ausgewogene Angebot.' },
+  sponsorAuto: { von: 'Manager-Assistent', titel: 'Neuer Sponsor: {name}', text: 'Damit kein Geld verloren geht, habe ich für {platz} unterschrieben: {betrag} je Spieltag, {praemie} je Sieg, bis {bis}.' },
+  bauFertig: { von: 'Platzwart', titel: '{name} ist fertig', text: 'Die Bauarbeiter sind abgezogen. {text}. Ich habe schon mal den Besen geschwungen.' },
+  ausverkauft: { von: 'Kassenwart', titel: 'Ausverkauft!', text: 'Gegen {gegner} war jeder Platz belegt, {zahl} Leute wollten mehr. Ein Ausbau würde sich lohnen.' },
+  lagerLeer: { von: 'Fanshop', titel: 'Fanartikel ausverkauft', text: 'Das Lager ist leer. Unter Verein → Fans & Shop können Sie nachbestellen oder das automatische Nachbestellen einschalten.' },
   kasseKnapp: { von: 'Kassenwart', titel: 'Die Kasse wird knapp', text: 'Nur noch {kasse} auf dem Konto. Wenn das so weitergeht, verkaufen wir bald die Rasenmäher.' },
   fensterAuf: { von: 'Sportdirektor', titel: 'Transferfenster {fenster} offen', text: 'Bis zum übernächsten Spieltag können wir Spieler holen und abgeben. Bei der Konkurrenz: {ticker}' },
   angebot: { von: 'Sportdirektor', titel: 'Angebot für {spieler}', text: '{verein} bietet {betrag} für {spieler}. Unter Transfers → Angebote können Sie annehmen oder ablehnen.' },

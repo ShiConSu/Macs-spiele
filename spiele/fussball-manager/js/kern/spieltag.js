@@ -2,13 +2,14 @@
 // Der Trainer kann wechseln, die Taktik ändern und in der Halbzeit eine Ansprache halten.
 // Der laufende Spieltag steht in stand.lauf und wird mitgespeichert, damit Neuladen nichts zurückdreht.
 import { FORMATIONEN, TAKTIKEN, GELD, FAZIT, ANSPRACHE } from '../daten/inhalte.js';
-import { WERTE } from '../daten.js';
+import { WERTE, VEREIN } from '../daten.js';
+import { personal, spieltagFinanzen } from './verein.js';
 import { zufall } from './zufall.js';
 import { fensterPruefen, angeboteErzeugen } from './transfer.js';
 import { positionsStaerke } from './spieler.js';
 import {
   vereinsDaten, eigenerVerein, spielerVon, besteElf, pruefeAufstellung, ersetzeAusfaelle, werteAus, verfuegbar, wertAuf,
-  leereTabelle, eintragen, tabelleSortiert, platz, saisonVorbei, naechstesSpiel, wochenGehaelter, zuschauerZahl, buche, schreibePost, saisonAbschluss, euro
+  leereTabelle, eintragen, tabelleSortiert, platz, saisonVorbei, naechstesSpiel, wochenGehaelter, buche, schreibePost, saisonAbschluss, euro
 } from './liga.js';
 
 const KI_WECHSEL = 3;
@@ -133,7 +134,9 @@ function spielMinute(stand, sp, m, r) {
   sp.stat[0].besitz += anteil; sp.stat[1].besitz += 1 - anteil;
   for (const i of [0, 1]) {
     const a = w[i], d = w[1 - i];
-    const xg = WERTE.toreSchnitt * Math.pow(a.angriff / Math.max(0.1, d.abwehr), 2) * (i === 0 ? WERTE.heimvorteil : 2 - WERTE.heimvorteil);
+    const heim = WERTE.heimvorteil + (sp.heim === stand.eigen && stand.verein?.stadion.heizung ? VEREIN.heizung : 0);
+    const tw = sp.seiten[1 - i].id === stand.eigen ? 1 - personal(stand, 'tw') * VEREIN.twTrainer : 1;
+    const xg = WERTE.toreSchnitt * Math.pow(a.angriff / Math.max(0.1, d.abwehr), 2) * (i === 0 ? heim : 2 - heim) * tw;
     if (r.zahl() < xg / WERTE.chanceZuTor / 90) {
       const k = zufallsSpieler(stand, sp.seiten[i], r), name = k?.s?.name ?? 'jemand';
       const tor = r.zahl() < WERTE.chanceZuTor;
@@ -203,7 +206,7 @@ export function beendeSpieltag(stand) {
     for (const s of v.kader) {
       const e = seite.einsatz[s.id];
       if (e) s.frische = Math.max(WERTE.frischeMin, Math.round(s.frische - WERTE.frischeVerlust * (e[1] - e[0]) / 90));
-      else s.frische = Math.min(100, s.frische + WERTE.frischeErholung);
+      else s.frische = Math.min(100, s.frische + WERTE.frischeErholung + (meins ? (personal(stand, 'co') - 1) * VEREIN.coErholung : 0));
     }
     for (const id of seite.gelb) {
       const s = spielerVon(v, id); s.gelb = (s.gelb || 0) + 1;
@@ -211,14 +214,12 @@ export function beendeSpieltag(stand) {
       else if (meins) kartenText.push(`Gelb: ${s.name}`);
     }
     for (const p of seite.platte) { const s = spielerVon(v, p.id); s.sperre = Math.max(s.sperre, p.sperre); if (meins) kartenText.push(`Platzverweis: ${s.name} (${p.sperre} Sp. Sperre)`); }
-    for (const p of seite.neueVerletzte) { const s = spielerVon(v, p.id); s.verletzt = Math.max(s.verletzt, p.dauer); if (meins) kartenText.push(`Verletzt: ${s.name} (${p.dauer} Sp.)`); }
+    for (const p of seite.neueVerletzte) { if (meins) p.dauer = Math.max(1, p.dauer - Math.floor(personal(stand, 'physio') * p.dauer * VEREIN.physio)); const s = spielerVon(v, p.id); s.verletzt = Math.max(s.verletzt, p.dauer); if (meins) kartenText.push(`Verletzt: ${s.name} (${p.dauer} Sp.)`); }
   }
-  // Geld: Gehälter jede Woche, Zuschauer bei Heimspielen, Sponsor fest
-  const lohn = wochenGehaelter(eigen), zuschauer = naechstes.zuhause ? zuschauerZahl(stand, naechstes.gegner, r) : 0;
-  const einnahmen = zuschauer * GELD.ticketpreis + GELD.sponsorJeSpieltag;
-  if (zuschauer) buche(stand, 'zuschauer', zuschauer * GELD.ticketpreis);
-  buche(stand, 'sponsor', GELD.sponsorJeSpieltag);
-  buche(stand, 'gehaelter', -lohn);
+  // Geld: Eintritt, Fanartikel, Sponsoren, Gehälter, Personal, Stadion (siehe verein.js)
+  const meinSp = lauf.spiele.find(x => x.heim === stand.eigen || x.gast === stand.eigen), mi = meinSp.heim === stand.eigen ? 0 : 1;
+  const ergebnis = meinSp.tore[mi] > meinSp.tore[1 - mi] ? 'sieg' : meinSp.tore[mi] === meinSp.tore[1 - mi] ? 'remis' : 'niederlage';
+  const geld = spieltagFinanzen(stand, naechstes, ergebnis, r), lohn = geld.lohn, zuschauer = geld.zuschauer, einnahmen = geld.einnahmen;
   stand.ergebnisse.push(lauf.spiele.map(sp => ({ heim: sp.heim, gast: sp.gast, th: sp.tore[0], tg: sp.tore[1] })));
   stand.spieltag++;
   stand.zufall = (stand.zufall ^ r.s) >>> 0;

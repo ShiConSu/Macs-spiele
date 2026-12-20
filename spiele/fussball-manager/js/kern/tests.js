@@ -7,7 +7,8 @@ import {
   naechsteSaison, saisonVorbei, platz, wochenGehaelter, saisonFinanzen, eigenerVerein, ungelesen, plaetze
 } from './liga.js';
 import { starteSpieltag, naechsteMinute, beendeSpieltag, spieltagSpielen, testSpiel, meinSpiel, meineSeite, bankVon, wechsle, halbzeitAnsprache, tabelleLive, setzeLaufTaktik } from './spieltag.js';
-import { WERTE, TRANSFER } from '../daten.js';
+import { WERTE, TRANSFER, VEREIN } from '../daten.js';
+import { kapazitaet, zuschauer as zuschauerVon, setzePreis, bauen, bestellen, sponsorAnnehmen, spieltagFinanzen, saisonwechselVerein, setzePersonal, aktionPlanen, personalKosten } from './verein.js';
 import { fenster, marktListe, schaetzung, scoute, istGescoutet, gehaltsWunsch, bieten, verlaengern, setzeAufListe, angeboteErzeugen, angebotAnnehmen, angebotAblehnen, absageGrund, unverkaeuflich, besitzer, ablose } from './transfer.js';
 import { speichern, laden, loeschen, alleplaetze, exportText, importText } from './speicher.js';
 
@@ -59,7 +60,8 @@ export function regelTests() {
   const s = neuesSpiel(7), kasse0 = s.kasse, lohn = wochenGehaelter(eigenerVerein(s));
   starteSpieltag(s); const einsatz = meineSeite(s).einsatz; const erstes = beendeSpieltag(s);
   const heim = erstes.heim === s.eigen;
-  ok('Kasse: Gehälter, Sponsor und Zuschauer exakt gebucht', s.kasse === kasse0 - lohn + GELD.sponsorJeSpieltag + (heim ? erstes.zuschauer * GELD.ticketpreis : 0), { vorher: kasse0, nachher: s.kasse });
+  const bu = s.buchungen, bsumme = bu.reduce((x, b) => x + b.betrag, 0);
+  ok('Kasse: jede Bewegung ist gebucht, Gehälter und Sponsor dabei', Math.abs(s.kasse - kasse0 - bsumme) < 1e-6 && bu.some(b => b.art === 'gehaelter' && b.betrag === -lohn) && bu.some(b => b.art === 'sponsor' && b.betrag > 0) && (!heim || bu.some(b => b.art === 'zuschauer' && b.betrag > 0)), { vorher: kasse0, nachher: s.kasse });
   ok('Post: Spielbericht nach dem Spieltag', s.post.some(p => p.titel.startsWith('1. Spieltag') && !p.gelesen));
   ok('Frische: Eingesetzte verlieren, Bank bleibt voll', eigenerVerein(s).kader.every(x => einsatz[x.id] && einsatz[x.id][1] > einsatz[x.id][0] ? x.frische < 100 : x.frische === 100));
   while (!saisonVorbei(s)) spieltagSpielen(s);
@@ -161,7 +163,7 @@ export function regelTests() {
   const fremde = marktListe(M).filter(e => !istGescoutet(M, e.s));
   ok('Scout: Schätzung enthält immer die wahre Stärke', fremde.length > 50 && fremde.every(e => { const g = schaetzung(M, e.s); return g.von <= staerke(e.s) && staerke(e.s) <= g.bis && g.bis - g.von <= 4; }));
   const k0 = M.kasse, spaeher = fremde[0].s, sc = scoute(M, spaeher);
-  ok('Scout: kostet 300 € und macht den Wert genau', sc.ok && M.kasse === k0 - TRANSFER.scoutKosten && schaetzung(M, spaeher).genau && schaetzung(M, spaeher).von === staerke(spaeher) && !scoute(M, spaeher).ok);
+  ok('Scout: kostet 300 € und macht den Wert genau', sc.ok && M.kasse === k0 - 300 && schaetzung(M, spaeher).genau && schaetzung(M, spaeher).von === staerke(spaeher) && !scoute(M, spaeher).ok);
   // Vereinslosen holen: zu wenig → Absage, knapp → Gegenangebot, Wunsch → Unterschrift
   const frei = M.markt.vereinslos.find(s => !absageGrund(M, s)), wunsch = gehaltsWunsch(M, frei, true, 2), k1 = M.kasse;
   const t1 = bieten(M, frei, { gehalt: Math.floor(wunsch * 0.5), laufzeit: 2 }), t2 = bieten(M, frei, { gehalt: Math.floor(wunsch * 0.9), laufzeit: 2 }), t3 = bieten(M, frei, { gehalt: wunsch, laufzeit: 2 });
@@ -175,7 +177,7 @@ export function regelTests() {
   ok('Verhandlung: Verein lehnt Billigangebot ab und nennt bei knappem Angebot seine Forderung', !b1.ok && !b1.gegen && !b2.ok && b2.gegen?.betrag === preis);
   const b3 = bieten(B, ziel2.s, { betrag: preis, gehalt: lohn, laufzeit: 3 });
   ok('Kauf: Ablöse wird abgebucht, Spieler wechselt, alter Verein bleibt aufstellbar', b3.ok && B.kasse === k2 - preis && bv.kader.includes(ziel2.s) && !verkaeufer.kader.includes(ziel2.s) && !verkaeufer.aufstellung.includes(ziel2.s.id) && pruefeAufstellung(verkaeufer).ok && B.markt.transfers[0].betrag === preis);
-  ok('Finanzen: Transfers und Scout erscheinen in der Saisonübersicht', saisonFinanzen(B).transfers === -preis && saisonFinanzen(M).scout === -TRANSFER.scoutKosten);
+  ok('Finanzen: Transfers und Scout erscheinen in der Saisonübersicht', saisonFinanzen(B).transfers === -preis && saisonFinanzen(M).scout === -300);
   const nach3 = marktListe(B).find(e => e.verein && !unverkaeuflich(B, e.s) && !absageGrund(B, e.s) && e.s !== ziel2.s);
   for (let i = 0; i < TRANSFER.maxVersuche; i++) bieten(B, nach3.s, { betrag: 0, gehalt: 1, laufzeit: 2 });
   ok('Verhandlung: nach drei gescheiterten Versuchen bricht der Spieler ab', bieten(B, nach3.s, { betrag: 1e5, gehalt: 1e5, laufzeit: 2 }).endgueltig === true);
@@ -228,6 +230,75 @@ export function regelTests() {
   const alt = kopie(B); delete alt.markt; const altImp = importText(exportText(alt));
   ok('Speichern: Spielstand ohne Markt (Meilenstein 2) lädt mit leerem Markt', altImp.ok && Array.isArray(altImp.stand.markt.vereinslos) && altImp.stand.markt.vereinslos.length === 0);
   ok('Transfer: Ablöse eines Stammspielers höher als die eines Ergänzungsspielers gleichen Werts', (() => { const v2 = Object.values(B.vereine).find(v => v.id !== B.eigen), a = spielerVon(v2, v2.aufstellung[1]), bank = v2.kader.find(s => !v2.aufstellung.includes(s.id)); return ablose(B, a) / Math.max(1, a.marktwert) > ablose(B, bank) / Math.max(1, bank.marktwert) || B.markt.liste.some(l => l.id === bank.id); })());
+  }
+
+  { // ---------- Geld, Marketing, Stadion (Meilenstein 4) ----------
+  const V = neuesSpiel(91), vv = V.verein, gegner = Object.keys(V.vereine).find(id => id !== V.eigen);
+  ok('Verein: Start mit Hauptsponsor, je drei Bandenangeboten, Grundausbau des Stadions', vv.sponsoren.haupt && vv.sponsorAngebote.bande1.length === 3 && vv.sponsorAngebote.bande2.length === 3 && kapazitaet(V).steh === VEREIN.basisSteh && kapazitaet(V).sitz === VEREIN.basisSitz && vv.fans === VEREIN.fansStart);
+  const z8 = zuschauerVon(V, gegner).steh; setzePreis(V, 'steh', 14); const z14 = zuschauerVon(V, gegner).steh; setzePreis(V, 'steh', 5); const z5 = zuschauerVon(V, gegner).steh;
+  ok('Eintritt: teurer = weniger Zuschauer, billiger = mehr', z14 < z8 && z5 >= z8, { z5, z8, z14 });
+  setzePreis(V, 'steh', 999); const hoch = vv.preise.steh; setzePreis(V, 'steh', -5);
+  ok('Eintritt: Preise bleiben in sinnvollen Grenzen', hoch === VEREIN.preisGrenzen.steh[1] && vv.preise.steh === VEREIN.preisGrenzen.steh[0]);
+  setzePreis(V, 'steh', VEREIN.refSteh); vv.fans = 100; setzePreis(V, 'sitz', 5); setzePreis(V, 'steh', 3);
+  const voll = zuschauerVon(V, gegner);
+  ok('Stadion: Zuschauer nie mehr als Plätze, „ausverkauft“ wird erkannt', voll.gesamt === VEREIN.basisSteh + VEREIN.basisSitz && voll.ausverkauft && voll.wunsch > voll.gesamt);
+  setzePreis(V, 'steh', VEREIN.refSteh); setzePreis(V, 'sitz', VEREIN.refSitz); vv.fans = VEREIN.fansStart;
+  const k0 = V.kasse, b1 = bauen(V, 'steh'), b2 = bauen(V, 'shop');
+  ok('Ausbau: kostet sofort, nur eine Baustelle gleichzeitig', b1.ok && V.kasse === k0 - 9000 && vv.bau.id === 'steh' && !b2.ok);
+  spieltagSpielen(V); const halb = vv.stadion.steh; spieltagSpielen(V);
+  ok('Ausbau: nach 2 Spieltagen fertig, 200 Plätze mehr, Post vom Platzwart', halb === 0 && vv.stadion.steh === 1 && kapazitaet(V).steh === VEREIN.basisSteh + 200 && !vv.bau && V.post.some(p => p.titel.startsWith('Stehplätze')));
+  const arm = kopie(V); arm.kasse = 100;
+  ok('Ausbau: ohne Geld kein Bau', !bauen(arm, 'tribuene').ok && arm.kasse === 100);
+  // Fanartikel
+  const F = kopie(V), fv = F.verein, l0 = fv.lager, kf = F.kasse, be = bestellen(F);
+  ok('Fanartikel: Bestellung kostet Einkaufspreis, Lager wächst', be.ok && fv.lager === l0 + 100 && F.kasse === kf - 100 * VEREIN.shirtEinkauf);
+  const vorL = fv.lager, gF = spieltagFinanzen(F, { zuhause: true, gegner }, 'remis', zufall(3));
+  ok('Fanartikel: beim Heimspiel verkauft, Erlös gebucht', gF.verkauft > 0 && fv.lager <= vorL - gF.verkauft + 100 && F.buchungen.some(b => b.art === 'fanartikel' && b.betrag === gF.verkauft * fv.preise.shirt));
+  const L = kopie(V); L.verein.lager = 0; L.verein.autoBestellen = false;
+  ok('Fanartikel: leeres Lager verkauft nichts', spieltagFinanzen(L, { zuhause: true, gegner }, 'remis', zufall(3)).verkauft === 0 && L.verein.lager === 0);
+  // Sponsoren
+  const S = neuesSpiel(98), sv = S.verein, ang = sv.sponsorAngebote.bande1.find(a => a.art === 'erfolg');
+  const an = sponsorAnnehmen(S, 'bande1', ang.nr);
+  ok('Sponsor: Angebot annehmen ergibt Vertrag mit Laufzeit', an.ok && sv.sponsoren.bande1.betrag === ang.betrag && sv.sponsoren.bande1.bis === S.saison + ang.laufzeit - 1 && !sv.sponsorAngebote.bande1.length);
+  const S1 = kopie(S), S2 = kopie(S);
+  spieltagFinanzen(S1, { zuhause: false, gegner }, 'sieg', zufall(4)); spieltagFinanzen(S2, { zuhause: false, gegner }, 'niederlage', zufall(4));
+  const praemien = Object.values(S.verein.sponsoren).filter(Boolean).reduce((a, x) => a + x.praemie, 0);
+  ok('Sponsor: Siegprämie nur bei Sieg', saisonFinanzen(S1).sponsor - saisonFinanzen(S2).sponsor === praemien && praemien > 0);
+  ok('Fans: Sieg hebt, Niederlage senkt die Stimmung', S1.verein.fans > S.verein.fans && S2.verein.fans < S.verein.fans);
+  const A = neuesSpiel(92); A.verein.sponsoren.bande2 = null; A.verein.sponsorAngebote.bande2 = [];
+  spieltagSpielen(A); const angeboten = A.verein.sponsorAngebote.bande2.length; spieltagSpielen(A); spieltagSpielen(A);
+  ok('Sponsor: leerer Platz bekommt Angebote, nach 2 Spieltagen unterschreibt der Assistent', angeboten === 3 && A.verein.sponsoren.bande2 && A.post.some(p => p.titel.startsWith('Neuer Sponsor')));
+  const E = kopie(A); E.verein.sponsoren.haupt.bis = E.saison; E.spieltag = E.plan.length; E.abschluss = { platz: 3, praemie: 0, ziel: 4 };
+  naechsteSaison(E);
+  ok('Sponsor: Vertrag endet mit der Saison, neue Angebote kommen', !E.verein.sponsoren.haupt && E.verein.sponsorAngebote.haupt.length === 3);
+  // Personal
+  const P = neuesSpiel(93); setzePersonal(P, 'physio', 3); setzePersonal(P, 'co', 3); setzePersonal(P, 'scout', 3);
+  starteSpieltag(P); const pv = eigenerVerein(P), bankP = pv.kader.filter(s => !pv.aufstellung.includes(s.id));
+  const opferP = bankP[0], muede = bankP[1]; meineSeite(P).neueVerletzte.push({ id: opferP.id, dauer: 4 }); muede.frische = 50;
+  const kP = P.kasse; beendeSpieltag(P);
+  ok('Personal: Physio verkürzt Verletzungen (4 → 1 Spieltag)', opferP.verletzt === 1);
+  ok('Personal: Co-Trainer lässt Spieler schneller erholen', muede.frische === Math.min(100, 50 + WERTE.frischeErholung + 2 * VEREIN.coErholung));
+  ok('Personal: Gehälter des Personals werden gebucht', P.buchungen.some(b => b.art === 'personal' && b.betrag === -personalKosten(P)) && personalKosten(P) === 3 * VEREIN.personalGehalt[3]);
+  const fremdP = Object.values(P.vereine).find(v => v.id !== P.eigen).kader[0], ksc = P.kasse; scoute(P, fremdP);
+  ok('Personal: Profi-Scout kostet weniger', P.kasse === ksc - VEREIN.scoutKosten[3]);
+  const P0 = neuesSpiel(94); starteSpieltag(P0); const b0 = eigenerVerein(P0).kader.find(s => !eigenerVerein(P0).aufstellung.includes(s.id)); meineSeite(P0).neueVerletzte.push({ id: b0.id, dauer: 4 }); setzePersonal(P0, 'physio', 0); beendeSpieltag(P0);
+  ok('Personal: ohne Physio bleibt es bei 4 Spieltagen', b0.verletzt === 4);
+  const T = neuesSpiel(95), anderer = Object.keys(T.vereine).find(id => id !== T.eigen); let ohne = 0, mit = 0;
+  setzePersonal(T, 'tw', 0); for (let i = 0; i < 600; i++) ohne += testSpiel(T, anderer, T.eigen, zufall(1000 + i)).th;
+  setzePersonal(T, 'tw', 3); for (let i = 0; i < 600; i++) mit += testSpiel(T, anderer, T.eigen, zufall(1000 + i)).th;
+  ok('Personal: Torwarttrainer senkt die Gegentore', mit < ohne, { ohne, mit });
+  // Zinsen und Aktionen
+  const Zi = neuesSpiel(96); Zi.kasse = -10000; spieltagFinanzen(Zi, { zuhause: false, gegner }, 'remis', zufall(5));
+  ok('Zinsen: ein Minus kostet Dispozinsen', Zi.buchungen.some(b => b.art === 'zinsen' && b.betrag < 0));
+  const Ak = neuesSpiel(97), pa = aktionPlanen(Ak, 'familientag'), kak = Ak.kasse; spieltagFinanzen(Ak, { zuhause: true, gegner }, 'remis', zufall(6));
+  ok('Aktion: Familientag kostet beim Heimspiel 800 € und braucht danach Pause', pa.ok && Ak.buchungen.some(b => b.art === 'aktionen' && b.betrag === -800) && Ak.verein.aktion === '' && !aktionPlanen(Ak, 'familientag').ok && kak > Ak.kasse - 1e6);
+  // Speichern
+  const Sv = kopie(V), si = importText(exportText(Sv));
+  ok('Speichern: Vereinsdaten überstehen Export und Import', si.ok && JSON.stringify(si.stand.verein) === JSON.stringify(Sv.verein));
+  const X1 = kopie(V); X1.verein.personal.co = 7; const X2 = kopie(V); X2.verein.preise.steh = 999; const X3 = kopie(V); X3.verein.stadion.dach = 1; X3.verein.bau = { id: 'dach', rest: 2 };
+  ok('Speichern: manipulierte Vereinsdaten werden abgelehnt', !importText(exportText(X1)).ok && !importText(exportText(X2)).ok && !importText(exportText(X3)).ok);
+  const alt3 = kopie(V); delete alt3.verein; const ai = importText(exportText(alt3));
+  ok('Speichern: Spielstand ohne Vereinsdaten (Meilenstein 3) bekommt Stadion und Sponsoren', ai.ok && ai.stand.verein && ai.stand.verein.sponsoren.haupt && kapazitaet(ai.stand).steh === VEREIN.basisSteh);
   }
   return t;
 }

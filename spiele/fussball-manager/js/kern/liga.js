@@ -4,6 +4,7 @@ import { VEREINE, LIGA, FORMATIONEN, TAKTIKEN, GELD, POST, FAZIT, ABSCHLUSS } fr
 import { WERTE } from '../daten.js';
 import { zufall } from './zufall.js';
 import { fensterPruefen, vertraegeZumSaisonende, leererMarkt, angeboteErzeugen } from './transfer.js';
+import { neuerVerein, saisonwechselVerein } from './verein.js';
 import { erzeugeKader, positionsStaerke, frischeFaktor, staerke, gehalt, entwickle } from './spieler.js';
 
 export const STAND_VERSION = 2;
@@ -59,6 +60,7 @@ export function neuesSpiel(seed = Math.floor(Math.random() * 1e9), eigen = VEREI
   };
   stand.ziel = vorstandsZiel(stand);
   stand.markt = leererMarkt();
+  neuerVerein(stand);
   schreibePost(stand, 'willkommen', { verein: vereinsDaten(eigen).name, ziel: stand.ziel });
   fensterPruefen(stand);
   return stand;
@@ -166,9 +168,9 @@ export function buche(stand, art, betrag) {
   if (stand.buchungen.length > 120) stand.buchungen.splice(0, stand.buchungen.length - 120);
 }
 export function saisonFinanzen(stand, saison = stand.saison) {
-  const f = { zuschauer: 0, sponsor: 0, praemie: 0, transfers: 0, gehaelter: 0, scout: 0 };
+  const f = { zuschauer: 0, sponsor: 0, fanartikel: 0, praemie: 0, transfers: 0, gehaelter: 0, personal: 0, stadion: 0, aktionen: 0, scout: 0, zinsen: 0 };
   for (const b of stand.buchungen) if (b.saison === saison && b.art in f) f[b.art] += b.betrag;
-  f.saldo = f.zuschauer + f.sponsor + f.praemie + f.transfers + f.gehaelter + f.scout;
+  f.saldo = Object.values(f).reduce((a, b) => a + b, 0);
   return f;
 }
 // Zuschauer: Grundwert des Vereins, mehr bei gutem Tabellenplatz und attraktivem Gegner.
@@ -206,6 +208,7 @@ export function naechsteSaison(stand) {
   stand.zufall = r.s; delete stand.abschluss; stand.warnungKasse = -99;
   stand.ziel = vorstandsZiel(stand);
   schreibePost(stand, 'saisonstart', { saison: stand.saison, ziel: stand.ziel });
+  saisonwechselVerein(stand);
   fensterPruefen(stand);
   angeboteErzeugen(stand); // gelistete Spieler bekommen gleich zum Sommerfenster Angebote
   return true;

@@ -4,6 +4,8 @@ import { VEREINE, KADER_AUFBAU } from '../daten/inhalte.js';
 import { TRANSFER } from '../daten.js';
 import { zufall } from './zufall.js';
 import { erzeugeSpieler, staerke, gehalt, marktwert, WERTE_LISTE } from './spieler.js';
+import { scoutKosten, scoutFehler, personal } from './verein.js';
+import { VEREIN } from '../daten.js';
 import { vereinsDaten, eigenerVerein, spielerVon, besteElf, plaetze, schnittStaerke, buche, schreibePost, euro, verfuegbar } from './liga.js';
 
 const runde = (x, s) => Math.round(x / s) * s;
@@ -71,16 +73,17 @@ export const istGescoutet = (stand, s) => !!eigenerVerein(stand).kader.find(x =>
 export function schaetzung(stand, s) {
   const st = staerke(s);
   if (istGescoutet(stand, s)) return { von: st, bis: st, genau: true, talent: s.talent };
-  const mitte = st + streuung(s.id, stand.seed, 1) * TRANSFER.scoutFehler * 0.6;
+  const fehler = scoutFehler(stand), mitte = st + streuung(s.id, stand.seed, 1) * fehler * 0.6;
   return {
-    von: Math.max(1, Math.round(mitte - TRANSFER.scoutFehler)), bis: Math.min(20, Math.round(mitte + TRANSFER.scoutFehler)), genau: false,
+    von: Math.max(1, Math.round(mitte - fehler)), bis: Math.min(20, Math.round(mitte + fehler)), genau: false,
     talent: Math.max(1, Math.min(5, Math.round(s.talent + streuung(s.id, stand.seed, 2) * 1.2)))
   };
 }
 export function scoute(stand, s) {
   if (istGescoutet(stand, s)) return { ok: false, grund: 'Schon genau bekannt' };
-  if (stand.kasse < TRANSFER.scoutKosten) return { ok: false, grund: 'Zu wenig Geld für den Scout' };
-  buche(stand, 'scout', -TRANSFER.scoutKosten);
+  const kosten = scoutKosten(stand);
+  if (stand.kasse < kosten) return { ok: false, grund: 'Zu wenig Geld für den Scout' };
+  buche(stand, 'scout', -kosten);
   stand.markt.gescoutet.push(s.id);
   if (stand.markt.gescoutet.length > 300) stand.markt.gescoutet.splice(0, stand.markt.gescoutet.length - 300);
   return { ok: true };
@@ -342,7 +345,8 @@ export function vertraegeZumSaisonende(stand, r, alteSaison) {
 // Computer-Vereine holen jedes Jahr Talente aus der eigenen Jugend (hält ihre Stärke langfristig stabil)
 // und füllen Positionen auf, die durch Karriereenden unter die Mindestzahl gefallen sind.
 function nachwuchs(stand, v, r) {
-  const basis = vereinsDaten(v.id).staerke, vergeben = alleNamen(stand);
+  const eigen = v.id === stand.eigen, bonus = eigen ? personal(stand, 'jugend') * VEREIN.jugend + (stand.verein?.stadion.internat ? 1 : 0) : 0;
+  const basis = vereinsDaten(v.id).staerke + bonus, vergeben = alleNamen(stand);
   const neu = pos => {
     const s = erzeugeSpieler(r, { id: ++stand.naechsteId, pos, ziel: Math.max(2, basis - TRANSFER.jugendAbstand + r.normal(0, 0.8)), saison: stand.saison, vergeben });
     s.alter = r.ganz(18, 19); s.vertrag = { gehalt: gehalt(staerke(s)), bis: stand.saison + 3 }; s.marktwert = marktwert(s);
