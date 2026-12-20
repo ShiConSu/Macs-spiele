@@ -4,6 +4,7 @@ import { VEREINE, FORMATIONEN, TAKTIKEN, POSITIONEN, ANSPRACHE } from '../daten/
 import { SPEICHER_PRAEFIX, SPEICHERPLAETZE, WERTE } from '../daten.js';
 import { STAND_VERSION, spielplan, platz, vereinsDaten } from './liga.js';
 import { WERTE_LISTE } from './spieler.js';
+import { leererMarkt } from './transfer.js';
 
 export const EXPORT_FORMAT = 'macs-tabellenfuehrer';
 export const MAX_DATEI = 400000; // Zeichen; ein Spielstand hat etwa 40 000
@@ -73,6 +74,26 @@ function pruefeSpieler(s, ids) {
     && s.vertrag && ganz(s.vertrag.gehalt, 0, 1e6) && ganz(s.vertrag.bis, 2000, 2200) && ganz(s.marktwert, 0, 1e9);
 }
 
+// Transfermarkt: vereinslose Spieler wie Kaderspieler prüfen (gemeinsame Id-Menge), Listen nur mit gültigen Bezügen.
+function pruefeMarkt(m, s, ids) {
+  if (!m || typeof m !== 'object') return null;
+  const vids = VEREINE.map(v => v.id), eigen = new Set(s.vereine[s.eigen].kader.map(x => x.id));
+  const fremd = new Set(vids.filter(id => id !== s.eigen).flatMap(id => s.vereine[id].kader.map(x => x.id)));
+  if (!Array.isArray(m.vereinslos) || m.vereinslos.length > 60 || !m.vereinslos.every(sp => pruefeSpieler(sp, ids))) return null;
+  if (!Array.isArray(m.liste) || m.liste.length > 40 || !m.liste.every(l => l && fremd.has(l.id))) return null;
+  if (!Array.isArray(m.eigeneListe) || m.eigeneListe.length > 40 || !m.eigeneListe.every(l => l && eigen.has(l.id) && ganz(l.preis, 500, 1e8))) return null;
+  if (!Array.isArray(m.angebote) || m.angebote.length > 40 || !m.angebote.every(a => a && ganz(a.nr, 1, 1e9) && eigen.has(a.spieler) && vids.includes(a.von) && a.von !== s.eigen && ganz(a.betrag, 0, 1e8))) return null;
+  if (!Array.isArray(m.gescoutet) || m.gescoutet.length > 300 || !m.gescoutet.every(id => ganz(id, 1, 1e6))) return null;
+  if (!m.versuche || typeof m.versuche !== 'object' || Array.isArray(m.versuche) || Object.keys(m.versuche).length > 500 || !Object.entries(m.versuche).every(([id, n]) => ganz(Number(id), 1, 1e6) && ganz(n, 0, 20))) return null;
+  const vereinOk = x => x === '' || vids.includes(x);
+  if (!Array.isArray(m.transfers) || m.transfers.length > 40 || !m.transfers.every(t => t && ganz(t.saison, 2000, 2200) && ganz(t.spieltag, 0, 99) && textOk(t.name, 90) && vereinOk(t.von) && vereinOk(t.nach) && ganz(t.betrag, 0, 1e8))) return null;
+  if (!textOk(m.fensterId, 20) || !ganz(m.angebotNr, 0, 1e9)) return null;
+  return { vereinslos: m.vereinslos, liste: m.liste.map(l => ({ id: l.id })), angebote: m.angebote.map(a => ({ nr: a.nr, spieler: a.spieler, von: a.von, betrag: a.betrag })),
+    eigeneListe: m.eigeneListe.map(l => ({ id: l.id, preis: l.preis })), gescoutet: [...m.gescoutet],
+    versuche: Object.fromEntries(Object.entries(m.versuche)), transfers: m.transfers.map(t => ({ saison: t.saison, spieltag: t.spieltag, name: t.name, von: t.von, nach: t.nach, betrag: t.betrag })),
+    fensterId: m.fensterId, angebotNr: m.angebotNr };
+}
+
 export function pruefeStand(s) {
   try {
     const vids = VEREINE.map(v => v.id), n = vids.length;
@@ -92,10 +113,13 @@ export function pruefeStand(s) {
     if (!Array.isArray(s.buchungen) || s.buchungen.length > 200 || !s.buchungen.every(b => b && textOk(b.art, 20) && zahl(b.betrag, -1e8, 1e8) && ganz(b.saison, 2000, 2200))) return null;
     if (!Array.isArray(s.ergebnisse) || s.ergebnisse.length !== s.spieltag) return null;
     if (!s.ergebnisse.every(tag => Array.isArray(tag) && tag.length === n / 2 && tag.every(e => e && vids.includes(e.heim) && vids.includes(e.gast) && ganz(e.th, 0, 99) && ganz(e.tg, 0, 99)))) return null;
+    const markt = s.markt === undefined ? leererMarkt() : pruefeMarkt(s.markt, s, spielerIds); // Spielstände aus Meilenstein 2 bekommen einen leeren Markt
+    if (!markt) return null;
+    const hoechste = Math.max(0, ...spielerIds);
     if (s.lauf !== undefined && !pruefeLauf(s.lauf, s)) delete s.lauf;
     const a = s.abschluss, abschluss = a && ganz(a.platz, 1, n) && ganz(a.praemie, 0, 1e7) && ganz(a.ziel, 1, n) ? { platz: a.platz, praemie: a.praemie, ziel: a.ziel } : undefined;
     // Spielplan wird nie aus der Datei übernommen, sondern neu berechnet
-    const stand = { ...s, plan: spielplan(vids), warnungKasse: ganz(s.warnungKasse, -99, 99) ? s.warnungKasse : -99, abschluss };
+    const stand = { ...s, markt, naechsteId: Math.max(s.naechsteId, hoechste), plan: spielplan(vids), warnungKasse: ganz(s.warnungKasse, -99, 99) ? s.warnungKasse : -99, abschluss };
     if (!abschluss) delete stand.abschluss;
     return stand;
   } catch { return null; }

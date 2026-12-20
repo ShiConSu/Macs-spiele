@@ -3,6 +3,7 @@
 import { VEREINE, LIGA, FORMATIONEN, TAKTIKEN, GELD, POST, FAZIT, ABSCHLUSS } from '../daten/inhalte.js';
 import { WERTE } from '../daten.js';
 import { zufall } from './zufall.js';
+import { fensterPruefen, vertraegeZumSaisonende, leererMarkt, angeboteErzeugen } from './transfer.js';
 import { erzeugeKader, positionsStaerke, frischeFaktor, staerke, gehalt, entwickle } from './spieler.js';
 
 export const STAND_VERSION = 2;
@@ -57,7 +58,9 @@ export function neuesSpiel(seed = Math.floor(Math.random() * 1e9), eigen = VEREI
     vereine, kasse: GELD.startKasse, buchungen: [], post: [], postNr: 0, ergebnisse: [], ziel: 0, warnungKasse: -99
   };
   stand.ziel = vorstandsZiel(stand);
+  stand.markt = leererMarkt();
   schreibePost(stand, 'willkommen', { verein: vereinsDaten(eigen).name, ziel: stand.ziel });
+  fensterPruefen(stand);
   return stand;
 }
 
@@ -163,9 +166,9 @@ export function buche(stand, art, betrag) {
   if (stand.buchungen.length > 120) stand.buchungen.splice(0, stand.buchungen.length - 120);
 }
 export function saisonFinanzen(stand, saison = stand.saison) {
-  const f = { zuschauer: 0, sponsor: 0, praemie: 0, gehaelter: 0 };
+  const f = { zuschauer: 0, sponsor: 0, praemie: 0, transfers: 0, gehaelter: 0, scout: 0 };
   for (const b of stand.buchungen) if (b.saison === saison && b.art in f) f[b.art] += b.betrag;
-  f.saldo = f.zuschauer + f.sponsor + f.praemie + f.gehaelter;
+  f.saldo = f.zuschauer + f.sponsor + f.praemie + f.transfers + f.gehaelter + f.scout;
   return f;
 }
 // Zuschauer: Grundwert des Vereins, mehr bei gutem Tabellenplatz und attraktivem Gegner.
@@ -194,20 +197,16 @@ export function saisonAbschluss(stand) {
 export function naechsteSaison(stand) {
   if (!saisonVorbei(stand)) return false;
   const r = zufall(stand.zufall), alt = stand.saison;
-  let verlaengert = 0;
-  for (const v of Object.values(stand.vereine)) {
-    for (const s of v.kader) {
-      entwickle(r, s);
-      s.frische = 100; s.verletzt = 0; s.sperre = 0; s.gelb = 0;
-      if (s.vertrag.bis <= alt) { s.vertrag = { gehalt: gehalt(staerke(s)), bis: alt + 2 }; if (v.id === stand.eigen) verlaengert++; }
-    }
-    besteElf(v);
-  }
+  for (const v of Object.values(stand.vereine)) for (const s of v.kader) { entwickle(r, s); s.frische = 100; s.verletzt = 0; s.sperre = 0; s.gelb = 0; }
+  for (const s of stand.markt?.vereinslos ?? []) entwickle(r, s);
+  const { abgaenge, jugend } = vertraegeZumSaisonende(stand, r, alt);
   const a = stand.abschluss ?? { platz: platz(stand), praemie: 0, ziel: stand.ziel };
-  schreibePost(stand, 'saisonende', { saison: alt, platz: a.platz, abschluss: ABSCHLUSS[a.platz - 1] ?? '', ziel: a.ziel, praemie: euro(a.praemie), verlaengert: verlaengert === 1 ? '1 Spieler' : `${verlaengert} Spieler` });
+  schreibePost(stand, 'saisonende', { saison: alt, platz: a.platz, abschluss: ABSCHLUSS[a.platz - 1] ?? '', ziel: a.ziel, praemie: euro(a.praemie), abgaenge: abgaenge.join(', ') || 'keine', jugend: jugend.length ? ` Aus der eigenen Jugend rücken auf: ${jugend.join(', ')}.` : '' });
   stand.saison++; stand.spieltag = 0; stand.tabelle = leereTabelle(Object.keys(stand.vereine)); stand.ergebnisse = [];
   stand.zufall = r.s; delete stand.abschluss; stand.warnungKasse = -99;
   stand.ziel = vorstandsZiel(stand);
   schreibePost(stand, 'saisonstart', { saison: stand.saison, ziel: stand.ziel });
+  fensterPruefen(stand);
+  angeboteErzeugen(stand); // gelistete Spieler bekommen gleich zum Sommerfenster Angebote
   return true;
 }

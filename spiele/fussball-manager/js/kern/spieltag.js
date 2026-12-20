@@ -4,6 +4,7 @@
 import { FORMATIONEN, TAKTIKEN, GELD, FAZIT, ANSPRACHE } from '../daten/inhalte.js';
 import { WERTE } from '../daten.js';
 import { zufall } from './zufall.js';
+import { fensterPruefen, angeboteErzeugen } from './transfer.js';
 import { positionsStaerke } from './spieler.js';
 import {
   vereinsDaten, eigenerVerein, spielerVon, besteElf, pruefeAufstellung, ersetzeAusfaelle, werteAus, verfuegbar, wertAuf,
@@ -234,6 +235,8 @@ export function beendeSpieltag(stand) {
   if (stand.spieltag === haelfte) schreibePost(stand, platz(stand) <= stand.ziel ? 'halbzeitGut' : 'halbzeitSchlecht', { platz: platz(stand), ziel: stand.ziel });
   if (stand.kasse < lohn * 4 && stand.spieltag - stand.warnungKasse >= 4) { schreibePost(stand, 'kasseKnapp', { kasse: euro(stand.kasse) }); stand.warnungKasse = stand.spieltag; }
   delete stand.lauf;
+  fensterPruefen(stand);
+  angeboteErzeugen(stand);
   if (saisonVorbei(stand)) saisonAbschluss(stand);
   else {
     const ausfaelle = ersetzeAusfaelle(eigen);

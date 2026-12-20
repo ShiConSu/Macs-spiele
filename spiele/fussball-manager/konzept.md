@@ -115,7 +115,7 @@ Was wir aus Tests der Vorbilder lernen: Spieler lieben die Breite (Sport und Wir
 - Reihenfolge der Meilensteine nach Spielspaß je Aufwand, jederzeit umsortierbar.
 
 ## Stand
-- Datum: 2026-12-20 · Ampel: GELB (nur Bildrate im Test-Browser) · live: Meilenstein 1 ja (PR 8), Meilenstein 2 im Pull Request
-- Fertig: Meilenstein 1 (Fundament) und Meilenstein 2 (Spieltag 2.0): alle Partien laufen live Minute für Minute (Konferenz mit Live-Tabelle), bis zu 5 Wechsel, Taktik während des Spiels, Halbzeitansprache, Gelbe und Rote Karten mit Sperren, Verletzungen mit Ausfallzeit, Statistik (Ballbesitz, Schüsse, Ecken, Karten), laufender Spieltag wird mitgespeichert; 65 Selbsttests
-- Offen: Meilensteine 3–7; aus Meilenstein 2 noch Spielweise und Härte, Draufsicht und Noten (nachziehen bei Bedarf)
-- Nächster Schritt: Meilenstein 3 (Transfermarkt und Verträge)
+- Datum: 2026-12-20 · Ampel: GELB (nur Bildrate im Test-Browser) · live: Meilensteine 1 und 2 ja (PR 8, PR 9), Meilenstein 3 im Pull Request
+- Fertig: Meilenstein 1 (Fundament), Meilenstein 2 (Spieltag 2.0) und Meilenstein 3 (Transfermarkt und Verträge): Transferfenster im Sommer und Winter, Markt mit Filtern (Position, Alter, Preis, günstig), geschätzte Stärke bis zum Scout-Bericht, Verhandlung über Ablöse, Gehalt und Laufzeit mit Gegenangeboten und Absagen („Verein zu klein“, „keine Rolle“), Transferliste mit Angeboten der Konkurrenz, Vertragsverlängerung, ablösefreie Abgänge bei auslaufenden Verträgen, Computer-Vereine kaufen und verkaufen, Karriereende ab 34, Lückenfüller aus der Jugend (volle Jugendabteilung kommt mit Meilenstein 5); 96 Selbsttests
+- Offen: Meilensteine 4–7; aus Meilenstein 3 noch Leihen, Prämien, Ausstiegsklauseln und Budgets der Computer-Vereine; aus Meilenstein 2 noch Spielweise und Härte, Draufsicht und Noten
+- Nächster Schritt: Meilenstein 4 (Geld, Marketing, Stadion)
