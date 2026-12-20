@@ -66,6 +66,13 @@ export const TICKER = {
   parade: ['Glanzparade! {spieler} lenkt den Ball über die Latte.', '{spieler} fliegt und hält!'],
   foul: ['Foul an {spieler}. Freistoß für {verein}.', 'Der Schiri pfeift – {spieler} hat zu spät gegrätscht.'],
   ruhe: ['Viel Mittelfeld, wenig Strafraum.', 'Ein Hund läuft aufs Feld und wird freundlich verabschiedet.', '{verein} lässt den Ball laufen.', 'Einwurf, Einwurf, Einwurf.'],
+  gelb: ['Gelbe Karte für {spieler}. Das war zu ungestüm.', 'Gelb für {spieler}, der Schiri greift zur Brusttasche.'],
+  gelbrot: ['Gelb-Rot für {spieler}! Zweite Verwarnung, ab unter die Dusche.'],
+  rot: ['ROT für {spieler}! Grobes Foul, der Schiri zögert keine Sekunde.'],
+  verletzung: ['{spieler} bleibt liegen und humpelt vom Platz. Das sieht nicht gut aus.', '{spieler} greift sich an den Oberschenkel – es geht nicht weiter.'],
+  wechsel: ['Wechsel bei {verein}: {spieler} kommt für {raus}.'],
+  ecke: ['Ecke für {verein}. Gefährlich, aber geklärt.', 'Ecke von {spieler} – Kopfball, knapp drüber.'],
+  konferenz: ['Konferenz: Tor in {spiel}! Jetzt {stand}.'],
   halbzeit: ['Halbzeit. Tee in der Kabine, Taktiktafel raus.'],
   abpfiff: ['Abpfiff! Endstand {tore}.']
 };
@@ -85,11 +92,18 @@ export const ABSCHLUSS = [
 // Nachrichten im Posteingang. {platz}, {ziel}, {kasse} usw. werden ersetzt.
 export const POST = {
   willkommen: { von: 'Vorstand', titel: 'Willkommen beim {verein}!', text: 'Schön, dass Sie da sind, Trainer. Unser Ziel für diese Saison: mindestens Platz {ziel}. Die Kasse ist überschaubar, also bitte keine Goldkettchen-Gehälter. Viel Erfolg!' },
-  bericht: { von: 'Co-Trainer', titel: '{spieltag}. Spieltag: {heimKurz} {th}:{tg} {gastKurz}', text: '{heim} gegen {gast} {th}:{tg}. {fazit} Tore: {torschuetzen}. Zuschauer: {zuschauer}. Einnahmen heute: {einnahmen}, Gehälter: {gehaelter}. Wir stehen auf Platz {platz}.' },
+  bericht: { von: 'Co-Trainer', titel: '{spieltag}. Spieltag: {heimKurz} {th}:{tg} {gastKurz}', text: '{heim} gegen {gast} {th}:{tg}. {fazit} Tore: {torschuetzen}. Zuschauer: {zuschauer}. {karten}Einnahmen heute: {einnahmen}, Gehälter: {gehaelter}. Wir stehen auf Platz {platz}.' },
   halbzeitGut: { von: 'Vorstand', titel: 'Halbzeitbilanz: Weiter so!', text: 'Platz {platz} zur Winterpause, Ziel war Platz {ziel}. Der Vorstand ist zufrieden und hat sogar die Vereinsheim-Heizung reparieren lassen.' },
   halbzeitSchlecht: { von: 'Vorstand', titel: 'Halbzeitbilanz: Da geht mehr', text: 'Platz {platz} zur Winterpause, Ziel war Platz {ziel}. Der Vorstand erwartet in der Rückrunde eine Steigerung.' },
   kasseKnapp: { von: 'Kassenwart', titel: 'Die Kasse wird knapp', text: 'Nur noch {kasse} auf dem Konto. Wenn das so weitergeht, verkaufen wir bald die Rasenmäher.' },
+  ausfall: { von: 'Co-Trainer', titel: 'Ausfälle für den {spieltag}. Spieltag', text: 'Nicht dabei: {namen}. Ich habe sie in der Aufstellung ersetzt. Schauen Sie gern noch einmal drüber.' },
   saisonende: { von: 'Vorstand', titel: 'Saison {saison} beendet: Platz {platz}', text: '{abschluss} Ziel war Platz {ziel}. Prämie vom Verband: {praemie}. Verträge, die ausliefen, haben wir um zwei Jahre verlängert ({verlaengert}).' },
   saisonstart: { von: 'Vorstand', titel: 'Auf in die Saison {saison}!', text: 'Neue Saison, neues Glück. Unser Ziel diesmal: mindestens Platz {ziel}. Die Spieler sind ein Jahr älter, die Jungen haben dazugelernt.' }
+};
+// Halbzeitansprache: Wirkung auf die zweite Hälfte hängt vom Spielstand ab (führend, remis, hinten).
+export const ANSPRACHE = {
+  lobend: { name: 'Loben', wirkung: { vorne: 1.05, remis: 1.02, hinten: 0.97 }, gut: 'Die Mannschaft geht mit breiter Brust raus.', schlecht: 'Loben beim Rückstand? Einige schauen ungläubig.' },
+  fordernd: { name: 'Fordern', wirkung: { vorne: 1.02, remis: 1.04, hinten: 1.04 }, gut: 'Klare Worte. Die Jungs nicken entschlossen.', schlecht: 'Die Ansage kommt an, aber ohne große Begeisterung.' },
+  wuetend: { name: 'Wütend werden', wirkung: { vorne: 0.95, remis: 1.0, hinten: 1.08 }, gut: 'Die Kabinentür knallt. Jetzt brennen alle!', schlecht: 'Wutrede trotz Führung? Die Stimmung ist im Keller.' }
 };
 export const FAZIT = { sieg: 'Starker Auftritt, Trainer!', remis: 'Ein Punkt, immerhin.', niederlage: 'Das war nichts. Mund abwischen, weiter.' };

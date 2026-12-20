@@ -115,7 +115,7 @@ Was wir aus Tests der Vorbilder lernen: Spieler lieben die Breite (Sport und Wir
 - Reihenfolge der Meilensteine nach Spielspaß je Aufwand, jederzeit umsortierbar.
 
 ## Stand
-- Datum: 2026-12-19 · Ampel: GELB (nur Bildrate im Test-Browser) · live: Probelauf ja (PR 6), Meilenstein 1 im Pull Request
-- Fertig: Meilenstein 1 (Fundament): Spieler mit Werten, Alter, Talent, Vertrag und Marktwert; Kader aus Namensbausteinen; 5 Formationen mit Aufstellung auf dem Spielfeld; Posteingang; Kasse mit Gehältern, Zuschauern, Sponsor und Prämie; 14 Spieltage und Saisonwechsel; 3 Speicherplätze mit Datei-Export und -Import; 45 Selbsttests
-- Offen: Meilensteine 2–7
-- Nächster Schritt: Meilenstein 2 (Spieltag mit Wechseln und Live-Ergebnissen, Training)
+- Datum: 2026-12-20 · Ampel: GELB (nur Bildrate im Test-Browser) · live: Meilenstein 1 ja (PR 8), Meilenstein 2 im Pull Request
+- Fertig: Meilenstein 1 (Fundament) und Meilenstein 2 (Spieltag 2.0): alle Partien laufen live Minute für Minute (Konferenz mit Live-Tabelle), bis zu 5 Wechsel, Taktik während des Spiels, Halbzeitansprache, Gelbe und Rote Karten mit Sperren, Verletzungen mit Ausfallzeit, Statistik (Ballbesitz, Schüsse, Ecken, Karten), laufender Spieltag wird mitgespeichert; 65 Selbsttests
+- Offen: Meilensteine 3–7; aus Meilenstein 2 noch Spielweise und Härte, Draufsicht und Noten (nachziehen bei Bedarf)
+- Nächster Schritt: Meilenstein 3 (Transfermarkt und Verträge)

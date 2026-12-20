@@ -1,6 +1,6 @@
 // Speichern in drei Speicherplätzen (localStorage), Export als Datei und Import mit strenger Prüfung.
 // Nichts wird blind übernommen: jeder Stand wird vor dem Laden vollständig geprüft.
-import { VEREINE, FORMATIONEN, TAKTIKEN, POSITIONEN } from '../daten/inhalte.js';
+import { VEREINE, FORMATIONEN, TAKTIKEN, POSITIONEN, ANSPRACHE } from '../daten/inhalte.js';
 import { SPEICHER_PRAEFIX, SPEICHERPLAETZE, WERTE } from '../daten.js';
 import { STAND_VERSION, spielplan, platz, vereinsDaten } from './liga.js';
 import { WERTE_LISTE } from './spieler.js';
@@ -22,7 +22,7 @@ export function loeschen(nr, speicher) { try { speicherOk(speicher).removeItem(s
 export function platzInfo(nr, speicher) {
   const s = laden(nr, speicher);
   if (!s) return null;
-  return { verein: vereinsDaten(s.eigen).name, saison: s.saison, spieltag: s.spieltag, spieltage: s.plan.length, platz: s.spieltag ? platz(s) : null };
+  return { verein: vereinsDaten(s.eigen).name, saison: s.saison, spieltag: s.spieltag, spieltage: s.plan.length, platz: s.spieltag ? platz(s) : null, laeuft: s.lauf ? s.lauf.minute : null };
 }
 export const alleplaetze = speicher => Array.from({ length: SPEICHERPLAETZE }, (_, i) => platzInfo(i + 1, speicher));
 
@@ -37,6 +37,29 @@ export function importText(text) {
 }
 
 // ---------- Prüfung ----------
+// Laufender Spieltag: Struktur und Wertebereiche prüfen. Ist er kaputt, wird er verworfen (Spieltag beginnt neu).
+function pruefeLauf(l, s) {
+  try {
+    const n = VEREINE.length, vids = VEREINE.map(v => v.id), idListe = x => Array.isArray(x) && x.length <= 40 && x.every(id => ganz(id, 1, 1e6));
+    if (!l || l.spieltag !== s.spieltag || !ganz(l.minute, 0, 90) || !ganz(l.zufall, 0, 2 ** 32) || typeof l.halbzeit !== 'boolean') return false;
+    if (!(l.ansprache === '' || l.ansprache in ANSPRACHE) || !Array.isArray(l.ticker) || l.ticker.length > 60 || !l.ticker.every(t => t && textOk(t.text, 300) && textOk(t.farbe, 10))) return false;
+    if (!Array.isArray(l.spiele) || l.spiele.length !== n / 2) return false;
+    return l.spiele.every(sp => sp && vids.includes(sp.heim) && vids.includes(sp.gast) && Array.isArray(sp.tore) && sp.tore.every(t => ganz(t, 0, 99))
+      && Array.isArray(sp.tore_liste) && sp.tore_liste.length <= 99 && sp.tore_liste.every(t => t && ganz(t.minute, 1, 90) && ganz(t.seite, 0, 1) && textOk(t.name, 40))
+      && Array.isArray(sp.stat) && sp.stat.length === 2 && sp.stat.every(st => st && ['schuesse', 'aufsTor', 'ecken', 'gelb', 'rot'].every(k => ganz(st[k], 0, 999)) && zahl(st.besitz, 0, 90))
+      && Array.isArray(sp.seiten) && sp.seiten.length === 2 && sp.seiten.every((se, i) => {
+        const v = s.vereine[se?.id], kader = new Set(v?.kader.map(x => x.id));
+        return se.id === (i ? sp.gast : sp.heim) && FORMATIONEN[se.formation] && TAKTIKEN.some(t => t.id === se.taktik)
+          && Array.isArray(se.auf) && se.auf.length === 11 && se.auf.every(id => id === null || kader.has(id))
+          && idListe(se.raus) && idListe(se.gelb) && Array.isArray(se.gesperrt) && se.gesperrt.every(p => ganz(p, 0, 10)) && ganz(se.wechsel, 0, 5) && zahl(se.moral, 0.5, 1.5)
+          && se.einsatz && Object.entries(se.einsatz).every(([id, e]) => kader.has(Number(id)) && Array.isArray(e) && ganz(e[0], 0, 90) && ganz(e[1], 0, 90))
+          && se.kond && Object.entries(se.kond).every(([id, k]) => kader.has(Number(id)) && zahl(k, 0, 100))
+          && Array.isArray(se.neueVerletzte) && se.neueVerletzte.every(x => x && kader.has(x.id) && ganz(x.dauer, 1, 9))
+          && Array.isArray(se.platte) && se.platte.every(x => x && kader.has(x.id) && ganz(x.sperre, 1, 3));
+      }));
+  } catch { return false; }
+}
+
 const ganz = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
 const zahl = (x, a, b) => typeof x === 'number' && Number.isFinite(x) && x >= a && x <= b;
 const textOk = (x, max = 400) => typeof x === 'string' && x.length <= max;
@@ -44,7 +67,8 @@ const textOk = (x, max = 400) => typeof x === 'string' && x.length <= max;
 function pruefeSpieler(s, ids) {
   if (!s || !ganz(s.id, 1, 1e6) || ids.has(s.id)) return false;
   ids.add(s.id);
-  return textOk(s.vorname, 40) && textOk(s.name, 40) && s.pos in POSITIONEN && ganz(s.alter, 15, 45) && ganz(s.talent, 1, 5) && zahl(s.frische, 0, 100)
+  for (const k of ['verletzt', 'sperre', 'gelb']) if (s[k] === undefined) s[k] = 0; // Spielstände aus Meilenstein 1
+  return ['verletzt', 'sperre', 'gelb'].every(k => ganz(s[k], 0, 20)) && textOk(s.vorname, 40) && textOk(s.name, 40) && s.pos in POSITIONEN && ganz(s.alter, 15, 45) && ganz(s.talent, 1, 5) && zahl(s.frische, 0, 100)
     && s.werte && WERTE_LISTE.every(k => ganz(s.werte[k], 1, 20))
     && s.vertrag && ganz(s.vertrag.gehalt, 0, 1e6) && ganz(s.vertrag.bis, 2000, 2200) && ganz(s.marktwert, 0, 1e9);
 }
@@ -68,6 +92,7 @@ export function pruefeStand(s) {
     if (!Array.isArray(s.buchungen) || s.buchungen.length > 200 || !s.buchungen.every(b => b && textOk(b.art, 20) && zahl(b.betrag, -1e8, 1e8) && ganz(b.saison, 2000, 2200))) return null;
     if (!Array.isArray(s.ergebnisse) || s.ergebnisse.length !== s.spieltag) return null;
     if (!s.ergebnisse.every(tag => Array.isArray(tag) && tag.length === n / 2 && tag.every(e => e && vids.includes(e.heim) && vids.includes(e.gast) && ganz(e.th, 0, 99) && ganz(e.tg, 0, 99)))) return null;
+    if (s.lauf !== undefined && !pruefeLauf(s.lauf, s)) delete s.lauf;
     const a = s.abschluss, abschluss = a && ganz(a.platz, 1, n) && ganz(a.praemie, 0, 1e7) && ganz(a.ziel, 1, n) ? { platz: a.platz, praemie: a.praemie, ziel: a.ziel } : undefined;
     // Spielplan wird nie aus der Datei übernommen, sondern neu berechnet
     const stand = { ...s, plan: spielplan(vids), warnungKasse: ganz(s.warnungKasse, -99, 99) ? s.warnungKasse : -99, abschluss };

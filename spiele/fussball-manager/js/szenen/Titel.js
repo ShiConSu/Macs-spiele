@@ -37,7 +37,7 @@ export class Titel extends Phaser.Scene {
       if (p) {
         g.add(text(this, x + 20, y + 54, p.verein, 30, '#ffffff', { fontStyle: 'bold' }));
         g.add(text(this, x + 20, y + 98, `Saison ${p.saison}`, 26, '#e1f0e1'));
-        g.add(text(this, x + 20, y + 132, p.spieltag >= p.spieltage ? 'Saison beendet' : `Spieltag ${p.spieltag + 1} von ${p.spieltage}` + (p.platz ? ` · Platz ${p.platz}` : ''), 26, '#e1f0e1'));
+        g.add(text(this, x + 20, y + 132, p.spieltag >= p.spieltage ? 'Saison beendet' : p.laeuft !== null ? `Spieltag ${p.spieltag + 1} läuft (${p.laeuft}.)` : `Spieltag ${p.spieltag + 1} von ${p.spieltage}` + (p.platz ? ` · Platz ${p.platz}` : ''), 26, '#e1f0e1'));
         const wirklich = this.loeschWunsch === nr;
         g.add(knopf(this, x + b / 2, y + 226, b - 40, 56, wirklich ? 'Wirklich löschen?' : 'Löschen', () => this.loesche(nr), { farbe: wirklich ? 0xb03a2e : 0x24352b, groesse: 24 }));
       } else {
@@ -50,7 +50,7 @@ export class Titel extends Phaser.Scene {
   starte(nr) {
     let stand = laden(nr);
     if (!stand) { stand = neuesSpiel(); speichern(stand, nr); }
-    this.scene.start('Buero', { stand, nr });
+    this.scene.start(stand.lauf ? 'Spiel' : 'Buero', { stand, nr });
   }
 
   // Zweimal tippen zum Löschen, damit kein Spielstand aus Versehen verschwindet.

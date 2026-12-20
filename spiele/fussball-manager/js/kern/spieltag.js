@@ -1,0 +1,253 @@
+// Spieltag 2.0: alle Partien eines Spieltags laufen Minute für Minute gleichzeitig (Konferenz).
+// Der Trainer kann wechseln, die Taktik ändern und in der Halbzeit eine Ansprache halten.
+// Der laufende Spieltag steht in stand.lauf und wird mitgespeichert, damit Neuladen nichts zurückdreht.
+import { FORMATIONEN, TAKTIKEN, GELD, FAZIT, ANSPRACHE } from '../daten/inhalte.js';
+import { WERTE } from '../daten.js';
+import { zufall } from './zufall.js';
+import { positionsStaerke } from './spieler.js';
+import {
+  vereinsDaten, eigenerVerein, spielerVon, besteElf, pruefeAufstellung, ersetzeAusfaelle, werteAus, verfuegbar, wertAuf,
+  leereTabelle, eintragen, tabelleSortiert, platz, saisonVorbei, naechstesSpiel, wochenGehaelter, zuschauerZahl, buche, schreibePost, saisonAbschluss, euro
+} from './liga.js';
+
+const KI_WECHSEL = 3;
+const taktik = id => TAKTIKEN.find(t => t.id === id) ?? TAKTIKEN[1];
+const neueStatistik = () => ({ schuesse: 0, aufsTor: 0, ecken: 0, besitz: 0, gelb: 0, rot: 0 });
+
+function neueSeite(v) {
+  const kond = {};
+  for (const s of v.kader) kond[s.id] = s.frische;
+  return {
+    id: v.id, formation: v.formation, taktik: v.taktik, auf: [...v.aufstellung],
+    raus: [], gesperrt: [], wechsel: 0, gelb: [], einsatz: Object.fromEntries(v.aufstellung.map(id => [id, [0, 90]])),
+    kond, moral: 1, neueVerletzte: [], platte: []
+  };
+}
+
+// ---------- Start ----------
+export function starteSpieltag(stand) {
+  if (saisonVorbei(stand)) throw new Error('Saison ist vorbei');
+  if (stand.lauf) return stand.lauf;
+  for (const v of Object.values(stand.vereine)) if (v.id !== stand.eigen) besteElf(v);
+  const eigen = eigenerVerein(stand);
+  if (!pruefeAufstellung(eigen).ok) { ersetzeAusfaelle(eigen); if (!pruefeAufstellung(eigen).ok) besteElf(eigen); }
+  const r = zufall(stand.zufall), seed = r.ganz(1, 2 ** 31);
+  stand.zufall = r.s;
+  stand.lauf = {
+    spieltag: stand.spieltag, minute: 0, zufall: seed, halbzeit: false, ansprache: '', ticker: [],
+    spiele: stand.plan[stand.spieltag].map(([h, g]) => ({ heim: h, gast: g, tore: [0, 0], stat: [neueStatistik(), neueStatistik()], seiten: [neueSeite(stand.vereine[h]), neueSeite(stand.vereine[g])], tore_liste: [] }))
+  };
+  return stand.lauf;
+}
+
+export const meinSpiel = stand => stand.lauf?.spiele.find(sp => sp.heim === stand.eigen || sp.gast === stand.eigen);
+export const meineSeite = stand => { const sp = meinSpiel(stand); return sp ? sp.seiten[sp.heim === stand.eigen ? 0 : 1] : null; };
+export const laufVorbei = stand => !!stand.lauf && stand.lauf.minute >= 90;
+
+// ---------- Werte während des Spiels ----------
+function seitenWerte(stand, seite) {
+  const v = stand.vereine[seite.id];
+  const w = werteAus(v, FORMATIONEN[seite.formation], seite.auf, s => seite.kond[s.id] ?? s.frische);
+  const t = taktik(seite.taktik);
+  return { angriff: w.angriff * t.angriff * seite.moral, abwehr: w.abwehr * t.abwehr * seite.moral };
+}
+export function spielerAufPlatz(stand, seite) {
+  const v = stand.vereine[seite.id];
+  return seite.auf.map((id, i) => ({ platz: i, pos: FORMATIONEN[seite.formation][i].pos, s: id ? spielerVon(v, id) : null }));
+}
+function zufallsSpieler(stand, seite, r, gewichte = { ST: 5, MF: 2.5, AB: 0.8, TW: 0 }) {
+  const kand = spielerAufPlatz(stand, seite).filter(k => k.s && gewichte[k.pos] > 0);
+  let x = r.zahl() * kand.reduce((a, k) => a + gewichte[k.pos], 0);
+  for (const k of kand) { x -= gewichte[k.pos]; if (x <= 0) return k; }
+  return kand[0] ?? null;
+}
+const torwartName = (stand, seite) => spielerAufPlatz(stand, seite).find(k => k.pos === 'TW')?.s?.name ?? 'Der Keeper';
+
+// Spieler verlässt den Platz (Wechsel, Platzverweis, Verletzung). Bei Rot bleibt der Platz gesperrt.
+function verlaesst(seite, platzIndex, minute, gesperrt = false) {
+  const id = seite.auf[platzIndex];
+  if (!id) return;
+  seite.auf[platzIndex] = null;
+  seite.raus.push(id);
+  if (seite.einsatz[id]) seite.einsatz[id][1] = minute;
+  if (gesperrt) seite.gesperrt.push(platzIndex);
+}
+
+// ---------- Wechsel und Taktik ----------
+export function bankVon(stand, seite) {
+  const v = stand.vereine[seite.id];
+  return v.kader.filter(s => !seite.auf.includes(s.id) && !seite.raus.includes(s.id) && verfuegbar(s));
+}
+export function wechsle(stand, seite, platzIndex, reinId, minute = stand.lauf?.minute ?? 0, grenze = WERTE.maxWechsel) {
+  if (laufVorbei(stand)) return { ok: false, grund: 'Das Spiel ist vorbei' };
+  if (seite.wechsel >= grenze) return { ok: false, grund: `Alle ${grenze} Wechsel sind aufgebraucht` };
+  if (platzIndex < 0 || platzIndex > 10 || seite.gesperrt.includes(platzIndex)) return { ok: false, grund: 'Nach einer Roten Karte bleibt der Platz leer' };
+  const rein = bankVon(stand, seite).find(s => s.id === reinId);
+  if (!rein) return { ok: false, grund: 'Dieser Spieler kann nicht eingewechselt werden' };
+  const raus = seite.auf[platzIndex] ? spielerVon(stand.vereine[seite.id], seite.auf[platzIndex]) : null;
+  if (raus) verlaesst(seite, platzIndex, minute);
+  seite.auf[platzIndex] = rein.id;
+  seite.einsatz[rein.id] = [minute, 90];
+  seite.wechsel++;
+  return { ok: true, rein, raus };
+}
+export function setzeLaufTaktik(seite, id) { if (TAKTIKEN.some(t => t.id === id)) seite.taktik = id; return seite.taktik; }
+
+// Halbzeitansprache: wirkt auf die zweite Hälfte, je nach Spielstand.
+export function halbzeitAnsprache(stand, art) {
+  const lauf = stand.lauf, a = ANSPRACHE[art], sp = meinSpiel(stand), seite = meineSeite(stand);
+  if (!lauf || !a || lauf.ansprache || lauf.minute !== 45) return null;
+  const i = sp.heim === stand.eigen ? 0 : 1, d = sp.tore[i] - sp.tore[1 - i];
+  const lage = d > 0 ? 'vorne' : d < 0 ? 'hinten' : 'remis', f = a.wirkung[lage];
+  seite.moral = Math.round(f * 1000) / 1000;
+  lauf.ansprache = art;
+  return { faktor: f, text: f >= 1 ? a.gut : a.schlecht };
+}
+
+// ---------- Eine Minute ----------
+function ki(stand, sp, i, m, r, ereignisse) {
+  const seite = sp.seiten[i];
+  if (seite.id === stand.eigen || seite.wechsel >= KI_WECHSEL) return;
+  const slots = FORMATIONEN[seite.formation];
+  // Leerer Platz (Verletzung): passenden Ersatz bringen
+  let platzIndex = seite.auf.findIndex((id, p) => !id && !seite.gesperrt.includes(p));
+  // Ab der 60. Minute: müdesten Spieler auswechseln
+  if (platzIndex < 0 && [60, 70, 80].includes(m)) {
+    const muede = seite.auf.map((id, p) => ({ p, k: id ? seite.kond[id] : 999 })).filter(x => slots[x.p].pos !== 'TW').sort((a, b) => a.k - b.k)[0];
+    if (muede && muede.k < 75) platzIndex = muede.p;
+  }
+  if (platzIndex < 0) return;
+  const pos = slots[platzIndex].pos, bank = bankVon(stand, seite);
+  const best = bank.sort((a, b) => wertAuf(b, pos, seite.kond[b.id]) - wertAuf(a, pos, seite.kond[a.id]))[0];
+  if (!best) return;
+  const e = wechsle(stand, seite, platzIndex, best.id, m, KI_WECHSEL);
+  if (e.ok) ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'wechsel', spieler: e.rein.name, raus: e.raus?.name ?? 'den Verletzten' });
+}
+
+function spielMinute(stand, sp, m, r) {
+  const ereignisse = [], w = sp.seiten.map(seite => seitenWerte(stand, seite));
+  for (const i of [0, 1]) ki(stand, sp, i, m, r, ereignisse);
+  // Ballbesitz
+  const b0 = (w[0].angriff + w[0].abwehr) * 1.04, b1 = w[1].angriff + w[1].abwehr, anteil = b0 / Math.max(0.1, b0 + b1);
+  sp.stat[0].besitz += anteil; sp.stat[1].besitz += 1 - anteil;
+  for (const i of [0, 1]) {
+    const a = w[i], d = w[1 - i];
+    const xg = WERTE.toreSchnitt * Math.pow(a.angriff / Math.max(0.1, d.abwehr), 2) * (i === 0 ? WERTE.heimvorteil : 2 - WERTE.heimvorteil);
+    if (r.zahl() < xg / WERTE.chanceZuTor / 90) {
+      const k = zufallsSpieler(stand, sp.seiten[i], r), name = k?.s?.name ?? 'jemand';
+      const tor = r.zahl() < WERTE.chanceZuTor;
+      sp.stat[i].schuesse++;
+      if (tor) { sp.tore[i]++; sp.stat[i].aufsTor++; sp.tore_liste.push({ minute: m, seite: i, name }); ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'tor', spieler: name }); }
+      else if (r.zahl() < 0.35) { sp.stat[i].aufsTor++; ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'parade', spieler: torwartName(stand, sp.seiten[1 - i]) }); }
+      else if (r.zahl() < 0.3) { sp.stat[i].ecken++; ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'ecke', spieler: name }); }
+      else ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'chance', spieler: name });
+    }
+  }
+  // Fouls und Karten
+  if (r.zahl() < WERTE.foulJeMinute) {
+    const i = r.ganz(0, 1), seite = sp.seiten[i], k = zufallsSpieler(stand, seite, r, { ST: 1, MF: 1.5, AB: 2, TW: 0.1 });
+    if (k?.s) {
+      const x = r.zahl();
+      if (x < WERTE.rotAnteil) { verlaesst(seite, k.platz, m, true); sp.stat[i].rot++; seite.platte.push({ id: k.s.id, sperre: 2 }); ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'rot', spieler: k.s.name }); }
+      else if (x < WERTE.rotAnteil + WERTE.gelbAnteil) {
+        if (seite.gelb.includes(k.s.id)) { verlaesst(seite, k.platz, m, true); sp.stat[i].rot++; seite.platte.push({ id: k.s.id, sperre: 1 }); ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'gelbrot', spieler: k.s.name }); }
+        else { seite.gelb.push(k.s.id); sp.stat[i].gelb++; ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'gelb', spieler: k.s.name }); }
+      } else ereignisse.push({ minute: m, spiel: sp, seite: 1 - i, art: 'foul', spieler: zufallsSpieler(stand, sp.seiten[1 - i], r)?.s?.name ?? 'jemand' });
+    }
+  }
+  // Verletzungen
+  for (const i of [0, 1]) {
+    if (r.zahl() < WERTE.verletzungJeMinute) {
+      const seite = sp.seiten[i], k = zufallsSpieler(stand, seite, r, { ST: 1, MF: 1, AB: 1, TW: 0.3 });
+      if (k?.s) { verlaesst(seite, k.platz, m); seite.neueVerletzte.push({ id: k.s.id, dauer: r.ganz(1, 4) }); ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'verletzung', spieler: k.s.name }); }
+    }
+  }
+  // Kondition sinkt bei allen auf dem Platz
+  for (const seite of sp.seiten) for (const id of seite.auf) if (id) seite.kond[id] = Math.max(0, seite.kond[id] - WERTE.konditionJeMinute);
+  return ereignisse;
+}
+
+// Spielt die nächste Minute in allen Partien. Liefert die Ereignisse dieser Minute.
+export function naechsteMinute(stand) {
+  const lauf = stand.lauf;
+  if (!lauf || lauf.minute >= 90) return [];
+  const r = zufall(lauf.zufall), m = ++lauf.minute, alle = [];
+  for (const sp of lauf.spiele) alle.push(...spielMinute(stand, sp, m, r));
+  lauf.zufall = r.s;
+  if (m === 45) lauf.halbzeit = true;
+  return alle;
+}
+
+// Live-Tabelle: Tabelle vor dem Spieltag plus die aktuellen Spielstände.
+export function tabelleLive(stand) {
+  if (!stand.lauf) return tabelleSortiert(stand);
+  const kopie = { ...stand, tabelle: JSON.parse(JSON.stringify(stand.tabelle)) };
+  for (const sp of stand.lauf.spiele) eintragen(kopie.tabelle, { heim: sp.heim, gast: sp.gast, th: sp.tore[0], tg: sp.tore[1] });
+  return tabelleSortiert(kopie);
+}
+
+// ---------- Ende ----------
+// Trägt alle Ergebnisse ein, bucht Geld, verteilt Frische, Karten, Verletzungen und schreibt den Spielbericht.
+export function beendeSpieltag(stand) {
+  const lauf = stand.lauf;
+  if (!lauf) return null;
+  while (lauf.minute < 90) naechsteMinute(stand);
+  const r = zufall(lauf.zufall), naechstes = naechstesSpiel(stand), eigen = eigenerVerein(stand);
+  for (const sp of lauf.spiele) eintragen(stand.tabelle, { heim: sp.heim, gast: sp.gast, th: sp.tore[0], tg: sp.tore[1] });
+  // Alte Sperren und Verletzungen laufen einen Spieltag ab, dann kommen die neuen dazu
+  for (const v of Object.values(stand.vereine)) for (const s of v.kader) { s.verletzt = Math.max(0, (s.verletzt || 0) - 1); s.sperre = Math.max(0, (s.sperre || 0) - 1); }
+  const kartenText = [];
+  for (const sp of lauf.spiele) for (const seite of sp.seiten) {
+    const v = stand.vereine[seite.id], meins = seite.id === stand.eigen;
+    for (const s of v.kader) {
+      const e = seite.einsatz[s.id];
+      if (e) s.frische = Math.max(WERTE.frischeMin, Math.round(s.frische - WERTE.frischeVerlust * (e[1] - e[0]) / 90));
+      else s.frische = Math.min(100, s.frische + WERTE.frischeErholung);
+    }
+    for (const id of seite.gelb) {
+      const s = spielerVon(v, id); s.gelb = (s.gelb || 0) + 1;
+      if (s.gelb >= WERTE.gelbSperre) { s.gelb -= WERTE.gelbSperre; s.sperre = Math.max(s.sperre, 1); if (meins) kartenText.push(`${s.name} ist nach der ${WERTE.gelbSperre}. Gelben gesperrt`); }
+      else if (meins) kartenText.push(`Gelb: ${s.name}`);
+    }
+    for (const p of seite.platte) { const s = spielerVon(v, p.id); s.sperre = Math.max(s.sperre, p.sperre); if (meins) kartenText.push(`Platzverweis: ${s.name} (${p.sperre} Sp. Sperre)`); }
+    for (const p of seite.neueVerletzte) { const s = spielerVon(v, p.id); s.verletzt = Math.max(s.verletzt, p.dauer); if (meins) kartenText.push(`Verletzt: ${s.name} (${p.dauer} Sp.)`); }
+  }
+  // Geld: Gehälter jede Woche, Zuschauer bei Heimspielen, Sponsor fest
+  const lohn = wochenGehaelter(eigen), zuschauer = naechstes.zuhause ? zuschauerZahl(stand, naechstes.gegner, r) : 0;
+  const einnahmen = zuschauer * GELD.ticketpreis + GELD.sponsorJeSpieltag;
+  if (zuschauer) buche(stand, 'zuschauer', zuschauer * GELD.ticketpreis);
+  buche(stand, 'sponsor', GELD.sponsorJeSpieltag);
+  buche(stand, 'gehaelter', -lohn);
+  stand.ergebnisse.push(lauf.spiele.map(sp => ({ heim: sp.heim, gast: sp.gast, th: sp.tore[0], tg: sp.tore[1] })));
+  stand.spieltag++;
+  stand.zufall = (stand.zufall ^ r.s) >>> 0;
+
+  const sp = lauf.spiele.find(x => x.heim === stand.eigen || x.gast === stand.eigen), i = sp.heim === stand.eigen ? 0 : 1;
+  const ich = sp.tore[i], du = sp.tore[1 - i];
+  schreibePost(stand, 'bericht', {
+    spieltag: stand.spieltag, heim: vereinsDaten(sp.heim).name, gast: vereinsDaten(sp.gast).name, heimKurz: vereinsDaten(sp.heim).kurz, gastKurz: vereinsDaten(sp.gast).kurz, th: sp.tore[0], tg: sp.tore[1],
+    fazit: FAZIT[ich > du ? 'sieg' : ich === du ? 'remis' : 'niederlage'], torschuetzen: sp.tore_liste.map(t => `${t.name} (${vereinsDaten(t.seite ? sp.gast : sp.heim).kurz}, ${t.minute}.)`).join(', ') || 'keine',
+    zuschauer: zuschauer ? zuschauer.toLocaleString('de-DE') : 'auswärts', karten: kartenText.length ? kartenText.join('. ') + '. ' : '',
+    einnahmen: euro(einnahmen), gehaelter: euro(lohn), platz: platz(stand)
+  });
+  const haelfte = stand.plan.length / 2;
+  if (stand.spieltag === haelfte) schreibePost(stand, platz(stand) <= stand.ziel ? 'halbzeitGut' : 'halbzeitSchlecht', { platz: platz(stand), ziel: stand.ziel });
+  if (stand.kasse < lohn * 4 && stand.spieltag - stand.warnungKasse >= 4) { schreibePost(stand, 'kasseKnapp', { kasse: euro(stand.kasse) }); stand.warnungKasse = stand.spieltag; }
+  delete stand.lauf;
+  if (saisonVorbei(stand)) saisonAbschluss(stand);
+  else {
+    const ausfaelle = ersetzeAusfaelle(eigen);
+    if (ausfaelle.length) schreibePost(stand, 'ausfall', { spieltag: stand.spieltag + 1, namen: ausfaelle.join(', ') });
+  }
+  return { heim: sp.heim, gast: sp.gast, th: sp.tore[0], tg: sp.tore[1], zuschauer, stat: sp.stat };
+}
+
+// Ganzer Spieltag ohne Eingreifen (für Tests, Massensimulation und KI-Partien).
+export function spieltagSpielen(stand) { starteSpieltag(stand); return beendeSpieltag(stand); }
+
+// Einzelnes Spiel ohne Wertung (für Tests der Spielstärke): liefert nur die Tore.
+export function testSpiel(stand, heimId, gastId, r) {
+  const sp = { heim: heimId, gast: gastId, tore: [0, 0], stat: [neueStatistik(), neueStatistik()], seiten: [neueSeite(stand.vereine[heimId]), neueSeite(stand.vereine[gastId])], tore_liste: [] };
+  for (let m = 1; m <= 90; m++) spielMinute(stand, sp, m, r);
+  return { th: sp.tore[0], tg: sp.tore[1], sp };
+}

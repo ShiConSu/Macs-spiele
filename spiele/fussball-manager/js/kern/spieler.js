@@ -44,7 +44,7 @@ export function erzeugeSpieler(r, { id, pos, ziel, saison, vergeben }) {
     werte[k] = Math.round(begrenze(ziel + (gewicht - 0.2) * 5 + r.normal(0, 1.3), 1, 20));
   }
   // Feinabgleich, damit die Positionsstärke nahe am Ziel liegt
-  const s = { id, ...neuerName(r, vergeben), pos, werte, alter: r.ganz(18, 34), talent: r.ganz(1, 5), frische: 100 };
+  const s = { id, ...neuerName(r, vergeben), pos, werte, alter: r.ganz(18, 34), talent: r.ganz(1, 5), frische: 100, verletzt: 0, sperre: 0, gelb: 0 };
   for (let i = 0; i < 6; i++) {
     const d = ziel - positionsStaerke(s, pos);
     if (Math.abs(d) < 0.35) break;
