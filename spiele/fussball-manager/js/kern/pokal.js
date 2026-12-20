@@ -2,7 +2,7 @@
 // die Landesligisten steigen im Achtelfinale ein. Der klassentiefere Verein hat Heimrecht. Unentschieden: Elfmeterschießen.
 import { POKAL } from '../daten.js';
 import { zufall } from './zufall.js';
-import { testSpiel } from './spieltag.js';
+import { testSpiel, verlaengerung } from './spieltag.js';
 import { vereinsDaten, eigenerVerein, stufeVon, buche, schreibePost, euro, ersetzeAusfaelle, besteElf, pruefeAufstellung } from './liga.js';
 import { FAZIT } from '../daten/inhalte.js';
 import { rekordePokal } from './rekorde.js';
@@ -35,9 +35,12 @@ export function pokalRunde(stand, r = zufall((stand.zufall ^ 0x90ca1) >>> 0)) {
   for (let i = 0; i + 1 < lose.length; i += 2) {
     let [heim, gast] = [lose[i], lose[i + 1]];
     if (stufeVon(stand, gast) < stufeVon(stand, heim)) [heim, gast] = [gast, heim]; // Klassentieferer hat Heimrecht
-    const e = testSpiel(stand, heim, gast, r), elf = e.th === e.tg ? elfmeter(r) : null;
-    const heimWeiter = elf ? elf[0] > elf[1] : e.th > e.tg;
-    spiele.push({ heim, gast, th: e.th, tg: e.tg, elf });
+    const e = testSpiel(stand, heim, gast, r);
+    const nv = e.sp.tore[0] === e.sp.tore[1]; // Unentschieden nach 90 Minuten: Verlängerung
+    if (nv) verlaengerung(stand, e.sp, r);
+    const [th, tg] = e.sp.tore, elf = th === tg ? elfmeter(r) : null;
+    const heimWeiter = elf ? elf[0] > elf[1] : th > tg;
+    spiele.push({ heim, gast, th, tg, elf, nv });
     weiter.push(heimWeiter ? heim : gast);
   }
   const runde = p.runde;
@@ -51,7 +54,7 @@ export function pokalRunde(stand, r = zufall((stand.zufall ^ 0x90ca1) >>> 0)) {
     const ich = meins.heim === stand.eigen ? 0 : 1, gegner = ich ? meins.heim : meins.gast;
     schreibePost(stand, 'pokal', {
       runde: rundenName(runde), heim: vereinsDaten(meins.heim).name, gast: vereinsDaten(meins.gast).name, heimKurz: vereinsDaten(meins.heim).kurz, gastKurz: vereinsDaten(meins.gast).kurz,
-      th: meins.th, tg: meins.tg, elf: meins.elf ? `, ${meins.elf[0]}:${meins.elf[1]} im Elfmeterschießen` : '',
+      th: meins.th, tg: meins.tg, nv: meins.elf ? ' i. E.' : meins.nv ? ' n. V.' : '', elf: (meins.nv ? ' nach Verlängerung' : '') + (meins.elf ? `, ${meins.elf[0]}:${meins.elf[1]} im Elfmeterschießen` : ''),
       fazit: gewonnen ? (p.sieger ? 'Pokalsieg!' : `Wir sind eine Runde weiter, Prämie: ${euro(POKAL.praemie[runde])}.`) : `${FAZIT.niederlage} Für uns ist der Pokal vorbei.`
     });
     if (gewonnen && p.sieger === stand.eigen) schreibePost(stand, 'pokalSieg', { gegner: vereinsDaten(gegner).name, praemie: euro(POKAL.praemie[runde]) });

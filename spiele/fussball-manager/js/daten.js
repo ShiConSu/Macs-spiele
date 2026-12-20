@@ -36,7 +36,10 @@ export const WERTE = {
   verletzungJeMinute: 0.0012, // je Team
   konditionJeMinute: 0.2,   // Frische-Verlust während des Spiels
   gelbSperre: 5,            // so viele Gelbe Karten = 1 Spiel Sperre
-  postMax: 40               // so viele Nachrichten bleiben im Posteingang
+  postMax: 40,              // so viele Nachrichten bleiben im Posteingang
+  // Nachspielzeit je Halbzeit: Grundwert, mindestens, höchstens. schnitt = durchschnittliche Nachspielzeit
+  // eines ganzen Spiels (per Simulation gemessen); damit werden die Werte „je Minute“ ausgeglichen.
+  nachspielzeit: { basis: [1, 2], min: [1, 2], max: [5, 8], schnitt: 6.7 }
 };
 
 // Meilenstein 4: Geld, Marketing, Stadion. Alle Beträge in Euro, „je Spieltag“ = je Woche.
