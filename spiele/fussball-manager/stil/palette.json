@@ -1,0 +1,24 @@
+{
+  "welt": [
+    { "name": "nacht", "hex": "#070c15", "rolle": "Rand des Hintergrunds, Schatten" },
+    { "name": "stadionblau", "hex": "#0a1220", "rolle": "Grundton" },
+    { "name": "flutlicht", "hex": "#1f3b5c", "rolle": "Lichtkegel oben im Hintergrund" },
+    { "name": "karte", "hex": "#14223a", "rolle": "Tafeln und Karten" },
+    { "name": "rasen", "hex": "#1d6b3f", "rolle": "Spielfeld" },
+    { "name": "limette", "hex": "#c8f03c", "rolle": "Akzent: wichtigste Aktion, Auswahl" },
+    { "name": "himmelblau", "hex": "#3ec5ff", "rolle": "Zweitakzent: Balken, Werte" }
+  ],
+  "ui": {
+    "grund": "#0a1220", "karte": "#14223a", "flaeche": "#1b2b45", "flaeche_hoch": "#243756",
+    "text": "#eef3ff", "text2": "#c9d6ea", "text_leise": "#8fa3c2",
+    "akzent": "#c8f03c", "akzent_text": "#0b1220", "blau": "#3ec5ff",
+    "gut": "#7ce39a", "gelb": "#ffcf4a", "schlecht": "#ff7a6b", "gefahr": "#d13f45", "weiss": "#ffffff"
+  },
+  "paare": [
+    ["text", "grund"], ["text", "karte"], ["text", "flaeche"], ["text", "flaeche_hoch"],
+    ["text2", "karte"], ["text2", "flaeche"], ["text_leise", "grund"], ["text_leise", "karte"], ["text_leise", "flaeche", "gross"],
+    ["akzent_text", "akzent"], ["akzent", "karte"], ["akzent", "flaeche"],
+    ["gut", "karte"], ["gelb", "karte"], ["schlecht", "karte"], ["blau", "karte"],
+    ["weiss", "gefahr"], ["akzent_text", "gelb"]
+  ]
+}
