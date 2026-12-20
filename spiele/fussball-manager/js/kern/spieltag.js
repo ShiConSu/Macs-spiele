@@ -2,7 +2,9 @@
 // Der Trainer kann wechseln, die Taktik ändern und in der Halbzeit eine Ansprache halten.
 // Der laufende Spieltag steht in stand.lauf und wird mitgespeichert, damit Neuladen nichts zurückdreht.
 import { FORMATIONEN, TAKTIKEN, GELD, FAZIT, ANSPRACHE } from '../daten/inhalte.js';
-import { WERTE, VEREIN } from '../daten.js';
+import { WERTE, VEREIN, TRAINING } from '../daten.js';
+import { trainingsWoche } from './training.js';
+import { jugendWoche } from './jugend.js';
 import { personal, spieltagFinanzen } from './verein.js';
 import { zufall } from './zufall.js';
 import { fensterPruefen, angeboteErzeugen } from './transfer.js';
@@ -39,9 +41,12 @@ export function starteSpieltag(stand) {
     spieltag: stand.spieltag, minute: 0, zufall: seed, halbzeit: false, ansprache: '', ticker: [],
     spiele: stand.plan[stand.spieltag].map(([h, g]) => ({ heim: h, gast: g, tore: [0, 0], stat: [neueStatistik(), neueStatistik()], seiten: [neueSeite(stand.vereine[h]), neueSeite(stand.vereine[g])], tore_liste: [] }))
   };
+  const meine = meineSeite(stand);
+  if (meine) meine.moral = grundMoral(stand); // Teamgeist aus dem Trainingslager
   return stand.lauf;
 }
 
+export const grundMoral = stand => (stand.training?.teamgeist > 0 ? TRAINING.teamgeist : 1);
 export const meinSpiel = stand => stand.lauf?.spiele.find(sp => sp.heim === stand.eigen || sp.gast === stand.eigen);
 export const meineSeite = stand => { const sp = meinSpiel(stand); return sp ? sp.seiten[sp.heim === stand.eigen ? 0 : 1] : null; };
 export const laufVorbei = stand => !!stand.lauf && stand.lauf.minute >= 90;
@@ -101,7 +106,7 @@ export function halbzeitAnsprache(stand, art) {
   if (!lauf || !a || lauf.ansprache || lauf.minute !== 45) return null;
   const i = sp.heim === stand.eigen ? 0 : 1, d = sp.tore[i] - sp.tore[1 - i];
   const lage = d > 0 ? 'vorne' : d < 0 ? 'hinten' : 'remis', f = a.wirkung[lage];
-  seite.moral = Math.round(f * 1000) / 1000;
+  seite.moral = Math.round(f * grundMoral(stand) * 1000) / 1000;
   lauf.ansprache = art;
   return { faktor: f, text: f >= 1 ? a.gut : a.schlecht };
 }
@@ -141,7 +146,7 @@ function spielMinute(stand, sp, m, r) {
       const k = zufallsSpieler(stand, sp.seiten[i], r), name = k?.s?.name ?? 'jemand';
       const tor = r.zahl() < WERTE.chanceZuTor;
       sp.stat[i].schuesse++;
-      if (tor) { sp.tore[i]++; sp.stat[i].aufsTor++; sp.tore_liste.push({ minute: m, seite: i, name }); ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'tor', spieler: name }); }
+      if (tor) { sp.tore[i]++; sp.stat[i].aufsTor++; sp.tore_liste.push({ minute: m, seite: i, name, id: k?.s?.id ?? 0 }); ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'tor', spieler: name }); }
       else if (r.zahl() < 0.35) { sp.stat[i].aufsTor++; ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'parade', spieler: torwartName(stand, sp.seiten[1 - i]) }); }
       else if (r.zahl() < 0.3) { sp.stat[i].ecken++; ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'ecke', spieler: name }); }
       else ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'chance', spieler: name });
@@ -216,6 +221,19 @@ export function beendeSpieltag(stand) {
     for (const p of seite.platte) { const s = spielerVon(v, p.id); s.sperre = Math.max(s.sperre, p.sperre); if (meins) kartenText.push(`Platzverweis: ${s.name} (${p.sperre} Sp. Sperre)`); }
     for (const p of seite.neueVerletzte) { if (meins) p.dauer = Math.max(1, p.dauer - Math.floor(personal(stand, 'physio') * p.dauer * VEREIN.physio)); const s = spielerVon(v, p.id); s.verletzt = Math.max(s.verletzt, p.dauer); if (meins) kartenText.push(`Verletzt: ${s.name} (${p.dauer} Sp.)`); }
   }
+  // Statistik der Saison: Einsätze und Tore je Spieler
+  if (!stand.statistik) stand.statistik = {};
+  const st = id => (stand.statistik[id] ??= [0, 0]);
+  for (const sp of lauf.spiele) {
+    for (const seite of sp.seiten) for (const [id, e] of Object.entries(seite.einsatz)) if (e[1] > e[0]) st(id)[0]++;
+    for (const t of sp.tore_liste) if (t.id) st(t.id)[1]++;
+  }
+  // Training und Jugend des eigenen Vereins (eine Woche)
+  const meineS = lauf.spiele.flatMap(sp => sp.seiten).find(se => se.id === stand.eigen);
+  const minuten = Object.fromEntries(Object.entries(meineS.einsatz).map(([id, e]) => [id, e[1] - e[0]]));
+  kartenText.push(...trainingsWoche(stand, r, minuten));
+  jugendWoche(stand, r);
+  if (stand.training?.teamgeist > 0) stand.training.teamgeist--;
   // Geld: Eintritt, Fanartikel, Sponsoren, Gehälter, Personal, Stadion (siehe verein.js)
   const meinSp = lauf.spiele.find(x => x.heim === stand.eigen || x.gast === stand.eigen), mi = meinSp.heim === stand.eigen ? 0 : 1;
   const ergebnis = meinSp.tore[mi] > meinSp.tore[1 - mi] ? 'sieg' : meinSp.tore[mi] === meinSp.tore[1 - mi] ? 'remis' : 'niederlage';

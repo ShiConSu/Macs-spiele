@@ -1,11 +1,14 @@
 // Speichern in drei Speicherplätzen (localStorage), Export als Datei und Import mit strenger Prüfung.
 // Nichts wird blind übernommen: jeder Stand wird vor dem Laden vollständig geprüft.
 import { VEREINE, FORMATIONEN, TAKTIKEN, POSITIONEN, ANSPRACHE, STADION, PERSONAL, AKTIONEN } from '../daten/inhalte.js';
-import { SPEICHER_PRAEFIX, SPEICHERPLAETZE, WERTE, VEREIN } from '../daten.js';
+import { SPEICHER_PRAEFIX, SPEICHERPLAETZE, WERTE, VEREIN, TRAINING } from '../daten.js';
 import { STAND_VERSION, spielplan, platz, vereinsDaten } from './liga.js';
 import { WERTE_LISTE } from './spieler.js';
 import { leererMarkt } from './transfer.js';
 import { neuerVerein, PLAETZE } from './verein.js';
+import { neuesTraining, merkeSaisonstart, SCHWERPUNKTE, INTENSITAETEN } from './training.js';
+import { leereJugend, neuerJahrgang } from './jugend.js';
+import { zufall } from './zufall.js';
 
 export const EXPORT_FORMAT = 'macs-tabellenfuehrer';
 export const MAX_DATEI = 400000; // Zeichen; ein Spielstand hat etwa 40 000
@@ -72,7 +75,35 @@ function pruefeSpieler(s, ids) {
   for (const k of ['verletzt', 'sperre', 'gelb']) if (s[k] === undefined) s[k] = 0; // Spielstände aus Meilenstein 1
   return ['verletzt', 'sperre', 'gelb'].every(k => ganz(s[k], 0, 20)) && textOk(s.vorname, 40) && textOk(s.name, 40) && s.pos in POSITIONEN && ganz(s.alter, 15, 45) && ganz(s.talent, 1, 5) && zahl(s.frische, 0, 100)
     && s.werte && WERTE_LISTE.every(k => ganz(s.werte[k], 1, 20))
-    && s.vertrag && ganz(s.vertrag.gehalt, 0, 1e6) && ganz(s.vertrag.bis, 2000, 2200) && ganz(s.marktwert, 0, 1e9);
+    && s.vertrag && ganz(s.vertrag.gehalt, 0, 1e6) && ganz(s.vertrag.bis, 2000, 2200) && ganz(s.marktwert, 0, 1e9)
+    && (s.fort === undefined || (s.fort && typeof s.fort === 'object' && Object.entries(s.fort).every(([k, f]) => WERTE_LISTE.includes(k) && zahl(f, 0, 1))));
+}
+
+// Meilenstein 5: Training, Jugend, Statistik, Chronik, Stärke zu Saisonbeginn. Liefert saubere Kopien oder null.
+function pruefeTraining(t) {
+  if (!t || !SCHWERPUNKTE.includes(t.schwerpunkt) || !INTENSITAETEN.includes(t.intensitaet) || !textOk(t.lager, 12) || !ganz(t.teamgeist, 0, TRAINING.lagerTeamgeist)) return null;
+  return { schwerpunkt: t.schwerpunkt, intensitaet: t.intensitaet, lager: t.lager, teamgeist: t.teamgeist };
+}
+function pruefeJugend(j, ids) {
+  if (!j || !Array.isArray(j.spieler) || j.spieler.length > TRAINING.jugendMax || !ganz(j.jahrgang, 2000, 2200)) return null;
+  if (!j.spieler.every(sp => pruefeSpieler(sp, ids) && sp.alter < TRAINING.jugendAusscheiden)) return null;
+  return { spieler: j.spieler, jahrgang: j.jahrgang };
+}
+const idZuWerten = (o, max, ok) => o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length <= max && Object.entries(o).every(([id, w]) => ganz(Number(id), 1, 1e6) && ok(w));
+function pruefeChronik(c, vids, n) {
+  if (!Array.isArray(c) || c.length > TRAINING.chronikMax) return null;
+  if (!c.every(x => x && ganz(x.saison, 2000, 2200) && ganz(x.platz, 1, n) && ganz(x.pkt, 0, 999) && vids.includes(x.meister) && zahl(x.saldo, -1e9, 1e9))) return null;
+  return c.map(x => ({ saison: x.saison, platz: x.platz, pkt: x.pkt, meister: x.meister, saldo: x.saldo }));
+}
+function pruefeAbschluss(a, vids, n) {
+  if (!(a && ganz(a.platz, 1, n) && ganz(a.praemie, 0, 1e7) && ganz(a.ziel, 1, n))) return undefined;
+  const k = { platz: a.platz, praemie: a.praemie, ziel: a.ziel };
+  if (a.torjaeger === undefined) return k; // Spielstand aus Meilenstein 4
+  const best = x => x === null || (x && textOk(x.name, 60) && zahl(x.wert, -99, 999));
+  if (!Array.isArray(a.torjaeger) || a.torjaeger.length > 5 || !a.torjaeger.every(t => t && textOk(t.name, 60) && vids.includes(t.verein) && ganz(t.tore, 1, 999))) return undefined;
+  if (!best(a.torschuetze) || !best(a.dauerbrenner) || !best(a.aufsteiger) || !zahl(a.saldo, -1e9, 1e9) || !textOk(a.schlagzeile, 200)) return undefined;
+  const b = x => x && { name: x.name, wert: x.wert };
+  return { ...k, torjaeger: a.torjaeger.map(t => ({ name: t.name, verein: t.verein, tore: t.tore })), torschuetze: b(a.torschuetze), dauerbrenner: b(a.dauerbrenner), aufsteiger: b(a.aufsteiger), saldo: a.saldo, schlagzeile: a.schlagzeile };
 }
 
 // Transfermarkt: vereinslose Spieler wie Kaderspieler prüfen (gemeinsame Id-Menge), Listen nur mit gültigen Bezügen.
@@ -147,13 +178,22 @@ export function pruefeStand(s) {
     if (!markt) return null;
     const verein = s.verein === undefined ? undefined : pruefeVerein(s.verein); // fehlt bei Spielständen aus Meilenstein 3
     if (verein === null) return null;
-    const hoechste = Math.max(0, ...spielerIds);
     if (s.lauf !== undefined && !pruefeLauf(s.lauf, s)) delete s.lauf;
-    const a = s.abschluss, abschluss = a && ganz(a.platz, 1, n) && ganz(a.praemie, 0, 1e7) && ganz(a.ziel, 1, n) ? { platz: a.platz, praemie: a.praemie, ziel: a.ziel } : undefined;
+    const abschluss = pruefeAbschluss(s.abschluss, vids, n);
+    // Meilenstein 5 (fehlt bei älteren Spielständen und wird dann neu angelegt)
+    const training = s.training === undefined ? neuesTraining() : pruefeTraining(s.training);
+    const jugend = s.jugend === undefined ? undefined : pruefeJugend(s.jugend, spielerIds);
+    const statistik = s.statistik === undefined ? {} : idZuWerten(s.statistik, 1000, w => Array.isArray(w) && w.length === 2 && ganz(w[0], 0, 99) && ganz(w[1], 0, 999)) ? Object.fromEntries(Object.entries(s.statistik).map(([id, w]) => [id, [w[0], w[1]]])) : null;
+    const chronik = s.chronik === undefined ? [] : pruefeChronik(s.chronik, vids, n);
+    const saisonstart = s.saisonstart === undefined ? undefined : idZuWerten(s.saisonstart, 60, w => zahl(w, 0, 20)) ? { ...s.saisonstart } : null;
+    if (!training || jugend === null || !statistik || !chronik || saisonstart === null) return null;
+    const hoechste = Math.max(0, ...spielerIds);
     // Spielplan wird nie aus der Datei übernommen, sondern neu berechnet
-    const stand = { ...s, markt, naechsteId: Math.max(s.naechsteId, hoechste), plan: spielplan(vids), warnungKasse: ganz(s.warnungKasse, -99, 99) ? s.warnungKasse : -99, abschluss };
+    const stand = { ...s, markt, naechsteId: Math.max(s.naechsteId, hoechste), plan: spielplan(vids), warnungKasse: ganz(s.warnungKasse, -99, 99) ? s.warnungKasse : -99, abschluss, training, statistik, chronik };
     if (!abschluss) delete stand.abschluss;
     if (verein) stand.verein = verein; else { delete stand.verein; neuerVerein(stand); }
+    if (jugend) stand.jugend = jugend; else { stand.jugend = leereJugend(stand.saison); neuerJahrgang(stand, zufall((stand.seed ^ 0x7a9e) >>> 0)); }
+    if (saisonstart) stand.saisonstart = saisonstart; else merkeSaisonstart(stand);
     return stand;
   } catch { return null; }
 }

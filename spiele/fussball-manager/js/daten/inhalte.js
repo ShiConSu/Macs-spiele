@@ -132,7 +132,9 @@ export const POST = {
   angebot: { von: 'Sportdirektor', titel: 'Angebot für {spieler}', text: '{verein} bietet {betrag} für {spieler}. Unter Transfers → Angebote können Sie annehmen oder ablehnen.' },
   ausfall: { von: 'Co-Trainer', titel: 'Ausfälle für den {spieltag}. Spieltag', text: 'Nicht dabei: {namen}. Ich habe sie in der Aufstellung ersetzt. Schauen Sie gern noch einmal drüber.' },
   saisonende: { von: 'Vorstand', titel: 'Saison {saison} beendet: Platz {platz}', text: '{abschluss} Ziel war Platz {ziel}. Prämie vom Verband: {praemie}. Abgänge: {abgaenge}.{jugend}' },
-  saisonstart: { von: 'Vorstand', titel: 'Auf in die Saison {saison}!', text: 'Neue Saison, neues Glück. Unser Ziel diesmal: mindestens Platz {ziel}. Die Spieler sind ein Jahr älter, die Jungen haben dazugelernt.' }
+  saisonstart: { von: 'Vorstand', titel: 'Auf in die Saison {saison}!', text: 'Neue Saison, neues Glück. Unser Ziel diesmal: mindestens Platz {ziel}. Die Spieler sind ein Jahr älter. Tipp: Vor dem ersten Spieltag lohnt sich ein Trainingslager (Bereich Training).' },
+  vorbereitung: { von: 'Co-Trainer', titel: 'Wer hat nachgelassen?', text: 'Nach der Sommerpause merkt man das Alter: {aelter}. Unsere Jungen müssen jetzt im Training zulegen. Schwerpunkt und Intensität stellen Sie unter Training ein.' },
+  jugendJahrgang: { von: 'Jugendtrainer', titel: 'Jugend: {anzahl} neue Talente', text: 'Aus der Jugend kommen neu dazu: {namen}. {weg}Unter Training → Jugend können Sie Talente in den Profikader holen.' }
 };
 // Halbzeitansprache: Wirkung auf die zweite Hälfte hängt vom Spielstand ab (führend, remis, hinten).
 export const ANSPRACHE = {
@@ -141,3 +143,10 @@ export const ANSPRACHE = {
   wuetend: { name: 'Wütend werden', wirkung: { vorne: 0.95, remis: 1.0, hinten: 1.08 }, gut: 'Die Kabinentür knallt. Jetzt brennen alle!', schlecht: 'Wutrede trotz Führung? Die Stimmung ist im Keller.' }
 };
 export const FAZIT = { sieg: 'Starker Auftritt, Trainer!', remis: 'Ein Punkt, immerhin.', niederlage: 'Das war nichts. Mund abwischen, weiter.' };
+
+// Schlagzeilen im Saisonrückblick ({verein}, {platz})
+export const SCHLAGZEILEN = {
+  meister: ['{verein} holt die Schale! Das ganze Dorf feiert bis zum Morgengrauen', 'Meister! {verein} lässt die Konkurrenz alt aussehen', 'Titel für {verein}: Der Platzwart weint vor Glück'],
+  ziel: ['{verein} hält Wort: Platz {platz} und ein zufriedener Vorstand', 'Solide Saison: {verein} landet auf Platz {platz}', 'Ziel erreicht! {verein} feiert Platz {platz} mit Bratwurst'],
+  verfehlt: ['Enttäuschung bei {verein}: Nur Platz {platz}', 'Der Vorstand runzelt die Stirn: {verein} wird {platz}.', '{verein} bleibt hinter den Erwartungen: Platz {platz}']
+};

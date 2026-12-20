@@ -60,3 +60,31 @@ export const VEREIN = {
   scoutKosten: [300, 220, 150, 80], scoutFehler: [1.5, 1.2, 0.9, 0.6],
   verlaufMax: 14
 };
+
+// Meilenstein 5: Training, Jugend, Saisonwechsel.
+export const TRAINING = {
+  spieltage: 14,                         // Entwicklung eines Jahres verteilt sich auf so viele Trainingswochen
+  schwerpunkte: {                        // Faktor je Wert; fehlt ein Wert, gilt "sonst"
+    ausgewogen: { sonst: 1 },
+    technik: { tec: 1.8, ueb: 1.5, sonst: 0.45 },
+    kondition: { tmp: 1.8, kra: 1.8, sonst: 0.4 },
+    torwart: { tor: 2, sonst: 0.5 },      // Feldspieler trainieren dabei ausgewogen
+    erholung: { sonst: 0 }
+  },
+  intensitaeten: {                       // Fortschritt, Frische je Woche, Verletzungsrisiko je Spieler und Woche
+    locker: { fortschritt: 0.5, frische: 4, risiko: 0 },
+    normal: { fortschritt: 0.85, frische: 0, risiko: 0.004 },
+    hart: { fortschritt: 1.1, frische: -6, risiko: 0.02 }
+  },
+  erholungFrische: 8,                    // Schwerpunkt Erholung: so viel Frische extra
+  einsatzBonus: 1.15, bankFaktor: 0.8,    // wer mindestens 45 Minuten spielt, lernt mehr
+  coFaktor: 0.1,                         // je Co-Trainer-Stufe über 1 mehr Fortschritt
+  erfahrene: 0.15,                       // Jahresfortschritt für 28- bis 30-Jährige mit Training
+  lagerKosten: 3000, lagerEinheiten: 2, lagerTeamgeist: 3, teamgeist: 1.04,
+  // Jugend
+  jahrgang: 3, jugendAbstand: 5.5, jugendMax: 10, jugendAusscheiden: 19,
+  jugendFortschritt: 0.15,               // je Jugendtrainer-Stufe schneller
+  talentFehler: [2, 1.5, 1, 0],          // Schätzung des Talents je Jugendtrainer-Stufe (± Sterne)
+  jugendGehalt: 0.8, jugendVertrag: 3,
+  chronikMax: 30
+};

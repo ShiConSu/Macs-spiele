@@ -70,10 +70,25 @@ export function erzeugeKader(r, verein, saison, vergeben, naechsteId) {
 }
 
 // Saisonwechsel für einen Spieler: ein Jahr älter, Junge mit Talent werden besser, Ältere bauen ab.
-export function entwickle(r, s) {
+// Eigene Spieler (eigen = true) lernen stattdessen im Training (training.js); hier nur das Nachlassen im Alter.
+export function entwickle(r, s, eigen = false) {
   s.alter++;
-  const plus = s.alter <= 23 ? s.talent * 0.35 : s.alter <= 27 ? s.talent * 0.12 : s.alter <= 30 ? 0 : -0.6 - (s.alter - 31) * 0.25;
+  let plus = s.alter <= 23 ? s.talent * 0.35 : s.alter <= 27 ? s.talent * 0.12 : s.alter <= 30 ? 0 : -0.6 - (s.alter - 31) * 0.25;
+  if (eigen) plus = Math.min(0, plus);
   const g = POSITIONEN[s.pos].gewichte;
-  for (const k of Object.keys(g)) s.werte[k] = Math.round(begrenze(s.werte[k] + plus * (0.6 + r.zahl() * 0.8), 1, 20));
+  for (const k of Object.keys(g)) {
+    const d = plus * (0.6 + r.zahl() * 0.8);
+    if (d > 0) lerne(s, k, d); // Bruchteile sammeln sich wie im Training (sonst gingen kleine Fortschritte durch Runden verloren)
+    else s.werte[k] = Math.round(begrenze(s.werte[k] + d, 1, 20));
+  }
   s.marktwert = marktwert(s);
+}
+
+// Bruchteile sammeln sich in s.fort; jeder volle Punkt hebt den Wert um 1 (höchstens 20).
+export function lerne(s, k, betrag) {
+  if (!s.fort) s.fort = {};
+  let f = (s.fort[k] || 0) + betrag, plus = 0;
+  while (f >= 1) { f -= 1; if (s.werte[k] < 20) { s.werte[k]++; plus++; } }
+  s.fort[k] = Math.round(Math.max(0, f) * 1000) / 1000;
+  return plus;
 }

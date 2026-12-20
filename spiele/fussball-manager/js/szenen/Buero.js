@@ -14,8 +14,9 @@ import { zeichneTransfers, zeichneVerhandlung, zeichneProfil, oeffneProfil, oeff
 import { aufListe, fenster, gehaltsWunsch } from '../kern/transfer.js';
 import { zeichneVerein, ANSICHTEN } from './verein.js';
 import { setzePreis, setzePersonal, aktionPlanen, kapazitaet } from '../kern/verein.js';
+import { zeichneTraining, TRAINING_ANSICHTEN, waehleTraining, lagerBuchen, jugendHoch, jugendWeg } from './training.js';
 
-const BEREICHE = ['Aufstellung', 'Kader', 'Transfers', 'Post', 'Tabelle', 'Verein', 'Menü'];
+const BEREICHE = ['Aufstellung', 'Kader', 'Training', 'Transfers', 'Post', 'Tabelle', 'Verein', 'Menü'];
 const OBEN = 92, UNTEN = 632; // Inhaltsfläche zwischen Kopfleiste und Reitern
 const POS_REIHE = ['TW', 'AB', 'MF', 'ST'];
 const runde1 = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',');
@@ -28,7 +29,7 @@ export class Buero extends Phaser.Scene {
     if (stand.lauf) { this.scene.start('Spiel', { stand, nr }); return; } // laufender Spieltag geht vor
     this.auswahl = { platz: -1, spieler: 0 }; this.seite = { liste: 0, kader: 0, post: 0 }; this.postOffen = stand.post[0]?.nr ?? 0;
     this.menueWunsch = ''; this.meldungText = '';
-    this.transfer = { ansicht: 'markt', pos: '', alter: '', sortierung: 'staerke', nurListe: false, seite: 0 }; this.fenster = null; this.meldung = ''; this.vereinAnsicht = 'finanzen';
+    this.transfer = { ansicht: 'markt', pos: '', alter: '', sortierung: 'staerke', nurListe: false, seite: 0 }; this.fenster = null; this.meldung = ''; this.vereinAnsicht = 'finanzen'; this.trainingAnsicht = 'plan'; this.jugendFrage = 0;
     const { width: b, height: h } = this.scale;
     this.add.image(b / 2, h / 2, 'spielfeld').setAlpha(0.35);
     this.add.rectangle(0, 0, b, h, 0x0f1a14, 0.55).setOrigin(0);
@@ -44,7 +45,7 @@ export class Buero extends Phaser.Scene {
     this.spielKnopf = knopf(this, 1130, 42, 260, 64, '', () => this.zumSpiel(), { groesse: 28 });
 
     // Reiter unten
-    this.reiter = BEREICHE.map((name, i) => knopf(this, 92 + i * 182, 680, 176, 68, name, () => { this.fenster = null; this.meldung = ''; this.zeige(name); }, { farbe: 0x24352b, groesse: 24 }));
+    this.reiter = BEREICHE.map((name, i) => knopf(this, 80 + i * 160, 680, 154, 68, name, () => { this.fenster = null; this.meldung = ''; this.zeige(name); }, { farbe: 0x24352b, groesse: 24 }));
     this.inhalt = this.add.container(0, 0);
     this.zeige(bereich);
     meldeBereit(this);
@@ -57,16 +58,16 @@ export class Buero extends Phaser.Scene {
     this.spielKnopf.t.setText(saisonVorbei(s) ? 'Saisonabschluss' : 'Zum Spiel ▶');
     this.spielKnopf.setAktiv(saisonVorbei(s) || pruefeAufstellung(eigenerVerein(s)).ok);
     const post = ungelesen(s);
-    this.reiter[3].t.setText(post ? `Post (${post})` : 'Post');
+    this.reiter[BEREICHE.indexOf('Post')].t.setText(post ? `Post (${post})` : 'Post');
     const ang = s.markt.angebote.length;
-    this.reiter[2].t.setText(ang ? `Transfers (${ang})` : 'Transfers');
+    this.reiter[BEREICHE.indexOf('Transfers')].t.setText(ang ? `Transfers (${ang})` : 'Transfers');
     BEREICHE.forEach((name, i) => this.reiter[i].setFarbe(name === this.bereich ? 0x2f9e5b : 0x24352b));
   }
 
   zeige(bereich) {
     this.bereich = bereich;
     this.inhalt.removeAll(true);
-    this[`zeichne${{ Aufstellung: 'Aufstellung', Kader: 'Kader', Transfers: 'Transfers', Post: 'Post', Tabelle: 'Tabelle', Verein: 'Verein', 'Menü': 'Menue' }[bereich]}`]();
+    this[`zeichne${{ Aufstellung: 'Aufstellung', Kader: 'Kader', Training: 'Training', Transfers: 'Transfers', Post: 'Post', Tabelle: 'Tabelle', Verein: 'Verein', 'Menü': 'Menue' }[bereich]}`]();
     if (this.fenster?.art === 'verhandlung') zeichneVerhandlung(this);
     else if (this.fenster?.art === 'profil') zeichneProfil(this);
     this.aktualisiereKopf();
@@ -145,6 +146,7 @@ export class Buero extends Phaser.Scene {
   }
 
   zeichneTransfers() { zeichneTransfers(this); }
+  zeichneTraining() { zeichneTraining(this); }
 
   // ---------- Kader ----------
   zeichneKader() {
@@ -269,7 +271,7 @@ export class Buero extends Phaser.Scene {
   // Selbsttest: Spielregeln plus Oberfläche. Stellt seinen Zustand selbst her und setzt danach den ganzen Spielstand zurück.
   async selbsttest() {
     const t = regelTests(), ok = (name, b, info) => t.push({ name, ok: !!b, ...(info !== undefined ? { info } : {}) });
-    const sicherung = JSON.stringify(this.stand), vorher = this.bereich, filter = { ...this.transfer }, vAnsicht = this.vereinAnsicht;
+    const sicherung = JSON.stringify(this.stand), vorher = this.bereich, filter = { ...this.transfer }, vAnsicht = this.vereinAnsicht, tAnsicht = this.trainingAnsicht;
     try {
       const v = eigenerVerein(this.stand);
       let fehler = '';
@@ -314,12 +316,24 @@ export class Buero extends Phaser.Scene {
       ok('Oberfläche: Verein mit Finanzen, Sponsoren, Stadion, Fans & Shop, Personal zeichnet', !vfehler, vfehler || undefined);
       const vs = this.stand.verein, preisVorher = vs.preise.steh;
       setzePreis(this.stand, 'steh', preisVorher + 2); setzePersonal(this.stand, 'physio', 2); const ap = aktionPlanen(this.stand, 'autogramm'); this.vereinAnsicht = 'fans'; this.neu();
+      // Training und Jugend
+      let trfehler = '';
+      for (const [id] of TRAINING_ANSICHTEN) { try { this.trainingAnsicht = id; this.zeige('Training'); } catch (e) { trfehler += id + ': ' + e.message + ' '; } }
+      ok('Oberfläche: Training mit Trainingsplan und Jugend zeichnet', !trfehler, trfehler || undefined);
+      this.trainingAnsicht = 'plan'; waehleTraining(this, { schwerpunkt: 'technik', intensitaet: 'hart' });
+      this.stand.spieltag = 0; this.stand.training.lager = ''; this.stand.kasse = Math.max(this.stand.kasse, 50000); const kv = this.stand.kasse, lg = lagerBuchen(this);
+      ok('Oberfläche: Trainingsplan wählen und Trainingslager buchen', this.stand.training.schwerpunkt === 'technik' && this.stand.training.intensitaet === 'hart' && lg.ok && this.stand.kasse === kv - 3000);
+      this.trainingAnsicht = 'jugend'; if (v.kader.length >= 24) v.kader.length = 20;
+      const tal = this.stand.jugend.spieler[0], tal2 = this.stand.jugend.spieler[1];
+      const hz = tal ? jugendHoch(this, tal.id) : { ok: false, grund: 'keine Jugend' };
+      const w1 = tal2 ? jugendWeg(this, tal2.id) : null, w2 = tal2 ? jugendWeg(this, tal2.id) : null;
+      ok('Oberfläche: Talent zu den Profis holen, Entlassen braucht zweites Tippen', hz.ok && v.kader.includes(tal) && w1?.frage && w2?.ok && !this.stand.jugend.spieler.includes(tal2), hz.grund);
       ok('Oberfläche: Eintrittspreis, Personal und Aktion lassen sich setzen', vs.preise.steh === preisVorher + 2 && vs.personal.physio === 2 && ap.ok && vs.aktion === 'autogramm' && kapazitaet(this.stand).steh > 0);
     } finally {
       const alt = JSON.parse(sicherung);
       for (const k of Object.keys(this.stand)) if (!(k in alt)) delete this.stand[k];
       Object.assign(this.stand, alt);
-      this.auswahl = { platz: -1, spieler: 0 }; this.fenster = null; this.meldung = ''; this.transfer = filter; this.vereinAnsicht = vAnsicht;
+      this.auswahl = { platz: -1, spieler: 0 }; this.fenster = null; this.meldung = ''; this.transfer = filter; this.vereinAnsicht = vAnsicht; this.trainingAnsicht = tAnsicht; this.jugendFrage = 0;
       this.zeige(vorher);
     }
     return t;

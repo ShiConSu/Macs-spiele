@@ -1,7 +1,9 @@
 // Spiellogik ohne Grafik: Karriere, Spielplan, Aufstellung, Simulation, Kasse, Posteingang.
 // Bewusst ohne Phaser, damit der Selbsttest im Browser und Node sie direkt prüfen können.
-import { VEREINE, LIGA, FORMATIONEN, TAKTIKEN, GELD, POST, FAZIT, ABSCHLUSS } from '../daten/inhalte.js';
-import { WERTE } from '../daten.js';
+import { VEREINE, LIGA, FORMATIONEN, TAKTIKEN, GELD, POST, FAZIT, ABSCHLUSS, SCHLAGZEILEN } from '../daten/inhalte.js';
+import { WERTE, TRAINING } from '../daten.js';
+import { neuesTraining, merkeSaisonstart, veraenderung } from './training.js';
+import { leereJugend, neuerJahrgang, jugendSaisonwechsel } from './jugend.js';
 import { zufall } from './zufall.js';
 import { fensterPruefen, vertraegeZumSaisonende, leererMarkt, angeboteErzeugen } from './transfer.js';
 import { neuerVerein, saisonwechselVerein } from './verein.js';
@@ -61,6 +63,11 @@ export function neuesSpiel(seed = Math.floor(Math.random() * 1e9), eigen = VEREI
   stand.ziel = vorstandsZiel(stand);
   stand.markt = leererMarkt();
   neuerVerein(stand);
+  stand.training = neuesTraining();
+  stand.jugend = leereJugend(stand.saison);
+  neuerJahrgang(stand, zufall(seed ^ 0x7a9e));
+  stand.statistik = {}; stand.chronik = [];
+  merkeSaisonstart(stand);
   schreibePost(stand, 'willkommen', { verein: vereinsDaten(eigen).name, ziel: stand.ziel });
   fensterPruefen(stand);
   return stand;
@@ -188,18 +195,41 @@ export function schreibePost(stand, art, werte) {
 }
 export const ungelesen = stand => stand.post.filter(p => !p.gelesen).length;
 
-// Ende der Saison: Prämie und Abschlussbrief. Der Wechsel in die nächste Saison passiert erst mit naechsteSaison().
+// Ende der Saison: Prämie, Rückblick (Torjäger, eigene Besten, Finanzen, Schlagzeile) und Vereinschronik.
+// Der Wechsel in die nächste Saison passiert erst mit naechsteSaison().
+const kurzName = s => `${s.vorname[0]}. ${s.name}`;
 export function saisonAbschluss(stand) {
   const p = platz(stand), praemie = Math.max(0, GELD.praemieMeister - (p - 1) * GELD.praemieAbzug);
   stand.spieltag = stand.plan.length;
   buche(stand, 'praemie', praemie);
-  stand.abschluss = { platz: p, praemie, ziel: stand.ziel };
+  const stat = stand.statistik ?? {}, wert = (s, i) => stat[s.id]?.[i] ?? 0;
+  const alle = Object.values(stand.vereine).flatMap(v => v.kader.map(s => [s, v.id]));
+  const torjaeger = alle.filter(([s]) => wert(s, 1) > 0).sort((a, b) => wert(b[0], 1) - wert(a[0], 1) || a[0].id - b[0].id).slice(0, 5)
+    .map(([s, verein]) => ({ name: kurzName(s), verein, tore: wert(s, 1) }));
+  const kader = eigenerVerein(stand).kader;
+  const bester = (f, min) => { const s = [...kader].sort((a, b) => f(b) - f(a) || a.id - b.id)[0]; return s && f(s) > min ? { name: kurzName(s), wert: f(s) } : null; };
+  const vd = vereinsDaten(stand.eigen), art = p === 1 ? 'meister' : p <= stand.ziel ? 'ziel' : 'verfehlt', liste = SCHLAGZEILEN[art];
+  const saldo = Math.round(saisonFinanzen(stand).saldo);
+  stand.abschluss = {
+    platz: p, praemie, ziel: stand.ziel, torjaeger,
+    torschuetze: bester(s => wert(s, 1), 0), dauerbrenner: bester(s => wert(s, 0), 0), aufsteiger: bester(s => veraenderung(stand, s), 0),
+    saldo, schlagzeile: fuelle(liste[stand.saison % liste.length], { verein: vd.name, platz: p })
+  };
+  if (!stand.chronik) stand.chronik = [];
+  stand.chronik = stand.chronik.filter(c => c.saison !== stand.saison);
+  stand.chronik.push({ saison: stand.saison, platz: p, pkt: stand.tabelle[stand.eigen].pkt, meister: tabelleSortiert(stand)[0].id, saldo });
+  if (stand.chronik.length > TRAINING.chronikMax) stand.chronik.shift();
 }
 
 export function naechsteSaison(stand) {
   if (!saisonVorbei(stand)) return false;
   const r = zufall(stand.zufall), alt = stand.saison;
-  for (const v of Object.values(stand.vereine)) for (const s of v.kader) { entwickle(r, s); s.frische = 100; s.verletzt = 0; s.sperre = 0; s.gelb = 0; }
+  const aelter = [];
+  for (const v of Object.values(stand.vereine)) for (const s of v.kader) {
+    const eigen = v.id === stand.eigen, vorher = staerke(s);
+    entwickle(r, s, eigen); s.frische = 100; s.verletzt = 0; s.sperre = 0; s.gelb = 0;
+    if (eigen && staerke(s) < vorher - 0.05) aelter.push([s, Math.round((staerke(s) - vorher) * 10) / 10]);
+  }
   for (const s of stand.markt?.vereinslos ?? []) entwickle(r, s);
   const { abgaenge, jugend } = vertraegeZumSaisonende(stand, r, alt);
   const a = stand.abschluss ?? { platz: platz(stand), praemie: 0, ziel: stand.ziel };
@@ -207,6 +237,13 @@ export function naechsteSaison(stand) {
   stand.saison++; stand.spieltag = 0; stand.tabelle = leereTabelle(Object.keys(stand.vereine)); stand.ergebnisse = [];
   stand.zufall = r.s; delete stand.abschluss; stand.warnungKasse = -99;
   stand.ziel = vorstandsZiel(stand);
+  const ausAlter = aelter.filter(([s]) => eigenerVerein(stand).kader.includes(s)).sort((a, b) => a[1] - b[1]).slice(0, 4);
+  if (ausAlter.length) schreibePost(stand, 'vorbereitung', { aelter: ausAlter.map(([s, d]) => `${s.name} (${String(d).replace('.', ',')})`).join(', ') });
+  const { weg, neu } = jugendSaisonwechsel(stand, r);
+  schreibePost(stand, 'jugendJahrgang', { anzahl: neu.length, namen: neu.map(s => `${s.vorname} ${s.name} (${s.pos}, ${s.alter})`).join(', ') || 'niemand, die Jugend ist voll', weg: weg.length ? `Ohne Profivertrag verlassen uns: ${weg.join(', ')}. ` : '' });
+  stand.statistik = {};
+  if (stand.training) stand.training.teamgeist = 0;
+  merkeSaisonstart(stand);
   schreibePost(stand, 'saisonstart', { saison: stand.saison, ziel: stand.ziel });
   saisonwechselVerein(stand);
   fensterPruefen(stand);
