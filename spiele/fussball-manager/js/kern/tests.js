@@ -7,7 +7,7 @@ import {
   naechsteSaison, saisonVorbei, platz, wochenGehaelter, saisonFinanzen, eigenerVerein, ungelesen, plaetze, saisonAbschluss as saisonAbschlussLiga
 } from './liga.js';
 import { istHalbzeit, laufVorbei, nachspielzeit, verlaengerung, minutenText, torMinute, MINUTEN_FAKTOR } from './spieltag.js';
-import { starteSpieltag, naechsteMinute, beendeSpieltag, spieltagSpielen, testSpiel, meinSpiel, meineSeite, bankVon, wechsle, halbzeitAnsprache, tabelleLive, setzeLaufTaktik } from './spieltag.js';
+import { starteSpieltag, naechsteMinute, beendeSpieltag, spieltagSpielen, testSpiel, meinSpiel, meineSeite, bankVon, wechsle, halbzeitAnsprache, tabelleLive, setzeLaufTaktik, kabinenBild } from './spieltag.js';
 import { WERTE, TRANSFER, VEREIN } from '../daten.js';
 import { kapazitaet, zuschauer as zuschauerVon, setzePreis, bauen, bestellen, sponsorAnnehmen, spieltagFinanzen, saisonwechselVerein, setzePersonal, aktionPlanen, personalKosten } from './verein.js';
 import { fenster, marktListe, schaetzung, scoute, istGescoutet, gehaltsWunsch, bieten, verlaengern, setzeAufListe, angeboteErzeugen, angebotAnnehmen, angebotAblehnen, absageGrund, unverkaeuflich, besitzer, ablose } from './transfer.js';
@@ -147,6 +147,19 @@ export function regelTests() {
   while (!istHalbzeit(L.lauf)) naechsteMinute(L);
   const ans = halbzeitAnsprache(L, 'fordernd');
   ok('Halbzeitansprache wirkt auf die Moral, nur einmal', ans && se.moral === ans.faktor && halbzeitAnsprache(L, 'wuetend') === null);
+  { // Kabinenbild: jede der 9 Kombinationen kommt vor und passt zu Stufe und Spielstand
+    const sp = meinSpiel(L), i = sp.heim === L.eigen ? 0 : 1, altTore = [...sp.tore], altLigen = L.ligen, gesehen = new Set();
+    let stimmt = true;
+    for (let st = 0; st < 3; st++) {
+      const ligen = [...altLigen]; const j = altLigen.findIndex(l => l.includes(L.eigen)); [ligen[st], ligen[j]] = [ligen[j], ligen[st]]; L.ligen = ligen;
+      for (const [ich, du, st2] of [[2, 0, 'gut'], [1, 1, 'mittel'], [0, 3, 'schlecht']]) {
+        sp.tore[i] = ich; sp.tore[1 - i] = du; const k = kabinenBild(L); gesehen.add(k);
+        if (k !== `kabine_${['kreis', 'profi', 'bundes'][st]}_${st2}`) stimmt = false;
+      }
+    }
+    L.ligen = altLigen; sp.tore[0] = altTore[0]; sp.tore[1] = altTore[1];
+    ok('Kabinenbild: 9 Bilder je nach Liga und Halbzeitstand', stimmt && gesehen.size === 9, [...gesehen]);
+  }
   // Speichern mitten im Spiel und weiterspielen ergibt dasselbe wie ohne Unterbrechung
   const mem2 = speicherAttrappe(); speichern(L, 3, mem2); const L2 = laden(3, mem2);
   ok('Laufender Spieltag wird mitgespeichert', L2 && L2.lauf && L2.lauf.minute === 45);

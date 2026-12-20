@@ -1,7 +1,7 @@
 import { T, F, K } from '../ui/thema.js';
-import { text, zahl, knopf, wappen, tafel, tippflaeche, hintergrund, chip } from '../ui.js';
+import { text, zahl, knopf, wappen, tafel, tippflaeche, hintergrund, chip, hd } from '../ui.js';
 import { VEREINE, LIGA } from '../daten/inhalte.js';
-import { SPEICHERPLAETZE, ALTER_SCHLUESSEL } from '../daten.js';
+import { SPEICHERPLAETZE, ALTER_SCHLUESSEL, BREITE, HOEHE } from '../daten.js';
 import { neuesSpiel } from '../kern/liga.js';
 import { laden, speichern, loeschen, alleplaetze, importText, MAX_DATEI } from '../kern/speicher.js';
 import { dateiLaden } from '../datei.js';
@@ -10,7 +10,8 @@ import { dateiLaden } from '../datei.js';
 export class Titel extends Phaser.Scene {
   constructor() { super('Titel'); }
   create() {
-    const { width: b, height: h } = this.scale;
+    hd(this);
+    const b = BREITE, h = HOEHE;
     try { localStorage.removeItem(ALTER_SCHLUESSEL); } catch { /* egal */ }
     hintergrund(this);
     this.add.image(b / 2, h / 2, 'spielfeld').setAlpha(0.07);
@@ -29,7 +30,7 @@ export class Titel extends Phaser.Scene {
   zeichnePlaetze() {
     this.plaetzeGruppe?.destroy();
     const g = this.plaetzeGruppe = this.add.container(0, 0);
-    const info = alleplaetze(), b = 380, x0 = (this.scale.width - 3 * b - 2 * 24) / 2;
+    const info = alleplaetze(), b = 380, x0 = (BREITE - 3 * b - 2 * 24) / 2;
     info.forEach((p, i) => {
       const nr = i + 1, x = x0 + i * (b + 24), y = 310;
       g.add(tafel(this, x, y, b, 260, 0.88));

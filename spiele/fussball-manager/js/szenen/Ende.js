@@ -1,5 +1,6 @@
+import { BREITE, HOEHE } from '../daten.js';
 import { T, F, K } from '../ui/thema.js';
-import { text, zahl, knopf, tafel, ton, wappen, hintergrund } from '../ui.js';
+import { text, zahl, knopf, tafel, ton, wappen, hintergrund, hd } from '../ui.js';
 import { ABSCHLUSS, LIGEN, AUFSTEIGER } from '../daten/inhalte.js';
 import { tabelleSortiert, vereinsDaten, platz, naechsteSaison, euro, stufeVon } from '../kern/liga.js';
 import { speichern } from '../kern/speicher.js';
@@ -9,8 +10,9 @@ import { meldeBereit } from '../test.js';
 export class Ende extends Phaser.Scene {
   constructor() { super('Ende'); }
   create({ stand, nr }) {
+    hd(this);
     this.stand = stand; this.nr = nr; this.ansicht = 'tabelle';
-    const { width: b, height: h } = this.scale, p = platz(stand), a = stand.abschluss ?? { platz: p, praemie: 0, ziel: stand.ziel };
+    const b = BREITE, h = HOEHE, p = platz(stand), a = stand.abschluss ?? { platz: p, praemie: 0, ziel: stand.ziel };
     hintergrund(this);
     tafel(this, 190, 16, 900, h - 32);
     const bew = a.bewegung === 'auf' ? ' · Aufstieg!' : a.bewegung === 'ab' ? ' · Abstieg' : '';

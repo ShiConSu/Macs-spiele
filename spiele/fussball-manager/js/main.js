@@ -4,6 +4,7 @@ import { Buero } from './szenen/Buero.js';
 import { Spiel } from './szenen/Spiel.js';
 import { Ende } from './szenen/Ende.js';
 import { BREITE, HOEHE } from './daten.js';
+import { SCHAERFE } from './ui/thema.js';
 
 // Erst die Schriften laden (liegen im Repo), damit kein Text mit Ersatzschrift gezeichnet wird.
 const SCHRIFTEN = ['400 20px Barlow', '700 20px Barlow', '400 20px "Barlow Condensed"', '700 20px "Barlow Condensed"'];
@@ -14,8 +15,8 @@ await Promise.race([geladen, warte]);
 const spiel = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'spiel',
-  width: BREITE,
-  height: HOEHE,
+  width: BREITE * SCHAERFE, // intern feiner, die Szenen rechnen weiter in 1280 × 720
+  height: HOEHE * SCHAERFE,
   backgroundColor: '#0a1220',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 2 },

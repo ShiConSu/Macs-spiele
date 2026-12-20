@@ -1,10 +1,10 @@
 import { T, F, K } from '../ui/thema.js';
-import { text, zahl, knopf, wappen, tafel, ton, stummKnopf, tippflaeche, balken, kuerze, hintergrund } from '../ui.js';
+import { text, zahl, knopf, wappen, tafel, ton, stummKnopf, tippflaeche, balken, kuerze, hintergrund, hd } from '../ui.js';
 import { TICKER, TAKTIKEN, PRESSING, HAERTE, ANSPRACHE, POSITIONEN, FORMATIONEN } from '../daten/inhalte.js';
-import { WERTE } from '../daten.js';
+import { WERTE, BREITE, HOEHE } from '../daten.js';
 import { vereinsDaten, saisonVorbei } from '../kern/liga.js';
 import { istHalbzeit, spielAus, minutenText, istPokal, maxWechselJetzt, verlaengerungSteht, beendePokal, tauschePlaetze, stelleUm, setzePressing, setzeHaerte } from '../kern/spieltag.js';
-import { naechsteMinute, beendeSpieltag, meinSpiel, meineSeite, bankVon, wechsle, setzeLaufTaktik, halbzeitAnsprache, tabelleLive, spielerAufPlatz } from '../kern/spieltag.js';
+import { naechsteMinute, beendeSpieltag, meinSpiel, meineSeite, bankVon, wechsle, setzeLaufTaktik, halbzeitAnsprache, tabelleLive, spielerAufPlatz, kabinenBild } from '../kern/spieltag.js';
 import { rundenName } from '../kern/pokal.js';
 import { speichern } from '../kern/speicher.js';
 import { regelTests } from '../kern/tests.js';
@@ -19,13 +19,14 @@ const FARBE = { gut: T.gut, schlecht: T.schlecht, normal: T.text, leise: T.text2
 export class Spiel extends Phaser.Scene {
   constructor() { super('Spiel'); }
   create({ stand, nr }) {
+    hd(this);
     this.stand = stand; this.nr = nr;
     this.sp = meinSpiel(stand); this.seite = meineSeite(stand);
     this.ich = this.sp.heim === stand.eigen ? 0 : 1;
     this.r = zufall((stand.lauf.zufall ^ 0x5eed) >>> 0); // nur für die Textauswahl
     this.pause = false; this.tempo = 0; this.fertig = false; this.fenster = null; this.auswahlPlatz = -1; this.endText = '';
     this.pokal = istPokal(stand.lauf);
-    const { width: b, height: h } = this.scale;
+    const b = BREITE, h = HOEHE;
     hintergrund(this);
 
     // Anzeigetafel
@@ -158,7 +159,7 @@ export class Spiel extends Phaser.Scene {
     this.schreibe(this.satz('tor', e.seite, e), meins ? FARBE.gut : FARBE.schlecht);
     if (meins) {
       ton(this, 'jubel', 0.8); this.cameras.main.shake(250, 0.006);
-      const gross = zahl(this, this.scale.width / 2, 300, 'TOR!', 150, T.akzent, { stroke: T.grund, strokeThickness: 10, shadow: { offsetY: 8, color: '#000000', blur: 24, fill: true } }).setOrigin(0.5).setScale(0.3).setDepth(5);
+      const gross = zahl(this, BREITE / 2, 300, 'TOR!', 150, T.akzent, { stroke: T.grund, strokeThickness: 10, shadow: { offsetY: 8, color: '#000000', blur: 24, fill: true } }).setOrigin(0.5).setScale(0.3).setDepth(5);
       this.tweens.add({ targets: gross, scale: 1, duration: 260, ease: 'Back.easeOut', yoyo: true, hold: 500, onComplete: () => gross.destroy() });
     } else {
       ton(this, 'gegentor', 0.6);
@@ -184,7 +185,7 @@ export class Spiel extends Phaser.Scene {
   zeigeWeiter() {
     [this.pauseKnopf, this.tempoKnopf, this.wechselKnopf, this.taktikKnopf].forEach(k => k.setVisible(false));
     this.weiterKnopf.t.setText(saisonVorbei(this.stand) ? 'Zur Abschlusstabelle' : 'Zurück ins Büro');
-    this.weiterKnopf.setVisible(true).setPosition(this.scale.width / 2, 680);
+    this.weiterKnopf.setVisible(true).setPosition(BREITE / 2, 680);
     this.takt.paused = true;
     this.zeichneAlles();
   }
@@ -216,7 +217,7 @@ export class Spiel extends Phaser.Scene {
   oeffneFenster() {
     this.schliesseFenster();
     const f = this.fenster = this.add.container(0, 0).setDepth(10);
-    const sperre = this.add.rectangle(0, 0, this.scale.width, this.scale.height, 0x000000, 0.6).setOrigin(0).setInteractive();
+    const sperre = this.add.rectangle(0, 0, BREITE, HOEHE, 0x000000, 0.6).setOrigin(0).setInteractive();
     f.add([sperre, tafel(this, 120, 70, 1040, 600, 0.97)]);
     this.taktGeben();
     return f;
@@ -224,12 +225,19 @@ export class Spiel extends Phaser.Scene {
   schliesseFenster() { this.fenster?.destroy(); this.fenster = null; if (this.takt) this.taktGeben(); }
 
   zeigeHalbzeit() {
-    const f = this.oeffneFenster(), b = this.scale.width, sp = this.sp;
+    const f = this.oeffneFenster(), b = BREITE, sp = this.sp;
     f.add(text(this, b / 2, 110, `Halbzeit · ${sp.tore[0]} : ${sp.tore[1]}`, 44, T.text, { fontStyle: 'bold' }).setOrigin(0.5));
-    f.add(text(this, b / 2, 170, 'Was sagst du in der Kabine?', 28, FARBE.leise).setOrigin(0.5));
-    const antwort = text(this, b / 2, 340, '', 28, FARBE.gelb, { align: 'center', wordWrap: { width: 900 } }).setOrigin(0.5, 0);
+    // Links das Kabinenbild (Liga und Halbzeitstand), rechts die Ansprache.
+    const bild = kabinenBild(this.stand);
+    if (bild && this.textures.exists(bild)) {
+      f.add(this.add.rectangle(424, 316, 536, 305, 0x000000, 0.35).setRounded(10));
+      f.add(this.add.image(424, 312, bild).setDisplaySize(528, 297));
+      f.add(this.add.rectangle(424, 312, 528, 297).setStrokeStyle(2, 0xffffff, 0.25));
+    }
+    f.add(text(this, 940, 178, 'Was sagst du in der Kabine?', 26, FARBE.leise).setOrigin(0.5));
+    const antwort = text(this, 940, 470, '', 24, FARBE.gelb, { align: 'center', wordWrap: { width: 360 } }).setOrigin(0.5, 0);
     f.add(antwort);
-    const knoepfe = Object.entries(ANSPRACHE).map(([art, a], i) => knopf(this, b / 2 - 330 + i * 330, 260, 300, 72, a.name, () => {
+    const knoepfe = Object.entries(ANSPRACHE).map(([art, a], i) => knopf(this, 940, 240 + i * 80, 360, 64, a.name, () => {
       const e = halbzeitAnsprache(this.stand, art);
       if (!e) return;
       antwort.setText(e.text).setColor(e.faktor >= 1 ? FARBE.gut : FARBE.schlecht);
@@ -248,7 +256,7 @@ export class Spiel extends Phaser.Scene {
 
   // Pokal: Pause vor der Verlängerung, mit einem zusätzlichen Wechsel.
   zeigeVerlaengerung() {
-    const f = this.oeffneFenster(), b = this.scale.width, sp = this.sp;
+    const f = this.oeffneFenster(), b = BREITE, sp = this.sp;
     f.add(text(this, b / 2, 120, `Verlängerung · ${sp.tore[0]} : ${sp.tore[1]}`, 44, T.text, { fontStyle: 'bold' }).setOrigin(0.5));
     f.add(text(this, b / 2, 200, 'Zweimal 15 Minuten. Steht es danach noch unentschieden, entscheidet das Elfmeterschießen.', 28, FARBE.leise, { align: 'center', wordWrap: { width: 900 } }).setOrigin(0.5, 0));
     f.add(text(this, b / 2, 320, `In der Verlängerung hast du einen zusätzlichen Wechsel (${maxWechselJetzt({ verl: 1 })} statt ${WERTE.maxWechsel}).`, 28, FARBE.gelb, { align: 'center', wordWrap: { width: 900 } }).setOrigin(0.5, 0));
@@ -261,7 +269,7 @@ export class Spiel extends Phaser.Scene {
   // Taktik: Ausrichtung, Pressing und Zweikampfhärte. Jede Zeile drei Knöpfe, darunter, was die Wahl bewirkt.
   zeigeTaktik(zurueck = null) {
     if (this.fertig) return;
-    const f = this.oeffneFenster(), se = this.seite, b = this.scale.width, g = this.gegner;
+    const f = this.oeffneFenster(), se = this.seite, b = BREITE, g = this.gegner;
     f.add(text(this, 150, 88, 'Taktik', 32, T.text, { fontStyle: 'bold' }));
     const gegnerText = `${vereinsDaten(g.id).kurz}: ${TAKTIKEN.find(t => t.id === g.taktik)?.name ?? ''}, Pressing ${(PRESSING.find(t => t.id === (g.pressing ?? 'normal'))?.name ?? '').toLowerCase()}, ${g.formation}`;
     f.add(text(this, 1130, 96, kuerze(gegnerText, 44), 24, FARBE.leise).setOrigin(1, 0));
@@ -348,6 +356,7 @@ export class Spiel extends Phaser.Scene {
   async selbsttest() {
     const t = regelTests(), ok = (name, b, info) => t.push({ name, ok: !!b, ...(info !== undefined ? { info } : {}) });
     ok('Ticker: Anzeige zeigt den echten Spielstand', this.anzeige.text === `${this.sp.tore[0]} : ${this.sp.tore[1]}`);
+    ok('Halbzeit: alle 9 Kabinenbilder geladen', ['kreis', 'profi', 'bundes'].every(st => ['gut', 'mittel', 'schlecht'].every(g => this.textures.exists(`kabine_${st}_${g}`))));
     if (this.fertig || !this.stand.lauf) return t;
     const sicherung = JSON.stringify(this.stand.lauf), war = { pause: this.pause, auswahl: this.auswahlPlatz };
     try {

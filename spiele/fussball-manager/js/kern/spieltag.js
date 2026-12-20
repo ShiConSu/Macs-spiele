@@ -80,6 +80,14 @@ export const maxWechselJetzt = l => WERTE.maxWechsel + (l?.verl === 1 ? 1 : 0);
 export const grundMoral = stand => Math.round((stand.training?.teamgeist > 0 ? TRAINING.teamgeist : 1) * (stand.medien?.moral ?? 1) * 1000) / 1000;
 export const meinSpiel = stand => stand.lauf?.spiele.find(sp => sp.heim === stand.eigen || sp.gast === stand.eigen);
 export const meineSeite = stand => { const sp = meinSpiel(stand); return sp ? sp.seiten[sp.heim === stand.eigen ? 0 : 1] : null; };
+// Kabinenbild zur Halbzeit: Ligastufe (Kreisliga, Bezirksliga, Landesliga) und Stimmung nach dem eigenen Spielstand.
+export const KABINE_STUFEN = ['kreis', 'profi', 'bundes'];
+export function kabinenBild(stand) {
+  const sp = meinSpiel(stand); if (!sp) return null;
+  const i = sp.heim === stand.eigen ? 0 : 1, d = sp.tore[i] - sp.tore[1 - i];
+  const st = KABINE_STUFEN[Math.min(KABINE_STUFEN.length - 1, Math.max(0, stufeVon(stand)))];
+  return `kabine_${st}_${d > 0 ? 'gut' : d < 0 ? 'schlecht' : 'mittel'}`;
+}
 // Nachspielzeit: lauf.minute zählt die regulären Minuten (0–90), lauf.plus die Minute in der Nachspielzeit.
 // lauf.nach = angezeigte Nachspielzeit je Halbzeit (−1 = noch nicht angezeigt), jede Partie hat ihre eigene (sp.nach).
 function ordne(l) { // Spielstände von vor der Nachspielzeit laufen ohne sie weiter

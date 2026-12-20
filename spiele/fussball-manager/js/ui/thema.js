@@ -16,5 +16,15 @@ export const SCHRIFT = 'Barlow, system-ui, -apple-system, "Segoe UI", sans-serif
 export const SCHRIFT_ZAHL = '"Barlow Condensed", Barlow, system-ui, sans-serif';
 export const RADIUS = 14;
 
+// Schärfe: Auf großen oder hochauflösenden Bildschirmen zeichnet das Spiel intern doppelt so fein (2 × 1280 × 720)
+// und verkleinert dann, statt ein kleines Bild hochzuziehen. Das hält Schrift und Linien scharf.
+export const SCHAERFE = (() => {
+  if (typeof window === 'undefined') return 1;
+  const px = Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1);
+  return px > 1500 ? 2 : 1;
+})();
+// Schriftgrößen werden zentral etwas verkleinert (Faktor), nie unter die Untergrenze.
+export const SCHRIFT_FAKTOR = 0.9, SCHRIFT_MIN = 20;
+
 // Art oder Zahl in eine Flächenfarbe übersetzen (für Tippflächen und Balken).
 export const farbeVon = f => (typeof f === 'number' ? f : { haupt: F.akzent, zweit: F.flaeche, wahl: F.akzent, flaeche: F.flaeche, gefahr: F.gefahr }[f] ?? F.flaeche);
