@@ -4,13 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
-<meta name="theme-color" content="#0f1a14">
+<meta name="theme-color" content="#0a1220">
 <title>Tabellenführer</title>
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:#0f1a14;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+@font-face{font-family:Barlow;src:url(assets/schrift/barlow-500.woff2) format('woff2');font-weight:400;font-display:block}
+@font-face{font-family:Barlow;src:url(assets/schrift/barlow-700.woff2) format('woff2');font-weight:700;font-display:block}
+@font-face{font-family:'Barlow Condensed';src:url(assets/schrift/barlow-condensed-700.woff2) format('woff2');font-weight:400;font-display:block}
+@font-face{font-family:'Barlow Condensed';src:url(assets/schrift/barlow-condensed-800.woff2) format('woff2');font-weight:700;font-display:block}
+html,body{margin:0;height:100%;overflow:hidden;background:#0a1220;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #spiel{position:fixed;inset:0}
 canvas{display:block}
-#drehen{display:none;position:fixed;inset:0;z-index:2;background:#0f1a14;color:#e1f0e1;font:600 22px system-ui,sans-serif;align-items:center;justify-content:center;text-align:center;padding:24px}
+#drehen{display:none;position:fixed;inset:0;z-index:2;background:#0a1220;color:#eef3ff;font:700 24px Barlow,system-ui,sans-serif;align-items:center;justify-content:center;text-align:center;padding:24px}
 @media (orientation:portrait) and (max-width:900px){#drehen{display:flex}}
 </style>
 </head>
