@@ -1,9 +1,9 @@
 // Geld, Marketing und Stadion des eigenen Vereins: Eintritt, Fans, Fanartikel, Sponsoren, Ausbau, Personal, Zinsen.
 // Ohne Phaser, damit Selbsttest und Node alles direkt prüfen können. Computer-Vereine haben (noch) keine eigene Wirtschaft.
-import { VEREINE, STADION, PERSONAL, AKTIONEN, BRANCHEN, SPONSOR_PLAETZE, NAMEN_ANFANG, NAMEN_ENDE, SPERRE } from '../daten/inhalte.js';
+import { VEREINE, LIGEN, STADION, PERSONAL, AKTIONEN, BRANCHEN, SPONSOR_PLAETZE, NAMEN_ANFANG, NAMEN_ENDE, SPERRE } from '../daten/inhalte.js';
 import { VEREIN } from '../daten.js';
 import { zufall } from './zufall.js';
-import { vereinsDaten, eigenerVerein, wochenGehaelter, buche, schreibePost, euro, platz } from './liga.js';
+import { vereinsDaten, eigenerVerein, wochenGehaelter, buche, schreibePost, euro, platz, stufeVon, ligaIds } from './liga.js';
 
 const runde = (x, s) => Math.round(x / s) * s;
 const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -31,19 +31,27 @@ export function neuerVerein(stand) {
 }
 
 // ---------- Stadion und Zuschauer ----------
+// Grundkapazität wächst mit der Größe des Vereins (größere Vereine haben größere Stadien).
 export function kapazitaet(stand) {
-  const s = stand.verein.stadion;
-  return { steh: VEREIN.basisSteh + 200 * s.steh, sitz: VEREIN.basisSitz + 150 * s.tribuene };
+  const s = stand.verein.stadion, z = vereinsDaten(stand.eigen).zuschauer;
+  const steh = Math.max(VEREIN.basisSteh, runde(z * 0.6, 50)), sitz = Math.max(VEREIN.basisSitz, runde(z * 0.12, 10));
+  return { steh: steh + 200 * s.steh, sitz: sitz + 150 * s.tribuene };
+}
+// Spielt der Verein über seiner Heimatliga, kommen mehr Leute (neugierig auf die großen Gegner).
+export const ligaZuschauer = stand => ligaIds(stand).reduce((a, id) => a + vereinsDaten(id).zuschauer, 0) / ligaIds(stand).length;
+export function ligaFaktor(stand) {
+  const st = stufeVon(stand), heimat = VEREINE.filter(v => v.stufe === st), schnitt = heimat.reduce((a, v) => a + v.zuschauer, 0) / heimat.length;
+  return Math.max(1, Math.pow(schnitt / vereinsDaten(stand.eigen).zuschauer, 0.3));
 }
 export const fansFaktor = stand => 0.7 + 0.6 * stand.verein.fans / 100;
 const preisFaktor = (preis, ref, e) => begrenze(Math.pow(ref / Math.max(1, preis), e), 0.05, 1.8);
 
 // Zuschauer bei einem Heimspiel: Grundinteresse × Tabelle × Gegner × Fans × Preis, begrenzt durch die Plätze.
 export function zuschauer(stand, gegnerId, r, faktor = 1) {
-  const v = stand.verein, n = Object.keys(stand.vereine).length, p = stand.spieltag === 0 ? (n + 1) / 2 : platz(stand);
-  const form = 1 + 0.25 * ((n + 1) / 2 - p) / n, gegner = 1 + (vereinsDaten(gegnerId).zuschauer - 400) / 2000;
+  const v = stand.verein, n = ligaIds(stand).length, p = stand.spieltag === 0 ? (n + 1) / 2 : platz(stand);
+  const form = 1 + 0.25 * ((n + 1) / 2 - p) / n, gegner = Math.pow(vereinsDaten(gegnerId).zuschauer / ligaZuschauer(stand), 0.3);
   const ausbau = (v.stadion.dach ? 1.08 : 1) * (v.stadion.flutlicht ? 1.04 : 1);
-  const grund = vereinsDaten(stand.eigen).zuschauer * form * gegner * fansFaktor(stand) * ausbau * faktor * (r ? 0.9 + r.zahl() * 0.2 : 1);
+  const grund = vereinsDaten(stand.eigen).zuschauer * ligaFaktor(stand) * form * gegner * fansFaktor(stand) * ausbau * faktor * (r ? 0.9 + r.zahl() * 0.2 : 1);
   const kap = kapazitaet(stand);
   const wunschSteh = Math.round(grund * VEREIN.stehAnteil * preisFaktor(v.preise.steh, VEREIN.refSteh, VEREIN.elastizitaet));
   const wunschSitz = Math.round(grund * VEREIN.sitzAnteil * preisFaktor(v.preise.sitz, VEREIN.refSitz, VEREIN.elastizitaet));
@@ -131,9 +139,9 @@ function sponsorName(stand, r) {
 }
 // Drei Angebote je Platz: sicher (viel fest, lange), ausgewogen, erfolgsabhängig (wenig fest, hohe Siegprämie, kurz).
 export function angebote(stand, r, slot) {
-  const v = stand.verein, n = Object.keys(stand.vereine).length;
+  const v = stand.verein, n = ligaIds(stand).length, liga = LIGEN[stufeVon(stand)].sponsor;
   const p = stand.abschluss?.platz ?? (stand.spieltag ? platz(stand) : (n + 1) / 2);
-  const wert = (0.8 + 0.4 * v.fans / 100) * (1 + 0.04 * ((n + 1) / 2 - p)) * (v.stadion.flutlicht ? VEREIN.flutlichtSponsor : 1) * (0.92 + r.zahl() * 0.16);
+  const wert = (0.8 + 0.4 * v.fans / 100) * (1 + 0.04 * ((n + 1) / 2 - p)) * (v.stadion.flutlicht ? VEREIN.flutlichtSponsor : 1) * liga * (0.92 + r.zahl() * 0.16);
   const haupt = slot === 'haupt', fest = (haupt ? VEREIN.sponsorHaupt : VEREIN.sponsorBande) * wert, praemie = (haupt ? VEREIN.praemieHaupt : VEREIN.praemieBande) * wert;
   return [['sicher', 1.1, 0.5, 3], ['ausgewogen', 1, 1, 2], ['erfolg', 0.75, 2.2, 1]].map(([art, f, pr, lz]) => ({
     nr: ++v.sponsorNr, art, name: sponsorName(stand, r), betrag: runde(fest * f, 10), praemie: runde(praemie * pr, 10), laufzeit: lz

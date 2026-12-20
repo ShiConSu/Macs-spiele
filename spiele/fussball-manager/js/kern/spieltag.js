@@ -1,8 +1,10 @@
 // Spieltag 2.0: alle Partien eines Spieltags laufen Minute für Minute gleichzeitig (Konferenz).
 // Der Trainer kann wechseln, die Taktik ändern und in der Halbzeit eine Ansprache halten.
 // Der laufende Spieltag steht in stand.lauf und wird mitgespeichert, damit Neuladen nichts zurückdreht.
-import { FORMATIONEN, TAKTIKEN, GELD, FAZIT, ANSPRACHE } from '../daten/inhalte.js';
-import { WERTE, VEREIN, TRAINING } from '../daten.js';
+import { FORMATIONEN, TAKTIKEN, GELD, FAZIT, ANSPRACHE, LIGEN } from '../daten/inhalte.js';
+import { WERTE, VEREIN, TRAINING, POKAL } from '../daten.js';
+import { pokalRunde } from './pokal.js';
+import { karriere, vertrauenSpieltag } from './karriere.js';
 import { trainingsWoche } from './training.js';
 import { jugendWoche } from './jugend.js';
 import { personal, spieltagFinanzen } from './verein.js';
@@ -11,7 +13,8 @@ import { fensterPruefen, angeboteErzeugen } from './transfer.js';
 import { positionsStaerke } from './spieler.js';
 import {
   vereinsDaten, eigenerVerein, spielerVon, besteElf, pruefeAufstellung, ersetzeAusfaelle, werteAus, verfuegbar, wertAuf,
-  leereTabelle, eintragen, tabelleSortiert, platz, saisonVorbei, naechstesSpiel, wochenGehaelter, buche, schreibePost, saisonAbschluss, euro
+  leereTabelle, eintragen, tabelleSortiert, platz, saisonVorbei, naechstesSpiel, wochenGehaelter, buche, schreibePost, saisonAbschluss, euro,
+  stufeVon, spielplan
 } from './liga.js';
 
 const KI_WECHSEL = 3;
@@ -202,11 +205,12 @@ export function beendeSpieltag(stand) {
   if (!lauf) return null;
   while (lauf.minute < 90) naechsteMinute(stand);
   const r = zufall(lauf.zufall), naechstes = naechstesSpiel(stand), eigen = eigenerVerein(stand);
-  for (const sp of lauf.spiele) eintragen(stand.tabelle, { heim: sp.heim, gast: sp.gast, th: sp.tore[0], tg: sp.tore[1] });
+  const alle = [...lauf.spiele, ...andereLigen(stand, r)]; // die anderen beiden Ligen spielen im Hintergrund
+  for (const sp of alle) eintragen(stand.tabelle, { heim: sp.heim, gast: sp.gast, th: sp.tore[0], tg: sp.tore[1] });
   // Alte Sperren und Verletzungen laufen einen Spieltag ab, dann kommen die neuen dazu
   for (const v of Object.values(stand.vereine)) for (const s of v.kader) { s.verletzt = Math.max(0, (s.verletzt || 0) - 1); s.sperre = Math.max(0, (s.sperre || 0) - 1); }
   const kartenText = [];
-  for (const sp of lauf.spiele) for (const seite of sp.seiten) {
+  for (const sp of alle) for (const seite of sp.seiten) {
     const v = stand.vereine[seite.id], meins = seite.id === stand.eigen;
     for (const s of v.kader) {
       const e = seite.einsatz[s.id];
@@ -224,7 +228,7 @@ export function beendeSpieltag(stand) {
   // Statistik der Saison: Einsätze und Tore je Spieler
   if (!stand.statistik) stand.statistik = {};
   const st = id => (stand.statistik[id] ??= [0, 0]);
-  for (const sp of lauf.spiele) {
+  for (const sp of alle) {
     for (const seite of sp.seiten) for (const [id, e] of Object.entries(seite.einsatz)) if (e[1] > e[0]) st(id)[0]++;
     for (const t of sp.tore_liste) if (t.id) st(t.id)[1]++;
   }
@@ -237,8 +241,11 @@ export function beendeSpieltag(stand) {
   // Geld: Eintritt, Fanartikel, Sponsoren, Gehälter, Personal, Stadion (siehe verein.js)
   const meinSp = lauf.spiele.find(x => x.heim === stand.eigen || x.gast === stand.eigen), mi = meinSp.heim === stand.eigen ? 0 : 1;
   const ergebnis = meinSp.tore[mi] > meinSp.tore[1 - mi] ? 'sieg' : meinSp.tore[mi] === meinSp.tore[1 - mi] ? 'remis' : 'niederlage';
-  const geld = spieltagFinanzen(stand, naechstes, ergebnis, r), lohn = geld.lohn, zuschauer = geld.zuschauer, einnahmen = geld.einnahmen;
-  stand.ergebnisse.push(lauf.spiele.map(sp => ({ heim: sp.heim, gast: sp.gast, th: sp.tore[0], tg: sp.tore[1] })));
+  const geld = spieltagFinanzen(stand, naechstes, ergebnis, r), lohn = geld.lohn, zuschauer = geld.zuschauer;
+  const tv = LIGEN[stufeVon(stand)].fernsehen; // Fernsehgeld ab der Bezirksliga
+  if (tv) buche(stand, 'fernsehen', tv);
+  const einnahmen = geld.einnahmen + tv;
+  stand.ergebnisse.push(alle.map(sp => ({ heim: sp.heim, gast: sp.gast, th: sp.tore[0], tg: sp.tore[1] })));
   stand.spieltag++;
   stand.zufall = (stand.zufall ^ r.s) >>> 0;
 
@@ -254,6 +261,12 @@ export function beendeSpieltag(stand) {
   if (stand.spieltag === haelfte) schreibePost(stand, platz(stand) <= stand.ziel ? 'halbzeitGut' : 'halbzeitSchlecht', { platz: platz(stand), ziel: stand.ziel });
   if (stand.kasse < lohn * 4 && stand.spieltag - stand.warnungKasse >= 4) { schreibePost(stand, 'kasseKnapp', { kasse: euro(stand.kasse) }); stand.warnungKasse = stand.spieltag; }
   delete stand.lauf;
+  // Karriere: Vertrauen des Vorstands; Anfragen anderer Vereine gelten nur bis zum ersten Spieltag
+  const k = karriere(stand);
+  if (!k.entlassen && k.angebote.length) k.angebote = [];
+  vertrauenSpieltag(stand, ergebnis);
+  // Pokalrunde unter der Woche
+  if (POKAL.nachSpieltag.includes(stand.spieltag)) pokalRunde(stand);
   fensterPruefen(stand);
   angeboteErzeugen(stand);
   if (saisonVorbei(stand)) saisonAbschluss(stand);
@@ -262,6 +275,16 @@ export function beendeSpieltag(stand) {
     if (ausfaelle.length) schreibePost(stand, 'ausfall', { spieltag: stand.spieltag + 1, namen: ausfaelle.join(', ') });
   }
   return { heim: sp.heim, gast: sp.gast, th: sp.tore[0], tg: sp.tore[1], zuschauer, stat: sp.stat };
+}
+
+// Die Ligen, in denen der eigene Verein nicht spielt: jede Partie wird komplett im Hintergrund gespielt.
+export function andereLigen(stand, r) {
+  const eigene = stufeVon(stand), spiele = [];
+  stand.ligen.forEach((ids, st) => {
+    if (st === eigene) return;
+    for (const [h, g] of spielplan(ids)[stand.spieltag] ?? []) spiele.push(testSpiel(stand, h, g, r).sp);
+  });
+  return spiele;
 }
 
 // Ganzer Spieltag ohne Eingreifen (für Tests, Massensimulation und KI-Partien).

@@ -1,6 +1,6 @@
 import { text, knopf, tafel, ton, wappen } from '../ui.js';
-import { ABSCHLUSS } from '../daten/inhalte.js';
-import { tabelleSortiert, vereinsDaten, platz, naechsteSaison, euro } from '../kern/liga.js';
+import { ABSCHLUSS, LIGEN, AUFSTEIGER } from '../daten/inhalte.js';
+import { tabelleSortiert, vereinsDaten, platz, naechsteSaison, euro, stufeVon } from '../kern/liga.js';
 import { speichern } from '../kern/speicher.js';
 import { meldeBereit } from '../test.js';
 
@@ -12,7 +12,8 @@ export class Ende extends Phaser.Scene {
     const { width: b, height: h } = this.scale, p = platz(stand), a = stand.abschluss ?? { platz: p, praemie: 0, ziel: stand.ziel };
     this.add.image(b / 2, h / 2, 'spielfeld');
     tafel(this, 190, 16, 900, h - 32);
-    text(this, b / 2, 58, p === 1 ? 'Meister!' : `Platz ${p}`, 64, p === 1 ? '#f2c230' : '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
+    const bew = a.bewegung === 'auf' ? ' · Aufstieg!' : a.bewegung === 'ab' ? ' · Abstieg' : '';
+    text(this, b / 2, 58, (p === 1 ? 'Meister!' : `Platz ${p}`) + bew, 64, a.bewegung === 'ab' ? '#ff8a80' : p === 1 || a.bewegung === 'auf' ? '#f2c230' : '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
     text(this, b / 2, 104, ABSCHLUSS[p - 1], 26, '#e1f0e1', { align: 'center', wordWrap: { width: 840 } }).setOrigin(0.5, 0);
     text(this, b / 2, 172, `Ziel war Platz ${a.ziel}${p <= a.ziel ? ' – geschafft!' : ' – verfehlt.'} · Prämie: ${euro(a.praemie)}`, 26, p <= a.ziel ? '#7fd37f' : '#f2c230').setOrigin(0.5, 0);
     this.seite = this.add.container(0, 0);
@@ -32,8 +33,11 @@ export class Ende extends Phaser.Scene {
     const rein = (...o) => this.seite.add(o.flat()), stand = this.stand;
     if (ansicht === 'tabelle') {
       rein(text(this, 270, 222, 'Pl  Verein', 24, '#9fb8a6'), text(this, 760, 222, 'S-U-N   Tore   Pkt', 24, '#9fb8a6'));
-      tabelleSortiert(stand).forEach((z, i) => {
+      const st = stufeVon(stand);
+      tabelleSortiert(stand).forEach((z, i, tab) => {
         const f = z.id === stand.eigen ? '#f2c230' : '#ffffff', y = 256 + i * 40;
+        if (i < AUFSTEIGER && st < LIGEN.length - 1) rein(this.add.rectangle(254, y + 2, 6, 32, 0x2f9e5b).setOrigin(0));
+        if (i >= tab.length - AUFSTEIGER && st > 0) rein(this.add.rectangle(254, y + 2, 6, 32, 0xe0483d).setOrigin(0));
         rein(text(this, 270, y, `${i + 1}.`, 26, f), wappen(this, 330, y + 15, vereinsDaten(z.id), 30), text(this, 356, y, vereinsDaten(z.id).name, 26, f));
         rein(text(this, 760, y, `${z.s}-${z.u}-${z.n}   ${z.tf}:${z.tg}`, 26, f), text(this, 1010, y, String(z.pkt), 26, f).setOrigin(1, 0));
       });
@@ -59,7 +63,7 @@ export class Ende extends Phaser.Scene {
     rein(text(this, 670, 474, 'Vereinsgeschichte', 24, '#ffffff', { fontStyle: 'bold' }));
     (stand.chronik ?? []).slice(-3).reverse().forEach((c, i) => {
       const f = c.platz === 1 ? '#f2c230' : '#ffffff';
-      rein(text(this, 670, 510 + i * 30, `${c.saison}: Platz ${c.platz}, ${c.pkt} Punkte`, 21, f), text(this, 1060, 510 + i * 30, `Meister ${vereinsDaten(c.meister).kurz}`, 21, '#9fb8a6').setOrigin(1, 0));
+      rein(text(this, 670, 510 + i * 30, `${c.saison}: ${LIGEN[c.liga ?? 0].kurz}, Platz ${c.platz}${c.bewegung === 'auf' ? ' ↑' : c.bewegung === 'ab' ? ' ↓' : ''}`, 21, f), text(this, 1060, 510 + i * 30, `Meister ${vereinsDaten(c.meister).kurz}`, 21, '#9fb8a6').setOrigin(1, 0));
     });
   }
 

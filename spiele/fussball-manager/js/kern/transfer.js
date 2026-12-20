@@ -7,7 +7,7 @@ import { zufall } from './zufall.js';
 import { erzeugeSpieler, staerke, gehalt, marktwert, WERTE_LISTE } from './spieler.js';
 import { scoutKosten, scoutFehler, personal } from './verein.js';
 import { VEREIN } from '../daten.js';
-import { vereinsDaten, eigenerVerein, spielerVon, besteElf, plaetze, schnittStaerke, buche, schreibePost, euro, verfuegbar } from './liga.js';
+import { vereinsDaten, eigenerVerein, spielerVon, besteElf, plaetze, schnittStaerke, buche, schreibePost, euro, verfuegbar, ligaIds, basisStaerke } from './liga.js';
 
 const runde = (x, s) => Math.round(x / s) * s;
 const MIN_POS = { TW: 2, AB: 5, MF: 5, ST: 3 };
@@ -58,7 +58,7 @@ export function alleNamen(stand) {
   return n;
 }
 function fuellePool(stand, r) {
-  const m = stand.markt, schnitt = VEREINE.reduce((a, v) => a + v.staerke, 0) / VEREINE.length, vergeben = alleNamen(stand);
+  const m = stand.markt, liga = ligaIds(stand), schnitt = liga.reduce((a, id) => a + basisStaerke(stand, id), 0) / liga.length, vergeben = alleNamen(stand);
   const positionen = Object.entries(KADER_AUFBAU).flatMap(([p, n]) => Array(n).fill(p));
   while (m.vereinslos.length < TRANSFER.poolGroesse) {
     const s = erzeugeSpieler(r, { id: ++stand.naechsteId, pos: r.wahl(positionen), ziel: Math.max(3, Math.min(17, schnitt - 0.5 + r.normal(0, 1.8))), saison: stand.saison, vergeben });
@@ -348,7 +348,7 @@ export function vertraegeZumSaisonende(stand, r, alteSaison) {
 // und füllen Positionen auf, die durch Karriereenden unter die Mindestzahl gefallen sind.
 function nachwuchs(stand, v, r) {
   const eigen = v.id === stand.eigen, bonus = eigen ? personal(stand, 'jugend') * VEREIN.jugend + (stand.verein?.stadion.internat ? 1 : 0) : 0;
-  const basis = vereinsDaten(v.id).staerke + bonus, vergeben = alleNamen(stand);
+  const basis = basisStaerke(stand, v.id) + bonus, vergeben = alleNamen(stand);
   const neu = pos => {
     const s = erzeugeSpieler(r, { id: ++stand.naechsteId, pos, ziel: Math.max(2, basis - TRANSFER.jugendAbstand + r.normal(0, 0.8)), saison: stand.saison, vergeben });
     s.alter = r.ganz(18, 19); s.vertrag = { gehalt: gehalt(staerke(s)), bis: stand.saison + 3 }; s.marktwert = marktwert(s);
