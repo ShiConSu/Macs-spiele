@@ -3,6 +3,7 @@ import { text, zahl, knopf, wappen, tafel, ton, stummKnopf, tippflaeche, balken,
 import { TICKER, TAKTIKEN, ANSPRACHE, POSITIONEN } from '../daten/inhalte.js';
 import { WERTE } from '../daten.js';
 import { vereinsDaten, saisonVorbei } from '../kern/liga.js';
+import { istHalbzeit, spielAus, minutenText } from '../kern/spieltag.js';
 import { naechsteMinute, beendeSpieltag, meinSpiel, meineSeite, bankVon, wechsle, setzeLaufTaktik, halbzeitAnsprache, tabelleLive, spielerAufPlatz } from '../kern/spieltag.js';
 import { speichern } from '../kern/speicher.js';
 import { regelTests } from '../kern/tests.js';
@@ -54,8 +55,8 @@ export class Spiel extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.keyboard?.removeAllListeners());
     this.input.keyboard?.on('keydown-SPACE', () => this.umschaltenPause());
     meldeBereit(this);
-    if (stand.lauf.minute >= 90) this.abpfiff();
-    else if (stand.lauf.minute === 45 && !stand.lauf.ansprache) this.zeigeHalbzeit();
+    if (spielAus(stand.lauf, this.sp)) this.abpfiff();
+    else if (istHalbzeit(stand.lauf) && !stand.lauf.ansprache) this.zeigeHalbzeit();
   }
 
   sichern() { speichern(this.stand, this.nr); }
@@ -84,7 +85,7 @@ export class Spiel extends Phaser.Scene {
   }
   schreibe(inhalt, farbe) {
     const l = this.stand.lauf; if (!l) return;
-    l.ticker.push({ text: `${String(l.minute).padStart(2, ' ')}'  ${inhalt}`.slice(0, 300), farbe });
+    l.ticker.push({ text: `${minutenText(l).padStart(2, ' ')}'  ${inhalt}`.slice(0, 300), farbe });
     if (l.ticker.length > 40) l.ticker.splice(0, l.ticker.length - 40);
     this.zeichneTicker();
   }
@@ -98,7 +99,7 @@ export class Spiel extends Phaser.Scene {
   zeichneAlles() {
     const l = this.stand.lauf ?? this.endLauf, sp = this.sp;
     this.anzeige.setText(`${sp.tore[0]} : ${sp.tore[1]}`);
-    this.uhr.setText(this.fertig ? 'Abpfiff' : l.minute === 45 && !this.fertig ? 'Halbzeit' : l.minute + "'");
+    this.uhr.setText(this.fertig ? 'Abpfiff' : istHalbzeit(l) ? 'Halbzeit' : minutenText(l) + "'");
     this.wechselKnopf.t.setText(`Wechsel ${this.seite.wechsel}/${WERTE.maxWechsel}`);
     this.wechselKnopf.setAktiv(!this.fertig && this.seite.wechsel < WERTE.maxWechsel);
     this.taktikKnopf.t.setText('Taktik: ' + (TAKTIKEN.find(t => t.id === this.seite.taktik)?.name ?? ''));
@@ -123,7 +124,7 @@ export class Spiel extends Phaser.Scene {
   // ---------- Takt ----------
   minute() {
     if (this.fertig || this.pause || this.fenster || !this.stand.lauf) return;
-    const ereignisse = naechsteMinute(this.stand), m = this.stand.lauf.minute;
+    const ereignisse = naechsteMinute(this.stand), m = this.stand.lauf.minute, l = this.stand.lauf;
     let anhalten = '';
     for (const e of ereignisse) {
       if (e.spiel !== this.sp) {
@@ -131,17 +132,18 @@ export class Spiel extends Phaser.Scene {
         continue;
       }
       const meins = e.seite === this.ich;
-      if (e.art === 'tor') this.tor(e, meins);
+      if (e.art === 'nachspielzeit') this.schreibe(`Nachspielzeit: ${e.nach} ${e.nach === 1 ? 'Minute' : 'Minuten'}`, FARBE.gelb);
+      else if (e.art === 'tor') this.tor(e, meins);
       else if (e.art === 'verletzung') { this.schreibe(this.satz('verletzung', e.seite, e), meins ? FARBE.schlecht : FARBE.leise); if (meins) anhalten = `${e.spieler} ist verletzt. Wen bringst du?`; }
       else if (['gelb', 'gelbrot', 'rot'].includes(e.art)) this.schreibe(this.satz(e.art, e.seite, e), e.art === 'gelb' ? FARBE.gelb : FARBE.schlecht);
       else if (e.art === 'wechsel') this.schreibe(this.satz('wechsel', e.seite, e), FARBE.leise);
       else this.schreibe(this.satz(e.art, e.seite, e), FARBE.normal);
     }
-    if (!ereignisse.some(e => e.spiel === this.sp) && m % 9 === 4) this.schreibe(this.satz('ruhe', this.r.ganz(0, 1)), FARBE.leise);
+    if (!l.plus && !ereignisse.some(e => e.spiel === this.sp) && m % 9 === 4) this.schreibe(this.satz('ruhe', this.r.ganz(0, 1)), FARBE.leise);
     if (m % 5 === 0) this.sichern();
     this.zeichneAlles();
-    if (m === 45) { this.schreibe(this.satz('halbzeit', 0), FARBE.grau); this.sichern(); this.zeigeHalbzeit(); }
-    else if (m >= 90) this.abpfiff();
+    if (istHalbzeit(l)) { this.schreibe(this.satz('halbzeit', 0), FARBE.grau); this.sichern(); this.zeigeHalbzeit(); }
+    else if (spielAus(l, this.sp)) this.abpfiff();
     else if (anhalten) { this.sichern(); this.zeigeWechsel(anhalten); }
   }
 
@@ -251,7 +253,7 @@ export class Spiel extends Phaser.Scene {
 
   zustand() {
     const l = this.stand.lauf ?? this.endLauf;
-    return { szene: 'Spiel', minute: l?.minute ?? 90, tore: [...this.sp.tore], fertig: this.fertig, pause: this.pause, fenster: !!this.fenster, wechsel: this.seite.wechsel };
+    return { szene: 'Spiel', minute: l?.minute ?? 90, plus: l?.plus ?? 0, tore: [...this.sp.tore], fertig: this.fertig, pause: this.pause, fenster: !!this.fenster, wechsel: this.seite.wechsel };
   }
   // Selbsttest: Spielregeln plus Wechsel über die Oberfläche. Zustand wird gesichert und danach wiederhergestellt.
   async selbsttest() {
@@ -271,7 +273,7 @@ export class Spiel extends Phaser.Scene {
       Object.assign(this.stand.lauf, alt);
       this.sp = meinSpiel(this.stand); this.seite = meineSeite(this.stand);
       this.schliesseFenster(); this.pause = war.pause; this.auswahlPlatz = war.auswahl; this.taktGeben(); this.zeichneAlles(); this.sichern();
-      if (this.stand.lauf.minute === 45 && !this.stand.lauf.ansprache) this.zeigeHalbzeit();
+      if (istHalbzeit(this.stand.lauf) && !this.stand.lauf.ansprache) this.zeigeHalbzeit();
     }
     return t;
   }

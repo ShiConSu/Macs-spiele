@@ -6,6 +6,7 @@ import {
   neuesSpiel, spielplan, besteElf, setzeFormation, setzeSpieler, pruefeAufstellung, teamWerte, ersetzeAusfaelle, spielerVon,
   naechsteSaison, saisonVorbei, platz, wochenGehaelter, saisonFinanzen, eigenerVerein, ungelesen, plaetze, saisonAbschluss as saisonAbschlussLiga
 } from './liga.js';
+import { istHalbzeit, laufVorbei, nachspielzeit, verlaengerung, minutenText, torMinute, MINUTEN_FAKTOR } from './spieltag.js';
 import { starteSpieltag, naechsteMinute, beendeSpieltag, spieltagSpielen, testSpiel, meinSpiel, meineSeite, bankVon, wechsle, halbzeitAnsprache, tabelleLive, setzeLaufTaktik } from './spieltag.js';
 import { WERTE, TRANSFER, VEREIN } from '../daten.js';
 import { kapazitaet, zuschauer as zuschauerVon, setzePreis, bauen, bestellen, sponsorAnnehmen, spieltagFinanzen, saisonwechselVerein, setzePersonal, aktionPlanen, personalKosten } from './verein.js';
@@ -18,7 +19,7 @@ import { entwickle } from './spieler.js';
 import { LIGEN, AUFSTEIGER } from '../daten/inhalte.js';
 import { POKAL, KARRIERE } from '../daten.js';
 import { stufeVon, ligaIds, tabelleSortiert, ligenWechsel, schnittStaerke, basisStaerke } from './liga.js';
-import { pokalRunde, imPokal } from './pokal.js';
+import { pokalRunde, imPokal, neuerPokal } from './pokal.js';
 import { neuesEreignis, entscheide, neuePresse, antworte, serie, geldWert, medien, presseLage } from './medien.js';
 import { EREIGNISSE } from '../daten/medien.js';
 import { MEDIEN } from '../daten.js';
@@ -142,13 +143,13 @@ export function regelTests() {
   setzeLaufTaktik(se, 'off');
   ok('Taktik live änderbar', se.taktik === 'off');
   ok('Halbzeitansprache geht nur zur Halbzeit', halbzeitAnsprache(L, 'lobend') === null);
-  while (L.lauf.minute < 45) naechsteMinute(L);
+  while (!istHalbzeit(L.lauf)) naechsteMinute(L);
   const ans = halbzeitAnsprache(L, 'fordernd');
   ok('Halbzeitansprache wirkt auf die Moral, nur einmal', ans && se.moral === ans.faktor && halbzeitAnsprache(L, 'wuetend') === null);
   // Speichern mitten im Spiel und weiterspielen ergibt dasselbe wie ohne Unterbrechung
   const mem2 = speicherAttrappe(); speichern(L, 3, mem2); const L2 = laden(3, mem2);
   ok('Laufender Spieltag wird mitgespeichert', L2 && L2.lauf && L2.lauf.minute === 45);
-  while (L.lauf.minute < 90) naechsteMinute(L); while (L2.lauf.minute < 90) naechsteMinute(L2);
+  while (!laufVorbei(L)) naechsteMinute(L); while (!laufVorbei(L2)) naechsteMinute(L2);
   ok('Weiterspielen nach Laden ergibt dasselbe Ergebnis', JSON.stringify(L.lauf.spiele.map(x => x.tore)) === JSON.stringify(L2.lauf.spiele.map(x => x.tore)));
   const meinE = meinSpiel(L), tv = JSON.parse(JSON.stringify(L.tabelle));
   beendeSpieltag(L);
@@ -160,7 +161,7 @@ export function regelTests() {
   ok('Manipulierter laufender Spieltag wird verworfen', laden(3, mem2) && !laden(3, mem2).lauf);
   // Karten, Verletzungen und Sperren über viele Spieltage
   const K = neuesSpiel(77); let gelbe = 0, rote = 0, verl = 0, tore2 = 0, spiele2 = 0;
-  for (let i = 0; i < 3; i++) { while (!saisonVorbei(K)) { starteSpieltag(K); while (K.lauf.minute < 90) naechsteMinute(K); for (const sp of K.lauf.spiele) { gelbe += sp.stat[0].gelb + sp.stat[1].gelb; rote += sp.stat[0].rot + sp.stat[1].rot; verl += sp.seiten[0].neueVerletzte.length + sp.seiten[1].neueVerletzte.length; tore2 += sp.tore[0] + sp.tore[1]; spiele2++; } beendeSpieltag(K); } naechsteSaison(K); }
+  for (let i = 0; i < 3; i++) { while (!saisonVorbei(K)) { starteSpieltag(K); while (!laufVorbei(K)) naechsteMinute(K); for (const sp of K.lauf.spiele) { gelbe += sp.stat[0].gelb + sp.stat[1].gelb; rote += sp.stat[0].rot + sp.stat[1].rot; verl += sp.seiten[0].neueVerletzte.length + sp.seiten[1].neueVerletzte.length; tore2 += sp.tore[0] + sp.tore[1]; spiele2++; } beendeSpieltag(K); } naechsteSaison(K); }
   ok('Karten: im Schnitt 1–4 Gelbe pro Spiel, Rot selten', gelbe / spiele2 >= 1 && gelbe / spiele2 <= 4 && rote / spiele2 < 0.4, { gelb: (gelbe / spiele2).toFixed(2), rot: (rote / spiele2).toFixed(2) });
   ok('Verletzungen kommen vor, aber selten', verl > 0 && verl / spiele2 < 0.6, { jeSpiel: (verl / spiele2).toFixed(2) });
   ok('Tore pro Spiel zwischen 2 und 4', tore2 / spiele2 >= 2 && tore2 / spiele2 <= 4, (tore2 / spiele2).toFixed(2));
@@ -541,6 +542,62 @@ export function regelTests() {
   ok('Speichern: Spielstand aus Meilenstein 6 bekommt leere Medien', i6m.ok && i6m.stand.medien.ereignis === null && i6m.stand.medien.zeitung.length === 0);
   }
 
+
+  // ---------- Nachspielzeit, Verlängerung, Elfmeterschießen ----------
+  const bis = (st, fertig) => { for (let i = 0; i < 200 && !fertig(); i++) naechsteMinute(st); }; // nie endlos, auch wenn eine Regel kaputt ist
+  {
+  const N = neuesSpiel(901); starteSpieltag(N);
+  bis(N, () => N.lauf.minute >= 45);
+  const nach1 = N.lauf.spiele.map(x => x.nach[0]);
+  ok('Nachspielzeit: nach der 45. Minute hat jede Partie 1 bis 5 Minuten, angezeigt wird die längste', nach1.every(n => n >= 1 && n <= 5) && N.lauf.nach[0] === Math.max(...nach1));
+  ok('Nachspielzeit (Gegenprobe): bei 45+0 ist noch keine Halbzeit, keine Ansprache möglich', N.lauf.plus === 0 && !istHalbzeit(N.lauf) && halbzeitAnsprache(N, 'lobend') === null);
+  naechsteMinute(N);
+  ok('Nachspielzeit: es geht mit 45+1 weiter', N.lauf.minute === 45 && N.lauf.plus === 1 && minutenText(N.lauf) === '45+1');
+  bis(N, () => istHalbzeit(N.lauf));
+  ok('Nachspielzeit: Halbzeit nach 45+Nachspielzeit, danach Minute 46', N.lauf.plus === N.lauf.nach[0] && halbzeitAnsprache(N, 'lobend') !== null && (naechsteMinute(N), N.lauf.minute === 46 && N.lauf.plus === 0));
+  bis(N, () => N.lauf.minute >= 90);
+  ok('Nachspielzeit: zweite Halbzeit 2 bis 8 Minuten, Spiel erst danach vorbei', N.lauf.spiele.every(x => x.nach[1] >= 2 && x.nach[1] <= 8) && !laufVorbei(N));
+  const mem = speicherAttrappe(); naechsteMinute(N); speichern(N, 1, mem); const N2 = laden(1, mem);
+  ok('Nachspielzeit: Speichern mitten in der Nachspielzeit', N2?.lauf?.plus === 1 && N2.lauf.minute === 90 && JSON.stringify(N2.lauf.nach) === JSON.stringify(N.lauf.nach));
+  bis(N, () => laufVorbei(N)); bis(N2, () => laufVorbei(N2));
+  ok('Nachspielzeit: nach dem Laden gleiches Ergebnis', JSON.stringify(N.lauf.spiele.map(x => x.tore)) === JSON.stringify(N2.lauf.spiele.map(x => x.tore)) && N.lauf.plus === N.lauf.nach[1]);
+  const N3 = kopie(N2); N3.lauf.plus = 99; const N4 = kopie(N2); N4.lauf.spiele[0].nach = [1];
+  ok('Nachspielzeit: manipulierte Nachspielzeit wird beim Laden verworfen', !importText(exportText(N3)).stand?.lauf && !importText(exportText(N4)).stand?.lauf);
+  // Alter Spielstand mitten im Spiel (ohne Nachspielzeit) läuft weiter
+  const A = neuesSpiel(902); starteSpieltag(A); for (let i = 0; i < 50; i++) naechsteMinute(A);
+  const A1 = kopie(A); delete A1.lauf.plus; delete A1.lauf.nach; A1.lauf.minute = 50; for (const x of A1.lauf.spiele) { delete x.nach; x.tore_liste = x.tore_liste.filter(t => !t.plus); }
+  const ia = importText(exportText(A1));
+  let aOk = ia.ok && !!ia.stand.lauf; if (aOk) { bis(ia.stand, () => laufVorbei(ia.stand)); aOk = ia.stand.lauf.minute === 90 && beendeSpieltag(ia.stand) && ia.stand.spieltag === 1; }
+  ok('Nachspielzeit: laufender Spieltag aus der Vorversion läuft weiter und endet', aOk);
+  // Über eine ganze Saison: Tore in der Nachspielzeit kommen vor und liegen in der Nachspielzeit ihrer Partie
+  const S = neuesSpiel(903); let plusTore = 0, plusOk = true, frueher = 0;
+  while (!saisonVorbei(S)) {
+    starteSpieltag(S); bis(S, () => laufVorbei(S));
+    for (const x of S.lauf.spiele) { for (const t of x.tore_liste) if (t.plus) { plusTore++; if (t.plus > x.nach[t.minute === 90 ? 1 : 0] || ![45, 90].includes(t.minute)) plusOk = false; } if (x.nach[1] < S.lauf.nach[1]) frueher++; }
+    beendeSpieltag(S); S.karriere.entlassen = false;
+  }
+  ok('Nachspielzeit: Tore in der Nachspielzeit kommen vor und stehen als „90+x“ im Ticker', plusTore > 0 && plusOk && torMinute({ minute: 90, plus: 3 }) === '90+3', plusTore);
+  ok('Nachspielzeit: Partien mit kürzerer Nachspielzeit pfeifen früher ab (kommt vor)', frueher > 0);
+  ok('Nachspielzeit: Spielbericht nennt Tore mit Nachspielzeit-Minute', S.post.some(p => /\d\+\d\.\)/.test(p.text)) || plusTore === 0);
+  // Pokal: Verlängerung und Elfmeterschießen
+  const alleP = S.pokal.spiele.flat();
+  ok('Pokal: Elfmeterschießen nur nach Verlängerung, Verlängerung kommt vor', alleP.every(x => !x.elf || x.nv) && alleP.some(x => x.nv));
+  const V = neuesSpiel(904), ids = V.ligen[0], rv = zufall(9);
+  let inVerl = 0, nvSpiele = 0;
+  for (let i = 0; i < 60; i++) { const e = testSpiel(V, ids[i % 8], ids[(i + 3) % 8], rv); if (e.th !== e.tg) continue; nvSpiele++; const plus = verlaengerung(V, e.sp, rv); inVerl += plus[0] + plus[1]; if (!e.sp.tore_liste.every(t => t.minute <= 90 || (t.minute >= 91 && t.minute <= 120))) inVerl = -999; }
+  ok('Pokal: Verlängerung spielt die Minuten 91 bis 120, manchmal fällt dort ein Tor', nvSpiele > 3 && inVerl > 0, { nvSpiele, inVerl });
+  const P = neuesSpiel(905); P.eigen = P.ligen[0][0]; let titelOk = true, gesehen = 0, inNV = 0, imElf = 0;
+  for (let i = 0; i < 40; i++) { neuerPokal(P); P.post = []; pokalRunde(P, zufall(100 + i)); for (const x of P.pokal.spiele[0]) { if (x.nv && !x.elf) inNV++; if (x.elf) imElf++; } const sp = P.pokal.spiele[0].find(x => x.heim === P.eigen || x.gast === P.eigen); if (sp?.nv) { gesehen++; const b = P.post.find(p => p.titel.startsWith('Pokal:')); if (!b || !b.titel.endsWith(sp.elf ? ' i. E.' : ' n. V.') || !b.text.includes('nach Verlängerung') || b.titel.length > 28) titelOk = false; } }
+  ok('Pokal: Brief nennt Verlängerung und Elfmeterschießen (Titel „n. V.“ / „i. E.“)', gesehen > 0 && titelOk, gesehen);
+  ok('Pokal: manche Spiele entscheidet die Verlängerung, andere das Elfmeterschießen', inNV > 0 && imElf > 0, { inNV, imElf });
+  const IP = importText(exportText(S));
+  ok('Speichern: Pokal mit Verlängerung übersteht Export und Import', IP.ok && JSON.stringify(IP.stand.pokal) === JSON.stringify(S.pokal));
+  }
+  if (typeof window === 'undefined') { // nur in Node: Ausgleichsfaktor passt zur tatsächlichen Nachspielzeit
+  const Z = neuesSpiel(906); let summe = 0, n = 0;
+  for (let i = 0; i < 2; i++) { while (!saisonVorbei(Z)) { starteSpieltag(Z); bis(Z, () => laufVorbei(Z)); for (const x of Z.lauf.spiele) { summe += x.nach[0] + x.nach[1]; n++; } beendeSpieltag(Z); Z.karriere.entlassen = false; } naechsteSaison(Z); }
+  ok('Balance: durchschnittliche Nachspielzeit passt zum Ausgleich in daten.js (± 0,5 Minuten)', Math.abs(summe / n - WERTE.nachspielzeit.schnitt) < 0.5 && MINUTEN_FAKTOR < 1, (summe / n).toFixed(2));
+  }
   // ---------- Rekorde, Erfolge, Spielerakte ----------
   {
   const R = neuesSpiel(801), rk = rekorde(R), gegner = R.ligen[0].find(id => id !== R.eigen);

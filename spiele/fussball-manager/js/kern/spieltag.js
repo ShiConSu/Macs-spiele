@@ -44,8 +44,8 @@ export function starteSpieltag(stand) {
   const r = zufall(stand.zufall), seed = r.ganz(1, 2 ** 31);
   stand.zufall = r.s;
   stand.lauf = {
-    spieltag: stand.spieltag, minute: 0, zufall: seed, halbzeit: false, ansprache: '', ticker: [],
-    spiele: stand.plan[stand.spieltag].map(([h, g]) => ({ heim: h, gast: g, tore: [0, 0], stat: [neueStatistik(), neueStatistik()], seiten: [neueSeite(stand.vereine[h]), neueSeite(stand.vereine[g])], tore_liste: [] }))
+    spieltag: stand.spieltag, minute: 0, plus: 0, nach: [-1, -1], zufall: seed, halbzeit: false, ansprache: '', ticker: [],
+    spiele: stand.plan[stand.spieltag].map(([h, g]) => ({ heim: h, gast: g, tore: [0, 0], stat: [neueStatistik(), neueStatistik()], seiten: [neueSeite(stand.vereine[h]), neueSeite(stand.vereine[g])], tore_liste: [], nach: [-1, -1] }))
   };
   const meine = meineSeite(stand);
   if (meine) meine.moral = grundMoral(stand); // Teamgeist aus dem Trainingslager, Ereignisse und Presse
@@ -57,7 +57,24 @@ export function starteSpieltag(stand) {
 export const grundMoral = stand => Math.round((stand.training?.teamgeist > 0 ? TRAINING.teamgeist : 1) * (stand.medien?.moral ?? 1) * 1000) / 1000;
 export const meinSpiel = stand => stand.lauf?.spiele.find(sp => sp.heim === stand.eigen || sp.gast === stand.eigen);
 export const meineSeite = stand => { const sp = meinSpiel(stand); return sp ? sp.seiten[sp.heim === stand.eigen ? 0 : 1] : null; };
-export const laufVorbei = stand => !!stand.lauf && stand.lauf.minute >= 90;
+// Nachspielzeit: lauf.minute zählt die regulären Minuten (0–90), lauf.plus die Minute in der Nachspielzeit.
+// lauf.nach = angezeigte Nachspielzeit je Halbzeit (−1 = noch nicht angezeigt), jede Partie hat ihre eigene (sp.nach).
+function ordne(l) { // Spielstände von vor der Nachspielzeit laufen ohne sie weiter
+  if (l.plus === undefined) l.plus = 0;
+  if (!Array.isArray(l.nach)) l.nach = [l.minute >= 45 ? 0 : -1, l.minute >= 90 ? 0 : -1];
+  for (const sp of l.spiele) if (!Array.isArray(sp.nach)) sp.nach = [...l.nach];
+  if (l.minute > 45 && l.nach[0] < 0) l.nach[0] = 0; // Sicherheitsnetz: nie ohne Ende weiterzählen
+  if (l.minute >= 90 && l.nach[1] < 0) l.nach[1] = 0;
+  return l;
+}
+export const istHalbzeit = l => !!l && l.minute === 45 && (ordne(l).nach[0] >= 0 && l.plus >= l.nach[0]);
+export const laufVorbei = stand => !!stand.lauf && stand.lauf.minute >= 90 && ordne(stand.lauf).nach[1] >= 0 && stand.lauf.plus >= stand.lauf.nach[1];
+export const minutenText = l => (l.plus > 0 ? `${l.minute}+${l.plus}` : String(l.minute));
+export const torMinute = t => (t.plus ? `${t.minute}+${t.plus}` : String(t.minute));
+// Spielt die Partie gerade noch? (In der Nachspielzeit pfeifen manche Partien früher ab.)
+export const spielLaeuft = (l, sp) => l.plus === 0 || l.plus <= sp.nach[l.minute >= 90 ? 1 : 0];
+// Hat die eigene (oder eine bestimmte) Partie schon abgepfiffen?
+export const spielAus = (l, sp) => l.minute >= 90 && sp.nach[1] >= 0 && l.plus >= sp.nach[1];
 
 // ---------- Werte während des Spiels ----------
 function seitenWerte(stand, seite) {
@@ -111,7 +128,7 @@ export function setzeLaufTaktik(seite, id) { if (TAKTIKEN.some(t => t.id === id)
 // Halbzeitansprache: wirkt auf die zweite Hälfte, je nach Spielstand.
 export function halbzeitAnsprache(stand, art) {
   const lauf = stand.lauf, a = ANSPRACHE[art], sp = meinSpiel(stand), seite = meineSeite(stand);
-  if (!lauf || !a || lauf.ansprache || lauf.minute !== 45) return null;
+  if (!lauf || !a || lauf.ansprache || !istHalbzeit(lauf)) return null;
   const i = sp.heim === stand.eigen ? 0 : 1, d = sp.tore[i] - sp.tore[1 - i];
   const lage = d > 0 ? 'vorne' : d < 0 ? 'hinten' : 'remis', f = a.wirkung[lage];
   seite.moral = Math.round(f * grundMoral(stand) * 1000) / 1000;
@@ -139,9 +156,21 @@ function ki(stand, sp, i, m, r, ereignisse) {
   if (e.ok) ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'wechsel', spieler: e.rein.name, raus: e.raus?.name ?? 'den Verletzten' });
 }
 
-function spielMinute(stand, sp, m, r) {
-  const ereignisse = [], w = sp.seiten.map(seite => seitenWerte(stand, seite));
-  for (const i of [0, 1]) ki(stand, sp, i, m, r, ereignisse);
+// Anzeige der Nachspielzeit am Ende einer Halbzeit (h = 0 erste, 1 zweite). Mehr Unterbrechungen = mehr Nachspielzeit.
+export function nachspielzeit(sp, h, r) {
+  const N = WERTE.nachspielzeit, tore = sp.tore[0] + sp.tore[1], karten = sp.stat.reduce((a, x) => a + x.gelb + x.rot, 0);
+  const verletzte = sp.seiten.reduce((a, se) => a + se.neueVerletzte.length, 0), wechsel = sp.seiten.reduce((a, se) => a + se.wechsel, 0);
+  const roh = h === 0 ? N.basis[0] + tore * 0.25 + verletzte + karten * 0.2 + r.zahl() * 1.5
+    : N.basis[1] + wechsel * 0.3 + verletzte * 0.7 + tore * 0.15 + karten * 0.15 + r.zahl() * 2;
+  return Math.max(N.min[h], Math.min(N.max[h], Math.floor(roh)));
+}
+// Weil mit Nachspielzeit mehr Minuten gespielt werden, sinkt alles „je Minute“ um diesen Faktor.
+// So bleiben Tore, Karten, Verletzungen und Müdigkeit je Spiel im Schnitt wie vorher (Balance unverändert).
+export const MINUTEN_FAKTOR = 90 / (90 + WERTE.nachspielzeit.schnitt);
+
+function spielMinute(stand, sp, m, r, plus = 0) {
+  const ereignisse = [], w = sp.seiten.map(seite => seitenWerte(stand, seite)), mf = MINUTEN_FAKTOR;
+  if (!plus) for (const i of [0, 1]) ki(stand, sp, i, m, r, ereignisse);
   // Ballbesitz
   const b0 = (w[0].angriff + w[0].abwehr) * 1.04, b1 = w[1].angriff + w[1].abwehr, anteil = b0 / Math.max(0.1, b0 + b1);
   sp.stat[0].besitz += anteil; sp.stat[1].besitz += 1 - anteil;
@@ -150,18 +179,18 @@ function spielMinute(stand, sp, m, r) {
     const heim = WERTE.heimvorteil + (sp.heim === stand.eigen && stand.verein?.stadion.heizung ? VEREIN.heizung : 0);
     const tw = sp.seiten[1 - i].id === stand.eigen ? 1 - personal(stand, 'tw') * VEREIN.twTrainer : 1;
     const xg = WERTE.toreSchnitt * Math.pow(a.angriff / Math.max(0.1, d.abwehr), 2) * (i === 0 ? heim : 2 - heim) * tw;
-    if (r.zahl() < xg / WERTE.chanceZuTor / 90) {
+    if (r.zahl() < xg / WERTE.chanceZuTor / 90 * mf) {
       const k = zufallsSpieler(stand, sp.seiten[i], r), name = k?.s?.name ?? 'jemand';
       const tor = r.zahl() < WERTE.chanceZuTor;
       sp.stat[i].schuesse++;
-      if (tor) { sp.tore[i]++; sp.stat[i].aufsTor++; sp.tore_liste.push({ minute: m, seite: i, name, id: k?.s?.id ?? 0 }); ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'tor', spieler: name }); }
+      if (tor) { sp.tore[i]++; sp.stat[i].aufsTor++; sp.tore_liste.push({ minute: m, ...(plus ? { plus } : {}), seite: i, name, id: k?.s?.id ?? 0 }); ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'tor', spieler: name }); }
       else if (r.zahl() < 0.35) { sp.stat[i].aufsTor++; ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'parade', spieler: torwartName(stand, sp.seiten[1 - i]) }); }
       else if (r.zahl() < 0.3) { sp.stat[i].ecken++; ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'ecke', spieler: name }); }
       else ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'chance', spieler: name });
     }
   }
   // Fouls und Karten
-  if (r.zahl() < WERTE.foulJeMinute) {
+  if (r.zahl() < WERTE.foulJeMinute * mf) {
     const i = r.ganz(0, 1), seite = sp.seiten[i], k = zufallsSpieler(stand, seite, r, { ST: 1, MF: 1.5, AB: 2, TW: 0.1 });
     if (k?.s) {
       const x = r.zahl();
@@ -174,25 +203,51 @@ function spielMinute(stand, sp, m, r) {
   }
   // Verletzungen
   for (const i of [0, 1]) {
-    if (r.zahl() < WERTE.verletzungJeMinute) {
+    if (r.zahl() < WERTE.verletzungJeMinute * mf) {
       const seite = sp.seiten[i], k = zufallsSpieler(stand, seite, r, { ST: 1, MF: 1, AB: 1, TW: 0.3 });
       if (k?.s) { verlaesst(seite, k.platz, m); seite.neueVerletzte.push({ id: k.s.id, dauer: r.ganz(1, 4) }); ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'verletzung', spieler: k.s.name }); }
     }
   }
   // Kondition sinkt bei allen auf dem Platz
-  for (const seite of sp.seiten) for (const id of seite.auf) if (id) seite.kond[id] = Math.max(0, seite.kond[id] - WERTE.konditionJeMinute);
+  for (const seite of sp.seiten) for (const id of seite.auf) if (id) seite.kond[id] = Math.max(0, seite.kond[id] - WERTE.konditionJeMinute * mf);
   return ereignisse;
 }
 
 // Spielt die nächste Minute in allen Partien. Liefert die Ereignisse dieser Minute.
+// Nach der 45. und 90. Minute wird die Nachspielzeit angezeigt und danach Minute für Minute gespielt (45+1, 45+2 …).
 export function naechsteMinute(stand) {
   const lauf = stand.lauf;
-  if (!lauf || lauf.minute >= 90) return [];
-  const r = zufall(lauf.zufall), m = ++lauf.minute, alle = [];
-  for (const sp of lauf.spiele) alle.push(...spielMinute(stand, sp, m, r));
+  if (!lauf || laufVorbei(stand)) return [];
+  ordne(lauf);
+  const r = zufall(lauf.zufall), alle = [], h = lauf.minute >= 90 ? 1 : 0;
+  if ((lauf.minute === 45 || lauf.minute === 90) && lauf.nach[h] >= 0 && lauf.plus < lauf.nach[h]) lauf.plus++;
+  else { lauf.minute++; lauf.plus = 0; }
+  const m = lauf.minute;
+  for (const sp of lauf.spiele) if (spielLaeuft(lauf, sp)) alle.push(...spielMinute(stand, sp, m, r, lauf.plus));
+  if ((m === 45 || m === 90) && lauf.plus === 0) {
+    const hh = m === 90 ? 1 : 0;
+    for (const sp of lauf.spiele) { sp.nach[hh] = nachspielzeit(sp, hh, r); alle.push({ minute: m, spiel: sp, seite: 0, art: 'nachspielzeit', nach: sp.nach[hh] }); }
+    lauf.nach[hh] = Math.max(...lauf.spiele.map(sp => sp.nach[hh]));
+  }
   lauf.zufall = r.s;
-  if (m === 45) lauf.halbzeit = true;
+  if (istHalbzeit(lauf)) lauf.halbzeit = true;
   return alle;
+}
+
+// Eine ganze Partie ohne Eingreifen, mit Nachspielzeit (für Hintergrundspiele und Pokal).
+function ganzesSpiel(stand, sp, r) {
+  sp.nach = [-1, -1];
+  for (let m = 1; m <= 90; m++) {
+    spielMinute(stand, sp, m, r);
+    if (m === 45 || m === 90) { const h = m === 90 ? 1 : 0; sp.nach[h] = nachspielzeit(sp, h, r); for (let p = 1; p <= sp.nach[h]; p++) spielMinute(stand, sp, m, r, p); }
+  }
+}
+// Verlängerung im Pokal: zweimal 15 Minuten (91.–120.), danach entscheidet bei Gleichstand das Elfmeterschießen.
+export function verlaengerung(stand, sp, r) {
+  const vorher = [...sp.tore];
+  for (let m = 91; m <= 120; m++) spielMinute(stand, sp, m, r);
+  sp.nv = true;
+  return [sp.tore[0] - vorher[0], sp.tore[1] - vorher[1]];
 }
 
 // Live-Tabelle: Tabelle vor dem Spieltag plus die aktuellen Spielstände.
@@ -208,7 +263,7 @@ export function tabelleLive(stand) {
 export function beendeSpieltag(stand) {
   const lauf = stand.lauf;
   if (!lauf) return null;
-  while (lauf.minute < 90) naechsteMinute(stand);
+  for (let i = 0; i < 200 && !laufVorbei(stand); i++) naechsteMinute(stand);
   const r = zufall(lauf.zufall), naechstes = naechstesSpiel(stand), eigen = eigenerVerein(stand);
   const alle = [...lauf.spiele, ...andereLigen(stand, r)]; // die anderen beiden Ligen spielen im Hintergrund
   for (const sp of alle) eintragen(stand.tabelle, { heim: sp.heim, gast: sp.gast, th: sp.tore[0], tg: sp.tore[1] });
@@ -258,7 +313,7 @@ export function beendeSpieltag(stand) {
   const ich = sp.tore[i], du = sp.tore[1 - i];
   schreibePost(stand, 'bericht', {
     spieltag: stand.spieltag, heim: vereinsDaten(sp.heim).name, gast: vereinsDaten(sp.gast).name, heimKurz: vereinsDaten(sp.heim).kurz, gastKurz: vereinsDaten(sp.gast).kurz, th: sp.tore[0], tg: sp.tore[1],
-    fazit: FAZIT[ich > du ? 'sieg' : ich === du ? 'remis' : 'niederlage'], torschuetzen: sp.tore_liste.map(t => `${t.name} (${vereinsDaten(t.seite ? sp.gast : sp.heim).kurz}, ${t.minute}.)`).join(', ') || 'keine',
+    fazit: FAZIT[ich > du ? 'sieg' : ich === du ? 'remis' : 'niederlage'], torschuetzen: sp.tore_liste.map(t => `${t.name} (${vereinsDaten(t.seite ? sp.gast : sp.heim).kurz}, ${torMinute(t)}.)`).join(', ') || 'keine',
     zuschauer: zuschauer ? zuschauer.toLocaleString('de-DE') : 'auswärts', karten: kartenText.length ? kartenText.join('. ') + '. ' : '',
     einnahmen: euro(einnahmen), gehaelter: euro(lohn), platz: platz(stand)
   });
@@ -301,6 +356,6 @@ export function spieltagSpielen(stand) { starteSpieltag(stand); return beendeSpi
 // Einzelnes Spiel ohne Wertung (für Tests der Spielstärke): liefert nur die Tore.
 export function testSpiel(stand, heimId, gastId, r) {
   const sp = { heim: heimId, gast: gastId, tore: [0, 0], stat: [neueStatistik(), neueStatistik()], seiten: [neueSeite(stand.vereine[heimId]), neueSeite(stand.vereine[gastId])], tore_liste: [] };
-  for (let m = 1; m <= 90; m++) spielMinute(stand, sp, m, r);
+  ganzesSpiel(stand, sp, r);
   return { th: sp.tore[0], tg: sp.tore[1], sp };
 }

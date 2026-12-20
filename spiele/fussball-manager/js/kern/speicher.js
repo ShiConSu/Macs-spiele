@@ -56,10 +56,12 @@ function pruefeLauf(l, s) {
   try {
     const n = LIGA_GROESSE, vids = ligaIds(s), idListe = x => Array.isArray(x) && x.length <= 40 && x.every(id => ganz(id, 1, 1e6));
     if (!l || l.spieltag !== s.spieltag || !ganz(l.minute, 0, 90) || !ganz(l.zufall, 0, 2 ** 32) || typeof l.halbzeit !== 'boolean') return false;
+    const nachOk = n => n === undefined || (Array.isArray(n) && n.length === 2 && n.every(x => ganz(x, -1, 10)));
+    if (!(l.plus === undefined || ganz(l.plus, 0, 10)) || !nachOk(l.nach)) return false;
     if (!(l.ansprache === '' || l.ansprache in ANSPRACHE) || !Array.isArray(l.ticker) || l.ticker.length > 60 || !l.ticker.every(t => t && textOk(t.text, 300) && textOk(t.farbe, 10))) return false;
     if (!Array.isArray(l.spiele) || l.spiele.length !== n / 2) return false;
     return l.spiele.every(sp => sp && vids.includes(sp.heim) && vids.includes(sp.gast) && Array.isArray(sp.tore) && sp.tore.every(t => ganz(t, 0, 99))
-      && Array.isArray(sp.tore_liste) && sp.tore_liste.length <= 99 && sp.tore_liste.every(t => t && ganz(t.minute, 1, 90) && ganz(t.seite, 0, 1) && textOk(t.name, 40))
+      && Array.isArray(sp.tore_liste) && sp.tore_liste.length <= 99 && sp.tore_liste.every(t => t && ganz(t.minute, 1, 90) && (t.plus === undefined || ganz(t.plus, 1, 10)) && ganz(t.seite, 0, 1) && textOk(t.name, 40)) && nachOk(sp.nach)
       && Array.isArray(sp.stat) && sp.stat.length === 2 && sp.stat.every(st => st && ['schuesse', 'aufsTor', 'ecken', 'gelb', 'rot'].every(k => ganz(st[k], 0, 999)) && zahl(st.besitz, 0, 90))
       && Array.isArray(sp.seiten) && sp.seiten.length === 2 && sp.seiten.every((se, i) => {
         const v = s.vereine[se?.id], kader = new Set(v?.kader.map(x => x.id));
@@ -181,8 +183,8 @@ function pruefePokal(p, vids) {
   if (!p || !ganz(p.runde, 0, runden) || !Array.isArray(p.dabei) || p.dabei.length > 16 || !p.dabei.every(idOk) || new Set(p.dabei).size !== p.dabei.length) return null;
   if (!(p.sieger === '' || (idOk(p.sieger) && p.runde === runden))) return null;
   if (!Array.isArray(p.spiele) || p.spiele.length !== p.runde || !p.spiele.every(r => Array.isArray(r) && r.length <= 8 && r.every(x => x && idOk(x.heim) && idOk(x.gast) && ganz(x.th, 0, 99) && ganz(x.tg, 0, 99)
-    && (x.elf === null || (Array.isArray(x.elf) && x.elf.length === 2 && x.elf.every(e => ganz(e, 0, 99))))))) return null;
-  return { runde: p.runde, dabei: [...p.dabei], spiele: p.spiele.map(r => r.map(x => ({ heim: x.heim, gast: x.gast, th: x.th, tg: x.tg, elf: x.elf && [x.elf[0], x.elf[1]] }))), sieger: p.sieger };
+    && (x.elf === null || (Array.isArray(x.elf) && x.elf.length === 2 && x.elf.every(e => ganz(e, 0, 99)))) && (x.nv === undefined || typeof x.nv === 'boolean')))) return null;
+  return { runde: p.runde, dabei: [...p.dabei], spiele: p.spiele.map(r => r.map(x => ({ heim: x.heim, gast: x.gast, th: x.th, tg: x.tg, elf: x.elf && [x.elf[0], x.elf[1]], nv: x.nv ?? false }))), sieger: p.sieger };
 }
 function pruefeKarriere(k, vids) {
   if (!k || !ganz(k.vertrauen, 0, 100) || !ganz(k.ruf, 0, 100) || typeof k.entlassen !== 'boolean' || !textOk(k.grund, 200) || typeof k.gewarnt !== 'boolean') return null;
