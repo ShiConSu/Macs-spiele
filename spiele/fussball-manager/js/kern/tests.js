@@ -17,7 +17,7 @@ import { neuerJahrgang, jahrgangsGroesse, talentSchaetzung, hochziehen, entlasse
 import { entwickle } from './spieler.js';
 import { LIGEN, AUFSTEIGER } from '../daten/inhalte.js';
 import { POKAL, KARRIERE } from '../daten.js';
-import { stufeVon, ligaIds, tabelleSortiert, ligenWechsel, schnittStaerke } from './liga.js';
+import { stufeVon, ligaIds, tabelleSortiert, ligenWechsel, schnittStaerke, basisStaerke } from './liga.js';
 import { pokalRunde, imPokal } from './pokal.js';
 import { karriere, vertrauenSpieltag, karriereSaisonende, entlassen as trainerEntlassen, wechsleVerein, angebotAblehnen as jobAblehnen } from './karriere.js';
 
@@ -465,6 +465,19 @@ export function regelTests() {
   const m5 = importText(exportText(A5));
   ok('Speichern: Spielstand aus Meilenstein 5 bekommt die zwei neuen Ligen, Pokal und Karriere', m5.ok && m5.stand.ligen.every(l => l.length === 8) && alleIds.every(id => m5.stand.tabelle[id].sp === 6) && m5.stand.ergebnisse.every(tag => tag.length === 12) && m5.stand.pokal.runde === 2 && m5.stand.karriere.vertrauen === KARRIERE.vertrauenStart, m5.grund);
   if (m5.ok) { spieltagSpielen(m5.stand); ok('Speichern: umgewandelter Spielstand spielt normal weiter', alleIds.every(id => m5.stand.tabelle[id].sp === 7)); }
+  }
+  // ---------- Meilenstein 7 ----------
+  if (typeof window === 'undefined') { // nur in Node (dauert einige Sekunden, im Browser-Selbsttest zu lang)
+  // Langzeit: Die Computer-Vereine bleiben über viele Jahre auf ihrem Niveau (früher +0,15 Stärke je Saison)
+  const abw = s => { const ids = Object.keys(s.vereine).filter(id => id !== s.eigen); return ids.reduce((a, id) => a + schnittStaerke(s.vereine[id]) - basisStaerke(s, id), 0) / ids.length; };
+  const verlauf = [];
+  for (const seed of [701, 702]) {
+    const L = neuesSpiel(seed), w = [];
+    for (let sa = 0; sa < 9; sa++) { while (!saisonVorbei(L)) { spieltagSpielen(L); L.karriere.entlassen = false; } if (sa === 1 || sa === 8) w.push(abw(L)); naechsteSaison(L); }
+    verlauf.push(w[1] - w[0]);
+  }
+  const mittel = (verlauf[0] + verlauf[1]) / 2;
+  ok('Langzeit: Stärke der Computer-Vereine bleibt über 8 Saisons stabil (Anstieg unter 0,5)', Math.abs(mittel) < 0.5, mittel.toFixed(2));
   }
   return t;
 }

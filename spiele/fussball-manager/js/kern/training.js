@@ -3,7 +3,7 @@
 // lernt stattdessen Woche für Woche im Training: Schwerpunkt, Intensität, Einsatzzeit und Co-Trainer zählen.
 import { POSITIONEN } from '../daten/inhalte.js';
 import { TRAINING, VEREIN } from '../daten.js';
-import { marktwert, staerke, lerne } from './spieler.js';
+import { marktwert, staerke, lerne, wachstum } from './spieler.js';
 import { personal } from './verein.js';
 import { eigenerVerein, buche } from './liga.js';
 
@@ -24,7 +24,7 @@ export function setzeTraining(stand, { schwerpunkt, intensitaet }) {
 
 // Entwicklung, die ein Spieler in einem Jahr schaffen kann (Punkte je Wert).
 export function jahresPlus(s) {
-  return s.alter <= 23 ? s.talent * 0.35 : s.alter <= 27 ? s.talent * 0.12 : s.alter <= 30 ? TRAINING.erfahrene : 0;
+  return Math.max(0, wachstum(s, TRAINING.erfahrene));
 }
 
 export { lerne };
