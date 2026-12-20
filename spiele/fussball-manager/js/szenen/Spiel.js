@@ -230,9 +230,8 @@ export class Spiel extends Phaser.Scene {
     // Links das Kabinenbild (Liga und Halbzeitstand), rechts die Ansprache.
     const bild = kabinenBild(this.stand);
     if (bild && this.textures.exists(bild)) {
-      f.add(this.add.rectangle(424, 316, 536, 305, 0x000000, 0.35).setRounded(10));
+      // Bild ohne Rahmen: Ränder sind schon in der Kartenfarbe weich ausgeblendet (siehe stil/stilbibel.md).
       f.add(this.add.image(424, 312, bild).setDisplaySize(528, 297));
-      f.add(this.add.rectangle(424, 312, 528, 297).setStrokeStyle(2, 0xffffff, 0.25));
     }
     f.add(text(this, 940, 178, 'Was sagst du in der Kabine?', 26, FARBE.leise).setOrigin(0.5));
     const antwort = text(this, 940, 470, '', 24, FARBE.gelb, { align: 'center', wordWrap: { width: 360 } }).setOrigin(0.5, 0);
