@@ -1,6 +1,6 @@
 // Spieler: Namen, Werte (1–20), Alter, Talent, Vertrag, Marktwert, Stärke auf einer Position.
 import { VORNAMEN, NAMEN_ANFANG, NAMEN_ENDE, SPERRE, POSITIONEN, GELD, KADER_AUFBAU } from '../daten/inhalte.js';
-import { WERTE } from '../daten.js';
+import { WERTE, ENTWICKLUNG } from '../daten.js';
 
 export const WERTE_LISTE = ['tec', 'tmp', 'kra', 'ueb', 'tor'];
 const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -36,7 +36,7 @@ export function neuerName(r, vergeben) {
 }
 
 // Erzeugt einen Spieler mit Zielstärke ziel auf Position pos.
-export function erzeugeSpieler(r, { id, pos, ziel, saison, vergeben }) {
+export function erzeugeSpieler(r, { id, pos, ziel, saison, vergeben, alter }) {
   const g = POSITIONEN[pos].gewichte, werte = {};
   for (const k of WERTE_LISTE) {
     const gewicht = g[k] ?? 0;
@@ -44,7 +44,7 @@ export function erzeugeSpieler(r, { id, pos, ziel, saison, vergeben }) {
     werte[k] = Math.round(begrenze(ziel + (gewicht - 0.2) * 5 + r.normal(0, 1.3), 1, 20));
   }
   // Feinabgleich, damit die Positionsstärke nahe am Ziel liegt
-  const s = { id, ...neuerName(r, vergeben), pos, werte, alter: r.ganz(18, 34), talent: r.ganz(1, 5), frische: 100, verletzt: 0, sperre: 0, gelb: 0 };
+  const s = { id, ...neuerName(r, vergeben), pos, werte, alter: alter ?? r.ganz(18, 34), talent: r.ganz(1, 5), frische: 100, verletzt: 0, sperre: 0, gelb: 0 };
   for (let i = 0; i < 6; i++) {
     const d = ziel - positionsStaerke(s, pos);
     if (Math.abs(d) < 0.35) break;
@@ -62,18 +62,29 @@ export function erzeugeKader(r, verein, saison, vergeben, naechsteId) {
   for (const [pos, anzahl] of Object.entries(KADER_AUFBAU)) {
     const stamm = { TW: 1, AB: 4, MF: 4, ST: 2 }[pos];
     for (let i = 0; i < anzahl; i++) {
-      const ziel = i < stamm ? verein.staerke + 0.6 + r.normal(0, 0.8) : verein.staerke - 1.2 + r.normal(0, 0.9);
-      kader.push(erzeugeSpieler(r, { id: naechsteId(), pos, ziel: begrenze(ziel, 2, 19), saison, vergeben }));
+      const alter = r.ganz(18, 34);
+      const ziel = (i < stamm ? verein.staerke + 0.6 + r.normal(0, 0.8) : verein.staerke - 1.2 + r.normal(0, 0.9)) + alterVersatz(alter);
+      kader.push(erzeugeSpieler(r, { id: naechsteId(), pos, ziel: begrenze(ziel, 2, 19), saison, vergeben, alter }));
     }
   }
   return kader;
 }
 
+// Jahresentwicklung nach Alter und Talent (negativ = Abbau im Alter).
+export function wachstum(s, erfahrene = 0) {
+  const E = ENTWICKLUNG;
+  if (s.alter <= E.jungBis) return s.talent * E.jung;
+  if (s.alter <= E.mittelBis) return s.talent * E.mittel;
+  if (s.alter < E.abbauAb) return erfahrene;
+  return -E.abbauStart - (s.alter - E.abbauAb) * E.abbauJeJahr;
+}
+export const alterVersatz = alter => ENTWICKLUNG.alterVersatz.find(([bis]) => alter <= bis)[1];
+
 // Saisonwechsel für einen Spieler: ein Jahr älter, Junge mit Talent werden besser, Ältere bauen ab.
 // Eigene Spieler (eigen = true) lernen stattdessen im Training (training.js); hier nur das Nachlassen im Alter.
 export function entwickle(r, s, eigen = false) {
   s.alter++;
-  let plus = s.alter <= 23 ? s.talent * 0.35 : s.alter <= 27 ? s.talent * 0.12 : s.alter <= 30 ? 0 : -0.6 - (s.alter - 31) * 0.25;
+  let plus = wachstum(s);
   if (eigen) plus = Math.min(0, plus);
   const g = POSITIONEN[s.pos].gewichte;
   for (const k of Object.keys(g)) {

@@ -89,6 +89,25 @@ export const TRAINING = {
   chronikMax: 30
 };
 
+// Spielerentwicklung über die Jahre (Punkte je Wert und Jahr). Gilt für Computer-Vereine direkt
+// und für eigene Spieler als Obergrenze im Training. Abbau ab abbauAb Jahren.
+// alterVersatz: Spieler beim Spielstart sind je nach Alter schwächer oder stärker als der Vereinsschnitt,
+// damit der Kader von Anfang an wie ein eingespielter Jahrgangsmix aussieht (sonst steigt die Stärke über Jahre).
+export const ENTWICKLUNG = {
+  jung: 0.28, jungBis: 23, mittel: 0.12, mittelBis: 27,
+  abbauAb: 30, abbauStart: 0.5, abbauJeJahr: 0.35,
+  alterVersatz: [[20, -2], [23, -0.6], [26, 0.3], [30, 0.6], [99, 0.2]]   // [bis Alter, Versatz]
+};
+
+// Meilenstein 7: Medien und Ereignisse (Texte in daten/medien.js).
+export const MEDIEN = {
+  ereignisChance: 0.3,   // je Spieltag: Wahrscheinlichkeit für ein neues Ereignis (höchstens eins offen)
+  presseChance: 0.2,     // Pressefrage vor gewöhnlichen Spielen
+  presseChanceBesonders: 0.6, // vor Spitzenspiel, Kellerduell, Serie, klarem Favoriten oder Außenseiter
+  favorit: 1.5,          // so viel stärker (Schnitt der besten Elf) gilt als klarer Favorit
+  zeitungMax: 30         // so viele Schlagzeilen bleiben im Archiv
+};
+
 // Meilenstein 6: Ligapyramide, Pokal, Karriere.
 export const POKAL = {
   nachSpieltag: [2, 5, 8, 11, 13],      // nach diesen Spieltagen wird eine Pokalrunde gespielt

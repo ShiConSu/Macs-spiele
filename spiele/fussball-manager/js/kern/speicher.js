@@ -8,6 +8,9 @@ import { alleNamen } from './transfer.js';
 import { testSpiel } from './spieltag.js';
 import { neuerPokal, pokalRunde } from './pokal.js';
 import { neueKarriere } from './karriere.js';
+import { neueMedien, PRESSE_ARTEN } from './medien.js';
+import { EREIGNISSE, PRESSE_FRAGEN } from '../daten/medien.js';
+import { MEDIEN } from '../daten.js';
 import { WERTE_LISTE } from './spieler.js';
 import { leererMarkt } from './transfer.js';
 import { neuerVerein, PLAETZE } from './verein.js';
@@ -188,6 +191,21 @@ function pruefeKarriere(k, vids) {
   return { vertrauen: k.vertrauen, ruf: k.ruf, entlassen: k.entlassen, grund: k.grund, angebote: [...k.angebote], stationen: k.stationen.map(x => ({ verein: x.verein, von: x.von, bis: x.bis })), gewarnt: k.gewarnt, ...(k.anfragen !== undefined ? { anfragen: k.anfragen } : {}) };
 }
 
+function pruefeMedien(m, vids) {
+  if (!m || !zahl(m.moral, 0.8, 1.25) || !zahl(m.gegnerMoral, 0.8, 1.25)) return null;
+  const e = m.ereignis, p = m.presse;
+  if (!(e === null || (e && ganz(e.nr, 1, 1e9) && EREIGNISSE.some(x => x.id === e.id) && ganz(e.spieler, 0, 1e6)))) return null;
+  if (!(p === null || (p && ganz(p.nr, 1, 1e9) && p.lage in PRESSE_FRAGEN && vids.includes(p.gegner) && (p.antwort === '' || PRESSE_ARTEN.includes(p.antwort))))) return null;
+  if (!Array.isArray(m.gesehen) || m.gesehen.length > EREIGNISSE.length || !m.gesehen.every(id => EREIGNISSE.some(x => x.id === id))) return null;
+  if (!Array.isArray(m.zeitung) || m.zeitung.length > MEDIEN.zeitungMax || !m.zeitung.every(z => z && ganz(z.saison, 2000, 2200) && ganz(z.spieltag, 0, 2 * (LIGA_GROESSE - 1)) && textOk(z.titel, 200))) return null;
+  if (!(m.fuehrer === undefined || vids.includes(m.fuehrer))) return null;
+  return {
+    ereignis: e && { nr: e.nr, id: e.id, spieler: e.spieler }, presse: p && { nr: p.nr, lage: p.lage, gegner: p.gegner, antwort: p.antwort },
+    moral: m.moral, gegnerMoral: m.gegnerMoral, gesehen: [...m.gesehen], zeitung: m.zeitung.map(z => ({ saison: z.saison, spieltag: z.spieltag, titel: z.titel })),
+    ...(m.fuehrer !== undefined ? { fuehrer: m.fuehrer } : {})
+  };
+}
+
 // Spielstände bis Meilenstein 5 kannten nur die Kreisliga mit 8 Vereinen. Die 16 neuen Vereine werden
 // mit festem Zufall erzeugt; ihre schon gespielten Spieltage werden nachgeholt, damit alle Tabellen gleich weit sind.
 function ergaenzeLigen(s) {
@@ -251,9 +269,11 @@ export function pruefeStand(s) {
     if (!training || jugend === null || !statistik || !chronik || saisonstart === null) return null;
     const pokal = s.pokal === undefined ? null : pruefePokal(s.pokal, vids), karriere = s.karriere === undefined ? null : pruefeKarriere(s.karriere, vids);
     if ((s.pokal !== undefined && !pokal) || (s.karriere !== undefined && !karriere)) return null;
+    const medien = s.medien === undefined ? neueMedien() : pruefeMedien(s.medien, vids); // Meilenstein 7
+    if (!medien) return null;
     const hoechste = Math.max(0, ...spielerIds);
     // Spielplan wird nie aus der Datei übernommen, sondern neu berechnet
-    const stand = { ...s, markt, naechsteId: Math.max(s.naechsteId, hoechste), plan: spielplan(ligen.find(l => l.includes(s.eigen))), warnungKasse: ganz(s.warnungKasse, -99, 99) ? s.warnungKasse : -99, abschluss, training, statistik, chronik };
+    const stand = { ...s, markt, naechsteId: Math.max(s.naechsteId, hoechste), plan: spielplan(ligen.find(l => l.includes(s.eigen))), warnungKasse: ganz(s.warnungKasse, -99, 99) ? s.warnungKasse : -99, abschluss, training, statistik, chronik, medien };
     if (!abschluss) delete stand.abschluss;
     if (verein) stand.verein = verein; else { delete stand.verein; neuerVerein(stand); }
     if (jugend) stand.jugend = jugend; else { stand.jugend = leereJugend(stand.saison); neuerJahrgang(stand, zufall((stand.seed ^ 0x7a9e) >>> 0)); }

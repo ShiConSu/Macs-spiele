@@ -41,7 +41,7 @@ function finanzen(sz, y) {
   sz.rein(text(sz, 36, y + 14, 'Kontostand', 24, '#9fb8a6'), text(sz, 612, y + 6, euro(s.kasse), 40, s.kasse < 0 ? '#ff8a80' : '#ffffff', { fontStyle: 'bold' }).setOrigin(1, 0));
   sz.rein(text(sz, 36, y + 64, `Saison ${s.saison} bisher`, 24, '#ffffff', { fontStyle: 'bold' }));
   const ein = [['Eintritt', f.zuschauer], ['Sponsoren', f.sponsor], ['Fernsehgeld', f.fernsehen], ['Fanartikel, Imbiss', f.fanartikel], ['Transfers', f.transfers], ['Prämien', f.praemie]];
-  const aus = [['Gehälter', f.gehaelter], ['Personal', f.personal], ['Stadion', f.stadion], ['Aktionen, Scout', f.aktionen + f.scout], ['Zinsen', f.zinsen]];
+  const aus = [['Gehälter', f.gehaelter], ['Personal', f.personal], ['Stadion', f.stadion], ['Aktionen, Scout', f.aktionen + f.scout], ['Zinsen', f.zinsen], ['Ereignisse', f.sonstiges]];
   [ein, aus].forEach((liste, sp) => liste.forEach(([n, w], i) => {
     const x = 36 + sp * 300, yy = y + 98 + i * 30;
     sz.rein(text(sz, x, yy, n, 22, '#e1f0e1'), text(sz, x + 276, yy, plus(w), 22, farbe(w)).setOrigin(1, 0));

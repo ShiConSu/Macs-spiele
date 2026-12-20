@@ -18,6 +18,9 @@ import { zeichneTraining, TRAINING_ANSICHTEN, waehleTraining, lagerBuchen, jugen
 import { zeichneTabelle, TABELLEN_ANSICHTEN } from './ligen.js';
 import { annehmen as jobAnnehmen, ablehnen as jobAblehnen } from './vorstand.js';
 import { karriere } from '../kern/karriere.js';
+import { zeichnePost, POST_ANSICHTEN, offeneEntscheidungen, entscheidungZu, optionen, waehle } from './post.js';
+import { medien, neuesEreignis, neuePresse } from '../kern/medien.js';
+import { zufall } from '../kern/zufall.js';
 
 const BEREICHE = ['Aufstellung', 'Kader', 'Training', 'Transfers', 'Post', 'Tabelle', 'Verein', 'Menü'];
 const OBEN = 92, UNTEN = 632; // Inhaltsfläche zwischen Kopfleiste und Reitern
@@ -30,7 +33,7 @@ export class Buero extends Phaser.Scene {
   create({ stand, nr, bereich = 'Aufstellung' }) {
     this.stand = stand; this.nr = nr;
     if (stand.lauf) { this.scene.start('Spiel', { stand, nr }); return; } // laufender Spieltag geht vor
-    this.auswahl = { platz: -1, spieler: 0 }; this.seite = { liste: 0, kader: 0, post: 0 }; this.postOffen = stand.post[0]?.nr ?? 0;
+    this.auswahl = { platz: -1, spieler: 0 }; this.seite = { liste: 0, kader: 0, post: 0, zeitung: 0 }; this.postAnsicht = 'briefe'; this.postOffen = stand.post[0]?.nr ?? 0;
     this.menueWunsch = ''; this.meldungText = '';
     this.transfer = { ansicht: 'markt', pos: '', alter: '', sortierung: 'staerke', nurListe: false, seite: 0 }; this.fenster = null; this.meldung = ''; this.vereinAnsicht = 'finanzen'; this.trainingAnsicht = 'plan'; this.jugendFrage = 0; this.tabellenAnsicht = 'liga'; this.wechselFrage = '';
     const { width: b, height: h } = this.scale;
@@ -62,7 +65,8 @@ export class Buero extends Phaser.Scene {
     this.spielKnopf.t.setText(raus ? 'Entlassen' : saisonVorbei(s) ? 'Saisonabschluss' : 'Zum Spiel ▶');
     this.spielKnopf.setAktiv(!raus && (saisonVorbei(s) || pruefeAufstellung(eigenerVerein(s)).ok));
     const post = ungelesen(s);
-    this.reiter[BEREICHE.indexOf('Post')].t.setText(post ? `Post (${post})` : 'Post');
+    const frage = offeneEntscheidungen(s);
+    this.reiter[BEREICHE.indexOf('Post')].t.setText(frage ? `Post (${post}) !` : post ? `Post (${post})` : 'Post');
     const ang = s.markt.angebote.length;
     this.reiter[BEREICHE.indexOf('Transfers')].t.setText(ang ? `Transfers (${ang})` : 'Transfers');
     BEREICHE.forEach((name, i) => this.reiter[i].setFarbe(name === this.bereich ? 0x2f9e5b : 0x24352b));
@@ -181,28 +185,8 @@ export class Buero extends Phaser.Scene {
     this.rein(knopf(this, 1180, UNTEN - 36, 64, 56, '▶', () => { this.seite.kader = (this.seite.kader + 1) % seiten; this.neu(); }, { farbe: 0x24352b, groesse: 26 }));
   }
 
-  // ---------- Post ----------
-  zeichnePost() {
-    const post = this.stand.post, proSeite = 7, seiten = Math.max(1, Math.ceil(post.length / proSeite));
-    this.rein(tafel(this, 16, OBEN + 8, 500, UNTEN - OBEN - 8), tafel(this, 532, OBEN + 8, 732, UNTEN - OBEN - 8));
-    post.slice(this.seite.post * proSeite, (this.seite.post + 1) * proSeite).forEach((p, i) => {
-      const y = OBEN + 18 + i * 66, offen = p.nr === this.postOffen;
-      this.rein(tippflaeche(this, 26, y, 480, 60, () => { this.postOffen = p.nr; p.gelesen = true; this.sichern(); this.neu(); }, { farbe: offen ? 0x2f9e5b : 0xffffff, alpha: offen ? 0.3 : 0.05 }));
-      if (!p.gelesen) this.rein(this.add.circle(44, y + 30, 8, 0xf2c230));
-      this.rein(text(this, 62, y + 6, kuerze(p.titel, 30), 24, '#ffffff', { fontStyle: p.gelesen ? 'normal' : 'bold' }));
-      this.rein(text(this, 62, y + 34, `${p.von} · Saison ${p.saison}`, 20, '#9fb8a6'));
-    });
-    if (seiten > 1) {
-      this.rein(knopf(this, 380, UNTEN - 34, 64, 52, '◀', () => { this.seite.post = (this.seite.post + seiten - 1) % seiten; this.neu(); }, { farbe: 0x24352b, groesse: 24 }));
-      this.rein(knopf(this, 456, UNTEN - 34, 64, 52, '▶', () => { this.seite.post = (this.seite.post + 1) % seiten; this.neu(); }, { farbe: 0x24352b, groesse: 24 }));
-    }
-    const p = post.find(x => x.nr === this.postOffen);
-    if (!p) { this.rein(text(this, 898, 360, 'Keine Nachricht ausgewählt', 26, '#9fb8a6').setOrigin(0.5)); return; }
-    if (!p.gelesen) { p.gelesen = true; this.sichern(); }
-    this.rein(text(this, 556, OBEN + 26, `Von: ${p.von}`, 24, '#9fb8a6'));
-    this.rein(text(this, 556, OBEN + 62, p.titel, 30, '#ffffff', { fontStyle: 'bold', wordWrap: { width: 690 } }));
-    this.rein(text(this, 556, OBEN + 150, p.text, 26, '#e1f0e1', { wordWrap: { width: 690 }, lineSpacing: 8 }));
-  }
+  // ---------- Post (Briefe mit Entscheidungen, Zeitung) ----------
+  zeichnePost() { zeichnePost(this); }
 
   // ---------- Tabelle (eigene Liga, andere Ligen, Pokal) ----------
   zeichneTabelle() { zeichneTabelle(this); }
@@ -255,7 +239,7 @@ export class Buero extends Phaser.Scene {
   // Selbsttest: Spielregeln plus Oberfläche. Stellt seinen Zustand selbst her und setzt danach den ganzen Spielstand zurück.
   async selbsttest() {
     const t = regelTests(), ok = (name, b, info) => t.push({ name, ok: !!b, ...(info !== undefined ? { info } : {}) });
-    const sicherung = JSON.stringify(this.stand), vorher = this.bereich, filter = { ...this.transfer }, vAnsicht = this.vereinAnsicht, tAnsicht = this.trainingAnsicht, tabAnsicht = this.tabellenAnsicht;
+    const sicherung = JSON.stringify(this.stand), vorher = this.bereich, filter = { ...this.transfer }, vAnsicht = this.vereinAnsicht, tAnsicht = this.trainingAnsicht, tabAnsicht = this.tabellenAnsicht, pAnsicht = this.postAnsicht, pOffen = this.postOffen;
     try {
       const v = eigenerVerein(this.stand);
       let fehler = '';
@@ -325,12 +309,26 @@ export class Buero extends Phaser.Scene {
       const frage = jobAnnehmen(this, fremd);
       ok('Oberfläche: nach der Entlassung führt alles zum Vorstand, Annehmen fragt nach', gesperrt && frage.frage && this.stand.eigen !== fremd);
       k.entlassen = false; k.angebote = []; this.wechselFrage = '';
+      // Post: Ereignis entscheiden, Pressefrage beantworten, Zeitung
+      const m = medien(this.stand), rz = zufall(5); m.ereignis = null; m.presse = null; m.gesehen = [];
+      const ev = neuesEreignis(this.stand, rz, 'maskottchen'); this.postAnsicht = 'briefe'; this.postOffen = ev.nr; this.seite.post = 0; this.zeige('Post');
+      const knoepfe = optionen(this.stand, entscheidungZu(this.stand, ev.nr)), fansV = this.stand.verein.fans;
+      const ew = waehle(this, 'ereignis', 0);
+      ok('Oberfläche: Ereignis im Posteingang zeigt Wahlmöglichkeiten und entscheidet', knoepfe.length === 3 && knoepfe[0].info.includes('Fans +4') && ew.ok && this.stand.verein.fans === Math.min(100, fansV + 4) && !m.ereignis && !offeneEntscheidungen(this.stand));
+      const pr = neuePresse(this.stand, { zahl: () => 0, wahl: a => a[0] }); this.postOffen = pr.nr; this.neu();
+      const pw = waehle(this, 'presse', 'selbstbewusst');
+      ok('Oberfläche: Pressefrage beantworten', pw.ok && m.presse.antwort === 'selbstbewusst' && entscheidungZu(this.stand, pr.nr) === '');
+      let zfehler = '';
+      for (const [id] of POST_ANSICHTEN) { try { this.postAnsicht = id; this.zeige('Post'); } catch (e) { zfehler += id + ': ' + e.message + ' '; } }
+      m.zeitung = Array.from({ length: 30 }, (_, i) => ({ saison: this.stand.saison, spieltag: 1 + (i % 14), titel: 'Schlagzeile Nummer ' + i })); this.seite.zeitung = 4; this.postAnsicht = 'zeitung';
+      try { this.zeige('Post'); } catch (e) { zfehler += 'voll: ' + e.message; }
+      ok('Oberfläche: Briefe und Zeitung zeichnen (auch volle Zeitung mit Blättern)', !zfehler && this.seite.zeitung === 4, zfehler || undefined);
       ok('Oberfläche: Eintrittspreis, Personal und Aktion lassen sich setzen', vs.preise.steh === preisVorher + 2 && vs.personal.physio === 2 && ap.ok && vs.aktion === 'autogramm' && kapazitaet(this.stand).steh > 0);
     } finally {
       const alt = JSON.parse(sicherung);
       for (const k of Object.keys(this.stand)) if (!(k in alt)) delete this.stand[k];
       Object.assign(this.stand, alt);
-      this.auswahl = { platz: -1, spieler: 0 }; this.fenster = null; this.meldung = ''; this.transfer = filter; this.vereinAnsicht = vAnsicht; this.trainingAnsicht = tAnsicht; this.jugendFrage = 0; this.tabellenAnsicht = tabAnsicht; this.wechselFrage = '';
+      this.auswahl = { platz: -1, spieler: 0 }; this.fenster = null; this.meldung = ''; this.transfer = filter; this.vereinAnsicht = vAnsicht; this.trainingAnsicht = tAnsicht; this.jugendFrage = 0; this.tabellenAnsicht = tabAnsicht; this.wechselFrage = ''; this.postAnsicht = pAnsicht; this.postOffen = pOffen; this.seite.post = 0; this.seite.zeitung = 0;
       this.zeige(vorher);
     }
     return t;

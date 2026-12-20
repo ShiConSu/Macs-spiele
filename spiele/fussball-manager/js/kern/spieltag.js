@@ -11,6 +11,7 @@ import { personal, spieltagFinanzen } from './verein.js';
 import { zufall } from './zufall.js';
 import { fensterPruefen, angeboteErzeugen } from './transfer.js';
 import { positionsStaerke } from './spieler.js';
+import { vorDemSpiel, nachDemSpiel, neueMedienFragen } from './medien.js';
 import {
   vereinsDaten, eigenerVerein, spielerVon, besteElf, pruefeAufstellung, ersetzeAusfaelle, werteAus, verfuegbar, wertAuf,
   leereTabelle, eintragen, tabelleSortiert, platz, saisonVorbei, naechstesSpiel, wochenGehaelter, buche, schreibePost, saisonAbschluss, euro,
@@ -38,6 +39,7 @@ export function starteSpieltag(stand) {
   for (const v of Object.values(stand.vereine)) if (v.id !== stand.eigen) besteElf(v);
   const eigen = eigenerVerein(stand);
   if (!pruefeAufstellung(eigen).ok) { ersetzeAusfaelle(eigen); if (!pruefeAufstellung(eigen).ok) besteElf(eigen); }
+  const presse = vorDemSpiel(stand); // offene Ereignisse bekommen ihre Standardwahl
   const r = zufall(stand.zufall), seed = r.ganz(1, 2 ** 31);
   stand.zufall = r.s;
   stand.lauf = {
@@ -45,11 +47,13 @@ export function starteSpieltag(stand) {
     spiele: stand.plan[stand.spieltag].map(([h, g]) => ({ heim: h, gast: g, tore: [0, 0], stat: [neueStatistik(), neueStatistik()], seiten: [neueSeite(stand.vereine[h]), neueSeite(stand.vereine[g])], tore_liste: [] }))
   };
   const meine = meineSeite(stand);
-  if (meine) meine.moral = grundMoral(stand); // Teamgeist aus dem Trainingslager
+  if (meine) meine.moral = grundMoral(stand); // Teamgeist aus dem Trainingslager, Ereignisse und Presse
+  const sp = meinSpiel(stand);
+  if (sp && presse.gegnerMoral !== 1) sp.seiten[sp.heim === stand.eigen ? 1 : 0].moral = presse.gegnerMoral; // der Gegner liest auch Zeitung
   return stand.lauf;
 }
 
-export const grundMoral = stand => (stand.training?.teamgeist > 0 ? TRAINING.teamgeist : 1);
+export const grundMoral = stand => Math.round((stand.training?.teamgeist > 0 ? TRAINING.teamgeist : 1) * (stand.medien?.moral ?? 1) * 1000) / 1000;
 export const meinSpiel = stand => stand.lauf?.spiele.find(sp => sp.heim === stand.eigen || sp.gast === stand.eigen);
 export const meineSeite = stand => { const sp = meinSpiel(stand); return sp ? sp.seiten[sp.heim === stand.eigen ? 0 : 1] : null; };
 export const laufVorbei = stand => !!stand.lauf && stand.lauf.minute >= 90;
@@ -264,6 +268,7 @@ export function beendeSpieltag(stand) {
   // Karriere: Vertrauen des Vorstands; Anfragen anderer Vereine gelten nur bis zum ersten Spieltag
   const k = karriere(stand);
   if (!k.entlassen && k.angebote.length) k.angebote = [];
+  nachDemSpiel(stand, sp, r); // Presse nach dem Ergebnis, Schlagzeilen
   vertrauenSpieltag(stand, ergebnis);
   // Pokalrunde unter der Woche
   if (POKAL.nachSpieltag.includes(stand.spieltag)) pokalRunde(stand);
@@ -273,6 +278,7 @@ export function beendeSpieltag(stand) {
   else {
     const ausfaelle = ersetzeAusfaelle(eigen);
     if (ausfaelle.length) schreibePost(stand, 'ausfall', { spieltag: stand.spieltag + 1, namen: ausfaelle.join(', ') });
+    neueMedienFragen(stand, r);
   }
   return { heim: sp.heim, gast: sp.gast, th: sp.tore[0], tg: sp.tore[1], zuschauer, stat: sp.stat };
 }
