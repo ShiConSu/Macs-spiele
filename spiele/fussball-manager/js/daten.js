@@ -24,7 +24,8 @@ export const WERTE = {
   frischeVerlust: 12,       // pro Einsatz
   frischeErholung: 30,      // pro Spieltag ohne Einsatz
   frischeMin: 40,
-  toreSchnitt: 1.3,         // erwartete Tore bei gleich starken Teams
+  pokalMuedigkeit: 1,       // Pokalspiel unter der Woche kostet so viel Frische wie ein Ligaspiel (je Einsatzminute)
+  toreSchnitt: 1.22,        // erwartete Tore bei gleich starken Teams (1,3 vor der Taktik-Reaktion der Computer-Trainer; Schnitt je Spiel bleibt gleich)
   chanceZuTor: 0.34,        // Anteil der Großchancen, die drin sind
   heimvorteil: 1.08,
   falschePosition: 0.75,    // Feldspieler auf fremder Feldposition
