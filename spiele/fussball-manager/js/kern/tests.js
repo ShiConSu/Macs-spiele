@@ -7,7 +7,8 @@ import {
   naechsteSaison, saisonVorbei, platz, wochenGehaelter, saisonFinanzen, eigenerVerein, ungelesen, plaetze
 } from './liga.js';
 import { starteSpieltag, naechsteMinute, beendeSpieltag, spieltagSpielen, testSpiel, meinSpiel, meineSeite, bankVon, wechsle, halbzeitAnsprache, tabelleLive, setzeLaufTaktik } from './spieltag.js';
-import { WERTE } from '../daten.js';
+import { WERTE, TRANSFER } from '../daten.js';
+import { fenster, marktListe, schaetzung, scoute, istGescoutet, gehaltsWunsch, bieten, verlaengern, setzeAufListe, angeboteErzeugen, angebotAnnehmen, angebotAblehnen, absageGrund, unverkaeuflich, besitzer, ablose } from './transfer.js';
 import { speichern, laden, loeschen, alleplaetze, exportText, importText } from './speicher.js';
 
 export function speicherAttrappe() {
@@ -20,7 +21,7 @@ export function regelTests() {
 
   // Spieler
   const s0 = neuesSpiel(42), alle = Object.values(s0.vereine).flatMap(v => v.kader);
-  ok('Spieler: 8 Vereine mit je 18 Spielern', Object.keys(s0.vereine).length === 8 && Object.values(s0.vereine).every(v => v.kader.length === 18));
+  ok('Spieler: 8 Vereine, eigener mit 18, alle zwischen 16 und 25 Spielern', Object.keys(s0.vereine).length === 8 && eigenerVerein(s0).kader.length === 18 && Object.values(s0.vereine).every(v => v.kader.length >= 16 && v.kader.length <= 25));
   ok('Spieler: alle Werte zwischen 1 und 20', alle.every(s => Object.values(s.werte).every(w => Number.isInteger(w) && w >= 1 && w <= 20)));
   ok('Spieler: Namen sind eindeutig und nicht gesperrt', new Set(alle.map(s => s.vorname + ' ' + s.name)).size === alle.length && !alle.some(s => SPERRE.includes(s.name)));
   ok('Spieler: Alter 18–34, Vertrag und Marktwert gesetzt', alle.every(s => s.alter >= 18 && s.alter <= 34 && s.vertrag.gehalt > 0 && s.vertrag.bis >= 2027 && s.marktwert > 0));
@@ -56,12 +57,11 @@ export function regelTests() {
   ok('Spielplan: jeder Verein pro Spieltag genau einmal', plan.every(tag => new Set(tag.flat()).size === 8));
 
   const s = neuesSpiel(7), kasse0 = s.kasse, lohn = wochenGehaelter(eigenerVerein(s));
-  const erstes = spieltagSpielen(s);
+  starteSpieltag(s); const einsatz = meineSeite(s).einsatz; const erstes = beendeSpieltag(s);
   const heim = erstes.heim === s.eigen;
   ok('Kasse: Gehälter, Sponsor und Zuschauer exakt gebucht', s.kasse === kasse0 - lohn + GELD.sponsorJeSpieltag + (heim ? erstes.zuschauer * GELD.ticketpreis : 0), { vorher: kasse0, nachher: s.kasse });
-  ok('Post: Spielbericht nach dem Spieltag', s.post[0].titel.startsWith('1. Spieltag') && ungelesen(s) === 2);
-  const elf = new Set(eigenerVerein(s).aufstellung);
-  ok('Frische: Aufgestellte verlieren, Bank bleibt voll', eigenerVerein(s).kader.every(x => elf.has(x.id) ? x.frische < 100 : x.frische === 100));
+  ok('Post: Spielbericht nach dem Spieltag', s.post.some(p => p.titel.startsWith('1. Spieltag') && !p.gelesen));
+  ok('Frische: Eingesetzte verlieren, Bank bleibt voll', eigenerVerein(s).kader.every(x => einsatz[x.id] && einsatz[x.id][1] > einsatz[x.id][0] ? x.frische < 100 : x.frische === 100));
   while (!saisonVorbei(s)) spieltagSpielen(s);
   const tab = Object.values(s.tabelle);
   ok('Saison: alle Vereine haben 14 Spiele', tab.every(z => z.sp === 14));
@@ -73,9 +73,9 @@ export function regelTests() {
   ok('Frische bleibt zwischen 40 und 100', Object.values(s.vereine).every(x => x.kader.every(y => y.frische >= 40 && y.frische <= 100)));
   const sGleich = neuesSpiel(7); while (!saisonVorbei(sGleich)) spieltagSpielen(sGleich);
   ok('Gleicher Startwert ergibt gleiche Saison', JSON.stringify(sGleich.tabelle) === JSON.stringify(s.tabelle));
-  const alt = eigenerVerein(s).kader.map(x => x.alter);
+  const alt = Object.fromEntries(eigenerVerein(s).kader.map(x => [x.id, x.alter]));
   naechsteSaison(s);
-  ok('Neue Saison: Tabelle leer, alle ein Jahr älter, Saison +1', s.saison === 2028 && s.spieltag === 0 && Object.values(s.tabelle).every(z => z.sp === 0) && eigenerVerein(s).kader.every((x, i) => x.alter === alt[i] + 1));
+  ok('Neue Saison: Tabelle leer, alle ein Jahr älter, Saison +1', s.saison === 2028 && s.spieltag === 0 && Object.values(s.tabelle).every(z => z.sp === 0) && eigenerVerein(s).kader.every(x => x.alter === alt[x.id] + 1));
   ok('Neue Saison: kein Vertrag ist abgelaufen', Object.values(s.vereine).every(x => x.kader.every(y => y.vertrag.bis >= 2028)));
 
   // Speichern, Export, Import
@@ -151,6 +151,84 @@ export function regelTests() {
   besteElf(sv);
   ok('Beste Elf lässt Gesperrte draußen', !sv.aufstellung.includes(opfer.id));
   besteElf(ev);
+
+  { // ---------- Transfermarkt und Verträge (Meilenstein 3) ----------
+  const M = neuesSpiel(21), me = eigenerVerein(M);
+  ok('Transfer: Sommerfenster zu Saisonbeginn offen, Vereinslose da, Post vom Sportdirektor', fenster(M) === 'sommer' && M.markt.vereinslos.length > 0 && M.post.some(p => p.titel.startsWith('Transferfenster')));
+  const tws = marktListe(M, { pos: 'TW' }), jung = marktListe(M, { alter: 'jung' }), billig = marktListe(M, { sortierung: 'preis' });
+  ok('Transfer: Filter nach Position und Alter, Sortierung nach Preis', tws.length > 0 && tws.every(e => e.s.pos === 'TW') && jung.length > 0 && jung.every(e => e.s.alter <= 23) && billig.every((e, i) => !i || billig[i - 1].preis <= e.preis));
+  ok('Transfer: Markt zeigt keine eigenen Spieler', !marktListe(M).some(e => me.kader.includes(e.s)));
+  const fremde = marktListe(M).filter(e => !istGescoutet(M, e.s));
+  ok('Scout: Schätzung enthält immer die wahre Stärke', fremde.length > 50 && fremde.every(e => { const g = schaetzung(M, e.s); return g.von <= staerke(e.s) && staerke(e.s) <= g.bis && g.bis - g.von <= 4; }));
+  const k0 = M.kasse, spaeher = fremde[0].s, sc = scoute(M, spaeher);
+  ok('Scout: kostet 300 € und macht den Wert genau', sc.ok && M.kasse === k0 - TRANSFER.scoutKosten && schaetzung(M, spaeher).genau && schaetzung(M, spaeher).von === staerke(spaeher) && !scoute(M, spaeher).ok);
+  // Vereinslosen holen: zu wenig → Absage, knapp → Gegenangebot, Wunsch → Unterschrift
+  const frei = M.markt.vereinslos.find(s => !absageGrund(M, s)), wunsch = gehaltsWunsch(M, frei, true, 2), k1 = M.kasse;
+  const t1 = bieten(M, frei, { gehalt: Math.floor(wunsch * 0.5), laufzeit: 2 }), t2 = bieten(M, frei, { gehalt: Math.floor(wunsch * 0.9), laufzeit: 2 }), t3 = bieten(M, frei, { gehalt: wunsch, laufzeit: 2 });
+  ok('Verhandlung: viel zu wenig Gehalt wird abgelehnt, knapp gibt Gegenangebot', !t1.ok && !t1.gegen && !t2.ok && t2.gegen?.gehalt === wunsch);
+  ok("Vereinsloser unterschreibt ablösefrei bis Saison + Laufzeit − 1", t3.ok && me.kader.includes(frei) && !M.markt.vereinslos.includes(frei) && frei.vertrag.bis === M.saison + 1 && frei.vertrag.gehalt === wunsch && M.kasse === k1);
+  // Spieler eines Computer-Vereins kaufen
+  const B = neuesSpiel(33), bv = eigenerVerein(B); B.kasse = 1e6;
+  const ziel2 = marktListe(B).find(e => e.verein && !unverkaeuflich(B, e.s) && !absageGrund(B, e.s) && e.preis > 0);
+  const verkaeufer = besitzer(B, ziel2.s), preis = ziel2.preis, lohn = gehaltsWunsch(B, ziel2.s, true, 3), k2 = B.kasse;
+  const b1 = bieten(B, ziel2.s, { betrag: Math.floor(preis * 0.5), gehalt: lohn, laufzeit: 3 }), b2 = bieten(B, ziel2.s, { betrag: Math.floor(preis * 0.85), gehalt: lohn, laufzeit: 3 });
+  ok('Verhandlung: Verein lehnt Billigangebot ab und nennt bei knappem Angebot seine Forderung', !b1.ok && !b1.gegen && !b2.ok && b2.gegen?.betrag === preis);
+  const b3 = bieten(B, ziel2.s, { betrag: preis, gehalt: lohn, laufzeit: 3 });
+  ok('Kauf: Ablöse wird abgebucht, Spieler wechselt, alter Verein bleibt aufstellbar', b3.ok && B.kasse === k2 - preis && bv.kader.includes(ziel2.s) && !verkaeufer.kader.includes(ziel2.s) && !verkaeufer.aufstellung.includes(ziel2.s.id) && pruefeAufstellung(verkaeufer).ok && B.markt.transfers[0].betrag === preis);
+  ok('Finanzen: Transfers und Scout erscheinen in der Saisonübersicht', saisonFinanzen(B).transfers === -preis && saisonFinanzen(M).scout === -TRANSFER.scoutKosten);
+  const nach3 = marktListe(B).find(e => e.verein && !unverkaeuflich(B, e.s) && !absageGrund(B, e.s) && e.s !== ziel2.s);
+  for (let i = 0; i < TRANSFER.maxVersuche; i++) bieten(B, nach3.s, { betrag: 0, gehalt: 1, laufzeit: 2 });
+  ok('Verhandlung: nach drei gescheiterten Versuchen bricht der Spieler ab', bieten(B, nach3.s, { betrag: 1e5, gehalt: 1e5, laufzeit: 2 }).endgueltig === true);
+  const Z = kopie(B), star = Object.values(Z.vereine).find(v => v.id !== Z.eigen).kader[0]; for (const k of Object.keys(star.werte)) star.werte[k] = 20;
+  ok('Absage: zu starke Spieler finden den Verein zu klein', absageGrund(Z, star).includes('zu klein'));
+  const V = kopie(B), vv = eigenerVerein(V); while (vv.kader.length < TRANSFER.kaderMax) vv.kader.push({ ...vv.kader[0], id: 90000 + vv.kader.length });
+  ok('Kader: höchstens 25 Spieler', bieten(V, V.markt.vereinslos[0], { gehalt: 1e5, laufzeit: 1 }).grund.includes('voll'));
+  const G = kopie(B); G.spieltag = 4;
+  ok('Fenster: außerhalb des Fensters kein Kauf', fenster(G) === null && bieten(G, G.markt.vereinslos[0], { gehalt: 1e5, laufzeit: 1 }).grund.includes('geschlossen'));
+  // Verkaufen
+  const ersatzspieler = bv.kader.find(s => !bv.aufstellung.includes(s.id)), stammspieler = spielerVon(bv, bv.aufstellung[5]);
+  setzeAufListe(B, stammspieler, 8000);
+  for (let i = 0; i < 40 && !B.markt.angebote.some(a => a.spieler === stammspieler.id); i++) angeboteErzeugen(B);
+  const ang = B.markt.angebote.find(a => a.spieler === stammspieler.id), k3 = B.kasse, kaeufer = ang && B.vereine[ang.von];
+  ok('Verkauf: gelisteter Spieler bekommt Angebote, Post kommt', !!ang && B.post.some(p => p.titel.startsWith('Angebot')));
+  const ann = angebotAnnehmen(B, ang.nr);
+  ok('Verkauf: Geld kommt, Spieler weg, eigene Elf bleibt gültig', ann.ok && B.kasse === k3 + ang.betrag && kaeufer.kader.includes(stammspieler) && !bv.kader.includes(stammspieler) && pruefeAufstellung(bv).ok && !B.markt.eigeneListe.length);
+  B.markt.angebote.push({ nr: 9001, spieler: ersatzspieler.id, von: kaeufer.id, betrag: 1000 });
+  ok('Verkauf: Angebot ablehnen entfernt es', angebotAblehnen(B, 9001) && !B.markt.angebote.length);
+  const W = kopie(B), wv = eigenerVerein(W); wv.kader = wv.kader.slice(0, TRANSFER.kaderMin); besteElf(wv); W.markt.angebote = [{ nr: 1, spieler: wv.kader[0].id, von: kaeufer.id, betrag: 1000 }];
+  ok('Verkauf: Kader fällt nie unter 16', !angebotAnnehmen(W, 1).ok && wv.kader.length === TRANSFER.kaderMin);
+  // Verlängern
+  const vl = bv.kader[0], vw = gehaltsWunsch(B, vl, false, 3), vz = verlaengern(B, vl, { gehalt: vw - 50, laufzeit: 3 }), vo = verlaengern(B, vl, { gehalt: vw, laufzeit: 3 });
+  ok('Verlängerung: Gehaltswunsch zählt, Vertrag läuft dann Saison + 3', !vz.ok && vo.ok && vl.vertrag.bis === B.saison + 3 && vl.vertrag.gehalt === vw);
+  // Saisonwechsel über drei Spielzeiten
+  const C = neuesSpiel(64), cv = eigenerVerein(C); let fensterPosts = 0, idsOk = true, kaderOk = true;
+  const geht = cv.kader.find(s => !cv.aufstellung.includes(s.id)), bleibt = cv.kader.find(s => s !== geht && s.vertrag.bis === C.saison);
+  for (const s of cv.kader) s.vertrag.bis = Math.max(s.vertrag.bis, C.saison + 1);
+  geht.vertrag.bis = C.saison; if (bleibt) verlaengern(C, bleibt, { gehalt: 1e4, laufzeit: 2 });
+  for (let i = 0; i < 3; i++) {
+    while (!saisonVorbei(C)) spieltagSpielen(C);
+    fensterPosts += C.post.filter(p => p.titel.startsWith('Transferfenster') && p.text.includes(String(C.saison))).length;
+    const saison1 = C.saison;
+    naechsteSaison(C);
+    if (i === 0) ok('Saisonende: Spieler ohne neuen Vertrag geht, verlängerter bleibt', !cv.kader.includes(geht) && C.markt.vereinslos.includes(geht) && (!bleibt || cv.kader.includes(bleibt)) && C.post.some(p => p.text.includes(geht.name)), saison1);
+    const ids = [...Object.values(C.vereine).flatMap(v => v.kader), ...C.markt.vereinslos].map(s => s.id);
+    idsOk = idsOk && new Set(ids).size === ids.length;
+    kaderOk = kaderOk && Object.values(C.vereine).every(v => v.kader.length >= TRANSFER.kaderMin && v.kader.length <= TRANSFER.kaderMax && pruefeAufstellung(v).ok);
+  }
+  ok('Drei Spielzeiten: alle Kader 16–25 und aufstellbar, Spieler-Ids eindeutig', kaderOk && idsOk);
+  ok('Drei Spielzeiten: Karriereende spätestens mit 36, Jugend rückt nach', Object.values(C.vereine).every(v => v.kader.every(s => s.alter < TRANSFER.karriereEndeSpaet)) && Object.values(C.vereine).some(v => v.kader.some(s => s.alter <= 19)));
+  ok('Drei Spielzeiten: Winterfenster öffnet nach der Hinrunde', C.post.some(p => p.titel.includes('Winter')));
+  // Speichern mit Markt
+  const E = kopie(B), imp = importText(exportText(E));
+  ok('Speichern: Transfermarkt übersteht Export und Import', imp.ok && JSON.stringify(imp.stand.markt) === JSON.stringify(E.markt));
+  const X1 = kopie(B); X1.markt.angebote = [{ nr: 1, spieler: Object.values(X1.vereine).find(v => v.id !== X1.eigen).kader[0].id, von: kaeufer.id, betrag: 1 }];
+  const X2 = kopie(B); X2.markt.vereinslos.push(kopie(bv.kader[0]));
+  const X3 = kopie(B); X3.markt.versuche = { 5: 'viel' };
+  ok('Speichern: manipulierter Markt wird abgelehnt', !importText(exportText(X1)).ok && !importText(exportText(X2)).ok && !importText(exportText(X3)).ok);
+  const alt = kopie(B); delete alt.markt; const altImp = importText(exportText(alt));
+  ok('Speichern: Spielstand ohne Markt (Meilenstein 2) lädt mit leerem Markt', altImp.ok && Array.isArray(altImp.stand.markt.vereinslos) && altImp.stand.markt.vereinslos.length === 0);
+  ok('Transfer: Ablöse eines Stammspielers höher als die eines Ergänzungsspielers gleichen Werts', (() => { const v2 = Object.values(B.vereine).find(v => v.id !== B.eigen), a = spielerVon(v2, v2.aufstellung[1]), bank = v2.kader.find(s => !v2.aufstellung.includes(s.id)); return ablose(B, a) / Math.max(1, a.marktwert) > ablose(B, bank) / Math.max(1, bank.marktwert) || B.markt.liste.some(l => l.id === bank.id); })());
+  }
   return t;
 }
 

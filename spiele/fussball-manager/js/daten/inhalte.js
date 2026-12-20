@@ -96,8 +96,10 @@ export const POST = {
   halbzeitGut: { von: 'Vorstand', titel: 'Halbzeitbilanz: Weiter so!', text: 'Platz {platz} zur Winterpause, Ziel war Platz {ziel}. Der Vorstand ist zufrieden und hat sogar die Vereinsheim-Heizung reparieren lassen.' },
   halbzeitSchlecht: { von: 'Vorstand', titel: 'Halbzeitbilanz: Da geht mehr', text: 'Platz {platz} zur Winterpause, Ziel war Platz {ziel}. Der Vorstand erwartet in der Rückrunde eine Steigerung.' },
   kasseKnapp: { von: 'Kassenwart', titel: 'Die Kasse wird knapp', text: 'Nur noch {kasse} auf dem Konto. Wenn das so weitergeht, verkaufen wir bald die Rasenmäher.' },
+  fensterAuf: { von: 'Sportdirektor', titel: 'Transferfenster {fenster} offen', text: 'Bis zum übernächsten Spieltag können wir Spieler holen und abgeben. Bei der Konkurrenz: {ticker}' },
+  angebot: { von: 'Sportdirektor', titel: 'Angebot für {spieler}', text: '{verein} bietet {betrag} für {spieler}. Unter Transfers → Angebote können Sie annehmen oder ablehnen.' },
   ausfall: { von: 'Co-Trainer', titel: 'Ausfälle für den {spieltag}. Spieltag', text: 'Nicht dabei: {namen}. Ich habe sie in der Aufstellung ersetzt. Schauen Sie gern noch einmal drüber.' },
-  saisonende: { von: 'Vorstand', titel: 'Saison {saison} beendet: Platz {platz}', text: '{abschluss} Ziel war Platz {ziel}. Prämie vom Verband: {praemie}. Verträge, die ausliefen, haben wir um zwei Jahre verlängert ({verlaengert}).' },
+  saisonende: { von: 'Vorstand', titel: 'Saison {saison} beendet: Platz {platz}', text: '{abschluss} Ziel war Platz {ziel}. Prämie vom Verband: {praemie}. Abgänge: {abgaenge}.{jugend}' },
   saisonstart: { von: 'Vorstand', titel: 'Auf in die Saison {saison}!', text: 'Neue Saison, neues Glück. Unser Ziel diesmal: mindestens Platz {ziel}. Die Spieler sind ein Jahr älter, die Jungen haben dazugelernt.' }
 };
 // Halbzeitansprache: Wirkung auf die zweite Hälfte hängt vom Spielstand ab (führend, remis, hinten).

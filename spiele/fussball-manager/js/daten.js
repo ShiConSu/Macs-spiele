@@ -4,6 +4,20 @@ export const HOEHE = 720;
 export const SPEICHER_PRAEFIX = 'macs-fussball-manager-v2-platz'; // + 1, 2 oder 3
 export const SPEICHERPLAETZE = 3;
 export const ALTER_SCHLUESSEL = 'macs-fussball-manager-v1';      // Spielstand der ersten Version (wird nicht mehr gelesen)
+export const TRANSFER = {
+  fensterSpieltage: 2,      // so viele Spieltage bleibt ein Fenster offen (Sommer vor Spieltag 1–2, Winter vor 8–9)
+  poolGroesse: 14, poolMax: 30, // vereinslose Spieler auf dem Markt
+  kaderMin: 16, kaderMax: 25,
+  scoutFehler: 1.5,         // Schätzung fremder Spieler: ± so viele Stärkepunkte
+  scoutKosten: 300,
+  stammFaktor: 1.6, ergaenzungFaktor: 1.15, listenFaktor: 0.9, // Ablöse = Marktwert × Faktor
+  wechselAufschlag: 1.15, verlaengerungAufschlag: 1.05,          // Gehaltswunsch = Gehalt nach Stärke × Aufschlag
+  gegenangebotAb: 0.8,      // ab so viel vom Wunsch gibt es ein Gegenangebot statt einer Absage
+  maxVersuche: 3,           // gescheiterte Angebote je Spieler und Fenster
+  zuGutAbstand: 3.5,        // so viel stärker als dein Schnitt: „Verein zu klein“
+  rolleMax: 3,              // so viele Bessere auf seiner Position: „keine Rolle“
+  angebotChance: 0.75, ungefragtChance: 0.12, kiKaufChance: 0.3, kiVerlaengert: 0.7, karriereEnde: 34, karriereEndeSpaet: 36, karriereEndeFrei: 33, jugendAbstand: 4
+};
 export const WERTE = {
   sekundenProMinute: 0.5,   // 90 Spielminuten dauern so 45 Sekunden
   vorspulFaktor: 8,         // Antippen im Spiel spult so viel schneller
