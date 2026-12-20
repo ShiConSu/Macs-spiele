@@ -1,4 +1,5 @@
-import { text, knopf, wappen, tafel, ton, stummKnopf, tippflaeche, balken, kuerze } from '../ui.js';
+import { T, F, K } from '../ui/thema.js';
+import { text, zahl, knopf, wappen, tafel, ton, stummKnopf, tippflaeche, balken, kuerze, hintergrund } from '../ui.js';
 import { TICKER, TAKTIKEN, ANSPRACHE, POSITIONEN } from '../daten/inhalte.js';
 import { WERTE } from '../daten.js';
 import { vereinsDaten, saisonVorbei } from '../kern/liga.js';
@@ -9,7 +10,7 @@ import { zufall } from '../kern/zufall.js';
 import { meldeBereit } from '../test.js';
 
 const TEMPO = [1, 4, 16];
-const FARBE = { gut: '#7fd37f', schlecht: '#ff8a80', normal: '#ffffff', leise: '#cfe3d4', grau: '#9fb8a6', gelb: '#f2c230' };
+const FARBE = { gut: T.gut, schlecht: T.schlecht, normal: T.text, leise: T.text2, grau: T.leise, gelb: T.gelb };
 
 // Spieltag live: Ticker, Konferenz, Statistik. Wechsel, Taktik und Halbzeitansprache greifen sofort.
 export class Spiel extends Phaser.Scene {
@@ -21,16 +22,17 @@ export class Spiel extends Phaser.Scene {
     this.r = zufall((stand.lauf.zufall ^ 0x5eed) >>> 0); // nur für die Textauswahl
     this.pause = false; this.tempo = 0; this.fertig = false; this.fenster = null; this.auswahlPlatz = -1;
     const { width: b, height: h } = this.scale;
-    this.add.image(b / 2, h / 2, 'spielfeld').setAlpha(0.5);
+    hintergrund(this);
 
     // Anzeigetafel
     tafel(this, 200, 16, 880, 132);
     const heim = vereinsDaten(this.sp.heim), gast = vereinsDaten(this.sp.gast);
     wappen(this, 256, 82, heim, 80); wappen(this, 1024, 82, gast, 80);
-    text(this, 308, 62, heim.name, 24).setOrigin(0, 0.5);
-    text(this, 972, 62, gast.name, 24).setOrigin(1, 0.5);
-    this.anzeige = text(this, b / 2, 88, '0 : 0', 56, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5);
-    this.uhr = text(this, b / 2, 130, "0'", 24, FARBE.leise).setOrigin(0.5);
+    text(this, 308, 64, heim.name, 26, T.text, { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    text(this, 972, 64, gast.name, 26, T.text, { fontStyle: 'bold' }).setOrigin(1, 0.5);
+    this.add.rectangle(b / 2, 78, 196, 76, F.nacht, 0.85).setRounded(14).setStrokeStyle(1.5, F.karteRand, 0.18);
+    this.anzeige = zahl(this, b / 2, 78, '0 : 0', 68, T.text).setOrigin(0.5);
+    this.uhr = zahl(this, b / 2, 132, "0'", 26, T.akzent, { letterSpacing: 1 }).setOrigin(0.5);
     stummKnopf(this, 1196, 50);
 
     tafel(this, 16, 160, 760, 476);
@@ -38,11 +40,11 @@ export class Spiel extends Phaser.Scene {
     this.tickerZeilen = []; this.rechts = this.add.container(0, 0);
 
     // Steuerleiste
-    this.pauseKnopf = knopf(this, 116, 680, 200, 64, 'Pause', () => this.umschaltenPause(), { farbe: 0x24352b, groesse: 26 });
-    this.tempoKnopf = knopf(this, 316, 680, 184, 64, '', () => { this.tempo = (this.tempo + 1) % TEMPO.length; this.taktGeben(); }, { farbe: 0x24352b, groesse: 26 });
-    this.wechselKnopf = knopf(this, 530, 680, 228, 64, '', () => this.zeigeWechsel(), { groesse: 26 });
-    this.taktikKnopf = knopf(this, 800, 680, 296, 64, '', () => this.naechsteTaktik(), { farbe: 0x24352b, groesse: 26 });
-    this.weiterKnopf = knopf(this, 1110, 680, 300, 64, '', () => this.verlassen(), { groesse: 26 });
+    this.pauseKnopf = knopf(this, 116, 680, 200, 64, 'Pause', () => this.umschaltenPause(), { farbe: K.flaeche, groesse: 26 });
+    this.tempoKnopf = knopf(this, 316, 680, 184, 64, '', () => { this.tempo = (this.tempo + 1) % TEMPO.length; this.taktGeben(); }, { farbe: K.flaeche, groesse: 26 });
+    this.wechselKnopf = knopf(this, 530, 680, 228, 64, '', () => this.zeigeWechsel(), { farbe: K.zweit, groesse: 26 });
+    this.taktikKnopf = knopf(this, 800, 680, 296, 64, '', () => this.naechsteTaktik(), { farbe: K.flaeche, groesse: 26 });
+    this.weiterKnopf = knopf(this, 1110, 680, 360, 68, '', () => this.verlassen(), { groesse: 28, glanz: true });
     this.weiterKnopf.setVisible(false);
 
     if (!stand.lauf.ticker.length) { this.schreibe(this.satz('anpfiff', this.ich), FARBE.normal); ton(this, 'anpfiff', 0.9); }
@@ -103,19 +105,19 @@ export class Spiel extends Phaser.Scene {
     this.zeichneTicker();
     const c = this.rechts; c.removeAll(true);
     const add = (...o) => c.add(o);
-    add(text(this, 812, 172, 'Konferenz', 26, '#ffffff', { fontStyle: 'bold' }));
+    add(zahl(this, 812, 172, 'KONFERENZ', 26, T.leise, { letterSpacing: 1 }));
     l.spiele.filter(x => x !== sp).forEach((x, i) => add(text(this, 812, 210 + i * 34, `${vereinsDaten(x.heim).kurz} ${x.tore[0]}:${x.tore[1]} ${vereinsDaten(x.gast).kurz}`, 26, FARBE.leise)));
     const live = this.stand.lauf ? tabelleLive(this.stand) : null;
     const p = live ? live.findIndex(z => z.id === this.stand.eigen) + 1 : null;
     if (p) add(text(this, 1244, 210, `Live: Platz ${p}`, 26, FARBE.gelb, { fontStyle: 'bold' }).setOrigin(1, 0));
-    add(text(this, 812, 330, 'Statistik', 26, '#ffffff', { fontStyle: 'bold' }));
+    add(zahl(this, 812, 330, 'STATISTIK', 26, T.leise, { letterSpacing: 1 }));
     const [a, bb] = sp.stat, besitz = Math.round(100 * a.besitz / Math.max(1, a.besitz + bb.besitz));
     const zeilen = [['Ballbesitz', `${besitz} %`, `${100 - besitz} %`], ['Schüsse', a.schuesse, bb.schuesse], ['Aufs Tor', a.aufsTor, bb.aufsTor], ['Ecken', a.ecken, bb.ecken], ['Gelb', a.gelb, bb.gelb], ['Rot', a.rot, bb.rot]];
     zeilen.forEach(([n, x, y], i) => {
       const yy = 368 + i * 38;
-      add(text(this, 832, yy, String(x), 26, '#ffffff'), text(this, 1028, yy, n, 24, FARBE.grau).setOrigin(0.5, 0), text(this, 1224, yy, String(y), 26, '#ffffff').setOrigin(1, 0));
+      add(text(this, 832, yy, String(x), 26, T.text), text(this, 1028, yy, n, 24, FARBE.grau).setOrigin(0.5, 0), text(this, 1224, yy, String(y), 26, T.text).setOrigin(1, 0));
     });
-    if (besitz > 0) { add(this.add.rectangle(832, 608, 392 * besitz / 100, 10, 0x2f9e5b).setOrigin(0, 0.5), this.add.rectangle(832 + 392 * besitz / 100, 608, 392 * (100 - besitz) / 100, 10, 0x9fb8a6).setOrigin(0, 0.5)); }
+    if (besitz > 0) { add(this.add.rectangle(832, 608, 392 * besitz / 100, 10, F.akzent).setOrigin(0, 0.5), this.add.rectangle(832 + 392 * besitz / 100, 608, 392 * (100 - besitz) / 100, 10, F.blau).setOrigin(0, 0.5)); }
   }
 
   // ---------- Takt ----------
@@ -147,11 +149,11 @@ export class Spiel extends Phaser.Scene {
     this.schreibe(this.satz('tor', e.seite, e), meins ? FARBE.gut : FARBE.schlecht);
     if (meins) {
       ton(this, 'jubel', 0.8); this.cameras.main.shake(250, 0.006);
-      const gross = text(this, this.scale.width / 2, 300, 'TOR!', 120, FARBE.gelb, { fontStyle: 'bold', stroke: '#0f1a14', strokeThickness: 10 }).setOrigin(0.5).setScale(0.3).setDepth(5);
+      const gross = zahl(this, this.scale.width / 2, 300, 'TOR!', 150, T.akzent, { stroke: T.grund, strokeThickness: 10, shadow: { offsetY: 8, color: '#000000', blur: 24, fill: true } }).setOrigin(0.5).setScale(0.3).setDepth(5);
       this.tweens.add({ targets: gross, scale: 1, duration: 260, ease: 'Back.easeOut', yoyo: true, hold: 500, onComplete: () => gross.destroy() });
     } else {
       ton(this, 'gegentor', 0.6);
-      this.anzeige.setColor(FARBE.schlecht); this.time.delayedCall(700, () => this.anzeige.setColor('#ffffff'));
+      this.anzeige.setColor(FARBE.schlecht); this.time.delayedCall(700, () => this.anzeige.setColor(T.text));
     }
     this.tweens.add({ targets: this.anzeige, scale: 1.25, duration: 120, yoyo: true, repeat: 2 });
   }
@@ -188,7 +190,7 @@ export class Spiel extends Phaser.Scene {
 
   zeigeHalbzeit() {
     const f = this.oeffneFenster(), b = this.scale.width, sp = this.sp;
-    f.add(text(this, b / 2, 110, `Halbzeit · ${sp.tore[0]} : ${sp.tore[1]}`, 44, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5));
+    f.add(text(this, b / 2, 110, `Halbzeit · ${sp.tore[0]} : ${sp.tore[1]}`, 44, T.text, { fontStyle: 'bold' }).setOrigin(0.5));
     f.add(text(this, b / 2, 170, 'Was sagst du in der Kabine?', 28, FARBE.leise).setOrigin(0.5));
     const antwort = text(this, b / 2, 340, '', 28, FARBE.gelb, { align: 'center', wordWrap: { width: 900 } }).setOrigin(0.5, 0);
     f.add(antwort);
@@ -197,12 +199,15 @@ export class Spiel extends Phaser.Scene {
       if (!e) return;
       antwort.setText(e.text).setColor(e.faktor >= 1 ? FARBE.gut : FARBE.schlecht);
       this.schreibe(`Kabine: ${a.name}. ${e.text}`, e.faktor >= 1 ? FARBE.gut : FARBE.schlecht);
-      knoepfe.forEach(k => k.setAktiv(false)); this.sichern();
-    }, { groesse: 28 }));
-    if (this.stand.lauf.ansprache) knoepfe.forEach(k => k.setAktiv(false));
+      festlegen(art); this.sichern();
+    }, { farbe: K.flaeche, groesse: 28 }));
+    const arten = Object.keys(ANSPRACHE);
+    // Gewählte Ansprache bleibt markiert, die anderen werden gesperrt.
+    const festlegen = gewaehlt => knoepfe.forEach((k, j) => (arten[j] === gewaehlt ? k.setFarbe(K.wahl).disableInteractive() : k.setAktiv(false)));
+    if (this.stand.lauf.ansprache) festlegen(this.stand.lauf.ansprache);
     f.add(knoepfe);
-    f.add(knopf(this, b / 2 - 220, 600, 380, 72, 'Wechseln', () => this.zeigeWechsel('', true), { farbe: 0x24352b, groesse: 28 }));
-    f.add(knopf(this, b / 2 + 220, 600, 380, 72, '2. Halbzeit ▶', () => { this.schliesseFenster(); this.zeichneAlles(); }, { groesse: 28 }));
+    f.add(knopf(this, b / 2 - 220, 600, 380, 72, 'Wechseln', () => this.zeigeWechsel('', true), { farbe: K.flaeche, groesse: 28 }));
+    f.add(knopf(this, b / 2 + 220, 600, 380, 72, '2. Halbzeit ▶', () => { this.schliesseFenster(); this.zeichneAlles(); }, { groesse: 28, glanz: true }));
   }
 
   // Wechselfenster: links die Elf (Platz antippen), rechts die Bank (Spieler antippen = einwechseln).
@@ -210,15 +215,15 @@ export class Spiel extends Phaser.Scene {
     if (this.fertig) return;
     this.wechselHinweis = hinweis; this.ausHalbzeit = ausHalbzeit;
     const f = this.oeffneFenster(), se = this.seite;
-    f.add(text(this, 150, 88, `Wechsel ${se.wechsel}/${WERTE.maxWechsel}`, 32, '#ffffff', { fontStyle: 'bold' }));
+    f.add(text(this, 150, 88, `Wechsel ${se.wechsel}/${WERTE.maxWechsel}`, 32, T.text, { fontStyle: 'bold' }));
     f.add(text(this, 1130, 96, hinweis || 'Erst Spieler auf dem Platz, dann Ersatz antippen', 24, hinweis ? FARBE.schlecht : FARBE.leise).setOrigin(1, 0));
     f.add([text(this, 150, 134, 'Auf dem Platz', 24, FARBE.grau), text(this, 690, 134, 'Bank', 24, FARBE.grau)]);
     spielerAufPlatz(this.stand, se).forEach((k, i) => {
       const y = 166 + i * 41, gesperrt = se.gesperrt.includes(i), gewaehlt = this.auswahlPlatz === i;
-      f.add(tippflaeche(this, 150, y, 510, 38, () => { if (gesperrt) return; this.auswahlPlatz = gewaehlt ? -1 : i; this.zeigeWechsel(hinweis, ausHalbzeit); }, { farbe: gewaehlt ? 0xf2c230 : 0xffffff, alpha: gewaehlt ? 0.35 : 0.05 }));
-      f.add([this.add.circle(172, y + 19, 15, POSITIONEN[k.pos].farbe), text(this, 172, y + 19, k.pos, 16, '#0f1a14', { fontStyle: 'bold' }).setOrigin(0.5)]);
+      f.add(tippflaeche(this, 150, y, 510, 38, () => { if (gesperrt) return; this.auswahlPlatz = gewaehlt ? -1 : i; this.zeigeWechsel(hinweis, ausHalbzeit); }, { farbe: gewaehlt ? F.gelb : 0xffffff, alpha: gewaehlt ? 0.35 : 0.05 }));
+      f.add([this.add.circle(172, y + 19, 15, POSITIONEN[k.pos].farbe), text(this, 172, y + 19, k.pos, 16, T.grund, { fontStyle: 'bold' }).setOrigin(0.5)]);
       if (k.s) {
-        f.add(text(this, 198, y + 19, kuerze(`${k.s.vorname[0]}. ${k.s.name}`, 18) + (se.gelb.includes(k.s.id) ? '  ▮' : ''), 24, se.gelb.includes(k.s.id) ? FARBE.gelb : '#ffffff').setOrigin(0, 0.5));
+        f.add(text(this, 198, y + 19, kuerze(`${k.s.vorname[0]}. ${k.s.name}`, 18) + (se.gelb.includes(k.s.id) ? '  ▮' : ''), 24, se.gelb.includes(k.s.id) ? FARBE.gelb : T.text).setOrigin(0, 0.5));
         f.add(balken(this, 560, y + 19, 86, 12, (se.kond[k.s.id] ?? 0) / 100));
       } else f.add(text(this, 198, y + 19, gesperrt ? '– Platzverweis –' : '– leer, bitte besetzen –', 24, gesperrt ? FARBE.grau : FARBE.schlecht).setOrigin(0, 0.5));
     });
@@ -226,7 +231,7 @@ export class Spiel extends Phaser.Scene {
     bank.slice(0, 10).forEach((s, i) => {
       const y = 166 + i * 41;
       f.add(tippflaeche(this, 690, y, 440, 38, () => this.einwechseln(s.id), { alpha: pos ? 0.1 : 0.04 }));
-      f.add([this.add.circle(712, y + 19, 15, POSITIONEN[s.pos].farbe), text(this, 712, y + 19, s.pos, 16, '#0f1a14', { fontStyle: 'bold' }).setOrigin(0.5)]);
+      f.add([this.add.circle(712, y + 19, 15, POSITIONEN[s.pos].farbe), text(this, 712, y + 19, s.pos, 16, T.grund, { fontStyle: 'bold' }).setOrigin(0.5)]);
       f.add(text(this, 738, y + 19, kuerze(`${s.vorname[0]}. ${s.name}`, 18), 24).setOrigin(0, 0.5));
       f.add(balken(this, 1030, y + 19, 86, 12, (se.kond[s.id] ?? s.frische) / 100));
     });

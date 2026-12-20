@@ -1,4 +1,5 @@
-import { text, knopf, wappen, tafel, stummKnopf, tippflaeche, balken, kuerze } from '../ui.js';
+import { T, F, K } from '../ui/thema.js';
+import { text, zahl, knopf, wappen, tafel, stummKnopf, tippflaeche, balken, kuerze, hintergrund, chip, ton } from '../ui.js';
 import { POSITIONEN, TAKTIKEN, FORMATIONEN, GELD, LIGEN } from '../daten/inhalte.js';
 import {
   vereinsDaten, eigenerVerein, spielerVon, plaetze, besteElf, setzeFormation, setzeSpieler, pruefeAufstellung,
@@ -26,6 +27,37 @@ import { zufall } from '../kern/zufall.js';
 const BEREICHE = ['Aufstellung', 'Kader', 'Training', 'Transfers', 'Post', 'Tabelle', 'Verein', 'Menü'];
 const OBEN = 92, UNTEN = 632; // Inhaltsfläche zwischen Kopfleiste und Reitern
 const POS_REIHE = ['TW', 'AB', 'MF', 'ST'];
+// Reiter der unteren Leiste: gezeichnetes Symbol, Name darunter, Zähler oben rechts.
+function reiterKnopf(s, x, y, name, aktion) {
+  const c = s.add.container(x, y);
+  const r = s.add.rectangle(0, 0, 150, 70, F.akzent, 0).setRounded(16);
+  const g = s.add.graphics({ x: 0, y: -14 });
+  const t = text(s, 0, 18, name, 24, T.leise, { fontStyle: 'bold' }).setOrigin(0.5);
+  const kreis = s.add.circle(22, -26, 13, F.akzent).setVisible(false);
+  const zahlText = text(s, 22, -26, '', 18, T.akzentText, { fontStyle: 'bold', fontFamily: '"Barlow Condensed", Barlow, sans-serif' }).setOrigin(0.5);
+  c.add([r, g, t, kreis, zahlText]); c.setSize(154, 72).setInteractive({ useHandCursor: true });
+  c.t = t; c.aktiv = true;
+  const zeichne = an => { r.setFillStyle(F.akzent, an ? 0.14 : 0); t.setColor(an ? T.akzent : T.leise); symbol(g, name, an ? F.akzent : F.leise); };
+  c.setFarbe = f => { zeichne(f === K.wahl); return c; };
+  c.zaehler = (inhalt, farbe) => { kreis.setVisible(!!inhalt).setFillStyle(farbe); zahlText.setText(inhalt); return c; };
+  c.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => { ton(s, 'klick', 0.5); s.tweens.add({ targets: c, scale: 0.95, duration: 60, yoyo: true }); aktion(); });
+  zeichne(false);
+  return c;
+}
+
+// Einfache Symbole aus Linien, 28 × 24 Spielpixel, Mitte bei (0, 0).
+function symbol(g, name, f) {
+  g.clear().lineStyle(2.5, f, 1).fillStyle(f, 1);
+  if (name === 'Aufstellung') { g.strokeRoundedRect(-14, -11, 28, 22, 3).lineBetween(0, -11, 0, 11).strokeCircle(0, 0, 5); }
+  else if (name === 'Kader') { for (const yy of [-8, 0, 8]) { g.fillCircle(-11, yy, 2.5); g.lineBetween(-5, yy, 13, yy); } }
+  else if (name === 'Training') { g.strokeCircle(0, 2, 10).lineBetween(0, 2, 0, -4).lineBetween(0, 2, 5, 5).lineBetween(-3, -12, 3, -12).lineBetween(0, -12, 0, -8); }
+  else if (name === 'Transfers') { g.lineBetween(-13, -5, 11, -5).fillTriangle(13, -5, 7, -10, 7, 0).lineBetween(13, 5, -11, 5).fillTriangle(-13, 5, -7, 0, -7, 10); }
+  else if (name === 'Post') { g.strokeRoundedRect(-14, -10, 28, 20, 3).lineBetween(-13, -8, 0, 2).lineBetween(13, -8, 0, 2); }
+  else if (name === 'Tabelle') { g.fillRect(-13, 2, 7, 9).fillRect(-3, -4, 7, 15).fillRect(7, -11, 7, 22); }
+  else if (name === 'Verein') { g.strokePoints([{ x: -13, y: -1 }, { x: 0, y: -12 }, { x: 13, y: -1 }, { x: 13, y: 11 }, { x: -13, y: 11 }], true).strokeRect(-4, 3, 8, 8); }
+  else { for (const yy of [-8, 0, 8]) g.lineBetween(-12, yy, 12, yy); }
+}
+
 const runde1 = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',');
 
 // Das Trainerbüro: Kopfleiste, sieben Bereiche unten, Inhalt dazwischen.
@@ -38,21 +70,24 @@ export class Buero extends Phaser.Scene {
     this.menueWunsch = ''; this.meldungText = '';
     this.transfer = { ansicht: 'markt', pos: '', alter: '', sortierung: 'staerke', nurListe: false, seite: 0 }; this.fenster = null; this.meldung = ''; this.vereinAnsicht = 'finanzen'; this.trainingAnsicht = 'plan'; this.jugendFrage = 0; this.tabellenAnsicht = 'liga'; this.wechselFrage = '';
     const { width: b, height: h } = this.scale;
-    this.add.image(b / 2, h / 2, 'spielfeld').setAlpha(0.35);
-    this.add.rectangle(0, 0, b, h, 0x0f1a14, 0.55).setOrigin(0);
+    hintergrund(this);
 
     // Kopfleiste
-    this.add.rectangle(0, 0, b, 84, 0x0b130e, 0.95).setOrigin(0);
+    this.add.rectangle(0, 0, b, 84, F.nacht, 0.72).setOrigin(0);
+    this.add.rectangle(0, 84, b, 1, F.karteRand, 0.14).setOrigin(0);
     const vd = vereinsDaten(stand.eigen);
-    wappen(this, 44, 42, vd, 60);
-    text(this, 86, 8, vd.name, 30, '#ffffff', { fontStyle: 'bold' });
-    this.kopfInfo = text(this, 86, 46, '', 24, '#cfe3d4');
-    this.kasseText = text(this, 820, 42, '', 28, '#ffffff', { fontStyle: 'bold' }).setOrigin(1, 0.5);
-    stummKnopf(this, 905, 42);
-    this.spielKnopf = knopf(this, 1130, 42, 260, 64, '', () => this.zumSpiel(), { groesse: 28 });
+    wappen(this, 46, 42, vd, 60);
+    zahl(this, 88, 4, vd.name, 36, T.text, { letterSpacing: 0.5 });
+    this.kopfInfo = text(this, 88, 48, '', 24, T.leise, { fontStyle: 'bold' });
+    this.zielChip = chip(this, 0, 60, '', { groesse: 22 });
+    this.kasseText = zahl(this, 822, 42, '', 38, T.text).setOrigin(1, 0.5);
+    stummKnopf(this, 902, 42);
+    this.spielKnopf = knopf(this, 1124, 42, 268, 64, '', () => this.zumSpiel(), { groesse: 32, schrift: 'zahl', glanz: true });
 
-    // Reiter unten
-    this.reiter = BEREICHE.map((name, i) => knopf(this, 80 + i * 160, 680, 154, 68, name, () => { this.fenster = null; this.meldung = ''; this.zeige(name); }, { farbe: 0x24352b, groesse: 24 }));
+    // Reiter unten: Symbol, Name, Zähler
+    this.add.rectangle(0, 640, b, 80, F.nacht, 0.92).setOrigin(0);
+    this.add.rectangle(0, 640, b, 1, F.karteRand, 0.14).setOrigin(0);
+    this.reiter = BEREICHE.map((name, i) => reiterKnopf(this, 80 + i * 160, 680, name, () => { this.fenster = null; this.meldung = ''; this.zeige(name); }));
     this.inhalt = this.add.container(0, 0);
     this.zeige(bereich);
     meldeBereit(this);
@@ -60,17 +95,18 @@ export class Buero extends Phaser.Scene {
 
   aktualisiereKopf() {
     const s = this.stand, n = s.plan.length;
-    this.kopfInfo.setText(`${s.saison} · ${LIGEN[stufeVon(s)].kurz} · ` + (saisonVorbei(s) ? 'Saison beendet' : `Spieltag ${s.spieltag + 1}/${n}`) + (s.spieltag ? ` · Platz ${platz(s)}` : '') + ` · Ziel ${s.ziel}`);
-    this.kasseText.setText(euro(s.kasse)).setColor(s.kasse < 0 ? '#ff8a80' : '#ffffff');
+    this.kopfInfo.setText(`${s.saison} · ${LIGEN[stufeVon(s)].kurz} · ` + (saisonVorbei(s) ? 'Saison beendet' : `Spieltag ${s.spieltag + 1}/${n}`) + (s.spieltag ? ` · Platz ${platz(s)}` : ''));
+    this.zielChip.setInhalt(`Ziel Platz ${s.ziel}`).setX(this.kopfInfo.x + this.kopfInfo.width + 12);
+    this.kasseText.setText(euro(s.kasse)).setColor(s.kasse < 0 ? T.schlecht : T.text);
     const raus = karriere(s).entlassen;
-    this.spielKnopf.t.setText(raus ? 'Entlassen' : saisonVorbei(s) ? 'Saisonabschluss' : 'Zum Spiel ▶');
+    this.spielKnopf.t.setText(raus ? 'ENTLASSEN' : saisonVorbei(s) ? 'SAISONABSCHLUSS' : 'ZUM SPIEL ▶');
     this.spielKnopf.setAktiv(!raus && (saisonVorbei(s) || pruefeAufstellung(eigenerVerein(s)).ok));
     const post = ungelesen(s);
     const frage = offeneEntscheidungen(s);
-    this.reiter[BEREICHE.indexOf('Post')].t.setText(frage ? `Post (${post}) !` : post ? `Post (${post})` : 'Post');
+    this.reiter[BEREICHE.indexOf('Post')].zaehler(frage ? '!' : post ? String(post) : '', frage ? F.gelb : F.akzent);
     const ang = s.markt.angebote.length;
-    this.reiter[BEREICHE.indexOf('Transfers')].t.setText(ang ? `Transfers (${ang})` : 'Transfers');
-    BEREICHE.forEach((name, i) => this.reiter[i].setFarbe(name === this.bereich ? 0x2f9e5b : 0x24352b));
+    this.reiter[BEREICHE.indexOf('Transfers')].zaehler(ang ? String(ang) : '', F.akzent);
+    BEREICHE.forEach((name, i) => this.reiter[i].setFarbe(name === this.bereich ? K.wahl : K.flaeche));
   }
 
   zeige(bereich) {
@@ -94,47 +130,49 @@ export class Buero extends Phaser.Scene {
     const v = eigenerVerein(this.stand), slots = plaetze(v);
     const fx = 16, fy = OBEN + 6, fb = 640, fh = UNTEN - OBEN - 6;
     const g = this.rein(this.add.graphics());
-    for (let i = 0; i < 8; i++) g.fillStyle(i % 2 ? 0x2a7440 : 0x2e7d43).fillRect(fx + i * fb / 8, fy, fb / 8, fh);
-    g.lineStyle(3, 0xffffff, 0.75).strokeRect(fx, fy, fb, fh).lineBetween(fx + fb / 2, fy, fx + fb / 2, fy + fh).strokeCircle(fx + fb / 2, fy + fh / 2, 58);
-    g.strokeRect(fx, fy + fh / 2 - 130, 96, 260).strokeRect(fx + fb - 96, fy + fh / 2 - 130, 96, 260);
-    this.rein(text(this, fx + fb - 12, fy + 8, 'Angriff ▶', 24, '#e1f0e1').setOrigin(1, 0));
+    g.fillStyle(0x000000, 0.25).fillRoundedRect(fx, fy + 6, fb, fh, 16);
+    g.fillStyle(F.rasen1).fillRoundedRect(fx, fy, fb, fh, 16);
+    for (let i = 1; i < 7; i += 2) g.fillStyle(F.rasen2).fillRect(fx + i * fb / 8, fy, fb / 8, fh);
+    g.lineStyle(2, 0xffffff, 0.55).strokeRect(fx + 12, fy + 12, fb - 24, fh - 24).lineBetween(fx + fb / 2, fy + 12, fx + fb / 2, fy + fh - 12).strokeCircle(fx + fb / 2, fy + fh / 2, 58);
+    g.strokeRect(fx + 12, fy + fh / 2 - 120, 92, 240).strokeRect(fx + fb - 104, fy + fh / 2 - 120, 92, 240);
+    this.rein(text(this, fx + fb - 24, fy + 20, 'Angriff ▶', 24, T.text2, { fontStyle: 'bold' }).setOrigin(1, 0).setAlpha(0.8));
 
     // Plätze: eigenes Tor links, Angriff rechts
     slots.forEach((sl, i) => {
       const x = fx + 44 + (1 - sl.y) * (fb - 88), y = fy + sl.x * fh, sp = spielerVon(v, v.aufstellung[i]);
       const gewaehlt = this.auswahl.platz === i, fremd = sp && sp.pos !== sl.pos;
-      const kreis = this.rein(this.add.circle(x, y - 10, 30, POSITIONEN[sl.pos].farbe).setStrokeStyle(gewaehlt ? 6 : 3, gewaehlt ? 0xf2c230 : 0xffffff, gewaehlt ? 1 : 0.8));
+      const kreis = this.rein(this.add.circle(x, y - 10, 30, POSITIONEN[sl.pos].farbe).setStrokeStyle(gewaehlt ? 6 : 3, gewaehlt ? F.gelb : 0xffffff, gewaehlt ? 1 : 0.8));
       kreis.setInteractive({ useHandCursor: true }).on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => this.tippePlatz(i));
-      this.rein(text(this, x, y - 10, sp ? String(Math.round(positionsStaerke(sp, sl.pos) * frischeFaktor(sp))) : sl.pos, 26, '#0f1a14', { fontStyle: 'bold' }).setOrigin(0.5));
-      this.rein(text(this, x, y + 24, sp ? kuerze(sp.name, 11) : '–', 22, fremd ? '#f2c230' : '#ffffff', { stroke: '#0f1a14', strokeThickness: 4 }).setOrigin(0.5, 0));
+      this.rein(text(this, x, y - 10, sp ? String(Math.round(positionsStaerke(sp, sl.pos) * frischeFaktor(sp))) : sl.pos, 26, T.grund, { fontStyle: 'bold' }).setOrigin(0.5));
+      this.rein(text(this, x, y + 24, sp ? kuerze(sp.name, 11) : '–', 22, fremd ? T.gelb : T.text, { stroke: T.grund, strokeThickness: 4 }).setOrigin(0.5, 0));
     });
 
     // Rechts: Formation, Taktik, Spielerliste
     const rx = 672;
-    Object.keys(FORMATIONEN).forEach((f, i) => this.rein(knopf(this, rx + 57 + i * 119, OBEN + 40, 113, 64, f, () => { setzeFormation(v, f); this.auswahl.platz = -1; this.sichern(); this.neu(); }, { farbe: f === v.formation ? 0x2f9e5b : 0x24352b, groesse: 24 })));
-    TAKTIKEN.forEach((t, i) => this.rein(knopf(this, rx + 72 + i * 150, OBEN + 112, 144, 64, t.name, () => { v.taktik = t.id; this.sichern(); this.neu(); }, { farbe: t.id === v.taktik ? 0x2f9e5b : 0x24352b, groesse: 22 })));
-    this.rein(knopf(this, rx + 518, OBEN + 112, 140, 64, 'Beste Elf', () => { besteElf(v); this.auswahl.platz = -1; this.sichern(); this.neu(); }, { farbe: 0x24352b, groesse: 24 }));
+    Object.keys(FORMATIONEN).forEach((f, i) => this.rein(knopf(this, rx + 57 + i * 119, OBEN + 40, 113, 64, f, () => { setzeFormation(v, f); this.auswahl.platz = -1; this.sichern(); this.neu(); }, { farbe: f === v.formation ? K.wahl : K.flaeche, groesse: 24 })));
+    TAKTIKEN.forEach((t, i) => this.rein(knopf(this, rx + 72 + i * 150, OBEN + 112, 144, 64, t.name, () => { v.taktik = t.id; this.sichern(); this.neu(); }, { farbe: t.id === v.taktik ? K.wahl : K.flaeche, groesse: 22 })));
+    this.rein(knopf(this, rx + 518, OBEN + 112, 140, 64, 'Beste Elf', () => { besteElf(v); this.auswahl.platz = -1; this.sichern(); this.neu(); }, { farbe: K.flaeche, groesse: 24 }));
 
     const p = pruefeAufstellung(v), sl = slots[this.auswahl.platz];
-    this.rein(text(this, rx, OBEN + 156, sl ? `Spieler für ${POSITIONEN[sl.pos].name} wählen` : 'Erst Platz, dann Spieler antippen', 24, sl ? '#f2c230' : '#cfe3d4'));
-    this.rein(text(this, rx, OBEN + 186, p.grund, 24, p.warnung ? '#f2c230' : '#7fd37f'));
+    this.rein(text(this, rx, OBEN + 156, sl ? `Spieler für ${POSITIONEN[sl.pos].name} wählen` : 'Erst Platz, dann Spieler antippen', 24, sl ? T.gelb : T.text2));
+    this.rein(text(this, rx, OBEN + 186, p.grund, 24, p.warnung ? T.gelb : T.gut));
 
     const liste = this.sortierteListe(v, sl?.pos), proSeite = 6, seiten = Math.ceil(liste.length / proSeite);
     this.seite.liste = Math.min(this.seite.liste, seiten - 1);
-    this.rein(text(this, rx + 436, OBEN + 180, `${this.seite.liste + 1}/${seiten}`, 24, '#9fb8a6').setOrigin(1, 0.5));
-    this.rein(knopf(this, rx + 478, OBEN + 180, 64, 56, '◀', () => { this.seite.liste = (this.seite.liste + seiten - 1) % seiten; this.neu(); }, { farbe: 0x24352b, groesse: 26 }));
-    this.rein(knopf(this, rx + 556, OBEN + 180, 64, 56, '▶', () => { this.seite.liste = (this.seite.liste + 1) % seiten; this.neu(); }, { farbe: 0x24352b, groesse: 26 }));
+    this.rein(text(this, rx + 436, OBEN + 180, `${this.seite.liste + 1}/${seiten}`, 24, T.leise).setOrigin(1, 0.5));
+    this.rein(knopf(this, rx + 478, OBEN + 180, 64, 56, '◀', () => { this.seite.liste = (this.seite.liste + seiten - 1) % seiten; this.neu(); }, { farbe: K.flaeche, groesse: 26 }));
+    this.rein(knopf(this, rx + 556, OBEN + 180, 64, 56, '▶', () => { this.seite.liste = (this.seite.liste + 1) % seiten; this.neu(); }, { farbe: K.flaeche, groesse: 26 }));
     liste.slice(this.seite.liste * proSeite, (this.seite.liste + 1) * proSeite).forEach((sp, i) => {
       const y = OBEN + 216 + i * 52, imTeam = v.aufstellung.includes(sp.id), gewaehlt = this.auswahl.spieler === sp.id;
-      this.rein(tippflaeche(this, rx, y, 592, 48, () => this.tippeSpieler(sp.id), { farbe: gewaehlt ? 0xf2c230 : imTeam ? 0x2f9e5b : 0xffffff, alpha: gewaehlt ? 0.35 : imTeam ? 0.28 : 0.06 }));
-      this.rein(this.add.circle(rx + 24, y + 24, 19, POSITIONEN[sp.pos].farbe), text(this, rx + 24, y + 24, sp.pos, 20, '#0f1a14', { fontStyle: 'bold' }).setOrigin(0.5));
+      this.rein(tippflaeche(this, rx, y, 592, 48, () => this.tippeSpieler(sp.id), { farbe: gewaehlt ? F.gelb : imTeam ? K.wahl : 0xffffff, alpha: gewaehlt ? 0.22 : imTeam ? 0.1 : 0.04, rand: gewaehlt ? 0.9 : imTeam ? 0.5 : 0.08, randFarbe: gewaehlt ? F.gelb : imTeam ? F.akzent : F.karteRand }));
+      this.rein(this.add.circle(rx + 24, y + 24, 19, POSITIONEN[sp.pos].farbe), text(this, rx + 24, y + 24, sp.pos, 20, T.grund, { fontStyle: 'bold' }).setOrigin(0.5));
       this.rein(text(this, rx + 52, y + 24, kuerze(`${sp.vorname[0]}. ${sp.name}`, 17), 24).setOrigin(0, 0.5));
-      if (imTeam) this.rein(text(this, rx + 300, y + 24, '✓', 26, '#7fd37f', { fontStyle: 'bold' }).setOrigin(0.5));
-      if (verfuegbar(sp)) this.rein(text(this, rx + 330, y + 24, `${sp.alter} J.`, 24, '#cfe3d4').setOrigin(0, 0.5));
-      else this.rein(text(this, rx + 320, y + 24, sp.verletzt > 0 ? `✚ ${sp.verletzt} Sp.` : `Sperre ${sp.sperre}`, 22, '#ff8a80').setOrigin(0, 0.5));
+      if (imTeam) this.rein(text(this, rx + 300, y + 24, '✓', 26, T.gut, { fontStyle: 'bold' }).setOrigin(0.5));
+      if (verfuegbar(sp)) this.rein(text(this, rx + 330, y + 24, `${sp.alter} J.`, 24, T.text2).setOrigin(0, 0.5));
+      else this.rein(text(this, rx + 320, y + 24, sp.verletzt > 0 ? `✚ ${sp.verletzt} Sp.` : `Sperre ${sp.sperre}`, 22, T.schlecht).setOrigin(0, 0.5));
       this.rein(balken(this, rx + 410, y + 24, 80, 12, sp.frische / 100));
       const wert = sl ? positionsStaerke(sp, sl.pos) : staerke(sp);
-      this.rein(text(this, rx + 580, y + 24, runde1(wert), 26, '#ffffff', { fontStyle: 'bold' }).setOrigin(1, 0.5));
+      this.rein(text(this, rx + 580, y + 24, runde1(wert), 26, T.text, { fontStyle: 'bold' }).setOrigin(1, 0.5));
     });
   }
 
@@ -167,24 +205,24 @@ export class Buero extends Phaser.Scene {
     const x = 16, y0 = OBEN + 8;
     this.rein(tafel(this, x, y0, 1248, UNTEN - y0));
     const spalten = [['Pos', 12], ['Name', 92], ['Alter', 360], ['Tec', 450], ['Tmp', 520], ['Kra', 590], ['Üb', 660], ['Tor', 720], ['Stärke', 800], ['Lohn/Wo.', 900], ['Vertrag', 1015], ['Marktwert', 1236]];
-    spalten.forEach(([n, sx], i) => this.rein(text(this, x + sx, y0 + 12, n, 24, '#9fb8a6').setOrigin(i === spalten.length - 1 ? 1 : 0, 0)));
+    spalten.forEach(([n, sx], i) => this.rein(text(this, x + sx, y0 + 12, n, 24, T.leise).setOrigin(i === spalten.length - 1 ? 1 : 0, 0)));
     liste.slice(this.seite.kader * proSeite, (this.seite.kader + 1) * proSeite).forEach((sp, i) => {
       const y = y0 + 48 + i * 44, imTeam = v.aufstellung.includes(sp.id);
-      this.rein(tippflaeche(this, x + 4, y, 1240, 40, () => oeffneProfil(this, sp.id), { farbe: imTeam ? 0x2f9e5b : 0xffffff, alpha: imTeam ? 0.2 : 0.04, rand: 0 }));
-      this.rein(this.add.circle(x + 34, y + 20, 17, POSITIONEN[sp.pos].farbe), text(this, x + 34, y + 20, sp.pos, 20, '#0f1a14', { fontStyle: 'bold' }).setOrigin(0.5));
-      const zelle = (inhalt, sx, rechts = false, farbe = '#ffffff') => this.rein(text(this, x + sx, y + 20, String(inhalt), 24, farbe).setOrigin(rechts ? 1 : 0, 0.5));
+      this.rein(tippflaeche(this, x + 4, y, 1240, 40, () => oeffneProfil(this, sp.id), { farbe: imTeam ? K.wahl : 0xffffff, alpha: imTeam ? 0.09 : 0.03, rand: 0 }));
+      this.rein(this.add.circle(x + 34, y + 20, 17, POSITIONEN[sp.pos].farbe), text(this, x + 34, y + 20, sp.pos, 20, T.grund, { fontStyle: 'bold' }).setOrigin(0.5));
+      const zelle = (inhalt, sx, rechts = false, farbe = T.text) => this.rein(text(this, x + sx, y + 20, String(inhalt), 24, farbe).setOrigin(rechts ? 1 : 0, 0.5));
       const liste = aufListe(this.stand, sp) ? ' · L' : '';
-      zelle(verfuegbar(sp) ? kuerze(`${sp.vorname} ${sp.name}`, 20 - liste.length) + liste : kuerze(sp.name, 11) + ' · ' + ausfallGrund(sp).replace(/ \(.*/, ''), 92, false, verfuegbar(sp) ? (liste ? '#f2c230' : '#ffffff') : '#ff8a80');
+      zelle(verfuegbar(sp) ? kuerze(`${sp.vorname} ${sp.name}`, 20 - liste.length) + liste : kuerze(sp.name, 11) + ' · ' + ausfallGrund(sp).replace(/ \(.*/, ''), 92, false, verfuegbar(sp) ? (liste ? T.gelb : T.text) : T.schlecht);
       zelle(sp.alter, 360);
-      ['tec', 'tmp', 'kra', 'ueb', 'tor'].forEach((k, j) => zelle(sp.werte[k], [450, 520, 590, 660, 720][j], false, sp.werte[k] >= 14 ? '#7fd37f' : sp.werte[k] <= 5 ? '#9fb8a6' : '#ffffff'));
-      zelle(runde1(staerke(sp)), 800, false, '#f2c230');
+      ['tec', 'tmp', 'kra', 'ueb', 'tor'].forEach((k, j) => zelle(sp.werte[k], [450, 520, 590, 660, 720][j], false, sp.werte[k] >= 14 ? T.gut : sp.werte[k] <= 5 ? T.leise : T.text));
+      zelle(runde1(staerke(sp)), 800, false, T.gelb);
       zelle(euro(sp.vertrag.gehalt), 900);
-      zelle(sp.vertrag.bis, 1015, false, sp.vertrag.bis <= this.stand.saison ? '#f2c230' : '#ffffff');
+      zelle(sp.vertrag.bis, 1015, false, sp.vertrag.bis <= this.stand.saison ? T.gelb : T.text);
       zelle(euro(sp.marktwert), 1236, true);
     });
-    this.rein(text(this, x + 12, UNTEN - 20, `Antippen: Vertrag/Verkauf · Grün = Elf · Rot = Ausfall · L = Liste · Gelb = endet`, 22, '#9fb8a6').setOrigin(0, 1));
-    this.rein(knopf(this, 1100, UNTEN - 36, 64, 56, '◀', () => { this.seite.kader = (this.seite.kader + seiten - 1) % seiten; this.neu(); }, { farbe: 0x24352b, groesse: 26 }));
-    this.rein(knopf(this, 1180, UNTEN - 36, 64, 56, '▶', () => { this.seite.kader = (this.seite.kader + 1) % seiten; this.neu(); }, { farbe: 0x24352b, groesse: 26 }));
+    this.rein(text(this, x + 12, UNTEN - 20, `Antippen: Vertrag/Verkauf · Grün = Elf · Rot = Ausfall · L = Liste · Gelb = endet`, 22, T.leise).setOrigin(0, 1));
+    this.rein(knopf(this, 1100, UNTEN - 36, 64, 56, '◀', () => { this.seite.kader = (this.seite.kader + seiten - 1) % seiten; this.neu(); }, { farbe: K.flaeche, groesse: 26 }));
+    this.rein(knopf(this, 1180, UNTEN - 36, 64, 56, '▶', () => { this.seite.kader = (this.seite.kader + 1) % seiten; this.neu(); }, { farbe: K.flaeche, groesse: 26 }));
   }
 
   // ---------- Post (Briefe mit Entscheidungen, Zeitung) ----------
@@ -200,13 +238,13 @@ export class Buero extends Phaser.Scene {
   zeichneMenue() {
     const b = this.scale.width, y0 = OBEN + 8;
     this.rein(tafel(this, 290, y0, 700, UNTEN - y0));
-    this.rein(text(this, b / 2, y0 + 30, `Spielstand ${this.nr}`, 32, '#ffffff', { fontStyle: 'bold' }).setOrigin(0.5));
-    this.rein(text(this, b / 2, y0 + 74, 'Wird nach jeder Änderung automatisch gespeichert.', 24, '#cfe3d4').setOrigin(0.5));
+    this.rein(text(this, b / 2, y0 + 30, `Spielstand ${this.nr}`, 32, T.text, { fontStyle: 'bold' }).setOrigin(0.5));
+    this.rein(text(this, b / 2, y0 + 74, 'Wird nach jeder Änderung automatisch gespeichert.', 24, T.text2).setOrigin(0.5));
     this.rein(knopf(this, b / 2, y0 + 150, 520, 72, 'Spielstand als Datei sichern', () => this.exportieren(), { groesse: 28 }));
     const wirklich = this.menueWunsch === 'import';
-    this.rein(knopf(this, b / 2, y0 + 240, 520, 72, wirklich ? 'Wirklich ersetzen? Datei wählen' : 'Spielstand aus Datei laden', () => this.importieren(), { farbe: wirklich ? 0xb03a2e : 0x24352b, groesse: 28 }));
-    this.rein(knopf(this, b / 2, y0 + 330, 520, 72, 'Zum Titelbild', () => { this.sichern(); this.scene.start('Titel'); }, { farbe: 0x24352b, groesse: 28 }));
-    this.rein(text(this, b / 2, y0 + 410, this.meldungText, 26, '#f2c230', { align: 'center', wordWrap: { width: 640 } }).setOrigin(0.5, 0));
+    this.rein(knopf(this, b / 2, y0 + 240, 520, 72, wirklich ? 'Wirklich ersetzen? Datei wählen' : 'Spielstand aus Datei laden', () => this.importieren(), { farbe: wirklich ? K.gefahr : K.flaeche, groesse: 28 }));
+    this.rein(knopf(this, b / 2, y0 + 330, 520, 72, 'Zum Titelbild', () => { this.sichern(); this.scene.start('Titel'); }, { farbe: K.flaeche, groesse: 28 }));
+    this.rein(text(this, b / 2, y0 + 410, this.meldungText, 26, T.gelb, { align: 'center', wordWrap: { width: 640 } }).setOrigin(0.5, 0));
   }
   exportieren() {
     const ok = dateiSpeichern(exportText(this.stand), `tabellenfuehrer-saison-${this.stand.saison}-spieltag-${this.stand.spieltag}.json`);

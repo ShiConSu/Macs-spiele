@@ -6,6 +6,8 @@ Steuerung: Tippen oder Maus. Im Büro wechselst du unten zwischen Aufstellung, K
 
 Spielstände: drei Speicherplätze im Browser, dazu Sichern und Laden als Datei im Menü. Alle Vereine und Spieler sind erfunden; Namen entstehen aus Bausteinen in `js/daten/inhalte.js`. Zahlen zum Feintunen in `js/daten.js`, Spiellogik ohne Grafik in `js/kern/` (Regeltests: `node js/kern/tests.js`).
 
-Mit Phaser gebaut. Bilder und Töne: siehe `assets/LIZENZEN.md`.
+Aussehen „Flutlicht“: dunkles Stadionblau, runde Karten, Limette für die wichtigste Aktion; Regeln in `stil/stilbibel.md`, Farben in `stil/palette.json`, Bildschirme in `stil/ui-plan.md`. Schriften Barlow und Barlow Condensed (SIL Open Font License) liegen im Ordner `assets/schrift/`.
+
+Mit Phaser gebaut. Bilder, Töne und Schriften: siehe `assets/LIZENZEN.md`.
 
 [← Zur Übersicht](../../)

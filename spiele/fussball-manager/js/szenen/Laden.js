@@ -1,10 +1,15 @@
+import { F } from '../ui/thema.js';
+import { erzeugeHintergrund, hintergrund } from '../ui.js';
+
 export class Laden extends Phaser.Scene {
   constructor() { super('Laden'); }
   preload() {
     const { width: b, height: h } = this.scale;
-    const rahmen = this.add.rectangle(b / 2, h / 2, b * 0.5, 16).setStrokeStyle(2, 0xffffff);
-    const balken = this.add.rectangle(rahmen.x - rahmen.width / 2 + 2, h / 2, 1, 12, 0xffffff).setOrigin(0, 0.5);
-    this.load.on(Phaser.Loader.Events.PROGRESS, p => { balken.width = Math.max(1, (rahmen.width - 4) * p); });
+    erzeugeHintergrund(this); hintergrund(this);
+    const breite = b * 0.4;
+    this.add.rectangle(b / 2, h / 2, breite, 12, 0xffffff, 0.1).setRounded(6);
+    const balken = this.add.rectangle(b / 2 - breite / 2, h / 2, 12, 12, F.akzent).setOrigin(0, 0.5).setRounded(6);
+    this.load.on(Phaser.Loader.Events.PROGRESS, p => { balken.width = Math.max(12, breite * p); balken.setRounded(6); });
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, f => console.error('Datei fehlt: ' + f.src));
     this.load.image('spielfeld', 'assets/bilder/spielfeld.jpg');
     this.load.image('ball', 'assets/bilder/ball.png');

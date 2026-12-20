@@ -5,12 +5,18 @@ import { Spiel } from './szenen/Spiel.js';
 import { Ende } from './szenen/Ende.js';
 import { BREITE, HOEHE } from './daten.js';
 
+// Erst die Schriften laden (liegen im Repo), damit kein Text mit Ersatzschrift gezeichnet wird.
+const SCHRIFTEN = ['400 20px Barlow', '700 20px Barlow', '400 20px "Barlow Condensed"', '700 20px "Barlow Condensed"'];
+const geladen = document.fonts ? Promise.all(SCHRIFTEN.map(f => document.fonts.load(f))).catch(() => null) : Promise.resolve();
+const warte = new Promise(fertig => setTimeout(fertig, 3000)); // nie länger als 3 Sekunden warten
+await Promise.race([geladen, warte]);
+
 const spiel = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'spiel',
   width: BREITE,
   height: HOEHE,
-  backgroundColor: '#0f1a14',
+  backgroundColor: '#0a1220',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 2 },
   scene: [Laden, Titel, Buero, Spiel, Ende]
