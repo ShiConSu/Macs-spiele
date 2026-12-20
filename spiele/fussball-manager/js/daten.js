@@ -15,5 +15,12 @@ export const WERTE = {
   heimvorteil: 1.08,
   falschePosition: 0.75,    // Feldspieler auf fremder Feldposition
   torwartTausch: 0.3,       // Feldspieler im Tor oder Torwart im Feld
+  maxWechsel: 5,            // Wechsel je Spiel (KI-Vereine nutzen höchstens 3)
+  foulJeMinute: 0.07,       // Wahrscheinlichkeit für ein Foul pro Minute (beide Teams zusammen)
+  gelbAnteil: 0.3,          // Anteil der Fouls mit Gelb
+  rotAnteil: 0.012,         // Anteil der Fouls mit glatt Rot
+  verletzungJeMinute: 0.0012, // je Team
+  konditionJeMinute: 0.2,   // Frische-Verlust während des Spiels
+  gelbSperre: 5,            // so viele Gelbe Karten = 1 Spiel Sperre
   postMax: 40               // so viele Nachrichten bleiben im Posteingang
 };

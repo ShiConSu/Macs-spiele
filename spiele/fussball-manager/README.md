@@ -2,7 +2,7 @@
 
 Fußball-Manager für den Browser: Übernimm einen Kreisligaverein, stell deine Elf in einer von fünf Formationen auf, behalte Kasse und Posteingang im Blick und verfolge jedes Spiel im Liveticker. Eine Saison hat 14 Spieltage mit Hin- und Rückrunde, danach geht die Karriere in der nächsten Saison weiter.
 
-Steuerung: Tippen oder Maus. Im Büro wechselst du unten zwischen Aufstellung, Kader, Post, Tabelle, Finanzen und Menü. Aufstellen: erst einen Platz auf dem Spielfeld antippen, dann einen Spieler aus der Liste (oder umgekehrt). Im Spiel spult Antippen vor.
+Steuerung: Tippen oder Maus. Im Büro wechselst du unten zwischen Aufstellung, Kader, Post, Tabelle, Finanzen und Menü. Aufstellen: erst einen Platz auf dem Spielfeld antippen, dann einen Spieler aus der Liste (oder umgekehrt). Am Spieltag laufen alle Partien live: unten Pause, Tempo, Wechsel und Taktik; zur Halbzeit hältst du eine Kabinenansprache.
 
 Spielstände: drei Speicherplätze im Browser, dazu Sichern und Laden als Datei im Menü. Alle Vereine und Spieler sind erfunden; Namen entstehen aus Bausteinen in `js/daten/inhalte.js`. Zahlen zum Feintunen in `js/daten.js`, Spiellogik ohne Grafik in `js/kern/` (Regeltests: `node js/kern/tests.js`).
 

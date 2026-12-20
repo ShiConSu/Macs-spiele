@@ -2,8 +2,9 @@ import { text, knopf, wappen, tafel, stummKnopf, tippflaeche, balken, kuerze } f
 import { POSITIONEN, TAKTIKEN, FORMATIONEN, GELD, LIGA } from '../daten/inhalte.js';
 import {
   vereinsDaten, eigenerVerein, spielerVon, plaetze, besteElf, setzeFormation, setzeSpieler, pruefeAufstellung,
-  tabelleSortiert, platz, naechstesSpiel, saisonVorbei, spieltagSpielen, wochenGehaelter, saisonFinanzen, ungelesen, euro
+  tabelleSortiert, platz, naechstesSpiel, saisonVorbei, wochenGehaelter, saisonFinanzen, ungelesen, euro, verfuegbar, ausfallGrund
 } from '../kern/liga.js';
+import { starteSpieltag } from '../kern/spieltag.js';
 import { positionsStaerke, staerke, frischeFaktor } from '../kern/spieler.js';
 import { speichern, exportText, importText, MAX_DATEI } from '../kern/speicher.js';
 import { regelTests } from '../kern/tests.js';
@@ -20,6 +21,7 @@ export class Buero extends Phaser.Scene {
   constructor() { super('Buero'); }
   create({ stand, nr, bereich = 'Aufstellung' }) {
     this.stand = stand; this.nr = nr;
+    if (stand.lauf) { this.scene.start('Spiel', { stand, nr }); return; } // laufender Spieltag geht vor
     this.auswahl = { platz: -1, spieler: 0 }; this.seite = { liste: 0, kader: 0, post: 0 }; this.postOffen = stand.post[0]?.nr ?? 0;
     this.menueWunsch = ''; this.meldungText = '';
     const { width: b, height: h } = this.scale;
@@ -48,6 +50,7 @@ export class Buero extends Phaser.Scene {
     this.kopfInfo.setText(`Saison ${s.saison} · ` + (saisonVorbei(s) ? 'Saison beendet' : `Spieltag ${s.spieltag + 1}/${n}`) + (s.spieltag ? ` · Platz ${platz(s)}` : '') + ` · Ziel: Platz ${s.ziel}`);
     this.kasseText.setText(euro(s.kasse)).setColor(s.kasse < 0 ? '#ff8a80' : '#ffffff');
     this.spielKnopf.t.setText(saisonVorbei(s) ? 'Saisonabschluss' : 'Zum Spiel ▶');
+    this.spielKnopf.setAktiv(saisonVorbei(s) || pruefeAufstellung(eigenerVerein(s)).ok);
     const post = ungelesen(s);
     this.reiter[2].t.setText(post ? `Post (${post})` : 'Post');
     BEREICHE.forEach((name, i) => this.reiter[i].setFarbe(name === this.bereich ? 0x2f9e5b : 0x24352b));
@@ -104,7 +107,8 @@ export class Buero extends Phaser.Scene {
       this.rein(this.add.circle(rx + 24, y + 24, 19, POSITIONEN[sp.pos].farbe), text(this, rx + 24, y + 24, sp.pos, 20, '#0f1a14', { fontStyle: 'bold' }).setOrigin(0.5));
       this.rein(text(this, rx + 52, y + 24, kuerze(`${sp.vorname[0]}. ${sp.name}`, 17), 24).setOrigin(0, 0.5));
       if (imTeam) this.rein(text(this, rx + 300, y + 24, '✓', 26, '#7fd37f', { fontStyle: 'bold' }).setOrigin(0.5));
-      this.rein(text(this, rx + 330, y + 24, `${sp.alter} J.`, 24, '#cfe3d4').setOrigin(0, 0.5));
+      if (verfuegbar(sp)) this.rein(text(this, rx + 330, y + 24, `${sp.alter} J.`, 24, '#cfe3d4').setOrigin(0, 0.5));
+      else this.rein(text(this, rx + 320, y + 24, sp.verletzt > 0 ? `✚ ${sp.verletzt} Sp.` : `Sperre ${sp.sperre}`, 22, '#ff8a80').setOrigin(0, 0.5));
       this.rein(balken(this, rx + 410, y + 24, 80, 12, sp.frische / 100));
       const wert = sl ? positionsStaerke(sp, sl.pos) : staerke(sp);
       this.rein(text(this, rx + 580, y + 24, runde1(wert), 26, '#ffffff', { fontStyle: 'bold' }).setOrigin(1, 0.5));
@@ -143,7 +147,7 @@ export class Buero extends Phaser.Scene {
       this.rein(this.add.rectangle(x + 4, y, 1240, 40, imTeam ? 0x2f9e5b : 0xffffff, imTeam ? 0.2 : 0.04).setOrigin(0));
       this.rein(this.add.circle(x + 34, y + 20, 17, POSITIONEN[sp.pos].farbe), text(this, x + 34, y + 20, sp.pos, 20, '#0f1a14', { fontStyle: 'bold' }).setOrigin(0.5));
       const zelle = (inhalt, sx, rechts = false, farbe = '#ffffff') => this.rein(text(this, x + sx, y + 20, String(inhalt), 24, farbe).setOrigin(rechts ? 1 : 0, 0.5));
-      zelle(kuerze(`${sp.vorname} ${sp.name}`, 20), 92);
+      zelle(verfuegbar(sp) ? kuerze(`${sp.vorname} ${sp.name}`, 20) : kuerze(sp.name, 11) + ' · ' + ausfallGrund(sp).replace(/ \(.*/, ''), 92, false, verfuegbar(sp) ? '#ffffff' : '#ff8a80');
       zelle(sp.alter, 360);
       ['tec', 'tmp', 'kra', 'ueb', 'tor'].forEach((k, j) => zelle(sp.werte[k], [450, 520, 590, 660, 720][j], false, sp.werte[k] >= 14 ? '#7fd37f' : sp.werte[k] <= 5 ? '#9fb8a6' : '#ffffff'));
       zelle(runde1(staerke(sp)), 800, false, '#f2c230');
@@ -151,7 +155,7 @@ export class Buero extends Phaser.Scene {
       zelle(sp.vertrag.bis, 1015, false, sp.vertrag.bis <= this.stand.saison ? '#f2c230' : '#ffffff');
       zelle(euro(sp.marktwert), 1236, true);
     });
-    this.rein(text(this, x + 12, UNTEN - 20, `Grün = in der Elf · Vertrag gelb = läuft diese Saison aus · Gehälter gesamt ${euro(wochenGehaelter(v))} pro Woche`, 22, '#9fb8a6').setOrigin(0, 1));
+    this.rein(text(this, x + 12, UNTEN - 20, `Grün = in der Elf · Rot = fällt aus · Vertrag gelb = läuft aus · Gehälter ${euro(wochenGehaelter(v))} pro Woche`, 22, '#9fb8a6').setOrigin(0, 1));
     this.rein(knopf(this, 1100, UNTEN - 36, 64, 56, '◀', () => { this.seite.kader = (this.seite.kader + seiten - 1) % seiten; this.neu(); }, { farbe: 0x24352b, groesse: 26 }));
     this.rein(knopf(this, 1180, UNTEN - 36, 64, 56, '▶', () => { this.seite.kader = (this.seite.kader + 1) % seiten; this.neu(); }, { farbe: 0x24352b, groesse: 26 }));
   }
@@ -258,9 +262,10 @@ export class Buero extends Phaser.Scene {
   // ---------- Spieltag ----------
   zumSpiel() {
     if (saisonVorbei(this.stand)) { this.scene.start('Ende', { stand: this.stand, nr: this.nr }); return; }
-    const spiel = spieltagSpielen(this.stand); // Ergebnis steht fest und wird sofort gespeichert
+    if (!pruefeAufstellung(eigenerVerein(this.stand)).ok) { this.zeige('Aufstellung'); return; }
+    starteSpieltag(this.stand); // ab jetzt läuft der Spieltag und wird mitgespeichert
     this.sichern();
-    this.scene.start('Spiel', { stand: this.stand, nr: this.nr, spiel });
+    this.scene.start('Spiel', { stand: this.stand, nr: this.nr });
   }
 
   zustand() {
