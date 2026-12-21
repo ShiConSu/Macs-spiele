@@ -520,7 +520,7 @@ export function regelTests() {
   ok('Ereignis: Bedingungen werden beachtet (Bus nur vor Auswärtsspielen, Regen nur vor Heimspielen)', (() => { const B = neuesSpiel(712), z = naechstesSpielTest(B).zuhause; return z ? neuesEreignis(B, rr, 'bus') === null && !!neuesEreignis(B, rr, 'regen') : neuesEreignis(B, rr, 'regen') === null && !!neuesEreignis(B, rr, 'bus'); })());
   ok('Ereignis: Flutlicht-Ereignis nur mit Flutlicht', (() => { const F = neuesSpiel(713); if (F.verein.stadion.flutlicht) return true; return neuesEreignis(F, rr, 'flutlicht') === null; })());
   ok('Ereignis: Spielername wird eingesetzt', (() => { const F = neuesSpiel(714), e = neuesEreignis(F, rr, 'fernsehen'), s = eigenerVerein(F).kader.find(x => x.id === e.spieler); return s && F.post[0].titel === `${s.name} soll ins Fernsehen` && !F.post[0].text.includes('{'); })());
-  ok('Ereignis: alle Ereignisse haben eine gültige Standardwahl und Wirkungen', EREIGNISSE.every(e => e.wahl.length >= 2 && e.wahl[e.standard] && e.wahl.every(w => w.name && w.folge && Object.keys(w.wirkung).every(k => ['kasse', 'fans', 'vertrauen', 'ruf', 'moral', 'frische', 'spielerFrische'].includes(k)))));
+  ok('Ereignis: alle Ereignisse haben eine gültige Standardwahl und Wirkungen', EREIGNISSE.every(e => e.wahl.length >= 2 && e.wahl[e.standard] && e.wahl.every(w => w.name && w.folge && Object.keys(w.wirkung).every(k => ['kasse', 'fans', 'vertrauen', 'ruf', 'moral', 'frische', 'spielerFrische', 'heilen'].includes(k)) && (!w.wagnis || (w.wagnis.chance > 0 && w.wagnis.chance < 1 && w.wagnis.gut && w.wagnis.schlecht && w.wagnis.folgeGut && w.wagnis.folgeSchlecht)))));
   // Pressekonferenz
   const P7 = neuesSpiel(715), immer = { zahl: () => 0, wahl: a => a[0] };
   const pr = neuePresse(P7, immer);
@@ -588,15 +588,17 @@ export function regelTests() {
   let aOk = ia.ok && !!ia.stand.lauf; if (aOk) { bis(ia.stand, () => laufVorbei(ia.stand)); aOk = ia.stand.lauf.minute === 90 && beendeSpieltag(ia.stand) && ia.stand.spieltag === 1; }
   ok('Nachspielzeit: laufender Spieltag aus der Vorversion läuft weiter und endet', aOk);
   // Über eine ganze Saison: Tore in der Nachspielzeit kommen vor und liegen in der Nachspielzeit ihrer Partie
-  const S = neuesSpiel(903); let plusTore = 0, plusOk = true, frueher = 0;
+  const S = neuesSpiel(903); let plusTore = 0, plusOk = true, frueher = 0, berichtPlus = false, eigenPlus = 0;
   while (!saisonVorbei(S)) {
     starteSpieltag(S); bis(S, () => laufVorbei(S));
     for (const x of S.lauf.spiele) { for (const t of x.tore_liste) if (t.plus) { plusTore++; if (t.plus > x.nach[t.minute === 90 ? 1 : 0] || ![45, 90].includes(t.minute)) plusOk = false; } if (x.nach[1] < S.lauf.nach[1]) frueher++; }
+    eigenPlus += meinSpiel(S).tore_liste.filter(t => t.plus).length;
     beendeSpieltag(S); S.karriere.entlassen = false;
+    if (S.post.some(p => /\d\+\d\.\)/.test(p.text))) berichtPlus = true; // während der Saison prüfen, das Postfach ist begrenzt
   }
   ok('Nachspielzeit: Tore in der Nachspielzeit kommen vor und stehen als „90+x“ im Ticker', plusTore > 0 && plusOk && torMinute({ minute: 90, plus: 3 }) === '90+3', plusTore);
   ok('Nachspielzeit: Partien mit kürzerer Nachspielzeit pfeifen früher ab (kommt vor)', frueher > 0);
-  ok('Nachspielzeit: Spielbericht nennt Tore mit Nachspielzeit-Minute', S.post.some(p => /\d\+\d\.\)/.test(p.text)) || plusTore === 0);
+  ok('Nachspielzeit: Spielbericht nennt Tore mit Nachspielzeit-Minute', berichtPlus === eigenPlus > 0, { eigenPlus });
   // Pokal: Verlängerung und Elfmeterschießen
   const alleP = S.pokal.spiele.flat();
   ok('Pokal: Elfmeterschießen nur nach Verlängerung, Verlängerung kommt vor', alleP.every(x => !x.elf || x.nv) && alleP.some(x => x.nv));
@@ -906,6 +908,37 @@ export function regelTests() {
   ok('Speichern: Saisonziel, Wunsch und Anträge überstehen Export und Import', im.ok && JSON.stringify(im.stand.karriere) === JSON.stringify(kk));
   const kaputt = kopie(SV); kaputt.karriere.wunsch.art = 'zaubern';
   ok('Speichern (Gegenprobe): unbekannter Wunsch wird abgelehnt', !importText(JSON.stringify({ ...JSON.parse(exportText(SV)), stand: kaputt })).ok && WUNSCH_ARTEN.length === 5);
+  }
+
+  // ---------- Zweite Runde Ereignisse: Wagnis, Heilen, neue Bedingungen ----------
+  {
+  const mitEreignis = (seed, id, vorher) => { const X = neuesSpiel(seed); spieltagSpielen(X); medien(X).ereignis = null; medien(X).gesehen = []; vorher?.(X); const e = neuesEreignis(X, zufall(seed), id); return { X, e }; };
+  let gut = 0, schlecht = 0, gleich = true;
+  for (let i = 0; i < 30; i++) {
+    const { X } = mitEreignis(1400 + i, 'ritual'), Y = kopie(X);
+    const a = entscheide(X, 0), b = entscheide(Y, 0);
+    if (a.geklappt) gut++; else schlecht++;
+    if (a.geklappt !== b.geklappt || medien(X).moral !== medien(Y).moral) gleich = false;
+  }
+  ok('Wagnis: mal klappt es, mal nicht, und derselbe Stand ergibt immer denselben Ausgang', gut >= 5 && schlecht >= 5 && gleich, { gut, schlecht });
+  const verletze = X => { const s = eigenerVerein(X).kader[2]; s.verletzt = 4; };
+  const { X: H, e: he } = mitEreignis(1450, 'heiler', verletze);
+  const hs = spielerVon(eigenerVerein(H), he?.spieler);
+  entscheide(H, 1);
+  ok('Ereignis heilen: Extraschicht beim Physio macht die Verletzung ein Spiel kürzer', he && hs && hs.verletzt === 3, hs?.verletzt);
+  ok('Ereignis-Bedingung (Gegenprobe): Wunderheiler nur, wenn jemand länger verletzt ist', mitEreignis(1451, 'heiler', X => eigenerVerein(X).kader.forEach(s => { s.verletzt = 0; })).e === null);
+  ok('Ereignis-Bedingung: Elternbeschwerde nur mit Jugend', mitEreignis(1452, 'eltern', X => { jugend(X).spieler = []; }).e === null && !!mitEreignis(1452, 'eltern', X => { while (jugend(X).spieler.length < 3) { X.kasse += 1e5; jugend(X).sichtung = null; sichtung(X, zufall(jugend(X).spieler.length)); waehleKandidat(X, jugend(X).sichtung.kandidaten[0].id); } }).e);
+  const T = neuesSpiel(1453); for (let i = 0; i < 4; i++) spieltagSpielen(T);
+  const p = platz(T), n = ligaIds(T).length; medien(T).ereignis = null; medien(T).gesehen = [];
+  ok('Ereignis-Bedingung: Bürgermeister nur oben, Krisengipfel nur unten', !!neuesEreignis(kopie(T), zufall(1), 'buergermeister') === (p <= 2) && !!neuesEreignis(kopie(T), zufall(1), 'krisengipfel') === (p >= n - 1));
+  // Über eine Saison: deutlich mehr Entscheidungen als früher (Chance 45 %), keine doppelt
+  let anzahl = 0, doppelt = false;
+  for (const seed of [1460, 1461]) {
+    const X = neuesSpiel(seed), ids = [];
+    while (!saisonVorbei(X)) { const vor = medien(X).ereignis?.id; spieltagSpielen(X); karriere(X).entlassen = false; const jetzt = medien(X).ereignis?.id; if (jetzt && jetzt !== vor) { if (ids.includes(jetzt)) doppelt = true; ids.push(jetzt); } }
+    anzahl += ids.length;
+  }
+  ok('Ereignisse: etwa 5 bis 7 je Saison, keines doppelt', anzahl >= 7 && anzahl <= 18 && !doppelt, anzahl);
   }
   return t;
 }

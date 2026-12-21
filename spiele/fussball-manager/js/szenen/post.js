@@ -55,15 +55,17 @@ function briefe(sz, y) {
   wahl.forEach((w, i) => {
     const yy = UNTEN - 10 - (wahl.length - i) * 66;
     sz.rein(tippflaeche(sz, 548, yy, 700, 60, () => waehle(sz, frage, w.id), { farbe: GRUEN, alpha: 0.1, rand: 0.9, randFarbe: F.akzent }));
-    sz.rein(text(sz, 564, yy + 30, w.name, 24, T.text, { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    sz.rein(text(sz, 1236, yy + 30, w.info, 22, T.akzent).setOrigin(1, 0.5));
+    const n = text(sz, 564, yy + 30, w.name, 24, T.text, { fontStyle: 'bold' }).setOrigin(0, 0.5), info = text(sz, 1236, yy + 30, w.info, 22, T.akzent).setOrigin(1, 0.5);
+    // Lange Wirkung (z. B. mit Wagnis): Name oben, Wirkung darunter
+    if (n.width + info.width > 650) { n.setFontSize(21).setY(yy + 17); info.setOrigin(0, 0.5).setPosition(564, yy + 44).setFontSize(20); }
+    sz.rein(n, info);
   });
 }
 // Knöpfe für die offene Entscheidung: Name und Wirkung.
 export function optionen(stand, frage) {
   if (frage === 'ereignis') {
     const e = ereignisDaten(medien(stand).ereignis.id);
-    return e.wahl.map((w, i) => ({ id: i, name: w.name, info: wirkungText(stand, w.wirkung) }));
+    return e.wahl.map((w, i) => ({ id: i, name: w.name, info: wirkungText(stand, w.wirkung, w.wagnis) }));
   }
   return PRESSE_ARTEN.map(id => ({ id, name: PRESSE_ANTWORTEN[id].name, info: PRESSE_ANTWORTEN[id].hinweis }));
 }

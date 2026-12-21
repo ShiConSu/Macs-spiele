@@ -3,7 +3,10 @@
 // wirkung: kasse (Euro in der Kreisliga, höhere Ligen zahlen mehr), fans, vertrauen, ruf (Punkte),
 // moral (Faktor fürs nächste Spiel, z. B. 1.03), frische (ganze Mannschaft), spielerFrische (nur {spieler}).
 // standard: diese Wahl gilt, wenn bis zum nächsten Anpfiff nicht entschieden wurde.
-// nur: 'heim' / 'auswaerts' (nächstes Spiel), 'flutlicht' (Stadion hat Flutlicht).
+// heilen: Verletzung von {spieler} wird um so viele Spiele kürzer.
+// wagnis: Ausgang offen. { chance, gut, schlecht, folgeGut, folgeSchlecht, schlagzeileGut?, schlagzeileSchlecht? }
+// nur: 'heim' / 'auswaerts' (nächstes Spiel), 'flutlicht' (Stadion hat Flutlicht), 'verletzt' ({spieler} ist mind. 2 Spiele verletzt),
+//      'jugend' (mind. 3 Talente), 'spitze' (Platz 1–2), 'keller' (letzte zwei Plätze).
 
 export const ZEITUNG = 'Grünland-Bote';
 
@@ -114,9 +117,191 @@ export const EREIGNISSE = [
       { name: 'Im Stadion spielen', wirkung: { kasse: -300, fans: 4 }, folge: 'Neue Lautsprecher, elf Minuten Gänsehaut. Die Fans singen jede Zeile mit.', schlagzeile: 'Elf Minuten Gänsehaut: Das neue Lied von {verein}' },
       { name: 'Nur in der Kabine', wirkung: { moral: 1.02 }, folge: 'Die Mannschaft singt es vor dem Spiel. Leider auswendig.' },
       { name: 'Höflich ablehnen', wirkung: { fans: -2 }, folge: 'Der Fanclub ist gekränkt und singt es trotzdem.' }
+    ] },
+  // ---------- Zweite Runde: mehr Entscheidungen, einige mit offenem Ausgang ----------
+  { id: 'wettbuero', titel: 'Wettbüro will Bandenwerbung',
+    text: 'Ein Wettbüro aus der Kreisstadt bietet {geld} für eine Bande direkt hinter dem Tor. Der Vorstand rümpft schon die Nase.',
+    standard: 2, wahl: [
+      { name: 'Große Bande, großes Geld', wirkung: { kasse: 1500, vertrauen: -4, fans: -2 }, folge: 'Das Geld ist da. Die Stimmung im Vorstand ist frostig.' },
+      { name: 'Nur ein kleiner Aufkleber', wirkung: { kasse: 400, vertrauen: -1 }, folge: 'Der Aufkleber klebt am Kassenhäuschen. Kaum einer sieht ihn.' },
+      { name: 'Ablehnen', wirkung: { vertrauen: 1 }, folge: 'Der Vorstand nickt zufrieden. Der Kassenwart seufzt.' }
+    ] },
+  { id: 'promis', titel: 'Spiel gegen die Promi-Elf?',
+    text: 'Eine Elf aus Schlagersängern und Wetterfeen will unter der Woche gegen uns spielen. Für einen guten Zweck, aber {geld} bleiben bei uns.',
+    standard: 2, wahl: [
+      { name: 'Mit der ersten Elf', wirkung: { kasse: 800, fans: 3, frische: -8 }, folge: 'Volles Haus, 9:2 gewonnen, und alle Beine sind schwer.', schlagzeile: 'Wetterfee trifft gegen {verein}: Spaß für 600 Zuschauer' },
+      { name: 'Mit der Jugend', wirkung: { kasse: 300, fans: 2 }, folge: 'Die Talente spielen groß auf. Ein Schlagersänger verlangt danach die Telefonnummer des Torwarts.' },
+      { name: 'Absagen', wirkung: {}, folge: 'Die Promi-Elf spielt jetzt beim Nachbarverein. Der lacht sich ins Fäustchen.' }
+    ] },
+  { id: 'waschmaschine', titel: 'Die Waschmaschine ist kaputt',
+    text: 'Die Waschmaschine des Zeugwarts hat nach 22 Jahren aufgegeben. Morgen braucht die Mannschaft saubere Trikots.',
+    standard: 1, wahl: [
+      { name: 'Neue Maschine kaufen', wirkung: { kasse: -800 }, folge: 'Die neue Maschine schleudert so leise, dass der Zeugwart sie immer wieder kontrolliert.' },
+      { name: 'Waschsalon im Ort', wirkung: { kasse: -100 }, folge: 'Der Zeugwart sitzt mit vier Taschen im Waschsalon.',
+        wagnis: { chance: 0.6, gut: {}, schlecht: { fans: -2, moral: 0.98 }, folgeGut: 'Alles blütenweiß.', folgeSchlecht: 'Leider lief eine rote Socke mit. Wir spielen in Zartrosa.', schlagzeileSchlecht: 'Zartrosa statt Vereinsfarben: Waschpanne bei {verein}' } },
+      { name: 'Jeder wäscht selbst', wirkung: { moral: 0.98 }, folge: 'Drei Trikots sind eingelaufen, eins riecht nach Weichspüler mit Lavendel.' }
+    ] },
+  { id: 'streit', titel: 'Krach in der Kabine',
+    text: '{spieler} und der Kapitän haben sich nach dem Training lautstark über die Elfmeterreihenfolge gestritten. Die Mannschaft schaut zu Ihnen.',
+    standard: 2, wahl: [
+      { name: 'Aussprache mit allen', wirkung: { frische: -2, moral: 1.02 }, folge: 'Eine Stunde reden, dann Handschlag. Die Luft ist rein.' },
+      { name: '{spieler} bestrafen', wirkung: { kasse: 200, spielerFrische: -30, moral: 1.01 }, folge: '{spieler} zahlt in die Mannschaftskasse und muss Extrarunden laufen. Die anderen sind beeindruckt.' },
+      { name: 'Sollen sie selbst klären', wirkung: { moral: 0.96 }, folge: 'Sie klären es nicht. Beim Aufwärmen reden beide kein Wort miteinander.' }
+    ] },
+  { id: 'gala', titel: 'Galadinner am Vorabend',
+    text: 'Unser Hauptsponsor lädt die ganze Mannschaft zu seinem Firmenjubiläum ein. Leider am Abend vor dem Spiel, mit Buffet und Live-Band.',
+    standard: 1, wahl: [
+      { name: 'Alle gehen hin', wirkung: { kasse: 600, vertrauen: 2, frische: -6, moral: 0.98 }, folge: 'Der Sponsor ist gerührt und legt etwas drauf. Um Mitternacht tanzt der Torwart Polonaise.' },
+      { name: 'Nur Trainer und Kapitän', wirkung: { vertrauen: 1 }, folge: 'Höflich und kurz. Der Sponsor hätte sich mehr gewünscht.' },
+      { name: 'Absagen', wirkung: { vertrauen: -3 }, folge: 'Der Sponsor ist verschnupft. Der Vorstand ruft zweimal an.' }
+    ] },
+  { id: 'hochzeit', titel: '{spieler} heiratet',
+    text: '{spieler} heiratet am Freitag vor dem Spiel und hat die ganze Mannschaft eingeladen. Die Feier geht erfahrungsgemäß lang.',
+    standard: 1, wahl: [
+      { name: 'Alle feiern mit', wirkung: { frische: -10, moral: 1.05 }, folge: 'Die Mannschaft singt ein Ständchen, die Braut weint, der Bräutigam auch. Samstagmorgen sind alle müde, aber glücklich.', schlagzeile: 'Ganz {verein} feiert die Hochzeit von {spieler}' },
+      { name: 'Hingehen, um zehn ins Bett', wirkung: { frische: -3, moral: 1.02 }, folge: 'Um zehn klatscht der Trainer in die Hände. Zwei Spieler verstecken sich hinter der Torte.' },
+      { name: 'Nur {spieler} feiert', wirkung: { spielerFrische: -35 }, folge: 'Ein schöner Tag für {spieler}. Am Spieltag hat er kleine Augen.' }
+    ] },
+  { id: 'heiler', titel: 'Ein Wunderheiler meldet sich', nur: 'verletzt',
+    text: 'Ein Mann mit Pendel und Kräutersalbe verspricht, die Verletzung von {spieler} in einer Sitzung zu heilen. Er will {geld}.',
+    standard: 2, wahl: [
+      { name: 'Den Heiler holen', wirkung: { kasse: -300 }, folge: 'Es riecht nach Kampfer und Lavendel.',
+        wagnis: { chance: 0.25, gut: { heilen: 3 }, schlecht: { fans: -1 }, folgeGut: 'Und tatsächlich: {spieler} läuft schon wieder! Der Physio ist sprachlos.', folgeSchlecht: 'Wirkung: keine. Die Lokalzeitung hat ein Foto vom Pendel.', schlagzeileGut: 'Wunder bei {verein}? {spieler} nach Kräutersalbe wieder fit' } },
+      { name: 'Extraschichten beim Physio', wirkung: { kasse: -500, heilen: 1 }, folge: 'Tägliche Behandlung. {spieler} ist ein Spiel früher zurück.' },
+      { name: 'Geduld haben', wirkung: {}, folge: 'Die Verletzung heilt in ihrem Tempo.' }
+    ] },
+  { id: 'hallenturnier', titel: 'Hallenturnier für die Jugend', nur: 'jugend',
+    text: 'Unsere A-Jugend ist zu einem Hallenturnier eingeladen. Startgeld {geld}, dafür kommen Scouts aus der ganzen Region.',
+    standard: 1, wahl: [
+      { name: 'Anmelden', wirkung: { kasse: -300 }, folge: 'Die Talente fahren mit dem Vereinsbus zur Halle.',
+        wagnis: { chance: 0.4, gut: { fans: 3, ruf: 2 }, schlecht: {}, folgeGut: 'Turniersieg! Der Pokal steht jetzt im Vereinsheim, gleich neben dem Kegelpokal.', folgeSchlecht: 'Vorrunde, dann Pommes. Schön war es trotzdem.', schlagzeileGut: 'Jugend von {verein} gewinnt Hallenturnier' } },
+      { name: 'Lieber trainieren', wirkung: {}, folge: 'Die Jugend trainiert weiter auf dem Kunstrasen.' }
+    ] },
+  { id: 'reporter', titel: 'Reporter filmt das Training',
+    text: 'Ein Hobby-Reporter steht mit Kamera am Zaun und filmt unser Abschlusstraining. Angeblich kennt er den Trainer von {gegner}.',
+    standard: 2, wahl: [
+      { name: 'Training verlegen', wirkung: { frische: -3 }, folge: 'Ab auf den Nebenplatz hinter der Hecke. Der Rasen dort ist eine Buckelpiste.' },
+      { name: 'Falsche Taktik vorspielen', wirkung: {}, folge: 'Die Mannschaft probt mit großer Ernsthaftigkeit eine 1-1-8-Aufstellung.',
+        wagnis: { chance: 0.5, gut: { moral: 1.04 }, schlecht: { ruf: -2, fans: -1 }, folgeGut: 'Der Gegner fällt darauf herein und wirkt beim Anpfiff völlig verwirrt.', folgeSchlecht: 'Das Video landet im Internet. Alle lachen, nur nicht über den Gegner.', schlagzeileSchlecht: '1-1-8? Rätselhaftes Training bei {verein}' } },
+      { name: 'Einladen und Kaffee anbieten', wirkung: { fans: 2, moral: 0.98 }, folge: 'Der Reporter wird zum Fan und bleibt bis zum Ende. Der Gegner weiß jetzt allerdings alles.' }
+    ] },
+  { id: 'farbe', titel: 'Vereinsheim angemalt', nur: 'heim',
+    text: 'Fans von {gegner} haben in der Nacht unser Vereinsheim in ihren Farben angemalt. Am Samstag ist Heimspiel gegen genau diesen Gegner.',
+    standard: 0, wahl: [
+      { name: 'Maler bestellen', wirkung: { kasse: -400 }, folge: 'Bis zum Anpfiff ist alles wieder in Vereinsfarben. Nur der Schornstein schimmert noch verdächtig.' },
+      { name: 'So lassen und anheizen', wirkung: { moral: 1.04, vertrauen: -2 }, folge: 'Die Mannschaft sieht die Farbe und ist heiß wie nie. Der Vorstand findet den Anblick unerträglich.' },
+      { name: 'Fans streichen selbst', wirkung: { fans: 2, kasse: -100, frische: -2 }, folge: 'Ein Malerfest mit Würstchen. Einige Spieler helfen und haben Farbe im Haar.', schlagzeile: 'Fans von {verein} greifen zum Pinsel' }
+    ] },
+  { id: 'erbe', titel: 'Erbschaft mit Haken',
+    text: 'Ein verstorbenes Ehrenmitglied hat dem Verein {geld} vermacht. Bedingung: Das Vereinsheim soll künftig nach seinem Dackel „Waldi“ heißen.',
+    standard: 0, wahl: [
+      { name: 'Annehmen', wirkung: { kasse: 3000, fans: -1 }, folge: 'Willkommen im „Waldi-Heim“. Die Fans gewöhnen sich langsam daran.', schlagzeile: '{verein} tauft Vereinsheim auf den Namen eines Dackels' },
+      { name: 'Annehmen und Dackel-Fest feiern', wirkung: { kasse: 2500, fans: 2 }, folge: 'Mit Dackel-Rennen zur Einweihung. Ein bisschen Geld ging für Würstchen drauf, aber alle lieben es.' },
+      { name: 'Ablehnen', wirkung: { vertrauen: -2 }, folge: 'Das Geld geht an den Kaninchenzüchterverein. Der Vorstand rauft sich die Haare.' }
+    ] },
+  { id: 'berater', titel: 'Der Berater von {spieler}',
+    text: 'Der Berater von {spieler} steht im Büro: Entweder {geld} Treueprämie, oder sein Klient „denkt über seine Zukunft nach“.',
+    standard: 2, wahl: [
+      { name: 'Prämie zahlen', wirkung: { kasse: -1200, spielerFrische: 10, moral: 1.01 }, folge: '{spieler} strahlt und gibt im Training Vollgas.' },
+      { name: 'Hart bleiben', wirkung: {}, folge: 'Sie zeigen dem Berater freundlich die Tür.',
+        wagnis: { chance: 0.6, gut: { vertrauen: 2 }, schlecht: { moral: 0.95 }, folgeGut: '{spieler} kommt am nächsten Tag und sagt, er fühle sich wohl hier. Der Vorstand ist beeindruckt.', folgeSchlecht: '{spieler} schmollt und steckt die halbe Kabine damit an.' } },
+      { name: 'Persönliches Gespräch', wirkung: { moral: 0.99 }, folge: 'Ein langes Gespräch ohne Berater. {spieler} bleibt, ist aber noch nicht ganz überzeugt.' }
+    ] },
+  { id: 'kuehlschrank', titel: 'Kühlschrank kaputt', nur: 'heim',
+    text: 'Der große Getränkekühlschrank im Vereinsheim hat den Geist aufgegeben. Am Samstag kommen hunderte durstige Fans.',
+    standard: 2, wahl: [
+      { name: 'Neuen kaufen', wirkung: { kasse: -700, fans: 1 }, folge: 'Eiskalte Getränke. Die Fans merken keinen Unterschied, die Wirtin schon.' },
+      { name: 'Eis vom Fischhändler', wirkung: { kasse: -100, fans: 1, frische: -2 }, folge: 'Die Spieler schleppen Eiskisten. Die Getränke riechen dezent nach Hering.' },
+      { name: 'Warm ausschenken', wirkung: { fans: -3 }, folge: 'Lauwarme Limo. Die Fans beschweren sich lautstark.' }
+    ] },
+  { id: 'altherren', titel: 'Alte Herren wollen den Platz',
+    text: 'Unsere Alten Herren haben ein Jubiläumsspiel und wollen dafür den Hauptplatz am Tag des Abschlusstrainings.',
+    standard: 0, wahl: [
+      { name: 'Platz teilen', wirkung: { moral: 0.99, vertrauen: 1 }, folge: 'Halber Platz fürs Training, die andere Hälfte für die Alten Herren. Einer von ihnen grätscht einen Stürmer um.' },
+      { name: 'Platz abgeben', wirkung: { vertrauen: 2, frische: 3 }, folge: 'Die Mannschaft hat frei und erholt sich. Die Alten Herren spendieren ein Fass.' },
+      { name: 'Die Profis gehen vor', wirkung: { vertrauen: -3 }, folge: 'Die Alten Herren sind beleidigt. Ihr Kapitän sitzt im Vorstand.' }
+    ] },
+  { id: 'influencer', titel: 'Ein Fußball-Influencer kommt',
+    text: 'Ein Fußball-Influencer mit 80.000 Followern will ein Video bei uns drehen: Trickschüsse, Kabinenrundgang, „Challenges“.',
+    standard: 1, wahl: [
+      { name: 'Alles mitmachen', wirkung: { fans: 4, frische: -4 }, folge: 'Die Spieler versuchen Lattenkreuz-Treffer aus 30 Metern.',
+        wagnis: { chance: 0.6, gut: { ruf: 2 }, schlecht: { ruf: -1, moral: 0.98 }, folgeGut: 'Das Video geht durch die Decke. Plötzlich kennt jeder {verein}.', folgeSchlecht: 'Im Video sieht man vor allem Fehlschüsse. Die Kommentare sind gnadenlos.', schlagzeileGut: 'Internet-Hit: Trickschuss-Video von {verein} begeistert' } },
+      { name: 'Nur Kabinenrundgang', wirkung: { fans: 2 }, folge: 'Ein harmloses Video. Der Zeugwart hat seinen großen Auftritt.' },
+      { name: 'Absagen', wirkung: {}, folge: 'Ruhe im Training. Der Influencer dreht jetzt beim Tennisclub.' }
+    ] },
+  { id: 'disco', titel: '{spieler} in der Disco',
+    text: 'Ein Fan hat {spieler} um drei Uhr nachts in der Dorfdisco gesehen. Zwei Tage vor dem Spiel. Das Foto macht schon die Runde.',
+    standard: 2, wahl: [
+      { name: 'Geldstrafe', wirkung: { kasse: 300, moral: 1.01 }, folge: '{spieler} zahlt in die Mannschaftskasse. Die Kollegen planen davon die Weihnachtsfeier.' },
+      { name: 'Extratraining um sieben', wirkung: { spielerFrische: -25, vertrauen: 1 }, folge: '{spieler} läuft im Morgengrauen Runden. Der Vorstand schaut zufällig vorbei.' },
+      { name: 'Augen zudrücken', wirkung: { moral: 0.97, vertrauen: -2 }, folge: 'Ein paar Spieler fragen sich, ob für sie dieselben Regeln gelten.' }
+    ] },
+  { id: 'wuerstchen', titel: 'Sponsor zahlt in Würstchen',
+    text: 'Ein Bandensponsor ist knapp bei Kasse und bietet statt der vereinbarten {geld} zweihundert Bratwürste an.',
+    standard: 0, wahl: [
+      { name: 'Würstchen nehmen', wirkung: { fans: 2 }, folge: 'Gratis-Bratwurst für die ersten Zuschauer. Die Stimmung ist großartig.' },
+      { name: 'Auf das Geld bestehen', wirkung: { kasse: -200 }, folge: 'Der Anwalt kostet erst einmal etwas.',
+        wagnis: { chance: 0.5, gut: { kasse: 1500 }, schlecht: { fans: -1 }, folgeGut: 'Der Sponsor zahlt doch. Ganz ohne Würstchen.', folgeSchlecht: 'Der Sponsor ist wirklich pleite. Kein Geld, keine Würstchen, schlechte Laune.' } }
+    ] },
+  { id: 'maehroboter', titel: 'Mähroboter zum Testen',
+    text: 'Eine Firma bietet uns kostenlos einen Mähroboter zum Testen an. Unser Platzwart ist skeptisch.',
+    standard: 1, wahl: [
+      { name: 'Ausprobieren', wirkung: {}, folge: 'Der Roboter heißt jetzt „Rasenmeister“.',
+        wagnis: { chance: 0.7, gut: { kasse: 200, fans: 1 }, schlecht: { fans: -2, vertrauen: -1 }, folgeGut: 'Er mäht perfekte Streifen, und der Platzwart hat endlich Zeit für sein Kreuzworträtsel.', folgeSchlecht: 'Der Roboter fährt mitten im Spiel auf den Platz und mäht die Eckfahne um. Das Video kennt jetzt jeder.', schlagzeileSchlecht: 'Roboter stürmt das Spielfeld bei {verein}' } },
+      { name: 'Der Platzwart bleibt', wirkung: { vertrauen: 1 }, folge: 'Der Platzwart bringt aus Dankbarkeit selbst gebackenen Kuchen mit.' }
+    ] },
+  { id: 'bierzelt', titel: 'Bierzelt auf dem Sportplatz?',
+    text: 'Das Dorffest sucht einen Platz für sein Bierzelt und bietet {geld} Miete für unseren Trainingsplatz. Drei Tage Blasmusik inklusive.',
+    standard: 1, wahl: [
+      { name: 'Vermieten', wirkung: { kasse: 1200, moral: 0.97, fans: 1 }, folge: 'Drei Tage Blasmusik. Danach ist der Rasen ein Acker, und die Mannschaft trainiert im Wald.' },
+      { name: 'Ablehnen', wirkung: { vertrauen: -1 }, folge: 'Das Zelt steht jetzt auf dem Parkplatz vom Supermarkt.' },
+      { name: 'Mit eigenem Stand mitmachen', wirkung: { kasse: 500, frische: -4, fans: 2 }, folge: 'Die Spieler zapfen Bier für den guten Zweck. Der Kapitän ist ein Naturtalent.' }
+    ] },
+  { id: 'abschied', titel: 'Abschied für die Legende',
+    text: 'Unsere Vereinslegende, 300 Spiele für {verein}, wünscht sich ein Abschiedsspiel mit der aktuellen Mannschaft.',
+    standard: 0, wahl: [
+      { name: 'Großes Fest machen', wirkung: { kasse: 700, fans: 4, frische: -6 }, folge: 'Volles Stadion, Tränen und ein letzter Freistoß ins Glück.', schlagzeile: 'Gänsehaut beim Abschied: Legende von {verein} sagt leise Servus' },
+      { name: 'Kleines Spiel nach dem Training', wirkung: { fans: 1, moral: 1.02 }, folge: 'Ein schöner Abend unter Freunden. Die Legende spendiert die Getränke.' },
+      { name: 'Keine Zeit im Moment', wirkung: { fans: -3, vertrauen: -2 }, folge: 'Die Legende ist traurig. Die halbe Stadt auch.' }
+    ] },
+  { id: 'ritual', titel: 'Der Kapitän will ein Ritual',
+    text: 'Unser Kapitän hat gelesen, dass ein großes Team vor jedem Spiel gemeinsam ein Lied summt. Er möchte das jetzt auch einführen.',
+    standard: 2, wahl: [
+      { name: 'Ja, alle summen', wirkung: {}, folge: 'Elf Männer summen im Kabinengang.',
+        wagnis: { chance: 0.5, gut: { moral: 1.04 }, schlecht: { moral: 0.98, ruf: -1 }, folgeGut: 'Es funktioniert! Die Mannschaft läuft wie verwandelt auf den Platz.', folgeSchlecht: 'Der Gegner hört es durch die Wand und lacht laut mit.' } },
+      { name: 'Lieber ein Abklatschen', wirkung: { moral: 1.01 }, folge: 'Ein kräftiger Handschlag für jeden. Bodenständig.' },
+      { name: 'Nein, Konzentration', wirkung: {}, folge: 'Der Kapitän summt jetzt allein in der Dusche.' }
+    ] },
+  { id: 'aerztin', titel: 'Großer Gesundheitscheck?', nur: 'verletzt',
+    text: 'Eine Sportärztin aus der Stadt bietet einen Gesundheitscheck für die ganze Mannschaft an. Kostet {geld}, dauert einen Trainingstag.',
+    standard: 2, wahl: [
+      { name: 'Ganze Mannschaft', wirkung: { kasse: -600, frische: 5 }, folge: 'Blutwerte, Laktat, Ernährungsplan. Alle fühlen sich wie Profis.' },
+      { name: 'Nur die Verletzten', wirkung: { kasse: -250, heilen: 1 }, folge: 'Die Ärztin findet bei {spieler} eine bessere Behandlung.' },
+      { name: 'Brauchen wir nicht', wirkung: {}, folge: 'Der Physio zuckt mit den Schultern. Er macht das schon seit 30 Jahren so.' }
+    ] },
+  { id: 'eltern', titel: 'Eltern beschweren sich', nur: 'jugend',
+    text: 'Die Eltern der A-Jugend beschweren sich: Ihre Kinder trainieren immer auf dem schlechtesten Platz und erst ab 20 Uhr.',
+    standard: 2, wahl: [
+      { name: 'Jugend auf den Hauptplatz', wirkung: { fans: 2, frische: -3 }, folge: 'Die Profis trainieren jetzt früher. Die Eltern backen zum Dank Kuchen.' },
+      { name: 'Flutlicht länger an', wirkung: { kasse: -400, fans: 2 }, folge: 'Teurer Strom, aber zufriedene Eltern.' },
+      { name: 'Profis gehen vor', wirkung: { fans: -3, vertrauen: -1 }, folge: 'Die Eltern schreiben einen Leserbrief. Er ist lang.' }
+    ] },
+  { id: 'buergermeister', titel: 'Bürgermeister will aufs Foto', nur: 'spitze',
+    text: 'Wir stehen oben in der Tabelle, und plötzlich interessiert sich der Bürgermeister für Fußball. Er möchte vor dem Spiel ein Foto mit der Mannschaft.',
+    standard: 0, wahl: [
+      { name: 'Gern, mit Ansprache', wirkung: { vertrauen: 3, moral: 0.98 }, folge: 'Die Ansprache dauert 25 Minuten. Das Aufwärmen fällt kürzer aus.', schlagzeile: 'Bürgermeister drückt {verein} die Daumen' },
+      { name: 'Foto nach dem Spiel', wirkung: { vertrauen: 1 }, folge: 'Der Bürgermeister wartet geduldig. Hoffentlich gibt es etwas zu feiern.' },
+      { name: 'Keine Zeit für Politik', wirkung: { vertrauen: -2, moral: 1.01 }, folge: 'Volle Konzentration. Der Bürgermeister ist eingeschnappt.' }
+    ] },
+  { id: 'krisengipfel', titel: 'Fans fordern Aussprache', nur: 'keller',
+    text: 'Nach den schlechten Ergebnissen stehen fünfzig Fans mit Transparenten vor dem Vereinsheim und wollen mit Trainer und Mannschaft reden.',
+    standard: 2, wahl: [
+      { name: 'Raus zu den Fans', wirkung: {}, folge: 'Trainer und Mannschaft stellen sich den Fans.',
+        wagnis: { chance: 0.6, gut: { fans: 4, moral: 1.04 }, schlecht: { fans: -2, moral: 0.96 }, folgeGut: 'Ehrliche Worte, am Ende gibt es Applaus. Die Mannschaft ist wie befreit.', folgeSchlecht: 'Es wird laut, ein Becher fliegt. Die Spieler sind verunsichert.', schlagzeileGut: 'Aussprache bei {verein}: Fans stehen hinter der Mannschaft' } },
+      { name: 'Nur der Trainer spricht', wirkung: { fans: 1, vertrauen: 1 }, folge: 'Sie stellen sich allein vor die Fans. Der Vorstand rechnet Ihnen das hoch an.' },
+      { name: 'Training hinter verschlossenen Türen', wirkung: { fans: -3, moral: 1.02 }, folge: 'Die Mannschaft trainiert in Ruhe. Die Transparente hängen jetzt am Zaun.' }
     ] }
 ];
-
 // Pressekonferenz vor dem nächsten Spiel. Die Lage bestimmt die Frage.
 export const PRESSE_FRAGEN = {
   spitze: 'Spitzenspiel gegen {gegner}! Holen Sie sich den Platz an der Sonne?',
