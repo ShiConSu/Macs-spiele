@@ -131,7 +131,7 @@ export const STADION = [
   { id: 'steh', name: 'Stehplätze', max: 3, kosten: [9000, 16000, 26000], bau: [2, 3, 4], text: '+200 Stehplätze' },
   { id: 'tribuene', name: 'Sitztribüne', max: 2, kosten: [22000, 40000], bau: [4, 5], text: '+150 Sitzplätze' },
   { id: 'dach', name: 'Überdachung', max: 1, kosten: [14000], bau: [3], text: '8 % mehr Zuschauer bei jedem Wetter' },
-  { id: 'flutlicht', name: 'Flutlicht', max: 1, kosten: [18000], bau: [3], text: 'Bessere Sponsorenangebote, 4 % mehr Zuschauer' },
+  { id: 'flutlicht', name: 'Flutlicht', max: 1, kosten: [18000], bau: [3], text: 'Bessere Sponsoren, 4 % mehr Zuschauer' },
   { id: 'heizung', name: 'Rasenheizung', max: 1, kosten: [12000], bau: [2], text: 'Stärkerer Heimvorteil' },
   { id: 'heim', name: 'Vereinsheim', max: 1, kosten: [16000], bau: [4], text: 'Imbiss: 1 € je Zuschauer, Fans zufriedener' },
   { id: 'shop', name: 'Fanshop', max: 1, kosten: [10000], bau: [2], text: '50 % mehr Fanartikel verkauft' },
@@ -155,6 +155,7 @@ export const BRANCHEN = ['Bäckerei', 'Autohaus', 'Getränke', 'Metzgerei', 'Fli
 export const SPONSOR_PLAETZE = [['haupt', 'Trikot (Hauptsponsor)'], ['bande1', 'Bande Nord'], ['bande2', 'Bande Süd']];
 
 export const POST = {
+  training: { von: 'Co-Trainer', titel: 'Training: {anzahl} Fortschritt{e}', text: '{ort} haben sich verbessert (neuer Wert): {liste}.' },
   willkommen: { von: 'Vorstand', titel: 'Willkommen beim {verein}!', text: 'Schön, dass Sie da sind, Trainer. Unser Ziel für diese Saison: mindestens Platz {ziel}. Die Kasse ist überschaubar, also bitte keine Goldkettchen-Gehälter. Viel Erfolg!' },
   bericht: { von: 'Co-Trainer', titel: '{spieltag}. Spieltag: {heimKurz} {th}:{tg} {gastKurz}', text: '{heim} gegen {gast} {th}:{tg}. {fazit} Tore: {torschuetzen}. Zuschauer: {zuschauer}. {karten}Einnahmen heute: {einnahmen}, Gehälter: {gehaelter}. Wir stehen auf Platz {platz}.' },
   halbzeitGut: { von: 'Vorstand', titel: 'Halbzeitbilanz: Weiter so!', text: 'Platz {platz} zur Winterpause, Ziel war Platz {ziel}. Der Vorstand ist zufrieden und hat sogar die Vereinsheim-Heizung reparieren lassen.' },
@@ -176,6 +177,13 @@ export const POST = {
   pokal: { von: 'Co-Trainer', titel: 'Pokal: {heimKurz} {th}:{tg} {gastKurz}{nv}', text: '{runde} im Verbandspokal: {heim} gegen {gast} {th}:{tg}{elf}. {fazit}' },
   pokalSieg: { von: 'Vorstand', titel: 'Pokalsieger!', text: 'Der Verbandspokal gehört uns! {gegner} im Finale geschlagen. Prämie: {praemie}. Die Vitrine wird umgeräumt.' },
   erfolg: { von: 'Vereinschronist', titel: 'Erfolg: {name}', text: 'Neuer Eintrag in der Ruhmeshalle: {name} ({text}). Alle Erfolge und Rekorde finden Sie unter Tabelle → Erfolge und Rekorde. Es gibt dafür keine Prämie, nur Ehre.' },
+  vorstandZiel: { von: 'Vorstand', titel: 'Saisonziel: Platz {ziel}', text: 'Abgemacht: {text}' },
+  zielPraemie: { von: 'Vorstand', titel: 'Prämie für das Saisonziel', text: 'Sie haben das ehrgeizige Ziel geschafft. Wie versprochen gibt es {geld}.' },
+  vorstandWunsch: { von: 'Vorstand', titel: 'Wunsch: {kurz}', text: '{text} Schaffen Sie das, gibt es {geld} und mehr Vertrauen. Den Stand sehen Sie unter Verein → Vorstand.' },
+  wunschErfuellt: { von: 'Vorstand', titel: 'Wunsch erfüllt: {kurz}', text: 'Der Vorstand ist zufrieden: {text} Dafür gibt es {geld}.' },
+  wunschVerfehlt: { von: 'Vorstand', titel: 'Nicht geschafft: {kurz}', text: 'Schade: {text} Das kostet etwas Vertrauen.' },
+  antragJa: { von: 'Vorstand', titel: 'Antrag genehmigt', text: '{text}' },
+  antragNein: { von: 'Vorstand', titel: 'Antrag abgelehnt', text: '{text}' },
   vorstandWarnung: { von: 'Vorstand', titel: 'Der Vorstand ist unruhig', text: 'Trainer, so geht es nicht weiter. Das Vertrauen ist auf {vertrauen} von 100 gefallen. Wir erwarten Ergebnisse, sonst müssen wir handeln.' },
   entlassen: { von: 'Vorstand', titel: 'Sie sind entlassen', text: '{grund} Wir trennen uns mit sofortiger Wirkung. Danke für alles. Es gibt aber schon Anfragen anderer Vereine für Sie.' },
   jobAngebot: { von: 'Spielerberater', titel: 'Anfrage von {verein}', text: '{verein} möchte Sie als Trainer. Die Angebote finden Sie unter Verein → Vorstand. Sie gelten bis zum ersten Spieltag.' },

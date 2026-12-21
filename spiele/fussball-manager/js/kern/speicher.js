@@ -1,7 +1,7 @@
 // Speichern in drei Speicherplätzen (localStorage), Export als Datei und Import mit strenger Prüfung.
 // Nichts wird blind übernommen: jeder Stand wird vor dem Laden vollständig geprüft.
 import { VEREINE, LIGEN, FORMATIONEN, TAKTIKEN, PRESSING, HAERTE, POSITIONEN, ANSPRACHE, STADION, PERSONAL, AKTIONEN } from '../daten/inhalte.js';
-import { SPEICHER_PRAEFIX, SPEICHERPLAETZE, WERTE, VEREIN, TRAINING, POKAL, KARRIERE } from '../daten.js';
+import { SPEICHER_PRAEFIX, SPEICHERPLAETZE, WERTE, VEREIN, TRAINING, POKAL, KARRIERE, VORSTAND } from '../daten.js';
 import { STAND_VERSION, spielplan, platz, vereinsDaten, startLigen, ligaIds, besteElf, eintragen, LIGA_GROESSE } from './liga.js';
 import { erzeugeKader } from './spieler.js';
 import { alleNamen } from './transfer.js';
@@ -18,6 +18,7 @@ import { neuesTraining, merkeSaisonstart, SCHWERPUNKTE, INTENSITAETEN } from './
 import { leereJugend, neuerJahrgang } from './jugend.js';
 import { zufall } from './zufall.js';
 import { neueRekorde, pruefeRekorde, pruefeAkte } from './rekorde.js';
+import { WUNSCH_ARTEN } from './vorstand.js';
 
 export const EXPORT_FORMAT = 'macs-tabellenfuehrer';
 export const MAX_DATEI = 1500000; // Zeichen; ein Spielstand hat etwa 150 000
@@ -100,12 +101,21 @@ function pruefeSpieler(s, ids) {
 // Meilenstein 5: Training, Jugend, Statistik, Chronik, Stärke zu Saisonbeginn. Liefert saubere Kopien oder null.
 function pruefeTraining(t) {
   if (!t || !SCHWERPUNKTE.includes(t.schwerpunkt) || !INTENSITAETEN.includes(t.intensitaet) || !textOk(t.lager, 12) || !ganz(t.teamgeist, 0, TRAINING.lagerTeamgeist)) return null;
-  return { schwerpunkt: t.schwerpunkt, intensitaet: t.intensitaet, lager: t.lager, teamgeist: t.teamgeist };
+  const einzel = t.einzel === undefined ? [] : t.einzel; // fehlt bei älteren Spielständen
+  if (!Array.isArray(einzel) || einzel.length > TRAINING.einzel.max || !einzel.every(e => e && ganz(e.id, 1, 1e6) && WERTE_LISTE.includes(e.wert)) || new Set(einzel.map(e => e.id)).size !== einzel.length) return null;
+  return { schwerpunkt: t.schwerpunkt, intensitaet: t.intensitaet, lager: t.lager, teamgeist: t.teamgeist, einzel: einzel.map(e => ({ id: e.id, wert: e.wert })) };
 }
 function pruefeJugend(j, ids) {
   if (!j || !Array.isArray(j.spieler) || j.spieler.length > TRAINING.jugendMax || !ganz(j.jahrgang, 2000, 2200)) return null;
-  if (!j.spieler.every(sp => pruefeSpieler(sp, ids) && sp.alter < TRAINING.jugendAusscheiden)) return null;
-  return { spieler: j.spieler, jahrgang: j.jahrgang };
+  if (!j.spieler.every(sp => pruefeSpieler(sp, ids) && sp.alter < TRAINING.jugendAusscheiden && (sp.mentor === undefined || ganz(sp.mentor, 1, 1e6)))) return null;
+  if (j.spieler.filter(sp => sp.mentor).length > TRAINING.mentorMax) return null;
+  // Sichtungstag, A-Jugend-Ergebnisse und Bilanz (fehlen bei älteren Spielständen)
+  const si = j.sichtung;
+  if (si !== undefined && !(si && ganz(si.saison, 2000, 2200) && Array.isArray(si.kandidaten) && si.kandidaten.length <= TRAINING.sichtungKandidaten && si.kandidaten.every(sp => pruefeSpieler(sp, ids)))) return null;
+  const spiele = j.spiele ?? [], bilanz = j.bilanz ?? [0, 0, 0];
+  if (!Array.isArray(spiele) || spiele.length > TRAINING.jugendSpiele || !spiele.every(x => x && textOk(x.gegner, 30) && ganz(x.th, 0, 20) && ganz(x.tg, 0, 20) && Array.isArray(x.tore) && x.tore.length <= 6 && x.tore.every(n => textOk(n, 40)))) return null;
+  if (!Array.isArray(bilanz) || bilanz.length !== 3 || !bilanz.every(x => ganz(x, 0, 99))) return null;
+  return { spieler: j.spieler, jahrgang: j.jahrgang, spiele: spiele.map(x => ({ gegner: x.gegner, th: x.th, tg: x.tg, tore: [...x.tore] })), bilanz: [...bilanz], ...(si ? { sichtung: { saison: si.saison, kandidaten: si.kandidaten } } : {}) };
 }
 const idZuWerten = (o, max, ok) => o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length <= max && Object.entries(o).every(([id, w]) => ganz(Number(id), 1, 1e6) && ok(w));
 const BEWEGUNG = ['', 'auf', 'ab'];
@@ -198,7 +208,15 @@ function pruefeKarriere(k, vids) {
   if (!Array.isArray(k.stationen) || !k.stationen.length || k.stationen.length > 20 || !k.stationen.every(x => x && vids.includes(x.verein) && ganz(x.von, 2000, 2200) && (x.bis === 0 || ganz(x.bis, 2000, 2200)))) return null;
   if (k.entlassen && !k.angebote.length) return null;
   if (!(k.anfragen === undefined || ganz(k.anfragen, 0, 2))) return null; // zwischen Saisonende und neuer Saison
-  return { vertrauen: k.vertrauen, ruf: k.ruf, entlassen: k.entlassen, grund: k.grund, angebote: [...k.angebote], stationen: k.stationen.map(x => ({ verein: x.verein, von: x.von, bis: x.bis })), gewarnt: k.gewarnt, ...(k.anfragen !== undefined ? { anfragen: k.anfragen } : {}) };
+  // Vorstand (vorstand.js): vereinbartes Ziel, offener Wunsch, gestellte Anträge. Fehlen bei älteren Spielständen.
+  const zw = k.zielwahl, w = k.wunsch, a = k.antraege;
+  if (!(zw == null || (zw && ganz(zw.saison, 2000, 2200) && Object.hasOwn(VORSTAND.ziele, zw.art)))) return null;
+  if (!(w == null || (w && WUNSCH_ARTEN.includes(w.art) && ganz(w.seit, 0, 2 * (LIGA_GROESSE - 1)) && ganz(w.bis, 0, 2 * (LIGA_GROESSE - 1)) && ganz(w.ziel, 0, 1e9) && ganz(w.zaehler, 0, 1000)))) return null;
+  if (!(a == null || (a && ganz(a.saison, 2000, 2200) && typeof a.stadion === 'boolean' && typeof a.zuschuss === 'boolean'))) return null;
+  return {
+    vertrauen: k.vertrauen, ruf: k.ruf, entlassen: k.entlassen, grund: k.grund, angebote: [...k.angebote], stationen: k.stationen.map(x => ({ verein: x.verein, von: x.von, bis: x.bis })), gewarnt: k.gewarnt, ...(k.anfragen !== undefined ? { anfragen: k.anfragen } : {}),
+    zielwahl: zw ? { saison: zw.saison, art: zw.art } : null, wunsch: w ? { art: w.art, seit: w.seit, bis: w.bis, ziel: w.ziel, zaehler: w.zaehler } : null, antraege: a ? { saison: a.saison, stadion: a.stadion, zuschuss: a.zuschuss } : null
+  };
 }
 
 function pruefeMedien(m, vids) {
@@ -287,6 +305,7 @@ export function pruefeStand(s) {
     // Spielplan wird nie aus der Datei übernommen, sondern neu berechnet
     const stand = { ...s, markt, naechsteId: Math.max(s.naechsteId, hoechste), plan: spielplan(ligen.find(l => l.includes(s.eigen))), warnungKasse: ganz(s.warnungKasse, -99, 99) ? s.warnungKasse : -99, abschluss, training, statistik, chronik, medien };
     if (!abschluss) delete stand.abschluss;
+    if (!(Array.isArray(s.letzteFortschritte) && s.letzteFortschritte.length <= 40 && s.letzteFortschritte.every(x => Array.isArray(x) && x.length === 2 && ganz(x[0], 1, 1e6) && WERTE_LISTE.includes(x[1])))) delete stand.letzteFortschritte;
     if (verein) stand.verein = verein; else { delete stand.verein; neuerVerein(stand); }
     if (jugend) stand.jugend = jugend; else { stand.jugend = leereJugend(stand.saison); neuerJahrgang(stand, zufall((stand.seed ^ 0x7a9e) >>> 0)); }
     if (saisonstart) stand.saisonstart = saisonstart; else merkeSaisonstart(stand);

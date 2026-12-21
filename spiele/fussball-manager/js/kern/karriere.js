@@ -2,10 +2,10 @@
 // Fällt es auf 0 oder ist der Verein pleite, wird der Trainer entlassen und bekommt Angebote anderer Vereine.
 // Gute Saisons bringen Ruf und Anfragen von größeren Vereinen. Ein Wechsel übernimmt Kader und Finanzen des neuen Vereins.
 import { LIGEN } from '../daten/inhalte.js';
-import { KARRIERE } from '../daten.js';
+import { KARRIERE, VORSTAND } from '../daten.js';
 import { zufall } from './zufall.js';
 import {
-  vereinsDaten, eigenerVerein, stufeVon, ligaIds, spielplan, platz, vorstandsZiel, schreibePost, euro, besteElf, schnittStaerke
+  vereinsDaten, eigenerVerein, stufeVon, ligaIds, spielplan, platz, vorstandsZiel, schreibePost, euro, besteElf, schnittStaerke, buche
 } from './liga.js';
 import { neuerVerein } from './verein.js';
 import { medienNeueSaison } from './medien.js';
@@ -14,12 +14,12 @@ import { leereJugend, neuerJahrgang } from './jugend.js';
 
 const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
 export function neueKarriere(stand) {
-  return (stand.karriere = { vertrauen: KARRIERE.vertrauenStart, ruf: KARRIERE.rufStart, entlassen: false, grund: '', angebote: [], stationen: [{ verein: stand.eigen, von: stand.saison, bis: 0 }], gewarnt: false });
+  return (stand.karriere = { vertrauen: KARRIERE.vertrauenStart, ruf: KARRIERE.rufStart, entlassen: false, grund: '', angebote: [], stationen: [{ verein: stand.eigen, von: stand.saison, bis: 0 }], gewarnt: false, zielwahl: null, wunsch: null, antraege: null });
 }
 export const karriere = stand => stand.karriere ?? neueKarriere(stand);
 export const pleiteGrenze = stand => KARRIERE.pleite[stufeVon(stand)];
 
-function vertrauen(stand, d) { const k = karriere(stand); k.vertrauen = begrenze(Math.round(k.vertrauen + d), 0, 100); return k.vertrauen; }
+export function vertrauen(stand, d) { const k = karriere(stand); k.vertrauen = begrenze(Math.round(k.vertrauen + d), 0, 100); return k.vertrauen; }
 
 // Nach jedem Spieltag
 export function vertrauenSpieltag(stand, ergebnis) {
@@ -40,7 +40,11 @@ export function vertrauenSpieltag(stand, ergebnis) {
 export function karriereSaisonende(stand, { platz: p, ziel, bewegung, pokalSieg }) {
   const k = karriere(stand), st = stufeVon(stand);
   if (k.entlassen) return k;
-  let d = p <= ziel ? KARRIERE.zielErreicht : -KARRIERE.zielVerfehlt * (p - ziel), ruf = p <= ziel - 2 ? 5 : p <= ziel ? 0 : -5;
+  // Verhandeltes Saisonziel (vorstand.js): andere Belohnung und Strafe, „ehrgeizig“ mit Prämie
+  const zw = VORSTAND.ziele[k.zielwahl?.saison === stand.saison ? k.zielwahl.art : 'normal'];
+  k.wunsch = null;
+  if (zw.praemie && p <= ziel) { const g = zw.praemie[st]; buche(stand, 'praemie', g); schreibePost(stand, 'zielPraemie', { geld: euro(g) }); }
+  let d = p <= ziel ? zw.erreicht : -zw.verfehlt * (p - ziel), ruf = p <= ziel - 2 ? 5 : p <= ziel ? 0 : -5;
   if (bewegung === 'auf') { d += KARRIERE.aufstieg; ruf += 15; }
   if (bewegung === 'ab') { d -= KARRIERE.abstieg; ruf -= 10; }
   if (p === 1) { d += KARRIERE.meister; ruf += 10; }
@@ -104,7 +108,7 @@ export function wechsleVerein(stand, id) {
   stand.eigen = id;
   k.stationen.push({ verein: id, von: stand.saison, bis: 0 });
   if (k.stationen.length > 20) k.stationen.shift();
-  k.entlassen = false; k.grund = ''; k.angebote = []; k.vertrauen = KARRIERE.vertrauenNeu; k.gewarnt = false;
+  k.entlassen = false; k.grund = ''; k.angebote = []; k.vertrauen = KARRIERE.vertrauenNeu; k.gewarnt = false; k.zielwahl = null; k.wunsch = null; k.antraege = null;
   stand.plan = spielplan(ligaIds(stand));
   stand.kasse = KARRIERE.startKasse[stufeVon(stand)]; stand.buchungen = []; stand.warnungKasse = -99;
   if (stand.markt) { stand.markt.eigeneListe = []; stand.markt.angebote = []; }

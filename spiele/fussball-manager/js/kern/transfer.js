@@ -56,6 +56,7 @@ export function alleNamen(stand) {
   for (const v of Object.values(stand.vereine)) for (const s of v.kader) n.add(s.vorname + ' ' + s.name);
   for (const s of stand.markt?.vereinslos ?? []) n.add(s.vorname + ' ' + s.name);
   for (const s of stand.jugend?.spieler ?? []) n.add(s.vorname + ' ' + s.name);
+  for (const s of stand.jugend?.sichtung?.kandidaten ?? []) n.add(s.vorname + ' ' + s.name);
   return n;
 }
 function fuellePool(stand, r) {

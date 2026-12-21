@@ -1,17 +1,17 @@
 // Meilenstein 5: Training und Entwicklung des eigenen Kaders.
 // Computer-Vereine entwickeln sich weiter einmal im Jahr (entwickle in spieler.js). Der eigene Verein
 // lernt stattdessen Woche für Woche im Training: Schwerpunkt, Intensität, Einsatzzeit und Co-Trainer zählen.
-import { POSITIONEN } from '../daten/inhalte.js';
+import { POSITIONEN, WERTNAMEN } from '../daten/inhalte.js';
 import { TRAINING, VEREIN } from '../daten.js';
 import { marktwert, staerke, lerne, wachstum } from './spieler.js';
 import { personal } from './verein.js';
-import { eigenerVerein, buche } from './liga.js';
+import { eigenerVerein, buche, schreibePost, spielerVon } from './liga.js';
 
 export const SCHWERPUNKTE = Object.keys(TRAINING.schwerpunkte);
 export const INTENSITAETEN = Object.keys(TRAINING.intensitaeten);
 
 export function neuesTraining() {
-  return { schwerpunkt: 'ausgewogen', intensitaet: 'normal', lager: '', teamgeist: 0 };
+  return { schwerpunkt: 'ausgewogen', intensitaet: 'normal', lager: '', teamgeist: 0, einzel: [] };
 }
 export const training = stand => stand.training ?? (stand.training = neuesTraining());
 
@@ -21,6 +21,24 @@ export function setzeTraining(stand, { schwerpunkt, intensitaet }) {
   if (intensitaet !== undefined && INTENSITAETEN.includes(intensitaet)) t.intensitaet = intensitaet;
   return t;
 }
+
+// Einzeltraining: bis zu drei Spieler bekommen einen eigenen Schwerpunkt (ein Wert ihrer Position).
+export const einzelWerte = s => Object.keys(POSITIONEN[s.pos].gewichte);
+export function einzel(stand) {
+  const t = training(stand), v = eigenerVerein(stand);
+  t.einzel = (t.einzel ?? []).filter(e => { const s = spielerVon(v, e.id); return s && einzelWerte(s).includes(e.wert); }); // Abgänge fallen heraus
+  return t.einzel;
+}
+export function setzeEinzel(stand, id, wert) {
+  const s = spielerVon(eigenerVerein(stand), id), liste = einzel(stand), da = liste.find(e => e.id === id);
+  if (!s) return { ok: false, grund: 'Spieler nicht im Kader' };
+  if (!einzelWerte(s).includes(wert)) return { ok: false, grund: 'Dieser Wert zählt auf seiner Position nicht' };
+  if (da) { da.wert = wert; return { ok: true }; }
+  if (liste.length >= TRAINING.einzel.max) return { ok: false, grund: `Höchstens ${TRAINING.einzel.max} Spieler im Einzeltraining` };
+  liste.push({ id, wert });
+  return { ok: true };
+}
+export function entferneEinzel(stand, id) { const t = training(stand); einzel(stand); t.einzel = t.einzel.filter(e => e.id !== id); return { ok: true }; }
 
 // Entwicklung, die ein Spieler in einem Jahr schaffen kann (Punkte je Wert).
 export function jahresPlus(s) {
@@ -42,16 +60,22 @@ export function fokus(schwerpunkt, s, k) {
 // Eine Trainingswoche (nach jedem Spieltag). minuten: Id → gespielte Minuten (null = ohne Spiel, z. B. im Trainingslager).
 // Liefert Texte für den Spielbericht.
 export function trainingsWoche(stand, r, minuten = null, { einheiten = 1, ohneRisiko = false } = {}) {
-  const t = training(stand), int = TRAINING.intensitaeten[t.intensitaet], v = eigenerVerein(stand), texte = [];
-  const co = 1 + (personal(stand, 'co') - 1) * TRAINING.coFaktor;
+  const t = training(stand), int = TRAINING.intensitaeten[t.intensitaet], v = eigenerVerein(stand), texte = [], fortschritte = [];
+  const co = 1 + (personal(stand, 'co') - 1) * TRAINING.coFaktor, E = TRAINING.einzel, ez = einzel(stand);
   for (const s of v.kader) {
     if (s.verletzt > 0) continue;
+    const eigen = t.schwerpunkt === 'erholung' ? null : ez.find(e => e.id === s.id);
     if (t.schwerpunkt === 'erholung') s.frische = Math.min(100, s.frische + TRAINING.erholungFrische * einheiten);
-    s.frische = Math.max(0, Math.min(100, s.frische + int.frische * einheiten));
+    s.frische = Math.max(0, Math.min(100, s.frische + int.frische * einheiten - (eigen ? E.frische * einheiten : 0)));
     const einsatz = minuten === null ? 1 : (minuten[s.id] ?? 0) >= 45 ? TRAINING.einsatzBonus : TRAINING.bankFaktor;
     const basis = jahresPlus(s) / TRAINING.spieltage * int.fortschritt * co * einsatz * einheiten;
     let plus = 0;
-    if (basis > 0) for (const k of Object.keys(POSITIONEN[s.pos].gewichte)) plus += lerne(s, k, basis * fokus(t.schwerpunkt, s, k) * (0.6 + r.zahl() * 0.8));
+    if (basis > 0) for (const k of Object.keys(POSITIONEN[s.pos].gewichte)) {
+      const f = eigen ? (k === eigen.wert ? E.fokus : E.rest) : fokus(t.schwerpunkt, s, k);
+      const p = lerne(s, k, basis * f * (0.6 + r.zahl() * 0.8));
+      if (p) fortschritte.push({ s, k });
+      plus += p;
+    }
     if (plus) s.marktwert = marktwert(s);
     if (!ohneRisiko && t.schwerpunkt !== 'erholung' && r.zahl() < int.risiko) {
       let dauer = r.ganz(1, 3);
@@ -60,6 +84,12 @@ export function trainingsWoche(stand, r, minuten = null, { einheiten = 1, ohneRi
       texte.push(`Im Training verletzt: ${s.name} (${dauer} Sp.)`);
     }
   }
+  // Bericht des Co-Trainers: wer hat diese Woche einen vollen Punkt geschafft?
+  if (fortschritte.length) {
+    const liste = fortschritte.slice(0, 12).map(({ s, k }) => `${s.name} ${WERTNAMEN[k]} ${s.werte[k]}`).join(', ') + (fortschritte.length > 12 ? ` und ${fortschritte.length - 12} weitere` : '');
+    schreibePost(stand, 'training', { anzahl: fortschritte.length, e: fortschritte.length === 1 ? '' : 'e', ort: minuten === null ? 'Im Trainingslager' : 'Diese Woche', liste });
+  }
+  stand.letzteFortschritte = fortschritte.map(({ s, k }) => [s.id, k]).slice(0, 40);
   return texte;
 }
 

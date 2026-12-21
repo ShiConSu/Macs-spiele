@@ -135,6 +135,14 @@ export function balken(s, x, y, b, h, anteil) {
   return [rahmen, fuell];
 }
 
+// Kleine Spielkarte (gelb oder rot), leicht schräg wie im Stadion, optional mit Zahl daneben. Liefert die Objekte als Liste.
+export function karte(s, x, y, art = 'gelb', zahl = '') {
+  const r = s.add.rectangle(x, y, 14, 19, art === 'rot' ? F.gefahr : F.gelb).setRounded(2.5).setAngle(8).setStrokeStyle(1, 0x000000, 0.35);
+  const o = [r];
+  if (zahl !== '') o.push(text(s, x + 12, y, String(zahl), 20, T.text2, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+  return o;
+}
+
 // Antippbare Fläche ohne Beschriftung (für Tabellenzeilen und Spielerplätze).
 export function tippflaeche(s, x, y, b, h, aktion, { farbe = 0xffffff, alpha = 0.05, rand = 0.1, randFarbe = F.karteRand } = {}) {
   const r = s.add.rectangle(x, y, b, h, farbeVon(farbe), alpha).setOrigin(0).setRounded(Math.min(12, h / 4)).setStrokeStyle(rand ? 1.5 : undefined, randFarbe, rand);
