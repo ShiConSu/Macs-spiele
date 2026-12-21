@@ -175,6 +175,8 @@ function pruefeVerein(v) {
   if (!v.sponsorLeer || !PLAETZE.every(k => ganz(v.sponsorLeer[k], 0, 99))) return null;
   if (!Array.isArray(v.verlauf) || v.verlauf.length > VEREIN.verlaufMax || !v.verlauf.every(x => x && ganz(x.saison, 2000, 2200) && ganz(x.spieltag, 0, 99) && zahl(x.saldo, -1e9, 1e9))) return null;
   if (!ganz(v.sponsorNr, 0, 1e9) || !ganz(v.zaehler, 0, 1e6)) return null;
+  const heimOk = x => x && ['steh', 'sitz', 'wunschSteh', 'wunschSitz', 'kapSteh', 'kapSitz', 'shirts'].every(k => ganz(x[k], 0, 1e6)) && x.steh <= x.kapSteh && x.sitz <= x.kapSitz;
+  if (!(v.heimspiele === undefined || (Array.isArray(v.heimspiele) && v.heimspiele.length <= VEREIN.heimspieleMax && v.heimspiele.every(heimOk)))) return null; // fehlt bei älteren Spielständen
   const kopie = x => x && { nr: x.nr, name: x.name, betrag: x.betrag, praemie: x.praemie, ...(x.bis !== undefined ? { bis: x.bis } : {}), ...(x.art ? { art: x.art, laufzeit: x.laufzeit } : {}) };
   return {
     stadion: Object.fromEntries(STADION.map(a => [a.id, st[a.id]])), bau: v.bau && { id: v.bau.id, rest: v.bau.rest }, investiert: v.investiert,
@@ -184,7 +186,8 @@ function pruefeVerein(v) {
     sponsorAngebote: Object.fromEntries(PLAETZE.map(k => [k, v.sponsorAngebote[k].map(a => ({ nr: a.nr, art: a.art, name: a.name, betrag: a.betrag, praemie: a.praemie, laufzeit: a.laufzeit }))])),
     sponsorLeer: Object.fromEntries(PLAETZE.map(k => [k, v.sponsorLeer[k]])),
     personal: Object.fromEntries(PERSONAL.map(x => [x.id, v.personal[x.id]])), verlauf: v.verlauf.map(x => ({ saison: x.saison, spieltag: x.spieltag, saldo: x.saldo })),
-    sponsorNr: v.sponsorNr, zaehler: v.zaehler
+    sponsorNr: v.sponsorNr, zaehler: v.zaehler,
+    heimspiele: (v.heimspiele ?? []).map(x => ({ steh: x.steh, sitz: x.sitz, wunschSteh: x.wunschSteh, wunschSitz: x.wunschSitz, kapSteh: x.kapSteh, kapSitz: x.kapSitz, shirts: x.shirts }))
   };
 }
 
@@ -227,10 +230,13 @@ function pruefeMedien(m, vids) {
   if (!Array.isArray(m.gesehen) || m.gesehen.length > EREIGNISSE.length || !m.gesehen.every(id => EREIGNISSE.some(x => x.id === id))) return null;
   if (!Array.isArray(m.zeitung) || m.zeitung.length > MEDIEN.zeitungMax || !m.zeitung.every(z => z && ganz(z.saison, 2000, 2200) && ganz(z.spieltag, 0, 2 * (LIGA_GROESSE - 1)) && textOk(z.titel, 200))) return null;
   if (!(m.fuehrer === undefined || vids.includes(m.fuehrer))) return null;
+  const presseZuletzt = ganz(m.presseZuletzt, -99, 2 * (LIGA_GROESSE - 1)) ? m.presseZuletzt : -99, presseFrage = textOk(m.presseFrage, 300) ? m.presseFrage : ''; // fehlen bei älteren Spielständen
+  const sonder = id => EREIGNISSE.some(x => x.id === id && x.sonder);
+  const warte = Array.isArray(m.warte) && m.warte.length <= 20 && m.warte.every(sonder) ? [...m.warte] : [];
   return {
     ereignis: e && { nr: e.nr, id: e.id, spieler: e.spieler }, presse: p && { nr: p.nr, lage: p.lage, gegner: p.gegner, antwort: p.antwort },
     moral: m.moral, gegnerMoral: m.gegnerMoral, gesehen: [...m.gesehen], zeitung: m.zeitung.map(z => ({ saison: z.saison, spieltag: z.spieltag, titel: z.titel })),
-    ...(m.fuehrer !== undefined ? { fuehrer: m.fuehrer } : {})
+    presseZuletzt, presseFrage, warte, ...(m.fuehrer !== undefined ? { fuehrer: m.fuehrer } : {})
   };
 }
 

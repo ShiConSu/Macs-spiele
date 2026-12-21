@@ -62,7 +62,8 @@ export const VEREIN = {
   personalGehalt: [0, 90, 200, 380],    // je Spieltag, Stufe 0–3
   coErholung: 5, physio: 0.25, twTrainer: 0.03, heizung: 0.02, jugend: 0.6,
   scoutKosten: [300, 220, 150, 80], scoutFehler: [1.5, 1.2, 0.9, 0.6],
-  verlaufMax: 14
+  verlaufMax: 14,
+  heimspieleMax: 7                      // so viele Heimspiele merkt sich die Auslastung
 };
 
 // Meilenstein 5: Training, Jugend, Saisonwechsel.
@@ -112,6 +113,7 @@ export const ENTWICKLUNG = {
 export const MEDIEN = {
   ereignisChance: 0.45,  // je Spieltag: Wahrscheinlichkeit für ein neues Ereignis (höchstens eins offen)
   presseChance: 0.2,     // Pressefrage vor gewöhnlichen Spielen
+  presseAbstand: 2,      // mindestens so viele Spieltage zwischen zwei Pressefragen
   presseChanceBesonders: 0.6, // vor Spitzenspiel, Kellerduell, Serie, klarem Favoriten oder Außenseiter
   favorit: 1.5,          // so viel stärker (Schnitt der besten Elf) gilt als klarer Favorit
   zeitungMax: 30         // so viele Schlagzeilen bleiben im Archiv

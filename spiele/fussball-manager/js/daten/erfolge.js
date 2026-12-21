@@ -1,26 +1,27 @@
-// Rekorde und Erfolge: Namen und Texte. Erfolge sind reine Sammelstücke ohne Belohnung,
-// damit sie die Spielbalance nicht verändern. Die Bedingungen stehen in kern/rekorde.js.
+// Rekorde und Erfolge: Namen, Texte und Belohnungen. Die Bedingungen stehen in kern/rekorde.js.
+// belohnung: Wirkung wie bei Ereignissen (kasse wächst mit der Liga, fans, ruf, vertrauen).
+// ereignis: danach kommt ein besonderes Ereignis mit Entscheidung (daten/medien.js, sonder: true).
 // Namen höchstens 20 Zeichen (Post-Titel „Erfolg: …“), Texte höchstens 30 Zeichen (eine Zeile auf der Karte).
 
 export const ERFOLGE = [
-  { id: 'erster_sieg', name: 'Erster Dreier', text: 'Erstes Pflichtspiel gewonnen' },
-  { id: 'zu_null', name: 'Die Null steht', text: 'Ein Spiel ohne Gegentor' },
-  { id: 'schuetzenfest', name: 'Schützenfest', text: 'Mit 5 Toren Vorsprung gesiegt' },
-  { id: 'serie', name: 'Siegesserie', text: 'Fünfmal in Folge gewinnen' },
-  { id: 'bollwerk', name: 'Bollwerk', text: '10 Pflichtspiele ungeschlagen' },
-  { id: 'herbstmeister', name: 'Herbstmeister', text: 'Platz 1 nach der Hinrunde' },
-  { id: 'torjaeger', name: 'Torjäger', text: 'Ein Spieler mit 10 Saisontoren' },
-  { id: 'meister', name: 'Meisterschale', text: 'Eine Liga gewinnen' },
-  { id: 'aufstieg', name: 'Aufstieg', text: 'In die nächste Liga aufsteigen' },
-  { id: 'ganz_oben', name: 'Ganz oben', text: 'In der Landesliga ankommen' },
-  { id: 'pokalschreck', name: 'Pokalschreck', text: 'Im Pokal höhere Liga schlagen' },
-  { id: 'pokalsieg', name: 'Pokalsieger', text: 'Den Verbandspokal gewinnen' },
-  { id: 'volles_haus', name: 'Volles Haus', text: '1.000 Zuschauer im Heimspiel' },
-  { id: 'schatzmeister', name: 'Schatzmeister', text: '250.000 € in der Kasse' },
-  { id: 'hundert', name: 'Hundert Spiele', text: '100 Pflichtspiele als Trainer' },
-  { id: 'treue', name: 'Vereinstreue', text: '5 Saisons beim selben Verein' },
-  { id: 'neuanfang', name: 'Neuanfang', text: 'Zum ersten Mal Verein wechseln' },
-  { id: 'urgestein', name: 'Urgestein', text: '10 Saisons als Trainer' }
+  { id: 'erster_sieg', name: 'Erster Dreier', text: 'Erstes Pflichtspiel gewonnen', belohnung: { kasse: 500, fans: 1 } },
+  { id: 'zu_null', name: 'Die Null steht', text: 'Ein Spiel ohne Gegentor', belohnung: { kasse: 300 } },
+  { id: 'schuetzenfest', name: 'Schützenfest', text: 'Mit 5 Toren Vorsprung gesiegt', belohnung: { fans: 2 } },
+  { id: 'serie', name: 'Siegesserie', text: 'Fünfmal in Folge gewinnen', belohnung: { kasse: 1000, fans: 2 } },
+  { id: 'bollwerk', name: 'Bollwerk', text: '10 Pflichtspiele ungeschlagen', belohnung: { kasse: 1500, ruf: 2 } },
+  { id: 'herbstmeister', name: 'Herbstmeister', text: 'Platz 1 nach der Hinrunde', belohnung: { kasse: 2000, fans: 3 }, ereignis: 'herbstfest' },
+  { id: 'torjaeger', name: 'Torjäger', text: 'Ein Spieler mit 10 Saisontoren', belohnung: { fans: 2 }, ereignis: 'kanone' },
+  { id: 'meister', name: 'Meisterschale', text: 'Eine Liga gewinnen', belohnung: { kasse: 5000, ruf: 5 }, ereignis: 'meisterfeier' },
+  { id: 'aufstieg', name: 'Aufstieg', text: 'In die nächste Liga aufsteigen', belohnung: { kasse: 3000, fans: 4 }, ereignis: 'aufstiegsgeschenk' },
+  { id: 'ganz_oben', name: 'Ganz oben', text: 'In der Landesliga ankommen', belohnung: { ruf: 5, fans: 5 } },
+  { id: 'pokalschreck', name: 'Pokalschreck', text: 'Im Pokal höhere Liga schlagen', belohnung: { kasse: 1000, fans: 3 } },
+  { id: 'pokalsieg', name: 'Pokalsieger', text: 'Den Verbandspokal gewinnen', belohnung: { kasse: 4000, ruf: 4 }, ereignis: 'pokalparty' },
+  { id: 'volles_haus', name: 'Volles Haus', text: '1.000 Zuschauer im Heimspiel', belohnung: { kasse: 1000 }, ereignis: 'bauangebot' },
+  { id: 'schatzmeister', name: 'Schatzmeister', text: '250.000 € in der Kasse', belohnung: { vertrauen: 5 } },
+  { id: 'hundert', name: 'Hundert Spiele', text: '100 Pflichtspiele als Trainer', belohnung: { ruf: 3, vertrauen: 3 } },
+  { id: 'treue', name: 'Vereinstreue', text: '5 Saisons beim selben Verein', belohnung: { vertrauen: 5, fans: 3 } },
+  { id: 'neuanfang', name: 'Neuanfang', text: 'Zum ersten Mal Verein wechseln', belohnung: { ruf: 1 } },
+  { id: 'urgestein', name: 'Urgestein', text: '10 Saisons als Trainer', belohnung: { ruf: 5 } }
 ];
 
 // Schwellen der Erfolge (zum Feintunen an einer Stelle)

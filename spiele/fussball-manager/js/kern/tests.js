@@ -9,7 +9,7 @@ import {
 import { istHalbzeit, laufVorbei, nachspielzeit, verlaengerung, minutenText, torMinute, MINUTEN_FAKTOR } from './spieltag.js';
 import { starteSpieltag, naechsteMinute, beendeSpieltag, spieltagSpielen, testSpiel, meinSpiel, meineSeite, bankVon, wechsle, halbzeitAnsprache, tabelleLive, setzeLaufTaktik, kabinenBild } from './spieltag.js';
 import { WERTE, TRANSFER, VEREIN } from '../daten.js';
-import { kapazitaet, zuschauer as zuschauerVon, setzePreis, bauen, bestellen, sponsorAnnehmen, spieltagFinanzen, saisonwechselVerein, setzePersonal, aktionPlanen, personalKosten } from './verein.js';
+import { kapazitaet, zuschauer as zuschauerVon, setzePreis, bauen, bestellen, sponsorAnnehmen, spieltagFinanzen, saisonwechselVerein, setzePersonal, aktionPlanen, personalKosten, auslastung, ausbauNutzen } from './verein.js';
 import { fenster, marktListe, schaetzung, scoute, istGescoutet, gehaltsWunsch, bieten, verlaengern, setzeAufListe, angeboteErzeugen, angebotAnnehmen, angebotAblehnen, absageGrund, unverkaeuflich, besitzer, ablose } from './transfer.js';
 import { speichern, laden, loeschen, alleplaetze, exportText, importText } from './speicher.js';
 import { TRAINING } from '../daten.js';
@@ -21,10 +21,10 @@ import { POKAL, KARRIERE } from '../daten.js';
 import { stufeVon, ligaIds, tabelleSortiert, ligenWechsel, schnittStaerke, basisStaerke } from './liga.js';
 import { pokalRunde, imPokal, neuerPokal, pokalFaellig, elfmeterSchiessen } from './pokal.js';
 import { startePokal, beendePokal, verlaengerungSteht, maxWechselJetzt, spielAus, spielLaeuft, tauschePlaetze, stelleUm, setzePressing, setzeHaerte, istPokal } from './spieltag.js';
-import { neuesEreignis, entscheide, neuePresse, antworte, serie, geldWert, medien, presseLage } from './medien.js';
+import { neuesEreignis, entscheide, neuePresse, antworte, serie, geldWert, medien, presseLage, wirkungText, sonderZustellen, medienNeueSaison } from './medien.js';
 import { EREIGNISSE } from '../daten/medien.js';
 import { MEDIEN } from '../daten.js';
-import { rekorde, rekordeSpiel, rekordeTransfer, akteZeilen, bestenliste, trainerBilanz, erfolgeAnzahl, BUCHFUEHRUNG, AKTE_MAX } from './rekorde.js';
+import { rekorde, rekordeSpiel, rekordeTransfer, akteZeilen, bestenliste, trainerBilanz, erfolgeAnzahl, BUCHFUEHRUNG, BELOHNUNG, AKTE_MAX } from './rekorde.js';
 import { ERFOLGE } from '../daten/erfolge.js';
 import { einzel, einzelWerte, setzeEinzel, entferneEinzel } from './training.js';
 import { jugend, setzeMentor, mentorKandidaten, sichtung, sichtungMoeglich, sichtungsKosten, waehleKandidat, jugendSpiel } from './jugend.js';
@@ -520,11 +520,11 @@ export function regelTests() {
   ok('Ereignis: Bedingungen werden beachtet (Bus nur vor Auswärtsspielen, Regen nur vor Heimspielen)', (() => { const B = neuesSpiel(712), z = naechstesSpielTest(B).zuhause; return z ? neuesEreignis(B, rr, 'bus') === null && !!neuesEreignis(B, rr, 'regen') : neuesEreignis(B, rr, 'regen') === null && !!neuesEreignis(B, rr, 'bus'); })());
   ok('Ereignis: Flutlicht-Ereignis nur mit Flutlicht', (() => { const F = neuesSpiel(713); if (F.verein.stadion.flutlicht) return true; return neuesEreignis(F, rr, 'flutlicht') === null; })());
   ok('Ereignis: Spielername wird eingesetzt', (() => { const F = neuesSpiel(714), e = neuesEreignis(F, rr, 'fernsehen'), s = eigenerVerein(F).kader.find(x => x.id === e.spieler); return s && F.post[0].titel === `${s.name} soll ins Fernsehen` && !F.post[0].text.includes('{'); })());
-  ok('Ereignis: alle Ereignisse haben eine gültige Standardwahl und Wirkungen', EREIGNISSE.every(e => e.wahl.length >= 2 && e.wahl[e.standard] && e.wahl.every(w => w.name && w.folge && Object.keys(w.wirkung).every(k => ['kasse', 'fans', 'vertrauen', 'ruf', 'moral', 'frische', 'spielerFrische', 'heilen'].includes(k)) && (!w.wagnis || (w.wagnis.chance > 0 && w.wagnis.chance < 1 && w.wagnis.gut && w.wagnis.schlecht && w.wagnis.folgeGut && w.wagnis.folgeSchlecht)))));
+  ok('Ereignis: alle Ereignisse haben eine gültige Standardwahl und Wirkungen', EREIGNISSE.every(e => e.wahl.length >= 2 && e.wahl[e.standard] && e.wahl.every(w => w.name && w.folge && Object.keys(w.wirkung).every(k => ['kasse', 'fans', 'vertrauen', 'ruf', 'moral', 'frische', 'spielerFrische', 'heilen', 'geschenk'].includes(k)) && (!w.wagnis || (w.wagnis.chance > 0 && w.wagnis.chance < 1 && w.wagnis.gut && w.wagnis.schlecht && w.wagnis.folgeGut && w.wagnis.folgeSchlecht)))));
   // Pressekonferenz
   const P7 = neuesSpiel(715), immer = { zahl: () => 0, wahl: a => a[0] };
   const pr = neuePresse(P7, immer);
-  ok('Presse: Frage kommt als Post der Lokalzeitung', pr && P7.post[0].nr === pr.nr && P7.post[0].text.includes('Die Reporter fragen'));
+  ok('Presse: Frage kommt als Post der Lokalzeitung', pr && P7.post[0].nr === pr.nr && P7.post[0].text.includes(' fragt: „'));
   antworte(P7, 'angriffslustig');
   ok('Presse: nur eine Antwort', !antworte(P7, 'bescheiden').ok && medien(P7).presse.antwort === 'angriffslustig');
   const ruf0 = karriere(P7).ruf; starteSpieltag(P7);
@@ -666,14 +666,14 @@ export function regelTests() {
   }
   if (typeof window === 'undefined') { // nur in Node: ganze Saisons mit und ohne Buchführung vergleichen
   const lauf = an => {
-    BUCHFUEHRUNG.an = an;
+    BUCHFUEHRUNG.an = an; BELOHNUNG.an = false; // Belohnungen wirken absichtlich, deshalb hier aus
     try {
       const B = neuesSpiel(804);
       for (let sa = 0; sa < 2; sa++) { while (!saisonVorbei(B)) { if (medien(B).ereignis) entscheide(B, 0); if (medien(B).presse) antworte(B, 'bescheiden'); spieltagSpielen(B); } naechsteSaison(B); }
       return JSON.stringify({ t: B.tabelle, k: B.kasse, z: B.zufall, l: B.ligen, c: B.chronik, ka: B.karriere, ve: B.verein, sp: Object.values(B.vereine).map(v => v.kader.map(p => [p.id, p.werte, p.alter, p.vertrag, p.frische, p.marktwert])) });
-    } finally { BUCHFUEHRUNG.an = true; }
+    } finally { BUCHFUEHRUNG.an = true; BELOHNUNG.an = true; }
   };
-  ok('Balance: Rekorde, Erfolge und Akte verändern das Spiel nicht (2 Saisons mit und ohne Buchführung gleich)', lauf(true) === lauf(false));
+  ok('Balance: Rekorde, Erfolge und Akte verändern ohne Belohnungen das Spiel nicht (2 Saisons mit und ohne Buchführung gleich)', lauf(true) === lauf(false));
   }
   // ---------- Meilenstein 7 ----------
   if (typeof window === 'undefined') { // nur in Node (dauert einige Sekunden, im Browser-Selbsttest zu lang)
@@ -939,6 +939,80 @@ export function regelTests() {
     anzahl += ids.length;
   }
   ok('Ereignisse: etwa 5 bis 7 je Saison, keines doppelt', anzahl >= 7 && anzahl <= 18 && !doppelt, anzahl);
+  }
+  // ---------- Erfolge mit Belohnung, Sonderereignisse, Sponsorbriefe, Geschenke ----------
+  {
+  const gegnerVon = X => naechstesSpielTest(X)?.gegner ?? ligaIds(X).find(id => id !== X.eigen);
+  const E1 = neuesSpiel(1500), k1 = E1.kasse, f1 = E1.verein.fans;
+  rekordeSpiel(E1, { gegner: gegnerVon(E1), ich: 2, du: 1, wett: 'Liga' });
+  const brief = E1.post.find(p => p.titel === 'Erfolg: Erster Dreier');
+  ok('Erfolg-Belohnung: erster Sieg bringt Geld und Fans, der Brief nennt die Belohnung', E1.kasse === k1 + geldWert(E1, 500) && Math.abs(E1.verein.fans - Math.min(100, f1 + 1)) < 0.11 && !!brief && brief.text.includes('Belohnung: +'), { k: E1.kasse - k1, brief: brief?.text });
+  BELOHNUNG.an = false;
+  const E2 = neuesSpiel(1500), k2 = E2.kasse;
+  try { rekordeSpiel(E2, { gegner: gegnerVon(E2), ich: 2, du: 1, wett: 'Liga' }); } finally { BELOHNUNG.an = true; }
+  ok('Erfolg-Belohnung (Gegenprobe): mit abgeschalteter Belohnung bleibt die Kasse gleich', E2.kasse === k2 && rekorde(E2).erfolge.erster_sieg !== undefined);
+  ok('Erfolge: jede Belohnung hat nur erlaubte Wirkungen, jedes Folgeereignis ist ein Sonderereignis', ERFOLGE.every(e => e.belohnung && Object.keys(e.belohnung).every(k => ['kasse', 'fans', 'vertrauen', 'ruf'].includes(k)) && (!e.ereignis || EREIGNISSE.some(x => x.id === e.ereignis && x.sonder))));
+  // Volles Haus → Bauangebot nach dem Spieltag
+  const E3 = neuesSpiel(1501); medien(E3).ereignis = null;
+  rekordeSpiel(E3, { gegner: gegnerVon(E3), ich: 0, du: 1, wett: 'Liga', zuschauer: 5000 });
+  const wartet = medien(E3).warte.includes('bauangebot');
+  spieltagSpielen(E3); karriere(E3).entlassen = false;
+  ok('Sonderereignis: nach „Volles Haus“ kommt nach dem Spieltag das Bauangebot', wartet && medien(E3).ereignis?.id === 'bauangebot' && medien(E3).warte.length === 0, medien(E3).ereignis);
+  // Zufall zieht nie ein Sonderereignis, Sponsorbriefe kommen vor
+  const Z = neuesSpiel(1502); spieltagSpielen(Z); karriere(Z).entlassen = false; const gezogen = [];
+  for (let i = 0; i < 400; i++) { const Y = kopie(Z); medien(Y).ereignis = null; medien(Y).gesehen = []; const e = neuesEreignis(Y, zufall(i)); if (e) gezogen.push(EREIGNISSE.find(x => x.id === e.id)); }
+  ok('Sonderereignis: der Zufall zieht nie ein Sonderereignis, Sponsorbriefe kommen vor', gezogen.length > 300 && gezogen.some(e => e.sponsor) && gezogen.every(e => !e.sonder), { n: gezogen.length, sponsor: gezogen.filter(e => e.sponsor).length });
+  // Sponsorbriefe: Absender ist der Hauptsponsor; ohne Hauptsponsor kein Brief
+  const S1 = neuesSpiel(1503); medien(S1).ereignis = null; const name = S1.verein.sponsoren.haupt?.name;
+  const es = neuesEreignis(S1, zufall(1), 'trikotdesign');
+  ok('Sponsorbrief: Absender und Text nennen den Hauptsponsor', !!name && !!es && S1.post[0].von === name && S1.post[0].text.includes(name) && !S1.post[0].text.includes('{'), S1.post[0]);
+  const S2 = neuesSpiel(1503); medien(S2).ereignis = null; S2.verein.sponsoren.haupt = null;
+  ok('Sponsorbrief (Gegenprobe): ohne Hauptsponsor kommt kein Sponsorbrief', neuesEreignis(S2, zufall(1), 'trikotdesign') === null && neuesEreignis(S2, zufall(1), 'stadionname') === null);
+  // Geschenke
+  const G1 = neuesSpiel(1504); medien(G1).ereignis = null; const gk = G1.kasse, gi = G1.verein.investiert;
+  neuesEreignis(G1, zufall(1), 'aufstiegsgeschenk'); entscheide(G1, 0);
+  ok('Geschenk: Aufstiegsgeschenk baut eine Stufe Stehplätze gratis', G1.verein.stadion.steh === 1 && G1.kasse === gk && G1.verein.investiert === gi + 9000, { steh: G1.verein.stadion.steh, k: G1.kasse - gk });
+  const G2 = neuesSpiel(1504); medien(G2).ereignis = null; const g2k = G2.kasse;
+  neuesEreignis(G2, zufall(1), 'bauangebot'); entscheide(G2, 0);
+  ok('Geschenk: Bauangebot baut die Tribüne zum halben Preis', G2.verein.stadion.tribuene === 1 && G2.kasse === g2k - 11000, G2.kasse - g2k);
+  const G3 = neuesSpiel(1504); medien(G3).ereignis = null; G3.kasse = 1e6; bauen(G3, 'tribuene'); const g3k = G3.kasse;
+  neuesEreignis(G3, zufall(1), 'bauangebot'); entscheide(G3, 0);
+  ok('Geschenk: laufender Ausbau derselben Art ist sofort fertig (nicht doppelt gebaut)', G3.verein.stadion.tribuene === 1 && G3.verein.bau === null && G3.kasse === g3k - 11000);
+  const G4 = neuesSpiel(1504); medien(G4).ereignis = null; G4.verein.stadion.flutlicht = 1; const g4i = G4.verein.investiert;
+  neuesEreignis(G4, zufall(1), 'aufstiegsgeschenk'); entscheide(G4, 1);
+  ok('Geschenk (Gegenprobe): schon voll ausgebaut → nichts passiert, Knopf sagt es vorher', G4.verein.stadion.flutlicht === 1 && G4.verein.investiert === g4i && wirkungText(G4, { geschenk: { id: 'flutlicht', anteil: 0 } }).includes('schon fertig'));
+  // Torjäger-Ehrung nennt den eigenen besten Torschützen
+  const T1 = neuesSpiel(1505); medien(T1).ereignis = null; const top = eigenerVerein(T1).kader[7]; T1.statistik = { [top.id]: [5, 11, 0] };
+  ok('Sonderereignis: Torjäger-Ehrung geht an den eigenen besten Torschützen', neuesEreignis(T1, zufall(1), 'kanone')?.spieler === top.id);
+  // Warteschlange: übersteht Speichern, verfällt beim Vereinswechsel, Saisonstart stellt zu
+  const W1 = neuesSpiel(1506); medien(W1).warte = ['meisterfeier', 'pokalparty'];
+  const iw = importText(exportText(W1)), W2 = kopie(W1); medien(W2).warte = ['platzwart'];
+  ok('Speichern: bestellte Sonderereignisse überstehen Export und Import, fremde Einträge fallen weg', iw.ok && JSON.stringify(medien(iw.stand).warte) === '["meisterfeier","pokalparty"]' && importText(exportText(W2)).ok && medien(importText(exportText(W2)).stand).warte.length === 0);
+  medien(W1).ereignis = null; sonderZustellen(W1);
+  ok('Sonderereignis: zum Saisonstart wird das erste bestellte Ereignis zugestellt', medien(W1).ereignis?.id === 'meisterfeier' && medien(W1).warte.length === 1);
+  medienNeueSaison(W1, true);
+  ok('Sonderereignis: beim Vereinswechsel verfallen bestellte Ereignisse', medien(W1).warte.length === 0);
+  // Presse: Pause zwischen zwei Fragen, nie dieselbe Frage zweimal hintereinander
+  const P1 = neuesSpiel(1507), jedes = { zahl: () => 0, wahl: a => a[0] };
+  const q1 = neuePresse(P1, jedes); medien(P1).presse = null; const q2 = neuePresse(P1, jedes);
+  medien(P1).presseZuletzt -= MEDIEN.presseAbstand; const fz = medien(P1).presseFrage; const q3 = neuePresse(P1, jedes);
+  ok('Presse: Pause zwischen zwei Fragen, danach eine andere Frage als zuletzt', !!q1 && q2 === null && !!q3 && medien(P1).presseFrage !== fz, { fz, f2: medien(P1).presseFrage });
+  }
+  // ---------- Stadion: Auslastung und Nutzen der Ausbauten ----------
+  {
+  const A = neuesSpiel(1510); let heim = 0;
+  for (let i = 0; i < 6; i++) { if (A.plan[A.spieltag].some(x => x[0] === A.eigen)) heim++; spieltagSpielen(A); karriere(A).entlassen = false; }
+  const hs = A.verein.heimspiele, au = auslastung(A);
+  ok('Auslastung: jedes Heimspiel wird gemerkt, nie mehr Zuschauer als Plätze', heim >= 2 && hs.length === heim && hs.every(x => x.steh <= x.kapSteh && x.sitz <= x.kapSitz && x.steh + x.sitz > 0) && au.prozent > 0 && au.prozent <= 100, { heim, n: hs.length, au });
+  const ia = importText(exportText(A)), A2 = kopie(A); A2.verein.heimspiele[0].steh = A2.verein.heimspiele[0].kapSteh + 1;
+  ok('Speichern: Auslastung übersteht Export und Import, manipulierte Zahlen werden abgelehnt', ia.ok && JSON.stringify(ia.stand.verein.heimspiele) === JSON.stringify(hs) && !importText(exportText(A2)).ok);
+  const N = neuesSpiel(1511), kap = kapazitaet(N);
+  N.verein.heimspiele = [{ steh: kap.steh, sitz: kap.sitz, wunschSteh: kap.steh + 300, wunschSitz: kap.sitz, kapSteh: kap.steh, kapSitz: kap.sitz, shirts: 40 }];
+  const voll = ausbauNutzen(N, 'steh'), tri = ausbauNutzen(N, 'tribuene');
+  ok('Ausbau-Nutzen: volle Stehplätze → 200 neue Plätze bringen 200 × Stehplatzpreis', voll.euro === Math.round(200 * N.verein.preise.steh / 10) * 10 && voll.kurz.includes('je Heimspiel'), voll);
+  N.verein.heimspiele = [{ steh: Math.round(kap.steh / 2), sitz: kap.sitz, wunschSteh: Math.round(kap.steh / 2), wunschSitz: kap.sitz, kapSteh: kap.steh, kapSitz: kap.sitz, shirts: 40 }];
+  ok('Ausbau-Nutzen (Gegenprobe): halbleere Stehplätze → Ausbau bringt nichts', ausbauNutzen(N, 'steh').euro === 0 && ausbauNutzen(N, 'steh').kurz.includes('kaum') && tri.euro === 0);
+  ok('Ausbau-Nutzen: Vereinsheim rechnet mit den Zuschauern, ohne Heimspiel steht „noch kein Heimspiel“', ausbauNutzen(N, 'heim').euro === Math.round((Math.round(kap.steh / 2) + kap.sitz) / 10) * 10 && ausbauNutzen(neuesSpiel(1512), 'steh').kurz.includes('noch kein Heimspiel'));
   }
   return t;
 }

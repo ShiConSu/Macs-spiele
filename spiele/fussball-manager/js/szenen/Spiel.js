@@ -24,7 +24,7 @@ export class Spiel extends Phaser.Scene {
     this.stand = stand; this.nr = nr;
     this.sp = meinSpiel(stand); this.seite = meineSeite(stand);
     this.ich = this.sp.heim === stand.eigen ? 0 : 1;
-    this.r = zufall((stand.lauf.zufall ^ 0x5eed) >>> 0); // nur für die Textauswahl
+    this.r = zufall((stand.lauf.zufall ^ 0x5eed) >>> 0); this.ruheGenutzt = new Set(); this.seltenDa = false; // nur für die Textauswahl
     this.pause = false; this.tempo = 0; this.fertig = false; this.fenster = null; this.auswahlPlatz = -1; this.endText = '';
     this.pokal = istPokal(stand.lauf);
     const b = BREITE, h = HOEHE;
@@ -81,7 +81,13 @@ export class Spiel extends Phaser.Scene {
   // ---------- Ticker ----------
   satz(art, seite, e = {}) {
     const v = vereinsDaten(seite === 0 ? this.sp.heim : this.sp.gast), g = vereinsDaten(seite === 0 ? this.sp.gast : this.sp.heim);
-    return this.r.wahl(TICKER[art]).replaceAll('{verein}', v.name).replaceAll('{gegner}', g.name).replaceAll('{spieler}', e.spieler ?? 'jemand')
+    let vorlage;
+    if (art === 'ruhe') { // jeder Satz einmal je Spiel, ganz selten ein besonderer Moment (Hund, Flitzer …)
+      this.ruheGenutzt ??= new Set();
+      if (!this.seltenDa && this.r.zahl() < 0.08) { this.seltenDa = true; vorlage = this.r.wahl(TICKER.selten); }
+      else { const frei = TICKER.ruhe.filter(x => !this.ruheGenutzt.has(x)); vorlage = this.r.wahl(frei.length ? frei : TICKER.ruhe); this.ruheGenutzt.add(vorlage); }
+    } else vorlage = this.r.wahl(TICKER[art]);
+    return vorlage.replaceAll('{verein}', v.name).replaceAll('{gegner}', g.name).replaceAll('{spieler}', e.spieler ?? 'jemand')
       .replaceAll('{raus}', e.raus ?? 'jemand').replaceAll('{tore}', `${this.sp.tore[0]} : ${this.sp.tore[1]}`)
       .replaceAll('{spiel}', e.spiel ?? '').replaceAll('{stand}', e.stand ?? '');
   }
