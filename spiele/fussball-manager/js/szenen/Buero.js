@@ -1,6 +1,6 @@
 import { BREITE, HOEHE } from '../daten.js';
 import { T, F, K } from '../ui/thema.js';
-import { text, zahl, knopf, wappen, tafel, stummKnopf, tippflaeche, balken, kuerze, hintergrund, chip, ton, hd } from '../ui.js';
+import { text, zahl, knopf, wappen, tafel, stummKnopf, tippflaeche, balken, kuerze, hintergrund, chip, ton, hd, karte } from '../ui.js';
 import { POSITIONEN, TAKTIKEN, FORMATIONEN, GELD, LIGEN } from '../daten/inhalte.js';
 import {
   vereinsDaten, eigenerVerein, spielerVon, plaetze, besteElf, setzeFormation, setzeSpieler, pruefeAufstellung,
@@ -173,7 +173,8 @@ export class Buero extends Phaser.Scene {
       this.rein(text(this, rx + 52, y + 24, kuerze(`${sp.vorname[0]}. ${sp.name}`, 17), 24).setOrigin(0, 0.5));
       if (imTeam) this.rein(text(this, rx + 300, y + 24, '✓', 26, T.gut, { fontStyle: 'bold' }).setOrigin(0.5));
       if (verfuegbar(sp)) this.rein(text(this, rx + 330, y + 24, `${sp.alter} J.`, 24, T.text2).setOrigin(0, 0.5));
-      else this.rein(text(this, rx + 320, y + 24, sp.verletzt > 0 ? `✚ ${sp.verletzt} Sp.` : `Sperre ${sp.sperre}`, 22, T.schlecht).setOrigin(0, 0.5));
+      else if (sp.verletzt > 0) this.rein(text(this, rx + 320, y + 24, `✚ ${sp.verletzt} Sp.`, 22, T.schlecht).setOrigin(0, 0.5));
+      else this.rein(...karte(this, rx + 330, y + 24, 'rot'), text(this, rx + 346, y + 24, `${sp.sperre} Sp.`, 22, T.text2).setOrigin(0, 0.5)); // gesperrt
       this.rein(balken(this, rx + 410, y + 24, 80, 12, sp.frische / 100));
       const wert = sl ? positionsStaerke(sp, sl.pos) : staerke(sp);
       this.rein(text(this, rx + 580, y + 24, runde1(wert), 26, T.text, { fontStyle: 'bold' }).setOrigin(1, 0.5));
@@ -216,7 +217,12 @@ export class Buero extends Phaser.Scene {
       this.rein(this.add.circle(x + 34, y + 20, 17, POSITIONEN[sp.pos].farbe), text(this, x + 34, y + 20, sp.pos, 20, T.grund, { fontStyle: 'bold' }).setOrigin(0.5));
       const zelle = (inhalt, sx, rechts = false, farbe = T.text) => this.rein(text(this, x + sx, y + 20, String(inhalt), 24, farbe).setOrigin(rechts ? 1 : 0, 0.5));
       const liste = aufListe(this.stand, sp) ? ' · L' : '';
-      zelle(verfuegbar(sp) ? kuerze(`${sp.vorname} ${sp.name}`, 20 - liste.length) + liste : kuerze(sp.name, 11) + ' · ' + ausfallGrund(sp).replace(/ \(.*/, ''), 92, false, verfuegbar(sp) ? (liste ? T.gelb : T.text) : T.schlecht);
+      // Name, dahinter Symbole: Rote Karte = gesperrt (Spiele), Gelbe Karte = Gelbe Karten auf dem Konto, ✚ = verletzt
+      const name = this.rein(text(this, x + 92, y + 20, kuerze(`${sp.vorname} ${sp.name}`, sp.sperre > 0 || sp.verletzt > 0 || sp.gelb > 0 ? 15 : 20 - liste.length) + liste, 24, liste ? T.gelb : T.text).setOrigin(0, 0.5));
+      let nx = x + 92 + name.width + 14;
+      if (sp.verletzt > 0) { const t = text(this, nx - 4, y + 20, `✚ ${sp.verletzt}`, 22, T.schlecht, { fontStyle: 'bold' }).setOrigin(0, 0.5); this.rein(t); nx += t.width + 14; }
+      if (sp.sperre > 0) { this.rein(...karte(this, nx, y + 20, 'rot', sp.sperre)); nx += 40; }
+      if (sp.gelb > 0 && nx < x + 330) this.rein(...karte(this, nx, y + 20, 'gelb', sp.gelb));
       zelle(sp.alter, 360);
       ['tec', 'tmp', 'kra', 'ueb', 'tor'].forEach((k, j) => zelle(sp.werte[k], [450, 520, 590, 660, 720][j], false, sp.werte[k] >= 14 ? T.gut : sp.werte[k] <= 5 ? T.leise : T.text));
       zelle(runde1(staerke(sp)), 800, false, T.gelb);
@@ -224,7 +230,7 @@ export class Buero extends Phaser.Scene {
       zelle(sp.vertrag.bis, 1015, false, sp.vertrag.bis <= this.stand.saison ? T.gelb : T.text);
       zelle(euro(sp.marktwert), 1236, true);
     });
-    this.rein(text(this, x + 12, UNTEN - 20, `Antippen: Vertrag/Verkauf · Grün = Elf · Rot = Ausfall · L = Liste · Gelb = endet`, 22, T.leise).setOrigin(0, 1));
+    this.rein(text(this, x + 12, UNTEN - 20, `Antippen: Vertrag/Verkauf · Grün = Elf · ✚ verletzt · Karten: Sperre, Gelb-Konto · L = Liste · Gelbes Datum = endet`, 22, T.leise).setOrigin(0, 1));
     this.rein(knopf(this, 1100, UNTEN - 36, 64, 56, '◀', () => { this.seite.kader = (this.seite.kader + seiten - 1) % seiten; this.neu(); }, { farbe: K.flaeche, groesse: 26 }));
     this.rein(knopf(this, 1180, UNTEN - 36, 64, 56, '▶', () => { this.seite.kader = (this.seite.kader + 1) % seiten; this.neu(); }, { farbe: K.flaeche, groesse: 26 }));
   }

@@ -1,8 +1,8 @@
 import { T, F, K } from '../ui/thema.js';
-import { text, zahl, knopf, wappen, tafel, ton, stummKnopf, tippflaeche, balken, kuerze, hintergrund, hd } from '../ui.js';
+import { text, zahl, knopf, wappen, tafel, ton, stummKnopf, tippflaeche, balken, kuerze, hintergrund, hd, karte } from '../ui.js';
 import { TICKER, TAKTIKEN, PRESSING, HAERTE, ANSPRACHE, POSITIONEN, FORMATIONEN } from '../daten/inhalte.js';
 import { WERTE, BREITE, HOEHE } from '../daten.js';
-import { vereinsDaten, saisonVorbei } from '../kern/liga.js';
+import { vereinsDaten, saisonVorbei, wertAuf } from '../kern/liga.js';
 import { istHalbzeit, spielAus, minutenText, istPokal, maxWechselJetzt, verlaengerungSteht, beendePokal, tauschePlaetze, stelleUm, setzePressing, setzeHaerte } from '../kern/spieltag.js';
 import { naechsteMinute, beendeSpieltag, meinSpiel, meineSeite, bankVon, wechsle, setzeLaufTaktik, halbzeitAnsprache, tabelleLive, spielerAufPlatz, kabinenBild } from '../kern/spieltag.js';
 import { rundenName } from '../kern/pokal.js';
@@ -12,6 +12,7 @@ import { zufall } from '../kern/zufall.js';
 import { meldeBereit } from '../test.js';
 
 const TEMPO = [1, 4, 16];
+const runde1 = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',');
 const FARBE = { gut: T.gut, schlecht: T.schlecht, normal: T.text, leise: T.text2, grau: T.leise, gelb: T.gelb };
 
 // Spieltag live: Ticker, Konferenz, Statistik. Aufstellung (Wechsel, Positionen, Formation), Taktik (Ausrichtung,
@@ -302,24 +303,35 @@ export class Spiel extends Phaser.Scene {
       if (stelleUm(this.stand, se, neu)) { this.schreibe(`Umstellung auf ${neu}.`, FARBE.gelb); this.auswahlPlatz = -1; this.sichern(); }
       this.zeigeWechsel(hinweis, zurueck);
     }, { farbe: K.flaeche, groesse: 24 }));
-    f.add([text(this, 150, 134, 'Auf dem Platz', 24, FARBE.grau), text(this, 690, 134, 'Bank', 24, FARBE.grau)]);
-    spielerAufPlatz(this.stand, se).forEach((k, i) => {
+    // Stärke = Wert auf der Position mit der aktuellen Kondition (so zählt er gerade im Spiel)
+    const plaetze = spielerAufPlatz(this.stand, se), pos = this.auswahlPlatz >= 0 ? plaetze[this.auswahlPlatz].pos : null;
+    f.add([text(this, 150, 134, 'Auf dem Platz', 24, FARBE.grau), text(this, 520, 136, 'Stärke', 20, FARBE.grau).setOrigin(1, 0),
+      text(this, 690, 134, pos ? `Bank · Stärke als ${POSITIONEN[pos].name}` : 'Bank', 24, pos ? FARBE.gelb : FARBE.grau)]);
+    plaetze.forEach((k, i) => {
       const y = 166 + i * 41, gesperrt = se.gesperrt.includes(i), gewaehlt = this.auswahlPlatz === i;
       f.add(tippflaeche(this, 150, y, 510, 38, () => this.platzAntippen(i), { farbe: gewaehlt ? F.gelb : 0xffffff, alpha: gewaehlt ? 0.35 : 0.05 }));
       f.add([this.add.circle(172, y + 19, 15, POSITIONEN[k.pos].farbe), text(this, 172, y + 19, k.pos, 16, T.grund, { fontStyle: 'bold' }).setOrigin(0.5)]);
       if (k.s) {
         const fremd = k.s.pos !== k.pos; // spielt nicht auf seiner Position
-        f.add(text(this, 198, y + 19, kuerze(`${k.s.vorname[0]}. ${k.s.name}`, 16) + (fremd ? ` (${k.s.pos})` : '') + (se.gelb.includes(k.s.id) ? '  ▮' : ''), 24, fremd || se.gelb.includes(k.s.id) ? FARBE.gelb : T.text).setOrigin(0, 0.5));
-        f.add(balken(this, 560, y + 19, 86, 12, (se.kond[k.s.id] ?? 0) / 100));
-      } else f.add(text(this, 198, y + 19, gesperrt ? '– Platzverweis –' : '– leer, bitte besetzen –', 24, gesperrt ? FARBE.grau : FARBE.schlecht).setOrigin(0, 0.5));
+        const name = text(this, 198, y + 19, kuerze(`${k.s.vorname[0]}. ${k.s.name}`, 15), 24, T.text).setOrigin(0, 0.5);
+        f.add(name);
+        let nx = 198 + name.width + 8;
+        if (fremd) { const t = text(this, nx, y + 19, `(${k.s.pos})`, 20, FARBE.leise).setOrigin(0, 0.5); f.add(t); nx += t.width + 8; }
+        if (se.gelb.includes(k.s.id)) f.add(karte(this, nx + 6, y + 19, 'gelb'));
+        f.add(text(this, 520, y + 19, runde1(wertAuf(k.s, k.pos, se.kond[k.s.id] ?? k.s.frische)), 24, T.text, { fontStyle: 'bold' }).setOrigin(1, 0.5));
+        f.add(balken(this, 540, y + 19, 100, 12, (se.kond[k.s.id] ?? 0) / 100));
+      } else if (gesperrt) f.add([...karte(this, 206, y + 19, 'rot'), text(this, 224, y + 19, 'Platzverweis', 24, FARBE.grau).setOrigin(0, 0.5)]);
+      else f.add(text(this, 198, y + 19, '– leer, bitte besetzen –', 24, FARBE.schlecht).setOrigin(0, 0.5));
     });
-    const bank = bankVon(this.stand, se), pos = this.auswahlPlatz >= 0 ? spielerAufPlatz(this.stand, se)[this.auswahlPlatz].pos : null;
+    const wert = s => wertAuf(s, pos ?? s.pos, se.kond[s.id] ?? s.frische);
+    const bank = bankVon(this.stand, se).sort((a, b) => wert(b) - wert(a));
     bank.slice(0, 10).forEach((s, i) => {
       const y = 166 + i * 41;
       f.add(tippflaeche(this, 690, y, 440, 38, () => this.einwechseln(s.id), { alpha: pos ? 0.1 : 0.04 }));
       f.add([this.add.circle(712, y + 19, 15, POSITIONEN[s.pos].farbe), text(this, 712, y + 19, s.pos, 16, T.grund, { fontStyle: 'bold' }).setOrigin(0.5)]);
-      f.add(text(this, 738, y + 19, kuerze(`${s.vorname[0]}. ${s.name}`, 18), 24).setOrigin(0, 0.5));
-      f.add(balken(this, 1030, y + 19, 86, 12, (se.kond[s.id] ?? s.frische) / 100));
+      f.add(text(this, 738, y + 19, kuerze(`${s.vorname[0]}. ${s.name}`, 15), 24).setOrigin(0, 0.5));
+      f.add(text(this, 1006, y + 19, runde1(wert(s)), 24, i === 0 && pos ? T.gut : T.text, { fontStyle: 'bold' }).setOrigin(1, 0.5));
+      f.add(balken(this, 1024, y + 19, 92, 12, (se.kond[s.id] ?? s.frische) / 100));
     });
     if (!bank.length) f.add(text(this, 690, 170, 'Keine Ersatzspieler mehr', 24, FARBE.grau));
     const tipp = hinweis || (this.auswahlPlatz >= 0 ? 'Ersatz antippen oder zweiten Platz zum Tauschen' : 'Erst einen Platz links antippen');

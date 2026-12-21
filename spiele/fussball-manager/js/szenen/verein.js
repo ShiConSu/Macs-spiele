@@ -90,21 +90,93 @@ function sponsoren(sz, y) {
 }
 
 // ---------- Stadion ----------
+// Links das Stadion als Grafik (Draufsicht, wächst mit jedem Ausbau, Baustelle gelb gestrichelt),
+// rechts die Ausbauten mit Stufe, Wirkung und Bau-Knopf.
 function stadion(sz, y) {
   const s = sz.stand, v = s.verein, kap = kapazitaet(s), h = UNTEN - y - 34;
   sz.rein(tafel(sz, 16, y, 1248, h));
   const bau = v.bau ? `Baustelle: ${ausbauDef(v.bau.id).name}, fertig in ${v.bau.rest} ${v.bau.rest === 1 ? 'Spieltag' : 'Spieltagen'}` : 'Keine Baustelle';
   sz.rein(text(sz, 36, y + 12, `${kap.steh + kap.sitz} Plätze (${kap.steh} Steh, ${kap.sitz} Sitz) · ${bau}`, 24, v.bau ? T.gelb : T.text, { fontStyle: 'bold' }));
+  zeichneStadion(sz, 28, y + 48, 520, h - 118, v);
   STADION.forEach((a, i) => {
-    const yy = y + 48 + i * 44, n = naechsteStufe(s, a.id), stufe = v.stadion[a.id];
-    sz.rein(sz.add.rectangle(28, yy, 1224, 40, 0xffffff, i % 2 ? 0.03 : 0.07).setOrigin(0));
-    sz.rein(text(sz, 40, yy + 21, a.name, 22, stufe ? T.gut : T.text, { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    sz.rein(text(sz, 250, yy + 21, `${stufe}/${a.max}`, 22, T.text2).setOrigin(0, 0.5));
-    sz.rein(text(sz, 310, yy + 21, a.text, 20, T.text2).setOrigin(0, 0.5));
-    if (n) sz.rein(knopf(sz, 1120, yy + 21, 252, 40, `${euro(n.kosten)} · ${n.bau} Sp.`, aktion(sz, () => bauen(s, a.id)), { farbe: K.zweit, groesse: 20 }).setAktiv(!v.bau && s.kasse >= n.kosten));
-    else sz.rein(text(sz, 1240, yy + 21, 'fertig', 20, T.gut).setOrigin(1, 0.5));
+    const yy = y + 48 + i * 46, n = naechsteStufe(s, a.id), stufe = v.stadion[a.id];
+    sz.rein(sz.add.rectangle(562, yy, 690, 44, 0xffffff, i % 2 ? 0.03 : 0.07).setOrigin(0).setRounded(8));
+    sz.rein(text(sz, 574, yy + 13, a.name, 22, stufe ? T.gut : T.text, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    sz.rein(text(sz, 800, yy + 13, `${stufe}/${a.max}`, 22, T.text2).setOrigin(0, 0.5));
+    sz.rein(text(sz, 574, yy + 33, a.text, 20, T.leise).setOrigin(0, 0.5));
+    if (n) sz.rein(knopf(sz, 1124, yy + 22, 244, 40, `${euro(n.kosten)} · ${n.bau} Sp.`, aktion(sz, () => bauen(s, a.id)), { farbe: K.zweit, groesse: 20 }).setAktiv(!v.bau && s.kasse >= n.kosten));
+    else sz.rein(text(sz, 1240, yy + 22, 'fertig', 20, T.gut).setOrigin(1, 0.5));
   });
-  sz.rein(text(sz, 36, y + h - 12, `Bezahlt wird sofort. Unterhalt je Spieltag: ${String(VEREIN.unterhalt * 100).replace('.', ',')} % der Baukosten, dazu ${euro(VEREIN.stadionBetrieb)} je Heimspiel.`, 20, T.leise).setOrigin(0, 0.5));
+  sz.rein(text(sz, 36, y + h - 62, `Bezahlt wird sofort. Unterhalt je Spieltag: ${String(VEREIN.unterhalt * 100).replace('.', ',')} % der Baukosten, dazu ${euro(VEREIN.stadionBetrieb)} je Heimspiel.`, 20, T.leise, { wordWrap: { width: 510 } }));
+}
+
+// Draufsicht: Spielfeld in der Mitte, Stehränge hinter den Toren und gegenüber, Sitztribüne unten,
+// Dach, Flutlichtmasten, Gebäude. Noch nicht Gebautes ist als blasser Umriss angedeutet.
+export function zeichneStadion(sz, x, y, w, h, v) {
+  const st = v.stadion, bauId = v.bau?.id, g = sz.add.graphics(), labels = [];
+  sz.rein(g);
+  g.fillStyle(0x0e1a2c, 1).fillRoundedRect(x, y, w, h, 12);
+  const cx = x + w / 2, cy = y + h / 2 - 4, fw = 190, fh = 118; // Spielfeld
+  const umriss = (rx, ry, rw, rh, gebaut, farbe, id) => {
+    if (gebaut) g.fillStyle(farbe, 1).fillRect(rx, ry, rw, rh);
+    else g.lineStyle(1.5, 0xffffff, 0.14).strokeRect(rx, ry, rw, rh);
+    if (id && id === bauId && !gebaut) baustelle(rx, ry, rw, rh);
+  };
+  const baustelle = (rx, ry, rw, rh) => {
+    g.fillStyle(F.gelb, 0.18).fillRect(rx, ry, rw, rh);
+    g.lineStyle(2.5, F.gelb, 0.95);
+    for (let i = 0; i < rw; i += 12) g.lineBetween(rx + i, ry, rx + Math.min(rw, i + 6), ry); // gestrichelt oben und unten
+    for (let i = 0; i < rw; i += 12) g.lineBetween(rx + i, ry + rh, rx + Math.min(rw, i + 6), ry + rh);
+    for (let i = 0; i < rh; i += 12) { g.lineBetween(rx, ry + i, rx, ry + Math.min(rh, i + 6)); g.lineBetween(rx + rw, ry + i, rx + rw, ry + Math.min(rh, i + 6)); }
+  };
+  // Stehränge: Stufe 1 hinter beiden Toren, Stufe 2 eine zweite Reihe, Stufe 3 die Gegengerade
+  const steh = st.steh ?? 0, nSteh = steh + (bauId === 'steh' ? 1 : 0);
+  for (let k = 0; k < 2; k++) {
+    const d = 16 + k * 18, gebaut = steh > k, plan = nSteh > k;
+    for (const seite of [-1, 1]) {
+      const rx = seite < 0 ? cx - fw / 2 - 8 - d : cx + fw / 2 + 8 + d - 16;
+      if (gebaut) umriss(rx, cy - fh / 2 + 6, 16, fh - 12, true, k ? 0x7a6a58 : 0x8c7b66);
+      else if (plan && bauId === 'steh') baustelle(rx, cy - fh / 2 + 6, 16, fh - 12);
+      else umriss(rx, cy - fh / 2 + 6, 16, fh - 12, false);
+    }
+  }
+  { const gebaut = steh > 2; const rx = cx - fw / 2 + 10, ry = cy - fh / 2 - 34;
+    if (gebaut) umriss(rx, ry, fw - 20, 22, true, 0x8c7b66); else if (nSteh > 2 && bauId === 'steh') baustelle(rx, ry, fw - 20, 22); else umriss(rx, ry, fw - 20, 22, false); }
+  // Sitztribüne unten: Stufe 1 Unterrang, Stufe 2 Oberrang
+  const trib = st.tribuene ?? 0, nTrib = trib + (bauId === 'tribuene' ? 1 : 0);
+  for (let k = 0; k < 2; k++) {
+    const ry = cy + fh / 2 + 10 + k * 26, rw = fw - 10 + k * 40, rx = cx - rw / 2;
+    if (trib > k) { g.fillStyle(k ? 0x2f5fb0 : 0x3d7be0, 1).fillRect(rx, ry, rw, 22); g.lineStyle(1, 0xffffff, 0.25); for (let i = rx + 8; i < rx + rw; i += 10) g.lineBetween(i, ry + 4, i, ry + 18); }
+    else if (nTrib > k && bauId === 'tribuene') baustelle(rx, ry, rw, 22); else umriss(rx, ry, rw, 22, false);
+  }
+  // Dach über Tribüne und Gegengerade
+  if (st.dach) { g.fillStyle(0xd7e3f5, 0.22).fillRect(cx - fw / 2 - 20, cy + fh / 2 + 6, fw + 40, 58); g.fillRect(cx - fw / 2, cy - fh / 2 - 40, fw, 30); }
+  else if (bauId === 'dach') baustelle(cx - fw / 2 - 20, cy + fh / 2 + 6, fw + 40, 58);
+  // Rasen mit Linien; Rasenheizung als warme Rohrleitungen
+  g.fillStyle(F.rasen1, 1).fillRect(cx - fw / 2, cy - fh / 2, fw, fh);
+  for (let i = 0; i < 6; i++) if (i % 2) g.fillStyle(F.rasen2, 1).fillRect(cx - fw / 2 + i * fw / 6, cy - fh / 2, fw / 6, fh);
+  if (st.heizung) { g.lineStyle(1.5, 0xff9a4a, 0.45); for (let i = 1; i < 6; i++) g.lineBetween(cx - fw / 2 + 4, cy - fh / 2 + i * fh / 6, cx + fw / 2 - 4, cy - fh / 2 + i * fh / 6); }
+  else if (bauId === 'heizung') baustelle(cx - fw / 2 + 2, cy - fh / 2 + 2, fw - 4, fh - 4);
+  g.lineStyle(2, 0xffffff, 0.75).strokeRect(cx - fw / 2 + 4, cy - fh / 2 + 4, fw - 8, fh - 8);
+  g.lineBetween(cx, cy - fh / 2 + 4, cx, cy + fh / 2 - 4).strokeCircle(cx, cy, 18);
+  g.strokeRect(cx - fw / 2 + 4, cy - 26, 26, 52).strokeRect(cx + fw / 2 - 30, cy - 26, 26, 52);
+  // Flutlicht: vier Masten mit Lichtkegel
+  const mx0 = fw / 2 + 44, my0 = fh / 2 + 32, masten = [[cx - mx0, cy - my0], [cx + mx0, cy - my0], [cx - mx0, cy + my0], [cx + mx0, cy + my0]];
+  for (const [mx, my] of masten) {
+    if (st.flutlicht) { g.fillStyle(0xfff3b0, 0.12).fillCircle(mx, my, 22); g.fillStyle(0xfff3b0, 1).fillCircle(mx, my, 6); }
+    else if (bauId === 'flutlicht') { g.lineStyle(2, F.gelb, 0.95).strokeCircle(mx, my, 7); }
+    else g.lineStyle(1.5, 0xffffff, 0.14).strokeCircle(mx, my, 6);
+  }
+  // Gebäude am Rand
+  const haus = (id, rx, ry, rw, rh, farbe, name) => {
+    umriss(rx, ry, rw, rh, !!st[id], farbe, id);
+    labels.push(text(sz, rx + rw / 2, ry + rh / 2, name, 20, st[id] ? T.text : id === bauId ? T.gelb : T.leise, { fontStyle: st[id] ? 'bold' : 'normal' }).setOrigin(0.5));
+  };
+  haus('heim', x + 8, y + h - 52, 120, 44, 0x6b4f3a, 'Vereinsheim');
+  haus('shop', x + w - 128, y + h - 52, 120, 44, 0x5a3f7a, 'Fanshop');
+  haus('internat', x + 8, y + 8, 120, 44, 0x2e6b5e, 'Internat');
+  if (bauId) labels.push(text(sz, x + w - 14, y + 22, 'Baustelle', 20, T.gelb, { fontStyle: 'bold' }).setOrigin(1, 0.5));
+  sz.rein(...labels);
 }
 
 // ---------- Fans & Shop ----------

@@ -73,6 +73,7 @@ export function erzeugeKader(r, verein, saison, vergeben, naechsteId) {
 // Jahresentwicklung nach Alter und Talent (negativ = Abbau im Alter).
 export function wachstum(s, erfahrene = 0) {
   const E = ENTWICKLUNG;
+  if (s.alter <= E.fruehBis) return s.talent * E.frueh;
   if (s.alter <= E.jungBis) return s.talent * E.jung;
   if (s.alter <= E.mittelBis) return s.talent * E.mittel;
   if (s.alter < E.abbauAb) return erfahrene;

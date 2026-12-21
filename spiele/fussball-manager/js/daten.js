@@ -76,9 +76,9 @@ export const TRAINING = {
     erholung: { sonst: 0 }
   },
   intensitaeten: {                       // Fortschritt, Frische je Woche, Verletzungsrisiko je Spieler und Woche
-    locker: { fortschritt: 0.5, frische: 4, risiko: 0 },
-    normal: { fortschritt: 0.85, frische: 0, risiko: 0.004 },
-    hart: { fortschritt: 1.1, frische: -6, risiko: 0.02 }
+    locker: { fortschritt: 0.6, frische: 4, risiko: 0 },
+    normal: { fortschritt: 0.9, frische: 0, risiko: 0.004 },
+    hart: { fortschritt: 1.3, frische: -6, risiko: 0.02 }
   },
   erholungFrische: 8,                    // Schwerpunkt Erholung: so viel Frische extra
   einsatzBonus: 1.15, bankFaktor: 0.8,    // wer mindestens 45 Minuten spielt, lernt mehr
@@ -88,6 +88,10 @@ export const TRAINING = {
   // Jugend
   jahrgang: 3, jugendAbstand: 5.5, jugendMax: 10, jugendAusscheiden: 19,
   jugendFortschritt: 0.15,               // je Jugendtrainer-Stufe schneller
+  einzel: { max: 3, fokus: 2.5, rest: 0.7, frische: 3 }, // Einzeltraining: gewählter Wert viel schneller, Rest etwas langsamer, kostet Frische
+  mentorAb: 26, mentorMax: 3, mentorGleich: 1.5, mentorAnders: 1.25, // Pate aus dem Profikader (gleiche Position wirkt stärker)
+  sichtungKosten: [2000, 4000, 8000], sichtungKandidaten: 3, sichtungBonus: 0.8, // Sichtungstag je Liga, Kandidaten etwas besser als der Jahrgang
+  jugendSpielMin: 5, jugendSpiele: 8, jugendLuecke: 1, jugendGegner: 0.3, jugendBank: 0.75,     // A-Jugend spielt ab 5 Talenten (Lücken füllt die B-Jugend); so viele Ergebnisse bleiben gespeichert
   talentFehler: [2, 1.5, 1, 0],          // Schätzung des Talents je Jugendtrainer-Stufe (± Sterne)
   jugendGehalt: 0.8, jugendVertrag: 3,
   chronikMax: 30
@@ -98,7 +102,8 @@ export const TRAINING = {
 // alterVersatz: Spieler beim Spielstart sind je nach Alter schwächer oder stärker als der Vereinsschnitt,
 // damit der Kader von Anfang an wie ein eingespielter Jahrgangsmix aussieht (sonst steigt die Stärke über Jahre).
 export const ENTWICKLUNG = {
-  jung: 0.28, jungBis: 23, mittel: 0.12, mittelBis: 27,
+  frueh: 0.36, fruehBis: 20,  // Teenager wachsen am schnellsten
+  jung: 0.24, jungBis: 23, mittel: 0.12, mittelBis: 27,
   abbauAb: 30, abbauStart: 0.5, abbauJeJahr: 0.35,
   alterVersatz: [[20, -2], [23, -0.6], [26, 0.3], [30, 0.6], [99, 0.2]]   // [bis Alter, Versatz]
 };
@@ -128,4 +133,21 @@ export const KARRIERE = {
   pleite: [-30000, -60000, -120000],       // Kasse darunter: sofortige Entlassung (je Liga)
   startKasse: [40000, 90000, 200000],      // Kasse eines neuen Vereins je Liga
   angeboteEntlassen: 3, rufFuerAngebot: 50
+};
+// Vorstand: Saisonziel verhandeln, Wünsche während der Saison, Anträge (je Saison einmal).
+export const VORSTAND = {
+  ziele: {
+    vorsichtig: { name: 'Vorsichtig', ziel: 2, erreicht: 5, verfehlt: 12 },
+    normal: { name: 'Wie erwartet', ziel: 0, erreicht: 10, verfehlt: 12 },
+    ehrgeizig: { name: 'Ehrgeizig', ziel: -2, erreicht: 16, verfehlt: 16, zuschuss: [6000, 15000, 30000], praemie: [8000, 20000, 40000] }
+  },
+  wunschChance: 0.25,                      // je Spieltag, wenn gerade kein Wunsch offen ist
+  wunschAb: 2, wunschBisVorEnde: 4,        // Wünsche nur zwischen Spieltag 2 und 4 Spieltage vor Saisonende
+  wunschVertrauen: 5, wunschGeld: [1500, 4000, 8000], wunschStrafe: 3,
+  kassePlus: [3000, 8000, 16000],          // Wunsch „Kasse“: so viel mehr in 4 Spieltagen
+  jugendAlter: 21, jugendMinuten: 45,
+  antragStadion: 0.5,                      // Anteil der laufenden Baukosten
+  antragZuschuss: [8000, 20000, 40000],    // Zuschuss für Neuzugänge je Liga
+  antragNein: 2,                           // Vertrauen, das ein abgelehnter Antrag kostet
+  antragMin: 0.05, antragMax: 0.95, antragAb: 30, antragSpanne: 60 // Chance = (Vertrauen − 30) / 60
 };
