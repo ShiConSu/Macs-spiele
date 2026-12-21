@@ -1,6 +1,6 @@
 // Speichern in drei Speicherplätzen (localStorage), Export als Datei und Import mit strenger Prüfung.
 // Nichts wird blind übernommen: jeder Stand wird vor dem Laden vollständig geprüft.
-import { VEREINE, LIGEN, FORMATIONEN, TAKTIKEN, PRESSING, HAERTE, POSITIONEN, ANSPRACHE, STADION, PERSONAL, AKTIONEN } from '../daten/inhalte.js';
+import { VEREINE, LIGEN, FORMATIONEN, TAKTIKEN, PRESSING, HAERTE, POSITIONEN, ANSPRACHE, STADION, PERSONAL, AKTIONEN, HALBZEIT } from '../daten/inhalte.js';
 import { SPEICHER_PRAEFIX, SPEICHERPLAETZE, WERTE, VEREIN, TRAINING, POKAL, KARRIERE, VORSTAND } from '../daten.js';
 import { STAND_VERSION, spielplan, platz, vereinsDaten, startLigen, ligaIds, besteElf, eintragen, LIGA_GROESSE } from './liga.js';
 import { erzeugeKader } from './spieler.js';
@@ -78,11 +78,19 @@ function pruefeLauf(l, s) {
           && se.einsatz && Object.entries(se.einsatz).every(([id, e]) => kader.has(Number(id)) && Array.isArray(e) && ganz(e[0], 0, ende) && ganz(e[1], 0, ende))
           && se.kond && Object.entries(se.kond).every(([id, k]) => kader.has(Number(id)) && zahl(k, 0, 100))
           && Array.isArray(se.neueVerletzte) && se.neueVerletzte.every(x => x && kader.has(x.id) && ganz(x.dauer, 1, 9))
-          && Array.isArray(se.platte) && se.platte.every(x => x && kader.has(x.id) && ganz(x.sperre, 1, 3));
+          && Array.isArray(se.platte) && se.platte.every(x => x && kader.has(x.id) && ganz(x.sperre, 1, 3))
+          && (se.hz === undefined || (se.id === s.eigen && planOk(se.hz, kader)));
       }));
   } catch { return false; }
 }
 
+// Halbzeit-Spielplan des eigenen Vereins (fehlt bei älteren Spielständen)
+function planOk(hz, kader) {
+  const S = HALBZEIT.schwaechen, sid = id => S.some(x => x.id === id), idOk = id => id === 0 || kader.has(id);
+  return !!hz && HALBZEIT.kraefte.some(k => k.id === hz.kraefte) && sid(hz.schwaeche) && Array.isArray(hz.tipp) && hz.tipp.length === 2 && hz.tipp.every(sid) && hz.tipp.includes(hz.schwaeche)
+    && (hz.mittel === '' || S.some(x => x.mittel === hz.mittel)) && idOk(hz.fokus) && idOk(hz.joker)
+    && ['jokerAktiv', 'praemie', 'schluss'].every(k => typeof hz[k] === 'boolean');
+}
 const ganz = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
 const zahl = (x, a, b) => typeof x === 'number' && Number.isFinite(x) && x >= a && x <= b;
 const textOk = (x, max = 400) => typeof x === 'string' && x.length <= max;

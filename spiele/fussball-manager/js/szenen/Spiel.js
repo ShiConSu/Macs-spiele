@@ -1,9 +1,11 @@
 import { T, F, K } from '../ui/thema.js';
 import { text, zahl, knopf, wappen, tafel, ton, stummKnopf, tippflaeche, balken, kuerze, hintergrund, hd, karte } from '../ui.js';
-import { TICKER, TAKTIKEN, PRESSING, HAERTE, ANSPRACHE, POSITIONEN, FORMATIONEN } from '../daten/inhalte.js';
+import { TICKER, TAKTIKEN, PRESSING, HAERTE, ANSPRACHE, POSITIONEN, FORMATIONEN, HALBZEIT } from '../daten/inhalte.js';
 import { WERTE, BREITE, HOEHE } from '../daten.js';
 import { vereinsDaten, saisonVorbei, wertAuf } from '../kern/liga.js';
 import { istHalbzeit, spielAus, minutenText, istPokal, maxWechselJetzt, verlaengerungSteht, beendePokal, tauschePlaetze, stelleUm, setzePressing, setzeHaerte } from '../kern/spieltag.js';
+import { planSetzen, schwaecheTipp, praemieBetrag } from '../kern/spieltag.js';
+import { euro } from '../kern/liga.js';
 import { naechsteMinute, beendeSpieltag, meinSpiel, meineSeite, bankVon, wechsle, setzeLaufTaktik, halbzeitAnsprache, tabelleLive, spielerAufPlatz, kabinenBild } from '../kern/spieltag.js';
 import { rundenName } from '../kern/pokal.js';
 import { speichern } from '../kern/speicher.js';
@@ -164,6 +166,8 @@ export class Spiel extends Phaser.Scene {
 
   tor(e, meins) {
     this.schreibe(this.satz('tor', e.seite, e), meins ? FARBE.gut : FARBE.schlecht);
+    if (meins && e.joker) this.schreibe('Der Joker sticht! Die Einwechslung zur Pause zahlt sich aus.', FARBE.gelb);
+    if (meins && e.fokus) this.schreibe('Der Fokus-Spieler trifft. Die Mannschaft wächst über sich hinaus (Moral +3 %).', FARBE.gelb);
     if (meins) {
       ton(this, 'jubel', 0.8); this.cameras.main.shake(250, 0.006);
       const gross = zahl(this, BREITE / 2, 300, 'TOR!', 150, T.akzent, { stroke: T.grund, strokeThickness: 10, shadow: { offsetY: 8, color: '#000000', blur: 24, fill: true } }).setOrigin(0.5).setScale(0.3).setDepth(5);
@@ -233,7 +237,14 @@ export class Spiel extends Phaser.Scene {
 
   zeigeHalbzeit() {
     const f = this.oeffneFenster(), b = BREITE, sp = this.sp;
-    f.add(text(this, b / 2, 110, `Halbzeit · ${sp.tore[0]} : ${sp.tore[1]}`, 44, T.text, { fontStyle: 'bold' }).setOrigin(0.5));
+    f.add(text(this, 160, 112, `Halbzeit · ${sp.tore[0]} : ${sp.tore[1]}`, 44, T.text, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    // Zwei Seiten: Kabine (Bild und Ansprache) und Spielplan (sechs Entscheidungen für die zweite Hälfte)
+    const reiter = (x, id, name) => f.add(knopf(this, x, 112, 220, 56, name, () => { this.hzSeite = id; this.zeigeHalbzeit(); }, { farbe: (this.hzSeite ?? 'kabine') === id ? K.wahl : K.flaeche, groesse: 24 }));
+    reiter(820, 'kabine', 'Kabine'); reiter(1050, 'plan', 'Spielplan');
+    f.add(knopf(this, b / 2 - 340, 600, 300, 72, 'Aufstellung', () => this.zeigeWechsel('', () => this.zeigeHalbzeit()), { farbe: K.flaeche, groesse: 28 }));
+    f.add(knopf(this, b / 2, 600, 300, 72, 'Taktik', () => this.zeigeTaktik(() => this.zeigeHalbzeit()), { farbe: K.flaeche, groesse: 28 }));
+    f.add(knopf(this, b / 2 + 340, 600, 300, 72, '2. Halbzeit ▶', () => { this.schliesseFenster(); this.zeichneAlles(); }, { groesse: 28, glanz: true }));
+    if (this.hzSeite === 'plan' && this.seite.hz) return this.zeigePlan(f);
     // Links das Kabinenbild (Liga und Halbzeitstand), rechts die Ansprache.
     const bild = kabinenBild(this.stand);
     if (bild && this.textures.exists(bild)) {
@@ -255,9 +266,58 @@ export class Spiel extends Phaser.Scene {
     const festlegen = gewaehlt => knoepfe.forEach((k, j) => (arten[j] === gewaehlt ? k.setFarbe(K.wahl).disableInteractive() : k.setAktiv(false)));
     if (this.stand.lauf.ansprache) festlegen(this.stand.lauf.ansprache);
     f.add(knoepfe);
-    f.add(knopf(this, b / 2 - 340, 600, 300, 72, 'Aufstellung', () => this.zeigeWechsel('', () => this.zeigeHalbzeit()), { farbe: K.flaeche, groesse: 28 }));
-    f.add(knopf(this, b / 2, 600, 300, 72, 'Taktik', () => this.zeigeTaktik(() => this.zeigeHalbzeit()), { farbe: K.flaeche, groesse: 28 }));
-    f.add(knopf(this, b / 2 + 340, 600, 300, 72, '2. Halbzeit ▶', () => { this.schliesseFenster(); this.zeichneAlles(); }, { groesse: 28, glanz: true }));
+  }
+
+  // Spielplan für die zweite Hälfte: je Zeile Name links, Knöpfe rechts, darunter die Wirkung.
+  zeigePlan(f) {
+    const hz = this.seite.hz, H = HALBZEIT, neu = () => { this.sichern(); this.zeigeHalbzeit(); };
+    const zeile = (i, name, info) => {
+      const y = 186 + i * 66;
+      f.add(this.add.rectangle(140, y - 28, 1000, 62, 0xffffff, i % 2 ? 0.03 : 0.06).setOrigin(0).setRounded(10));
+      f.add(text(this, 160, y - 6, name, 24, T.text, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+      const t = text(this, 160, y + 18, info, 20, FARBE.leise).setOrigin(0, 0.5);
+      let inhalt = info; while (t.width > 580 && inhalt.length > 8) { inhalt = inhalt.slice(0, -2).trimEnd(); t.setText(inhalt + '…'); }
+      f.add(t);
+      return y;
+    };
+    const wahl = (x, y, b, name, aktiv, fn, an = true) => f.add(knopf(this, x, y, b, 48, name, fn, { farbe: aktiv ? K.wahl : K.flaeche, groesse: 22 }).setAktiv(an));
+    // 1. Kräfte
+    const k = H.kraefte.find(x => x.id === hz.kraefte);
+    let y = zeile(0, 'Kräfte', k.info);
+    H.kraefte.forEach((x, j) => wahl(820 + j * 128, y, 120, x.name, hz.kraefte === x.id, () => { planSetzen(this.stand, 'kraefte', x.id); neu(); }));
+    // 2. Gegner-Schwäche
+    const tipp = schwaecheTipp(this.stand), namen = tipp.map(id => H.schwaechen.find(x => x.id === id).name);
+    const getroffen = hz.mittel ? H.schwaechen.find(x => x.id === hz.schwaeche).mittel === hz.mittel : null;
+    const info2 = hz.mittel ? (getroffen ? `Volltreffer! Angriff +${Math.round((H.treffer - 1) * 100)} %` : `Daneben: Die Schwäche war ${H.schwaechen.find(x => x.id === hz.schwaeche).name}. Angriff −${Math.round((1 - H.daneben) * 100)} %`)
+      : tipp.length === 1 ? `Der Scout weiß es: Schwäche ${namen[0]}. Treffer +${Math.round((H.treffer - 1) * 100)} %` : `Co-Trainer: „${namen.join(' oder ')}?“ Treffer +${Math.round((H.treffer - 1) * 100)} %, daneben −${Math.round((1 - H.daneben) * 100)} %`;
+    y = zeile(1, 'Gegner-Schwäche', info2);
+    H.schwaechen.forEach((x, j) => wahl(820 + j * 128, y, 120, x.mittel, hz.mittel === x.mittel, () => {
+      const e = planSetzen(this.stand, 'mittel', x.mittel);
+      if (e.ok) this.schreibe(e.treffer ? `Kabine: ${x.mittel} gegen die Schwäche. Volltreffer!` : `Kabine: ${x.mittel}. Leider die falsche Schwäche.`, e.treffer ? FARBE.gut : FARBE.schlecht);
+      neu();
+    }, !hz.mittel));
+    // 3. Fokus-Spieler (Feldspieler auf dem Platz, durchblättern)
+    const feld = spielerAufPlatz(this.stand, this.seite).filter(x => x.s && x.pos !== 'TW').sort((a, b) => ({ ST: 0, MF: 1, AB: 2 }[a.pos] - { ST: 0, MF: 1, AB: 2 }[b.pos]));
+    const fi = feld.findIndex(x => x.s.id === hz.fokus), fs = fi >= 0 ? feld[fi].s : null;
+    y = zeile(2, 'Fokus-Spieler', fs ? `Trifft ${H.fokus.gewicht}× so oft, sein Tor gibt Moral +${Math.round((H.fokus.tor - 1) * 100)} %` : 'Ein Spieler bekommt die Bälle und trifft öfter, die anderen seltener');
+    const blaettern = d => { const n = feld[((fi + 1 + d + feld.length + 1) % (feld.length + 1)) - 1]; planSetzen(this.stand, 'fokus', n ? n.s.id : 0); neu(); };
+    wahl(800, y, 64, '◀', false, () => blaettern(-1));
+    f.add(text(this, 958, y, fs ? kuerze(`${fs.pos} ${fs.name}`, 14) : 'Kein Fokus', 22, fs ? FARBE.gelb : FARBE.leise, { fontStyle: 'bold' }).setOrigin(0.5));
+    wahl(1104, y, 64, '▶', false, () => blaettern(1));
+    // 4. Joker
+    const joker = hz.joker ? this.stand.vereine[this.seite.id].kader.find(s => s.id === hz.joker) : null, aufBank = joker && bankVon(this.stand, this.seite).some(s => s.id === joker.id);
+    y = zeile(3, 'Joker', hz.jokerAktiv ? `${joker.name} ist drin: Angriff +${Math.round((H.joker.angriff - 1) * 100)} %, trifft öfter` : joker ? `Heute heiß: ${joker.name} (${joker.pos}). Jetzt einwechseln: Angriff +${Math.round((H.joker.angriff - 1) * 100)} %` : 'Heute ist kein Joker auf der Bank');
+    if (aufBank && !hz.jokerAktiv) wahl(1018, y, 236, 'Einwechseln', false, () => this.zeigeWechsel('', () => this.zeigeHalbzeit()));
+    else if (hz.jokerAktiv) f.add(text(this, 1136, y, 'drin', 22, FARBE.gut, { fontStyle: 'bold' }).setOrigin(1, 0.5));
+    // 5. Prämie
+    const betrag = praemieBetrag(this.stand);
+    y = zeile(4, 'Siegprämie', `Moral +${Math.round((H.praemie.moral - 1) * 100)} % sofort, kostet ${euro(betrag)} nur bei Sieg`);
+    wahl(824, y, 120, 'Nein', !hz.praemie, () => { planSetzen(this.stand, 'praemie', false); neu(); });
+    wahl(1018, y, 236, `${euro(betrag)} versprechen`, hz.praemie, () => { planSetzen(this.stand, 'praemie', true); neu(); });
+    // 6. Schlussoffensive
+    y = zeile(5, 'Schlussoffensive', `Ab Minute ${H.schluss.ab}: Angriff +${Math.round((H.schluss.angriff - 1) * 100)} %, Abwehr −${Math.round((1 - H.schluss.abwehr) * 100)} %`);
+    wahl(824, y, 120, 'Nein', !hz.schluss, () => { planSetzen(this.stand, 'schluss', false); neu(); });
+    wahl(1018, y, 236, 'Alles nach vorn', hz.schluss, () => { planSetzen(this.stand, 'schluss', true); neu(); });
   }
 
   // Pokal: Pause vor der Verlängerung, mit einem zusätzlichen Wechsel.
@@ -335,7 +395,9 @@ export class Spiel extends Phaser.Scene {
       const y = 166 + i * 41;
       f.add(tippflaeche(this, 690, y, 440, 38, () => this.einwechseln(s.id), { alpha: pos ? 0.1 : 0.04 }));
       f.add([this.add.circle(712, y + 19, 15, POSITIONEN[s.pos].farbe), text(this, 712, y + 19, s.pos, 16, T.grund, { fontStyle: 'bold' }).setOrigin(0.5)]);
-      f.add(text(this, 738, y + 19, kuerze(`${s.vorname[0]}. ${s.name}`, 15), 24).setOrigin(0, 0.5));
+      const joker = se.hz?.joker === s.id;
+      f.add(text(this, 738, y + 19, kuerze(`${s.vorname[0]}. ${s.name}`, joker ? 12 : 15), 24, joker ? FARBE.gelb : T.text).setOrigin(0, 0.5));
+      if (joker) f.add(text(this, 956, y + 19, 'JOKER', 16, FARBE.gelb, { fontStyle: 'bold' }).setOrigin(1, 0.5));
       f.add(text(this, 1006, y + 19, runde1(wert(s)), 24, i === 0 && pos ? T.gut : T.text, { fontStyle: 'bold' }).setOrigin(1, 0.5));
       f.add(balken(this, 1024, y + 19, 92, 12, (se.kond[s.id] ?? s.frische) / 100));
     });

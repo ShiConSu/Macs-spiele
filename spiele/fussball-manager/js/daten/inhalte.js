@@ -203,6 +203,30 @@ export const ANSPRACHE = {
   fordernd: { name: 'Fordern', wirkung: { vorne: 1.02, remis: 1.04, hinten: 1.04 }, gut: 'Klare Worte. Die Jungs nicken entschlossen.', schlecht: 'Die Ansage kommt an, aber ohne große Begeisterung.' },
   wuetend: { name: 'Wütend werden', wirkung: { vorne: 0.95, remis: 1.0, hinten: 1.08 }, gut: 'Die Kabinentür knallt. Jetzt brennen alle!', schlecht: 'Wutrede trotz Führung? Die Stimmung ist im Keller.' }
 };
+// Halbzeit-Spielplan: Entscheidungen für die zweite Hälfte (nur der eigene Verein). Alle Zahlen stehen auf den Knöpfen.
+// kraefte: angriff/abwehr wirken auf die Mannschaftswerte, kond auf den Konditionsverlust, verletzung auf das Risiko,
+//          frische auf die Frische nach dem Spiel (für alle, die in der 2. Hälfte gespielt haben).
+// schwaechen: der Gegner hat eine verdeckte Schwäche; die passende Gegenmaßnahme gibt treffer, die falsche daneben (Angriff).
+// fokus: Gewicht des Fokus-Spielers bei der Torschützenwahl, tor = Moral, wenn er trifft.
+// joker: ein Bankspieler ist heute heiß; zur Halbzeit eingewechselt: angriff solange er spielt, gewicht als Torschütze.
+// praemie: Moral für die 2. Hälfte, kostet bei Sieg anteil × Wochengehälter. schluss: ab Minute ab alles nach vorn.
+export const HALBZEIT = {
+  kraefte: [
+    { id: 'sparen', name: 'Sparen', angriff: 0.92, abwehr: 0.96, kond: 0.6, verletzung: 0.7, frische: 6, info: 'Angriff −8 %, Abwehr −4 %, danach Frische +6, weniger Verletzungen' },
+    { id: 'normal', name: 'Normal', angriff: 1, abwehr: 1, kond: 1, verletzung: 1, frische: 0, info: 'Keine Änderung' },
+    { id: 'voll', name: 'Vollgas', angriff: 1.06, abwehr: 1.03, kond: 1.5, verletzung: 1.6, frische: -8, info: 'Angriff +6 %, Abwehr +3 %, Frische −8, mehr Verletzungen' }
+  ],
+  schwaechen: [
+    { id: 'tempo', name: 'Tempo', mittel: 'Steilpässe' },
+    { id: 'kondition', name: 'Kondition', mittel: 'Dauerdruck' },
+    { id: 'kopfball', name: 'Kopfball', mittel: 'Flanken' }
+  ],
+  treffer: 1.12, daneben: 0.97,
+  fokus: { gewicht: 3, tor: 1.03 },
+  joker: { angriff: 1.05, gewicht: 2 },
+  praemie: { moral: 1.05, anteil: 0.5 },
+  schluss: { ab: 75, angriff: 1.15, abwehr: 0.8 }
+};
 export const FAZIT = { sieg: 'Starker Auftritt, Trainer!', remis: 'Ein Punkt, immerhin.', niederlage: 'Das war nichts. Mund abwischen, weiter.' };
 
 // Schlagzeilen im Saisonrückblick ({verein}, {platz})

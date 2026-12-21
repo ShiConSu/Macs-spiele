@@ -20,6 +20,8 @@ import { LIGEN, AUFSTEIGER } from '../daten/inhalte.js';
 import { POKAL, KARRIERE } from '../daten.js';
 import { stufeVon, ligaIds, tabelleSortiert, ligenWechsel, schnittStaerke, basisStaerke } from './liga.js';
 import { pokalRunde, imPokal, neuerPokal, pokalFaellig, elfmeterSchiessen } from './pokal.js';
+import { planSetzen, planWirkung, schwaecheTipp, praemieBetrag, spielerAufPlatz } from './spieltag.js';
+import { HALBZEIT } from '../daten/inhalte.js';
 import { startePokal, beendePokal, verlaengerungSteht, maxWechselJetzt, spielAus, spielLaeuft, tauschePlaetze, stelleUm, setzePressing, setzeHaerte, istPokal } from './spieltag.js';
 import { neuesEreignis, entscheide, neuePresse, antworte, serie, geldWert, medien, presseLage, wirkungText, sonderZustellen, medienNeueSaison } from './medien.js';
 import { EREIGNISSE } from '../daten/medien.js';
@@ -1013,6 +1015,63 @@ export function regelTests() {
   N.verein.heimspiele = [{ steh: Math.round(kap.steh / 2), sitz: kap.sitz, wunschSteh: Math.round(kap.steh / 2), wunschSitz: kap.sitz, kapSteh: kap.steh, kapSitz: kap.sitz, shirts: 40 }];
   ok('Ausbau-Nutzen (Gegenprobe): halbleere Stehplätze → Ausbau bringt nichts', ausbauNutzen(N, 'steh').euro === 0 && ausbauNutzen(N, 'steh').kurz.includes('kaum') && tri.euro === 0);
   ok('Ausbau-Nutzen: Vereinsheim rechnet mit den Zuschauern, ohne Heimspiel steht „noch kein Heimspiel“', ausbauNutzen(N, 'heim').euro === Math.round((Math.round(kap.steh / 2) + kap.sitz) / 10) * 10 && ausbauNutzen(neuesSpiel(1512), 'steh').kurz.includes('noch kein Heimspiel'));
+  }
+  // ---------- Halbzeit-Spielplan ----------
+  {
+  const zurHalbzeit = seed => { const X = neuesSpiel(seed); starteSpieltag(X); for (let i = 0; i < 70 && !istHalbzeit(X.lauf); i++) naechsteMinute(X); return X; };
+  const H = zurHalbzeit(1600), hz = meineSeite(H).hz, bank = bankVon(H, meineSeite(H));
+  ok('Spielplan: Joker sitzt auf der Bank (kein Torwart), Tipp nennt zwei Schwächen, eine davon stimmt', istHalbzeit(H.lauf) && !!hz && bank.some(s => s.id === hz.joker && s.pos !== 'TW') && hz.tipp.length === 2 && hz.tipp[0] !== hz.tipp[1] && hz.tipp.includes(hz.schwaeche));
+  const V = neuesSpiel(1600); starteSpieltag(V);
+  ok('Spielplan (Gegenprobe): vor der Halbzeit lässt sich nichts festlegen', !planSetzen(V, 'kraefte', 'voll').ok && meineSeite(V).hz.kraefte === 'normal');
+  // Wirkung als Zahl: erste Hälfte nichts, zweite Hälfte Kräfte × Gegenmaßnahme × Schlussoffensive
+  const W = kopie(H), wz = meineSeite(W).hz, richtig = HALBZEIT.schwaechen.find(x => x.id === wz.schwaeche).mittel;
+  planSetzen(W, 'kraefte', 'voll'); const tr = planSetzen(W, 'mittel', richtig); planSetzen(W, 'schluss', true);
+  const pw = m => planWirkung(meineSeite(W), m), nah = (a, b) => Math.abs(a - b) < 1e-9;
+  ok('Spielplan: Vollgas, richtige Gegenmaßnahme und Schlussoffensive wirken erst in der zweiten Hälfte, die Offensive erst ab 75', tr.treffer && nah(pw(30).angriff, 1) && nah(pw(60).angriff, 1.06 * 1.12) && nah(pw(80).angriff, 1.06 * 1.12 * 1.15) && nah(pw(80).abwehr, 1.03 * 0.8), [pw(60), pw(80)]);
+  const F = kopie(H), falsch = HALBZEIT.schwaechen.find(x => x.id !== meineSeite(F).hz.schwaeche).mittel;
+  ok('Spielplan: falsche Gegenmaßnahme kostet etwas, zweiter Versuch ist gesperrt', planSetzen(F, 'mittel', falsch).treffer === false && nah(planWirkung(meineSeite(F), 60).angriff, 0.97) && !planSetzen(F, 'mittel', richtig).ok);
+  ok('Spielplan: Scout ab Stufe 2 verrät die Schwäche genau', (() => { const S = kopie(H); S.verein.personal.scout = 2; const t = schwaecheTipp(S); return t.length === 1 && t[0] === meineSeite(S).hz.schwaeche && schwaecheTipp(H).length === 2; })());
+  // Joker: nur zur Halbzeit eingewechselt sticht er
+  const J = kopie(H), js = meineSeite(J), platzJ = js.auf.findIndex((id, i) => FORMATIONEN[js.formation][i].pos === 'ST');
+  wechsle(J, js, platzJ, js.hz.joker);
+  const J2 = kopie(H); naechsteMinute(J2); const js2 = meineSeite(J2); wechsle(J2, js2, platzJ, js2.hz.joker);
+  ok('Joker: zur Halbzeit eingewechselt bringt er +5 % Angriff, später eingewechselt nicht (Gegenprobe)', js.hz.jokerAktiv && nah(planWirkung(js, 60).angriff, 1.05) && !js2.hz.jokerAktiv && nah(planWirkung(js2, 60).angriff, 1));
+  // Prämie: Moral sofort, Geld nur bei Sieg
+  const P = kopie(H), ps = meineSeite(P), m0 = ps.moral; planSetzen(P, 'praemie', true); const m1 = ps.moral; planSetzen(P, 'praemie', false);
+  ok('Prämie: Moral +5 %, zurücknehmen stellt sie wieder her', nah(m1, Math.round(m0 * 1.05 * 1000) / 1000) && Math.abs(ps.moral - m0) < 0.002);
+  const geld = (mitPraemie, fuehrung) => {
+    BELOHNUNG.an = false;
+    try {
+      const Q = kopie(H), sp = meinSpiel(Q), i = sp.heim === Q.eigen ? 0 : 1; sp.tore[i] = fuehrung ? 9 : 0; sp.tore[1 - i] = fuehrung ? 0 : 9;
+      if (mitPraemie) planSetzen(Q, 'praemie', true);
+      const k = Q.kasse; beendeSpieltag(Q); return Q.kasse - k;
+    } finally { BELOHNUNG.an = true; }
+  };
+  const betrag = praemieBetrag(H);
+  ok('Prämie: kostet bei Sieg genau den Betrag auf dem Knopf, bei Niederlage nichts', geld(true, true) - geld(false, true) === -betrag && geld(true, false) === geld(false, false) && betrag >= 100, { mit: geld(true, true), ohne: geld(false, true), betrag });
+  // Kräfte: Frische nach dem Spiel
+  const frische = art => { const Q = kopie(H); planSetzen(Q, 'kraefte', art); const ids = meineSeite(Q).auf.filter(Boolean); beendeSpieltag(Q); const v = eigenerVerein(Q); return ids.map(id => spielerVon(v, id)?.frische ?? 0); };
+  const fn = frische('normal'), fv = frische('voll'), fsp = frische('sparen');
+  const unten = fn.filter((x, i) => x - fv[i] === 8).length, oben = fn.filter((x, i) => fsp[i] - x === 6 || (x >= 95 && fsp[i] === 100)).length;
+  ok('Kräfte: Vollgas kostet 8 Frische, Sparen bringt 6 (für alle, die durchgespielt haben)', unten >= 8 && oben >= 8, { unten, oben });
+  // Fokus-Spieler trifft öfter (über viele Spiele), und Vollgas/Treffer bringt mehr eigene Tore
+  let fokusTore = 0, ohneTore = 0, toreMit = 0, toreOhne = 0;
+  for (let n = 0; n < 40; n++) {
+    const X = zurHalbzeit(1700 + n), se = meineSeite(X), mf = spielerAufPlatz(X, se).find(k => k.pos === 'MF').s.id;
+    const A = kopie(X), B = kopie(X), C = kopie(X);
+    planSetzen(A, 'fokus', mf); // nur Fokus
+    planSetzen(C, 'kraefte', 'voll'); planSetzen(C, 'mittel', HALBZEIT.schwaechen.find(x => x.id === meineSeite(C).hz.schwaeche).mittel); planSetzen(C, 'schluss', true);
+    for (const Q of [A, B, C]) for (let i = 0; i < 80 && !laufVorbei(Q); i++) naechsteMinute(Q);
+    const tore = (Q, nurId) => { const sp = meinSpiel(Q), i = sp.heim === Q.eigen ? 0 : 1; return sp.tore_liste.filter(t => t.seite === i && t.minute > 45 && (!nurId || t.id === nurId)).length; };
+    fokusTore += tore(A, mf); ohneTore += tore(B, mf); toreMit += tore(C); toreOhne += tore(B);
+  }
+  ok('Fokus-Spieler: trifft in der 2. Hälfte mindestens doppelt so oft wie ohne Fokus', fokusTore >= 2 * ohneTore && fokusTore >= 6, { fokusTore, ohneTore });
+  ok('Spielplan: Vollgas, richtige Gegenmaßnahme und Schlussoffensive bringen mehr Tore in der 2. Hälfte', toreMit > toreOhne * 1.1, { toreMit, toreOhne });
+  // Speichern
+  const SV = kopie(H); planSetzen(SV, 'kraefte', 'sparen'); planSetzen(SV, 'schluss', true);
+  const isv = importText(exportText(SV)), SV2 = kopie(SV); meineSeite(SV2).hz.kraefte = 'turbo';
+  const isv2 = importText(exportText(SV2));
+  ok('Speichern: Halbzeit-Spielplan übersteht Export und Import, mit unbekannten Werten wird das laufende Spiel verworfen', isv.ok && JSON.stringify(meineSeite(isv.stand).hz) === JSON.stringify(meineSeite(SV).hz) && isv2.ok && !isv2.stand.lauf);
   }
   return t;
 }
