@@ -1,14 +1,14 @@
 import { T, F, K } from '../ui/thema.js';
 // Oberfläche für den Reiter „Verein“: Finanzen, Sponsoren, Stadion, Fans & Shop, Personal.
 // Alle Funktionen bekommen die Büro-Szene (sz) und zeichnen in deren Inhaltsbereich.
-import { text, knopf, tafel, balken } from '../ui.js';
+import { text, knopf, tafel, balken, tippflaeche } from '../ui.js';
 import { STADION, PERSONAL, AKTIONEN, STUFEN } from '../daten/inhalte.js';
 import { VEREIN } from '../daten.js';
 import { zeichneVorstand } from './vorstand.js';
 import { vereinsDaten, eigenerVerein, wochenGehaelter, saisonFinanzen, euro } from '../kern/liga.js';
 import {
   PLAETZE, platzName, kapazitaet, zuschauer, bauen, naechsteStufe, setzePreis, bestellen, aktionPlanen, aktionMoeglich,
-  sponsorAnnehmen, setzePersonal, personalKosten, ausbauDef
+  sponsorAnnehmen, setzePersonal, personalKosten, ausbauDef, auslastung, ausbauNutzen
 } from '../kern/verein.js';
 
 const OBEN = 92, UNTEN = 632, GRAU = K.flaeche, GRUEN = K.wahl;
@@ -90,92 +90,168 @@ function sponsoren(sz, y) {
 }
 
 // ---------- Stadion ----------
-// Links das Stadion als Grafik (Draufsicht, wächst mit jedem Ausbau, Baustelle gelb gestrichelt),
-// rechts die Ausbauten mit Stufe, Wirkung und Bau-Knopf.
+// Links das Stadion als Grafik (Draufsicht, wächst mit jedem Ausbau, Baustelle gelb gestrichelt), darunter die Auslastung,
+// rechts die Ausbauten mit Stufe, geschätztem Nutzen und Bau-Knopf.
 function stadion(sz, y) {
-  const s = sz.stand, v = s.verein, kap = kapazitaet(s), h = UNTEN - y - 34;
+  const s = sz.stand, v = s.verein, kap = kapazitaet(s), h = UNTEN - y - 34, au = auslastung(s);
   sz.rein(tafel(sz, 16, y, 1248, h));
   const bau = v.bau ? `Baustelle: ${ausbauDef(v.bau.id).name}, fertig in ${v.bau.rest} ${v.bau.rest === 1 ? 'Spieltag' : 'Spieltagen'}` : 'Keine Baustelle';
-  sz.rein(text(sz, 36, y + 12, `${kap.steh + kap.sitz} Plätze (${kap.steh} Steh, ${kap.sitz} Sitz) · ${bau}`, 24, v.bau ? T.gelb : T.text, { fontStyle: 'bold' }));
-  zeichneStadion(sz, 28, y + 48, 520, h - 118, v);
+  sz.rein(text(sz, 36, y + 12, `${(kap.steh + kap.sitz).toLocaleString('de-DE')} Plätze (${kap.steh} Steh, ${kap.sitz} Sitz) · ${bau}`, 24, v.bau ? T.gelb : T.text, { fontStyle: 'bold' }));
+  zeichneStadion(sz, 28, y + 48, 520, h - 136, s);
+  // Auslastung der letzten Heimspiele
+  const ya = y + h - 80, info = sz.stadionInfo && naechsteStufe(s, sz.stadionInfo) ? ausbauNutzen(s, sz.stadionInfo) : null;
+  if (info) { // angetippter Ausbau: ausführliche Schätzung
+    sz.rein(text(sz, 36, ya, ausbauDef(sz.stadionInfo).name, 20, T.gelb, { fontStyle: 'bold' }));
+    sz.rein(text(sz, 36, ya + 24, info.lang, 20, T.text2, { wordWrap: { width: 510 } }));
+  } else if (au) {
+    sz.rein(text(sz, 36, ya, `Auslastung: ${au.prozent} % (Ø ${au.zuschauer.toLocaleString('de-DE')} Zuschauer, letzte ${au.spiele === 1 ? 'Heimspiel' : `${au.spiele} Heimspiele`})`, 20, au.prozent >= 95 ? T.gelb : T.text, { fontStyle: 'bold' }));
+    sz.rein(balken(sz, 36, ya + 30, 504, 10, au.prozent / 100));
+    const ohne = au.ohneSteh + au.ohneSitz;
+    sz.rein(text(sz, 36, ya + 50, `Steh ${au.steh} %, Sitz ${au.sitz} %${ohne ? ` · im Schnitt ${ohne} ohne Platz` : ''}`, 20, T.text2));
+  } else sz.rein(text(sz, 36, ya + 10, 'Auslastung: Nach dem ersten Heimspiel steht hier, wie voll das Stadion ist und was ein Ausbau bringt.', 20, T.leise, { wordWrap: { width: 510 } }));
   STADION.forEach((a, i) => {
-    const yy = y + 48 + i * 46, n = naechsteStufe(s, a.id), stufe = v.stadion[a.id];
+    const yy = y + 48 + i * 46, n = naechsteStufe(s, a.id), stufe = v.stadion[a.id], nutzen = n ? ausbauNutzen(s, a.id) : null;
     sz.rein(sz.add.rectangle(562, yy, 690, 44, 0xffffff, i % 2 ? 0.03 : 0.07).setOrigin(0).setRounded(8));
     sz.rein(text(sz, 574, yy + 13, a.name, 22, stufe ? T.gut : T.text, { fontStyle: 'bold' }).setOrigin(0, 0.5));
     sz.rein(text(sz, 800, yy + 13, `${stufe}/${a.max}`, 22, T.text2).setOrigin(0, 0.5));
-    sz.rein(text(sz, 574, yy + 33, a.text, 20, T.leise).setOrigin(0, 0.5));
+    const gut = nutzen?.euro >= 10;
+    if (n) sz.rein(tippflaeche(sz, 562, yy, 436, 44, () => { sz.stadionInfo = sz.stadionInfo === a.id ? '' : a.id; sz.neu(); }, { alpha: sz.stadionInfo === a.id ? 0.08 : 0, rand: sz.stadionInfo === a.id ? 0.3 : 0 }));
+    sz.rein(passend(text(sz, 574, yy + 33, nutzen ? nutzen.kurz : a.text, 20, gut ? T.gut : T.leise).setOrigin(0, 0.5), n ? 420 : 560));
     if (n) sz.rein(knopf(sz, 1124, yy + 22, 244, 40, `${euro(n.kosten)} · ${n.bau} Sp.`, aktion(sz, () => bauen(s, a.id)), { farbe: K.zweit, groesse: 20 }).setAktiv(!v.bau && s.kasse >= n.kosten));
     else sz.rein(text(sz, 1240, yy + 22, 'fertig', 20, T.gut).setOrigin(1, 0.5));
   });
-  sz.rein(text(sz, 36, y + h - 62, `Bezahlt wird sofort. Unterhalt je Spieltag: ${String(VEREIN.unterhalt * 100).replace('.', ',')} % der Baukosten, dazu ${euro(VEREIN.stadionBetrieb)} je Heimspiel.`, 20, T.leise, { wordWrap: { width: 510 } }));
+}
+// Text auf eine Breite in Pixeln kürzen
+function passend(t, breite) {
+  let inhalt = t.text;
+  while (t.width > breite && inhalt.length > 4) { inhalt = inhalt.slice(0, -2).trimEnd(); t.setText(inhalt + '…'); }
+  return t;
 }
 
-// Draufsicht: Spielfeld in der Mitte, Stehränge hinter den Toren und gegenüber, Sitztribüne unten,
-// Dach, Flutlichtmasten, Gebäude. Noch nicht Gebautes ist als blasser Umriss angedeutet.
-export function zeichneStadion(sz, x, y, w, h, v) {
-  const st = v.stadion, bauId = v.bau?.id, g = sz.add.graphics(), labels = [];
+// Draufsicht: Spielfeld mit allen Linien in der Mitte, Stehränge hinter den Toren und gegenüber, Sitztribüne unten,
+// Dach mit Streben, Flutlichtmasten mit Lichtkegeln, Gebäude mit Details, Bäume und Wege. Zuschauer als Punkte,
+// so viele wie zuletzt im Schnitt da waren. Noch nicht Gebautes ist als blasser Umriss angedeutet.
+export function zeichneStadion(sz, x, y, w, h, stand) {
+  const v = stand.verein, st = v.stadion, bauId = v.bau?.id, g = sz.add.graphics(), labels = [];
+  const vd = vereinsDaten(stand.eigen), au = auslastung(stand);
+  const vollSteh = au ? au.steh / 100 : 0.35, vollSitz = au ? au.sitz / 100 : 0.35;
+  const zz = i => { const t = Math.sin(i * 12.9898 + 4.1414) * 43758.5453; return t - Math.floor(t); }; // fester Zufall, Bild bleibt gleich
+  const fans = [vd.farbe1, vd.farbe2, 0xd9c6a5, 0x9aa7b8, vd.farbe1, 0x4a5568];
   sz.rein(g);
   g.fillStyle(0x0e1a2c, 1).fillRoundedRect(x, y, w, h, 12);
-  const cx = x + w / 2, cy = y + h / 2 - 4, fw = 190, fh = 118; // Spielfeld
-  const umriss = (rx, ry, rw, rh, gebaut, farbe, id) => {
-    if (gebaut) g.fillStyle(farbe, 1).fillRect(rx, ry, rw, rh);
-    else g.lineStyle(1.5, 0xffffff, 0.14).strokeRect(rx, ry, rw, rh);
-    if (id && id === bauId && !gebaut) baustelle(rx, ry, rw, rh);
-  };
+  const cx = x + w / 2, cy = y + h / 2 - 2, fw = 220, fh = 136, sw = 18; // Spielfeld, Breite eines Stehrangs
+  // Umgebung: Wege und Bäume
+  g.fillStyle(0x1a2840, 1).fillRect(x + 6, cy - 4, w - 12, 8).fillRect(cx - 4, y + 6, 8, h - 12);
+  for (let i = 0; i < 18; i++) {
+    const tx = i % 2 ? x + 14 + zz(i) * 18 : x + w - 32 + zz(i) * 18, ty = y + 64 + zz(i + 50) * (h - 128);
+    if (Math.abs(ty - cy) < 12) continue;
+    g.fillStyle(0x1f4d33, 1).fillCircle(tx, ty, 7 + zz(i + 9) * 4); g.fillStyle(0x2c6b45, 1).fillCircle(tx - 2, ty - 2, 4 + zz(i + 9) * 2);
+  }
   const baustelle = (rx, ry, rw, rh) => {
     g.fillStyle(F.gelb, 0.18).fillRect(rx, ry, rw, rh);
     g.lineStyle(2.5, F.gelb, 0.95);
-    for (let i = 0; i < rw; i += 12) g.lineBetween(rx + i, ry, rx + Math.min(rw, i + 6), ry); // gestrichelt oben und unten
-    for (let i = 0; i < rw; i += 12) g.lineBetween(rx + i, ry + rh, rx + Math.min(rw, i + 6), ry + rh);
+    for (let i = 0; i < rw; i += 12) { g.lineBetween(rx + i, ry, rx + Math.min(rw, i + 6), ry); g.lineBetween(rx + i, ry + rh, rx + Math.min(rw, i + 6), ry + rh); }
     for (let i = 0; i < rh; i += 12) { g.lineBetween(rx, ry + i, rx, ry + Math.min(rh, i + 6)); g.lineBetween(rx + rw, ry + i, rx + rw, ry + Math.min(rh, i + 6)); }
   };
+  const leer = (rx, ry, rw, rh) => g.lineStyle(1.5, 0xffffff, 0.14).strokeRect(rx, ry, rw, rh);
+  // Zuschauer als Punkte in einem Rechteck (Stufen quer oder längs)
+  let nr = 0;
+  const menge = (rx, ry, rw, rh, anteil, quer) => {
+    const schritt = 5;
+    for (let a = rx + 3; a < rx + rw - 2; a += schritt) for (let b = ry + 3; b < ry + rh - 2; b += schritt) {
+      nr++;
+      if (zz(nr) > anteil) continue;
+      g.fillStyle(fans[Math.floor(zz(nr + 999) * fans.length)], 1).fillCircle(a + 1 + (zz(nr + 7) - 0.5), b + 1 + (zz(nr + 3) - 0.5), 1.7);
+    }
+    g.lineStyle(1, 0x000000, 0.25);
+    if (quer) for (let b = ry + 5; b < ry + rh; b += 5) g.lineBetween(rx, b, rx + rw, b); else for (let a = rx + 5; a < rx + rw; a += 5) g.lineBetween(a, ry, a, ry + rh);
+  };
+  const stehblock = (rx, ry, rw, rh, farbe, quer) => { g.fillStyle(farbe, 1).fillRect(rx, ry, rw, rh); menge(rx, ry, rw, rh, vollSteh, quer); };
   // Stehränge: Stufe 1 hinter beiden Toren, Stufe 2 eine zweite Reihe, Stufe 3 die Gegengerade
   const steh = st.steh ?? 0, nSteh = steh + (bauId === 'steh' ? 1 : 0);
   for (let k = 0; k < 2; k++) {
-    const d = 16 + k * 18, gebaut = steh > k, plan = nSteh > k;
+    const d = sw + k * (sw + 3);
     for (const seite of [-1, 1]) {
-      const rx = seite < 0 ? cx - fw / 2 - 8 - d : cx + fw / 2 + 8 + d - 16;
-      if (gebaut) umriss(rx, cy - fh / 2 + 6, 16, fh - 12, true, k ? 0x7a6a58 : 0x8c7b66);
-      else if (plan && bauId === 'steh') baustelle(rx, cy - fh / 2 + 6, 16, fh - 12);
-      else umriss(rx, cy - fh / 2 + 6, 16, fh - 12, false);
+      const rx = seite < 0 ? cx - fw / 2 - 8 - d : cx + fw / 2 + 8 + d - sw, ry = cy - fh / 2 + 6, rh = fh - 12;
+      if (steh > k) stehblock(rx, ry, sw, rh, k ? 0x6f6150 : 0x8c7b66, false);
+      else if (nSteh > k && bauId === 'steh') baustelle(rx, ry, sw, rh); else leer(rx, ry, sw, rh);
     }
   }
-  { const gebaut = steh > 2; const rx = cx - fw / 2 + 10, ry = cy - fh / 2 - 34;
-    if (gebaut) umriss(rx, ry, fw - 20, 22, true, 0x8c7b66); else if (nSteh > 2 && bauId === 'steh') baustelle(rx, ry, fw - 20, 22); else umriss(rx, ry, fw - 20, 22, false); }
-  // Sitztribüne unten: Stufe 1 Unterrang, Stufe 2 Oberrang
+  { const rx = cx - fw / 2 + 10, ry = cy - fh / 2 - 34;
+    if (steh > 2) stehblock(rx, ry, fw - 20, 22, 0x8c7b66, true); else if (nSteh > 2 && bauId === 'steh') baustelle(rx, ry, fw - 20, 22); else leer(rx, ry, fw - 20, 22); }
+  // Sitztribüne unten: Stufe 1 Unterrang, Stufe 2 Oberrang; Sitzreihen, besetzte Plätze als Punkte
   const trib = st.tribuene ?? 0, nTrib = trib + (bauId === 'tribuene' ? 1 : 0);
   for (let k = 0; k < 2; k++) {
     const ry = cy + fh / 2 + 10 + k * 26, rw = fw - 10 + k * 40, rx = cx - rw / 2;
-    if (trib > k) { g.fillStyle(k ? 0x2f5fb0 : 0x3d7be0, 1).fillRect(rx, ry, rw, 22); g.lineStyle(1, 0xffffff, 0.25); for (let i = rx + 8; i < rx + rw; i += 10) g.lineBetween(i, ry + 4, i, ry + 18); }
-    else if (nTrib > k && bauId === 'tribuene') baustelle(rx, ry, rw, 22); else umriss(rx, ry, rw, 22, false);
+    if (trib > k) {
+      g.fillStyle(k ? 0x2f5fb0 : 0x3d7be0, 1).fillRect(rx, ry, rw, 22);
+      g.lineStyle(1, 0xffffff, 0.22); for (let b = ry + 5; b < ry + 22; b += 5) g.lineBetween(rx + 2, b, rx + rw - 2, b);
+      g.lineStyle(2, 0x0e1a2c, 0.9).lineBetween(cx, ry, cx, ry + 22); // Treppe in der Mitte
+      menge(rx, ry, rw, 22, vollSitz, true);
+    } else if (nTrib > k && bauId === 'tribuene') baustelle(rx, ry, rw, 22); else leer(rx, ry, rw, 22);
   }
-  // Dach über Tribüne und Gegengerade
-  if (st.dach) { g.fillStyle(0xd7e3f5, 0.22).fillRect(cx - fw / 2 - 20, cy + fh / 2 + 6, fw + 40, 58); g.fillRect(cx - fw / 2, cy - fh / 2 - 40, fw, 30); }
-  else if (bauId === 'dach') baustelle(cx - fw / 2 - 20, cy + fh / 2 + 6, fw + 40, 58);
-  // Rasen mit Linien; Rasenheizung als warme Rohrleitungen
+  // Rasen mit Mähstreifen; Rasenheizung als warme Rohrleitungen
+  g.fillStyle(0x16452c, 1).fillRect(cx - fw / 2 - 6, cy - fh / 2 - 4, fw + 12, fh + 8); // Laufbahn/Rand
   g.fillStyle(F.rasen1, 1).fillRect(cx - fw / 2, cy - fh / 2, fw, fh);
-  for (let i = 0; i < 6; i++) if (i % 2) g.fillStyle(F.rasen2, 1).fillRect(cx - fw / 2 + i * fw / 6, cy - fh / 2, fw / 6, fh);
-  if (st.heizung) { g.lineStyle(1.5, 0xff9a4a, 0.45); for (let i = 1; i < 6; i++) g.lineBetween(cx - fw / 2 + 4, cy - fh / 2 + i * fh / 6, cx + fw / 2 - 4, cy - fh / 2 + i * fh / 6); }
+  for (let i = 0; i < 10; i++) if (i % 2) g.fillStyle(F.rasen2, 1).fillRect(cx - fw / 2 + i * fw / 10, cy - fh / 2, fw / 10, fh);
+  if (st.heizung) { g.lineStyle(1.5, 0xff9a4a, 0.4); for (let i = 1; i < 8; i++) g.lineBetween(cx - fw / 2 + 4, cy - fh / 2 + i * fh / 8, cx + fw / 2 - 4, cy - fh / 2 + i * fh / 8); }
   else if (bauId === 'heizung') baustelle(cx - fw / 2 + 2, cy - fh / 2 + 2, fw - 4, fh - 4);
-  g.lineStyle(2, 0xffffff, 0.75).strokeRect(cx - fw / 2 + 4, cy - fh / 2 + 4, fw - 8, fh - 8);
-  g.lineBetween(cx, cy - fh / 2 + 4, cx, cy + fh / 2 - 4).strokeCircle(cx, cy, 18);
-  g.strokeRect(cx - fw / 2 + 4, cy - 26, 26, 52).strokeRect(cx + fw / 2 - 30, cy - 26, 26, 52);
-  // Flutlicht: vier Masten mit Lichtkegel
-  const mx0 = fw / 2 + 44, my0 = fh / 2 + 32, masten = [[cx - mx0, cy - my0], [cx + mx0, cy - my0], [cx - mx0, cy + my0], [cx + mx0, cy + my0]];
+  // Linien: Außenlinie, Mittellinie, Mittelkreis mit Punkt, Strafräume, Torräume, Elfmeterpunkte, Teilkreise, Ecken, Tore
+  const l = cx - fw / 2 + 4, r = cx + fw / 2 - 4, o = cy - fh / 2 + 4, u = cy + fh / 2 - 4;
+  g.lineStyle(1.6, 0xffffff, 0.8).strokeRect(l, o, r - l, u - o).lineBetween(cx, o, cx, u).strokeCircle(cx, cy, 19);
+  g.strokeRect(l, cy - 35, 34, 70).strokeRect(r - 34, cy - 35, 34, 70).strokeRect(l, cy - 15, 12, 30).strokeRect(r - 12, cy - 15, 12, 30);
+  g.beginPath(); g.arc(l + 24, cy, 16, -0.9, 0.9); g.strokePath(); g.beginPath(); g.arc(r - 24, cy, 16, Math.PI - 0.9, Math.PI + 0.9); g.strokePath();
+  for (const [ex, ey, a0] of [[l, o, 0], [r, o, Math.PI / 2], [r, u, Math.PI], [l, u, -Math.PI / 2]]) { g.beginPath(); g.arc(ex, ey, 4, a0, a0 + Math.PI / 2); g.strokePath(); }
+  g.fillStyle(0xffffff, 0.9).fillCircle(cx, cy, 1.8).fillCircle(l + 24, cy, 1.5).fillCircle(r - 24, cy, 1.5);
+  g.fillStyle(0xffffff, 1).fillRect(l - 5, cy - 6, 5, 12).fillRect(r, cy - 6, 5, 12);
+  // Dach über Tribüne und Gegengerade, mit Streben
+  const dach = (rx, ry, rw, rh) => {
+    g.fillStyle(0xd7e3f5, 0.2).fillRect(rx, ry, rw, rh);
+    g.lineStyle(1, 0xd7e3f5, 0.45).strokeRect(rx, ry, rw, rh);
+    for (let i = 0; i <= rw; i += 18) g.lineBetween(rx + i, ry, rx + Math.min(rw, i + 9), ry + rh).lineBetween(rx + Math.min(rw, i + 9), ry + rh, rx + Math.min(rw, i + 18), ry);
+  };
+  if (st.dach) { dach(cx - fw / 2 - 20, cy + fh / 2 + 6, fw + 40, 58); if (steh > 2) dach(cx - fw / 2 + 6, cy - fh / 2 - 38, fw - 12, 30); }
+  else if (bauId === 'dach') baustelle(cx - fw / 2 - 20, cy + fh / 2 + 6, fw + 40, 58);
+  // Flutlicht: vier Masten mit Lampenkopf und Lichtkegel zum Feld
+  const mx0 = fw / 2 + 40, my0 = fh / 2 + 28, masten = [[cx - mx0, cy - my0], [cx + mx0, cy - my0], [cx - mx0, cy + my0], [cx + mx0, cy + my0]];
   for (const [mx, my] of masten) {
-    if (st.flutlicht) { g.fillStyle(0xfff3b0, 0.12).fillCircle(mx, my, 22); g.fillStyle(0xfff3b0, 1).fillCircle(mx, my, 6); }
-    else if (bauId === 'flutlicht') { g.lineStyle(2, F.gelb, 0.95).strokeCircle(mx, my, 7); }
-    else g.lineStyle(1.5, 0xffffff, 0.14).strokeCircle(mx, my, 6);
+    if (st.flutlicht) {
+      const zx = cx + (mx < cx ? -fw / 4 : fw / 4), zy = cy + (my < cy ? -fh / 5 : fh / 5);
+      const wx = (zy - my) * 0.35, wy = -(zx - mx) * 0.35;
+      g.fillStyle(0xfff3b0, 0.13).fillTriangle(mx, my, zx + wx, zy + wy, zx - wx, zy - wy);
+      g.fillStyle(0x2a3446, 1).fillCircle(mx, my, 6);
+      g.fillStyle(0xfff3b0, 1).fillRect(mx - 6, my - 4, 12, 8);
+      g.fillStyle(0xffffff, 1); for (let i = 0; i < 4; i++) g.fillRect(mx - 5 + (i % 2) * 6, my - 3 + Math.floor(i / 2) * 4, 3, 2);
+    } else if (bauId === 'flutlicht') g.lineStyle(2, F.gelb, 0.95).strokeRect(mx - 6, my - 4, 12, 8);
+    else g.lineStyle(1.5, 0xffffff, 0.14).strokeRect(mx - 6, my - 4, 12, 8);
   }
-  // Gebäude am Rand
-  const haus = (id, rx, ry, rw, rh, farbe, name) => {
-    umriss(rx, ry, rw, rh, !!st[id], farbe, id);
+  // Gebäude am Rand mit Dachfirst, Fenstern und Eigenheiten
+  const haus = (id, rx, ry, rw, rh, farbe, name, details) => {
+    if (st[id]) {
+      g.fillStyle(0x000000, 0.25).fillRect(rx + 3, ry + 3, rw, rh); // Schatten
+      g.fillStyle(farbe, 1).fillRect(rx, ry, rw, rh);
+      g.lineStyle(1.5, 0xffffff, 0.18).lineBetween(rx + 4, ry + rh / 2, rx + rw - 4, ry + rh / 2); // First
+      details(rx, ry, rw, rh);
+    } else { leer(rx, ry, rw, rh); if (id === bauId) baustelle(rx, ry, rw, rh); }
     labels.push(text(sz, rx + rw / 2, ry + rh / 2, name, 20, st[id] ? T.text : id === bauId ? T.gelb : T.leise, { fontStyle: st[id] ? 'bold' : 'normal' }).setOrigin(0.5));
   };
-  haus('heim', x + 8, y + h - 52, 120, 44, 0x6b4f3a, 'Vereinsheim');
-  haus('shop', x + w - 128, y + h - 52, 120, 44, 0x5a3f7a, 'Fanshop');
-  haus('internat', x + 8, y + 8, 120, 44, 0x2e6b5e, 'Internat');
-  if (bauId) labels.push(text(sz, x + w - 14, y + 22, 'Baustelle', 20, T.gelb, { fontStyle: 'bold' }).setOrigin(1, 0.5));
+  haus('heim', x + 6, y + h - 44, 112, 38, 0x6b4f3a, 'Vereinsheim', (rx, ry, rw) => {
+    g.fillStyle(0xffd27a, 0.8); for (let i = 0; i < 4; i++) g.fillRect(rx + 10 + i * 28, ry + 3, 8, 5);
+    g.fillStyle(vd.farbe1, 1).fillCircle(rx + rw + 10, ry + 10, 7); g.fillStyle(vd.farbe2, 1).fillCircle(rx + rw + 10, ry + 10, 3); // Sonnenschirm
+  });
+  haus('shop', x + w - 118, y + h - 44, 112, 38, 0x5a3f7a, 'Fanshop', (rx, ry, rw) => {
+    for (let i = 0; i < 10; i++) g.fillStyle(i % 2 ? vd.farbe1 : vd.farbe2, 1).fillRect(rx + i * rw / 10, ry - 6, rw / 10, 6); // Markise
+  });
+  haus('internat', x + 6, y + 6, 112, 38, 0x2e6b5e, 'Internat', (rx, ry, rw, rh) => {
+    g.fillStyle(0xbfe3ff, 0.55); for (let i = 0; i < 6; i++) { g.fillRect(rx + 8 + i * 18, ry + 4, 7, 5); g.fillRect(rx + 8 + i * 18, ry + rh - 9, 7, 5); }
+  });
+  // Anzeigetafel über der Gegengerade
+  g.fillStyle(0x111827, 1).fillRect(cx - 22, y + 8, 44, 16); g.lineStyle(1, 0xffffff, 0.3).strokeRect(cx - 22, y + 8, 44, 16);
+  g.fillStyle(F.gelb, 0.9).fillRect(cx - 16, y + 13, 10, 6).fillRect(cx + 6, y + 13, 10, 6);
+  if (bauId) { // Kran neben der Baustelle
+    g.lineStyle(2, F.gelb, 0.9).lineBetween(x + w - 40, y + 70, x + w - 40, y + 34).lineBetween(x + w - 64, y + 34, x + w - 12, y + 34).lineBetween(x + w - 20, y + 34, x + w - 20, y + 46);
+    labels.push(text(sz, x + w - 14, y + 22, 'Baustelle', 20, T.gelb, { fontStyle: 'bold' }).setOrigin(1, 0.5));
+  }
   sz.rein(...labels);
 }
 

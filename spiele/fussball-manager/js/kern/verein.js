@@ -20,7 +20,7 @@ export function neuerVerein(stand) {
     preise: { steh: VEREIN.refSteh, sitz: VEREIN.refSitz, shirt: VEREIN.refShirt }, lager: 100, autoBestellen: true,
     fans: VEREIN.fansStart, aktion: '', aktionZuletzt: Object.fromEntries(AKTIONEN.map(a => [a.id, -99])),
     sponsoren: { haupt: null, bande1: null, bande2: null }, sponsorAngebote: { haupt: [], bande1: [], bande2: [] }, sponsorLeer: { haupt: 0, bande1: 0, bande2: 0 },
-    personal: Object.fromEntries(PERSONAL.map(p => [p.id, p.id === 'co' ? 1 : 0])), verlauf: [], sponsorNr: 0, zaehler: 0
+    personal: Object.fromEntries(PERSONAL.map(p => [p.id, p.id === 'co' ? 1 : 0])), verlauf: [], sponsorNr: 0, zaehler: 0, heimspiele: []
   };
   stand.verein = v;
   // Der alte Hauptsponsor bleibt eine Saison, für die Banden gibt es gleich Angebote
@@ -56,7 +56,7 @@ export function zuschauer(stand, gegnerId, r, faktor = 1) {
   const wunschSteh = Math.round(grund * VEREIN.stehAnteil * preisFaktor(v.preise.steh, VEREIN.refSteh, VEREIN.elastizitaet));
   const wunschSitz = Math.round(grund * VEREIN.sitzAnteil * preisFaktor(v.preise.sitz, VEREIN.refSitz, VEREIN.elastizitaet));
   const steh = Math.min(kap.steh, wunschSteh), sitz = Math.min(kap.sitz, wunschSitz);
-  return { steh, sitz, gesamt: steh + sitz, wunsch: wunschSteh + wunschSitz, ausverkauft: wunschSteh > kap.steh && wunschSitz > kap.sitz };
+  return { steh, sitz, gesamt: steh + sitz, wunsch: wunschSteh + wunschSitz, wunschSteh, wunschSitz, ausverkauft: wunschSteh > kap.steh && wunschSitz > kap.sitz };
 }
 
 export function bauen(stand, id) {
@@ -193,6 +193,11 @@ export function spieltagFinanzen(stand, naechstes, ergebnis, r) {
     * preisFaktor(v.preise.shirt, VEREIN.refShirt, VEREIN.shirtElastizitaet) * (v.stadion.shop ? 1.5 : 1) * (a?.shop ?? 1);
   verkauft = Math.min(v.lager, Math.round(kaeufer));
   if (verkauft) { v.lager -= verkauft; buche(stand, 'fanartikel', verkauft * v.preise.shirt); }
+  if (z) { // Auslastung merken: wer kam, wer gern gekommen wäre, wie viel Platz war
+    const kap = kapazitaet(stand);
+    (v.heimspiele ??= []).push({ steh: z.steh, sitz: z.sitz, wunschSteh: z.wunschSteh, wunschSitz: z.wunschSitz, kapSteh: kap.steh, kapSitz: kap.sitz, shirts: verkauft });
+    if (v.heimspiele.length > VEREIN.heimspieleMax) v.heimspiele.splice(0, v.heimspiele.length - VEREIN.heimspieleMax);
+  }
   const warLeer = v.lager === 0 && verkauft > 0;
   if (v.lager) buche(stand, 'fanartikel', -Math.round(v.lager * VEREIN.lagerKosten));
   if (v.autoBestellen && v.lager < VEREIN.nachbestellenUnter) bestellen(stand);
@@ -234,6 +239,47 @@ export function saisonwechselVerein(stand) {
   }
   sponsorenPruefen(stand, r);
   v.aktion = '';
+}
+
+// ---------- Auslastung und Nutzen der Ausbauten (nur Anzeige, ändert nichts) ----------
+// Schnitt der letzten Heimspiele: Zuschauer, Auslastung in Prozent, abgewiesene Zuschauer je Platzart.
+export function auslastung(stand) {
+  const hs = stand.verein?.heimspiele ?? [];
+  if (!hs.length) return null;
+  const n = hs.length, summe = f => hs.reduce((a, x) => a + f(x), 0) / n;
+  return {
+    spiele: n, zuschauer: Math.round(summe(x => x.steh + x.sitz)),
+    prozent: Math.round(summe(x => (x.steh + x.sitz) / Math.max(1, x.kapSteh + x.kapSitz)) * 100),
+    steh: Math.round(summe(x => x.steh / Math.max(1, x.kapSteh)) * 100), sitz: Math.round(summe(x => x.sitz / Math.max(1, x.kapSitz)) * 100),
+    ohneSteh: Math.round(summe(x => Math.max(0, x.wunschSteh - x.steh))), ohneSitz: Math.round(summe(x => Math.max(0, x.wunschSitz - x.sitz)))
+  };
+}
+// Geschätzter Mehrertrag je Heimspiel für einen Ausbau, gerechnet mit den letzten Heimspielen und der heutigen Kapazität.
+// Liefert { euro, kurz, lang } oder null (keine Heimspiele bekannt). euro null = keine Geldwirkung.
+export function ausbauNutzen(stand, id) {
+  const v = stand.verein, hs = v?.heimspiele ?? [], a = ausbauDef(id);
+  if (!a) return null;
+  const unterhalt = Math.round((naechsteStufe(stand, id)?.kosten ?? 0) * VEREIN.unterhalt);
+  const extra = unterhalt ? ` Unterhalt danach ${euro(unterhalt)} je Spieltag.` : '';
+  if (id === 'heizung') return { euro: null, kurz: 'Stärkerer Heimvorteil', lang: 'Die Rasenheizung macht den Heimvorteil größer, auch im Winter.' + extra };
+  if (id === 'internat') return { euro: null, kurz: 'Bessere Talente aus der Jugend', lang: 'Das Internat bringt jedes Jahr bessere Talente in die eigene Jugend.' + extra };
+  const kurz = { steh: '+200 Steh', tribuene: '+150 Sitz', dach: '+8 % Zuschauer', flutlicht: '+4 % Zuschauer', heim: 'Imbiss, Fans', shop: '+50 % Fanartikel' }[id] ?? a.text;
+  if (!hs.length) return { euro: null, kurz: `${kurz} · noch kein Heimspiel`, lang: 'Nach dem ersten Heimspiel steht hier, was der Ausbau ungefähr bringt.' + extra };
+  const kap = kapazitaet(stand), p = v.preise, n = hs.length;
+  const schnitt = f => hs.reduce((s, x) => s + f(x), 0) / n;
+  const kommen = (w, k) => Math.min(k, w); // bei heutiger Kapazität
+  let wert = 0, warum = '';
+  if (id === 'steh') { wert = schnitt(x => kommen(x.wunschSteh, kap.steh + 200) - kommen(x.wunschSteh, kap.steh)) * p.steh; warum = `Stehplätze zuletzt zu ${auslastung(stand).steh} % belegt, im Schnitt ${auslastung(stand).ohneSteh} ohne Platz.`; }
+  if (id === 'tribuene') { wert = schnitt(x => kommen(x.wunschSitz, kap.sitz + 150) - kommen(x.wunschSitz, kap.sitz)) * p.sitz; warum = `Sitzplätze zuletzt zu ${auslastung(stand).sitz} % belegt, im Schnitt ${auslastung(stand).ohneSitz} ohne Platz.`; }
+  if (id === 'dach' || id === 'flutlicht') {
+    const f = id === 'dach' ? 1.08 : 1.04;
+    wert = schnitt(x => (kommen(x.wunschSteh * f, kap.steh) - kommen(x.wunschSteh, kap.steh)) * p.steh + (kommen(x.wunschSitz * f, kap.sitz) - kommen(x.wunschSitz, kap.sitz)) * p.sitz);
+    warum = `${Math.round((f - 1) * 100)} % mehr Interessierte, aber nur so viele, wie noch Platz ist (Auslastung ${auslastung(stand).prozent} %).${id === 'flutlicht' ? ' Dazu bessere Sponsorangebote.' : ''}`;
+  }
+  if (id === 'heim') { wert = schnitt(x => x.steh + x.sitz) * VEREIN.imbissJeZuschauer; warum = `Imbiss bei im Schnitt ${auslastung(stand).zuschauer} Zuschauern, dazu zufriedenere Fans.`; }
+  if (id === 'shop') { wert = schnitt(x => x.shirts) * 0.5 * Math.max(0, p.shirt - VEREIN.shirtEinkauf); warum = `Zuletzt ${Math.round(schnitt(x => x.shirts))} Fanartikel je Heimspiel verkauft, mit Fanshop etwa die Hälfte mehr (Gewinn nach Einkauf).`; }
+  const e = Math.round(wert / 10) * 10;
+  return { euro: e, kurz: `${kurz} · ${e >= 10 ? `≈ +${euro(e)} je Heimspiel` : 'bringt derzeit kaum etwas'}`, lang: `${warum} Geschätzt ${e >= 10 ? `+${euro(e)}` : 'kaum mehr'} je Heimspiel.${extra}` };
 }
 
 // Für Anzeigen: was ein Ausbau als Nächstes kostet.

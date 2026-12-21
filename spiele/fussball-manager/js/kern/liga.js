@@ -3,7 +3,7 @@
 import { VEREINE, LIGA, LIGEN, AUFSTEIGER, FORMATIONEN, TAKTIKEN, GELD, POST, FAZIT, ABSCHLUSS, SCHLAGZEILEN } from '../daten/inhalte.js';
 import { WERTE, TRAINING, KARRIERE } from '../daten.js';
 import { neuerPokal } from './pokal.js';
-import { neueMedien, medienNeueSaison } from './medien.js';
+import { neueMedien, medienNeueSaison, sonderZustellen } from './medien.js';
 import { neueKarriere, karriereSaisonende, anfragenVerteilen } from './karriere.js';
 import { neuesTraining, merkeSaisonstart, veraenderung } from './training.js';
 import { leereJugend, neuerJahrgang, jugendSaisonwechsel } from './jugend.js';
@@ -297,5 +297,6 @@ export function naechsteSaison(stand) {
   saisonwechselVerein(stand);
   fensterPruefen(stand);
   angeboteErzeugen(stand); // gelistete Spieler bekommen gleich zum Sommerfenster Angebote
+  sonderZustellen(stand); // z. B. Meisterfeier oder Aufstiegsgeschenk nach der Saison
   return true;
 }

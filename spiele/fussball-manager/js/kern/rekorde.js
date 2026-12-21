@@ -1,11 +1,12 @@
-// Rekorde, Erfolge und Spielerakte. Reine Buchführung: Hier wird nur gezählt und gemerkt,
-// nie gewürfelt und nie etwas am Spiel verändert (keine Prämien, keine Werte). So bleibt die Balance unberührt.
-// Ein Regeltest vergleicht deshalb ganze Saisons mit und ohne diese Buchführung.
+// Rekorde, Erfolge und Spielerakte. Gezählt wird ohne Würfeln. Einzige Wirkung aufs Spiel sind die Belohnungen
+// der Erfolge (Geld, Fans, Ruf, Vorstand, dazu manchmal ein Sonderereignis, siehe daten/erfolge.js).
+// Ein Regeltest vergleicht ganze Saisons mit und ohne Buchführung, dabei sind die Belohnungen aus (BELOHNUNG.an).
 import { ERFOLGE, ERFOLG_WERTE as W, REKORDE } from '../daten/erfolge.js';
 import { VEREINE, LIGEN } from '../daten/inhalte.js';
 import { vereinsDaten, stufeVon, platz, schreibePost, euro } from './liga.js';
 import { karriere } from './karriere.js';
 import { staerke } from './spieler.js';
+import { belohne } from './medien.js';
 
 export const AKTE_MAX = 20;       // so viele Saisons merkt sich die Spielerakte
 export const BESTENLISTE_MAX = 300; // so viele Spieler merkt sich die Bestenliste
@@ -17,6 +18,8 @@ const textOk = (x, max) => typeof x === 'string' && x.length <= max;
 const vids = () => VEREINE.map(v => v.id);
 // Nur für den Regeltest „Buchführung verändert nichts“: Mit an = false wird nichts gezählt.
 export const BUCHFUEHRUNG = { an: true };
+// Belohnungen der Erfolge (nur für Regeltests abschaltbar).
+export const BELOHNUNG = { an: true };
 
 // ---------- Grundgerüst ----------
 // liste: Rekord je Schlüssel aus REKORDE ({ wert, info, saison, verein } oder null)
@@ -53,7 +56,8 @@ function erfolg(stand, id) {
   if (r.erfolge[id] !== undefined) return false;
   const e = ERFOLGE.find(x => x.id === id);
   r.erfolge[id] = stand.saison;
-  schreibePost(stand, 'erfolg', { name: e.name, text: e.text });
+  const lohn = BELOHNUNG.an ? belohne(stand, e.belohnung, e.ereignis) : 'Ruhm und Ehre';
+  schreibePost(stand, 'erfolg', { name: e.name, text: e.text, lohn });
   return true;
 }
 

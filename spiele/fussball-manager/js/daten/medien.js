@@ -7,6 +7,9 @@
 // wagnis: Ausgang offen. { chance, gut, schlecht, folgeGut, folgeSchlecht, schlagzeileGut?, schlagzeileSchlecht? }
 // nur: 'heim' / 'auswaerts' (nächstes Spiel), 'flutlicht' (Stadion hat Flutlicht), 'verletzt' ({spieler} ist mind. 2 Spiele verletzt),
 //      'jugend' (mind. 3 Talente), 'spitze' (Platz 1–2), 'keller' (letzte zwei Plätze).
+// sponsor: true → nur mit Hauptsponsor, Absender ist der Sponsor, Platzhalter {sponsor}.
+// sonder: true → kommt nie zufällig, nur nach einem Erfolg (siehe daten/erfolge.js).
+// geschenk: { id, anteil } → Ausbau-Stufe des Stadions, der Verein zahlt nur anteil der Kosten (0 = gratis).
 
 export const ZEITUNG = 'Grünland-Bote';
 
@@ -300,28 +303,144 @@ export const EREIGNISSE = [
         wagnis: { chance: 0.6, gut: { fans: 4, moral: 1.04 }, schlecht: { fans: -2, moral: 0.96 }, folgeGut: 'Ehrliche Worte, am Ende gibt es Applaus. Die Mannschaft ist wie befreit.', folgeSchlecht: 'Es wird laut, ein Becher fliegt. Die Spieler sind verunsichert.', schlagzeileGut: 'Aussprache bei {verein}: Fans stehen hinter der Mannschaft' } },
       { name: 'Nur der Trainer spricht', wirkung: { fans: 1, vertrauen: 1 }, folge: 'Sie stellen sich allein vor die Fans. Der Vorstand rechnet Ihnen das hoch an.' },
       { name: 'Training hinter verschlossenen Türen', wirkung: { fans: -3, moral: 1.02 }, folge: 'Die Mannschaft trainiert in Ruhe. Die Transparente hängen jetzt am Zaun.' }
+    ] },
+  // ---------- Sponsoren melden sich (nur mit Hauptsponsor, Absender ist der Sponsor) ----------
+  { id: 'trikotdesign', titel: 'Neues Trikot-Design', sponsor: true,
+    text: '{sponsor} möchte das Trikot neu gestalten lassen und bietet {geld} dafür. Bedingung: Das Logo wird doppelt so groß.',
+    standard: 1, wahl: [
+      { name: 'Großes Logo, volles Geld', wirkung: { kasse: 2500, fans: -2 }, folge: 'Das Logo leuchtet bis in die letzte Reihe. Ein paar Fans nennen das Trikot „die Litfaßsäule“.', schlagzeile: 'Neues Trikot bei {verein}: Das Logo ist kaum zu übersehen' },
+      { name: 'Fans entwerfen mit', wirkung: { kasse: 1000, fans: 3 }, folge: 'Ein Wettbewerb unter den Fans bringt ein wunderschönes Trikot. Das Logo ist normal groß.', schlagzeile: 'Fans entwerfen neues Trikot für {verein}' },
+      { name: 'Altes Trikot behalten', wirkung: { vertrauen: -1 }, folge: 'Tradition geht vor. {sponsor} ist etwas verschnupft.' }
+    ] },
+  { id: 'werbespot', titel: 'Sponsor dreht Werbespot', sponsor: true,
+    text: '{sponsor} will mit {spieler} einen Werbespot drehen. Gage: {geld}. Der Dreh dauert einen ganzen Trainingstag.',
+    standard: 1, wahl: [
+      { name: 'Zusagen', wirkung: { kasse: 1500, spielerFrische: -20 }, folge: '{spieler} lächelt dreißigmal in die Kamera. Am Ende tun die Wangen weh.' },
+      { name: 'Nur kurzes Foto', wirkung: { kasse: 500 }, folge: 'Ein Foto, ein Handschlag, fertig. {sponsor} hätte gern mehr gehabt.' },
+      { name: 'Absagen', wirkung: { vertrauen: -1 }, folge: 'Training geht vor. {sponsor} sucht sich einen anderen Verein für den Spot.' }
+    ] },
+  { id: 'firmenlauf', titel: 'Einladung zum Firmenlauf', sponsor: true,
+    text: '{sponsor} veranstaltet einen Firmenlauf und möchte, dass die Mannschaft mitläuft. Für jeden Spieler gibt es eine Spende.',
+    standard: 1, wahl: [
+      { name: 'Alle laufen mit', wirkung: { kasse: 1200, frische: -6, fans: 2 }, folge: 'Zehn Kilometer in Vereinsfarben. Die Mannschaft kommt geschlossen ins Ziel.' },
+      { name: 'Nur die Ersatzspieler', wirkung: { kasse: 500, fans: 1 }, folge: 'Die Ersatzbank läuft und hat Spaß. Die Stammspieler schonen sich.' },
+      { name: 'Keine Zeit', wirkung: { vertrauen: -1 }, folge: 'Volle Konzentration aufs Spiel. {sponsor} trägt es mit Fassung.' }
+    ] },
+  { id: 'trainingsanzug', titel: 'Neue Trainingsanzüge', sponsor: true,
+    text: '{sponsor} schenkt uns neue Trainingsanzüge. Leider in Matschbraun mit gelben Streifen.',
+    standard: 0, wahl: [
+      { name: 'Dankend anziehen', wirkung: { kasse: 600, moral: 0.99 }, folge: 'Die Spieler sehen aus wie Honigbienen im Herbst. Es spart aber Geld.' },
+      { name: 'Umtauschen lassen', wirkung: { vertrauen: -1, moral: 1.02 }, folge: 'Die neuen Anzüge sind schlicht und schick. {sponsor} findet uns etwas eitel.' }
+    ] },
+  { id: 'freikarten', titel: 'Sponsor will Freikarten', sponsor: true, nur: 'heim',
+    text: '{sponsor} möchte zum nächsten Heimspiel die ganze Belegschaft einladen und bittet um 300 Freikarten.',
+    standard: 0, wahl: [
+      { name: 'Gern, volle Ränge', wirkung: { kasse: -400, fans: 2, moral: 1.02 }, folge: 'Das Stadion ist voller als sonst und die Stimmung prächtig.' },
+      { name: 'Ermäßigte Karten', wirkung: { kasse: 300 }, folge: 'Die Belegschaft zahlt den halben Preis. Alle sind einigermaßen zufrieden.' },
+      { name: 'Ablehnen', wirkung: { vertrauen: -2 }, folge: 'Die Karten bleiben im Verkauf. {sponsor} ruft beim Vorstand an.' }
+    ] },
+  { id: 'sponsorkritik', titel: 'Sponsor ist unzufrieden', sponsor: true, nur: 'keller',
+    text: '{sponsor} ist mit der sportlichen Lage gar nicht glücklich und kündigt an, die Prämien zu überdenken.',
+    standard: 1, wahl: [
+      { name: 'Klassenerhalt versprechen', wirkung: {}, folge: 'Sie versprechen dem Sponsor, dass die Mannschaft die Kurve kriegt.',
+        wagnis: { chance: 0.5, gut: { kasse: 1500, vertrauen: 1 }, schlecht: { vertrauen: -3 }, folgeGut: '{sponsor} glaubt Ihnen und legt sogar eine Motivationsprämie drauf.', folgeSchlecht: '{sponsor} hält das für leere Worte und beschwert sich beim Vorstand.' } },
+      { name: 'Zum Essen einladen', wirkung: { kasse: -200, vertrauen: 1 }, folge: 'Bei Schnitzel und Bier glätten sich die Wogen.' },
+      { name: 'Nicht reagieren', wirkung: { vertrauen: -2 }, folge: '{sponsor} schreibt einen gereizten Brief an den Vorstand.' }
+    ] },
+  { id: 'gewerbeschau', titel: 'Stand auf der Gewerbeschau', sponsor: true,
+    text: '{sponsor} hat einen Stand auf der Gewerbeschau und möchte, dass zwei Spieler am Sonntag Autogramme geben.',
+    standard: 0, wahl: [
+      { name: 'Zwei Spieler schicken', wirkung: { fans: 2, frische: -2 }, folge: 'Lange Schlangen am Stand. {sponsor} strahlt.' },
+      { name: 'Den Trainer schicken', wirkung: { vertrauen: 1 }, folge: 'Sie geben selbst Autogramme. Erstaunlich viele Menschen wollen eins.' },
+      { name: 'Absagen', wirkung: { vertrauen: -1 }, folge: 'Der Stand bleibt ohne Fußballer. {sponsor} verteilt Kugelschreiber.' }
+    ] },
+  { id: 'stadionname', titel: 'Stadion umbenennen?', sponsor: true,
+    text: '{sponsor} bietet {geld}, wenn das Stadion eine Saison lang den Firmennamen trägt. Die Traditionalisten sind schon empört.',
+    standard: 1, wahl: [
+      { name: 'Namen verkaufen', wirkung: { kasse: 4000, fans: -5 }, folge: 'Das Stadion heißt jetzt anders. In der Kurve hängt ein Protestbanner.', schlagzeile: 'Stadionname verkauft: Fans von {verein} empört' },
+      { name: 'Nur die Haupttribüne', wirkung: { kasse: 1500, fans: -1 }, folge: 'Die Tribüne trägt den Firmennamen, das Stadion bleibt, wie es war.' },
+      { name: 'Tradition bleibt', wirkung: { fans: 3, vertrauen: -1 }, folge: 'Die Fans feiern die Entscheidung. Der Kassenwart seufzt.' }
+    ] },
+  { id: 'jugendtrikots', titel: 'Trikots für die Jugend', sponsor: true, nur: 'jugend',
+    text: '{sponsor} würde der Jugend neue Trikots spendieren, wenn die Kinder beim Firmenfest einlaufen.',
+    standard: 0, wahl: [
+      { name: 'Gern', wirkung: { fans: 3, kasse: 300 }, folge: 'Die Kinder laufen stolz ein. Die Eltern machen hundert Fotos.' },
+      { name: 'Trikots selbst kaufen', wirkung: { kasse: -800, fans: 1 }, folge: 'Die Jugend hat neue Trikots, ganz ohne Firmenfest.' }
+    ] },
+  // ---------- Sonderereignisse nach Erfolgen (kommen nie zufällig) ----------
+  { id: 'herbstfest', titel: 'Herbstmeisterfest', sonder: true,
+    text: 'Wir sind Herbstmeister! Der Festausschuss möchte feiern und fragt, wie groß es werden soll.',
+    standard: 1, wahl: [
+      { name: 'Großes Fest mit Band', wirkung: { kasse: -1500, fans: 5, moral: 1.03 }, folge: 'Die halbe Stadt feiert mit. Die Band spielt bis Mitternacht.', schlagzeile: 'Herbstmeister {verein} feiert mit der ganzen Stadt' },
+      { name: 'Grillabend im Vereinsheim', wirkung: { kasse: -300, fans: 2, moral: 1.02 }, folge: 'Würstchen, Kartoffelsalat, gute Laune. Genau richtig.' },
+      { name: 'Erst am Saisonende', wirkung: { moral: 1.01, vertrauen: 1 }, folge: 'Abgerechnet wird zum Schluss. Der Vorstand nickt zufrieden.' }
+    ] },
+  { id: 'kanone', titel: 'Torjäger-Ehrung', sonder: true, wer: 'torjaeger',
+    text: 'Der Grünland-Bote möchte {spieler} als besten Torjäger der Liga mit einer Bronzekanone ehren. Die Feier wäre am Abend vor dem Spiel.',
+    standard: 1, wahl: [
+      { name: 'Feier mit der Mannschaft', wirkung: { fans: 3, frische: -3, moral: 1.02 }, folge: '{spieler} hält eine kurze Rede. Die Mannschaft hebt ihn auf die Schultern.', schlagzeile: 'Bronzekanone für {spieler}' },
+      { name: 'Ehrung in der Halbzeit', wirkung: { fans: 2 }, folge: 'Das Stadion applaudiert, {spieler} winkt verlegen.' }
+    ] },
+  { id: 'meisterfeier', titel: 'Meisterfeier', sonder: true,
+    text: 'Die Meisterschaft ist gewonnen! Die Stadt bietet einen Empfang auf dem Rathausbalkon an, die Fans wollen einen Autokorso.',
+    standard: 0, wahl: [
+      { name: 'Rathausbalkon', wirkung: { vertrauen: 4, fans: 3 }, folge: 'Tausende auf dem Marktplatz. Der Bürgermeister hält eine viel zu lange Rede.', schlagzeile: 'Meisterempfang: {verein} auf dem Rathausbalkon' },
+      { name: 'Autokorso mit den Fans', wirkung: { kasse: -500, fans: 6 }, folge: 'Hupen bis in die Nacht. Die Fans werden davon noch lange erzählen.' },
+      { name: 'Prämie für die Mannschaft', wirkung: { kasse: -2000, moral: 1.05, vertrauen: -1 }, folge: 'Die Spieler freuen sich über die Prämie und starten hochmotiviert in die neue Saison.' }
+    ] },
+  { id: 'aufstiegsgeschenk', titel: 'Geschenk zum Aufstieg', sonder: true,
+    text: 'Die Stadt gratuliert zum Aufstieg und möchte dem Verein etwas schenken. Zur Wahl stehen neue Stehplätze, ein Flutlicht oder ein Zuschuss in bar.',
+    standard: 2, wahl: [
+      { name: 'Neue Stehplätze', wirkung: { geschenk: { id: 'steh', anteil: 0 }, fans: 1 }, folge: 'Die Bagger rollen an. Bald passen mehr Fans ins Stadion.' },
+      { name: 'Flutlicht', wirkung: { geschenk: { id: 'flutlicht', anteil: 0 } }, folge: 'Bald leuchten vier Masten über dem Platz.' },
+      { name: 'Zuschuss in bar', wirkung: { kasse: 5000 }, folge: 'Der Kassenwart nimmt den Scheck mit beiden Händen.' }
+    ] },
+  { id: 'pokalparty', titel: 'Pokalparty', sonder: true,
+    text: 'Der Pokal steht in der Vitrine! Die Fans möchten ihn einmal anfassen. Der Vorstand hat Angst um das gute Stück.',
+    standard: 0, wahl: [
+      { name: 'Pokal-Tag für alle', wirkung: { fans: 5, kasse: 500 }, folge: 'Hunderte Fotos mit dem Pokal. Er übersteht alles, bis auf eine kleine Delle.', schlagzeile: 'Pokal zum Anfassen: Fans stürmen das Vereinsheim' },
+      { name: 'Pokal-Tour durch die Kneipen', wirkung: {}, folge: 'Die Mannschaft trägt den Pokal durch die Stadt.',
+        wagnis: { chance: 0.7, gut: { fans: 6, moral: 1.03 }, schlecht: { kasse: -1500, vertrauen: -3 }, folgeGut: 'Eine legendäre Nacht. Der Pokal kommt heil zurück.', folgeSchlecht: 'Am Morgen fehlt der Deckel. Der Nachbau kostet eine Stange Geld.' } },
+      { name: 'Sicher in die Vitrine', wirkung: { vertrauen: 2 }, folge: 'Der Pokal glänzt hinter Glas. Der Vorstand schläft ruhig.' }
+    ] },
+  { id: 'bauangebot', titel: 'Angebot vom Bauunternehmer', sonder: true,
+    text: 'Ein Bauunternehmer aus der Stadt war beim ausverkauften Spiel und will helfen: Er baut zum halben Preis aus.',
+    standard: 2, wahl: [
+      { name: 'Tribüne zum halben Preis', wirkung: { geschenk: { id: 'tribuene', anteil: 0.5 } }, folge: 'Der Vertrag ist unterschrieben. Bald gibt es mehr Sitzplätze.' },
+      { name: 'Stehplätze zum halben Preis', wirkung: { geschenk: { id: 'steh', anteil: 0.5 } }, folge: 'Der Vertrag ist unterschrieben. Bald gibt es mehr Stehplätze.' },
+      { name: 'Danke, später', wirkung: { vertrauen: 1 }, folge: 'Der Unternehmer lässt seine Karte da. Der Vorstand lobt die Sparsamkeit.' }
     ] }
 ];
 // Pressekonferenz vor dem nächsten Spiel. Die Lage bestimmt die Frage.
 export const PRESSE_FRAGEN = {
-  spitze: 'Spitzenspiel gegen {gegner}! Holen Sie sich den Platz an der Sonne?',
-  keller: 'Kellerduell gegen {gegner}. Wie groß ist die Angst vor der roten Laterne?',
-  serieSieg: '{n} Siege in Folge. Wer soll Sie jetzt noch stoppen?',
-  serieNiederlage: '{n} Niederlagen in Folge. Wackelt Ihr Stuhl, Trainer?',
-  favorit: 'Gegen {gegner} sind Sie klarer Favorit. Wie hoch gewinnen Sie?',
-  aussenseiter: '{gegner} gilt als klarer Favorit. Haben Sie überhaupt eine Chance?',
-  normal: 'Was erwarten Sie vom Spiel gegen {gegner}?'
+  spitze: ['Spitzenspiel gegen {gegner}! Holen Sie sich den Platz an der Sonne?', 'Oben gegen oben: Ist das Spiel gegen {gegner} schon ein Endspiel?',
+    'Die ganze Liga schaut auf das Duell mit {gegner}. Wie gehen Ihre Spieler mit dem Druck um?', 'Ihr Kollege von {gegner} sagt, Sie hätten bisher viel Glück gehabt. Was sagen Sie dazu?'],
+  keller: ['Kellerduell gegen {gegner}. Wie groß ist die Angst vor der roten Laterne?', 'Gegen {gegner} geht es um alles. Haben Ihre Spieler die Nerven dafür?',
+    'Abstiegskampf pur gegen {gegner}. Reicht Ihre Mannschaft dafür?', 'Am Stammtisch wird schon über die nächste Saison eine Liga tiefer geredet. Zu Recht?'],
+  serieSieg: ['{n} Siege in Folge. Wer soll Sie jetzt noch stoppen?', '{n} Siege am Stück! Wird Ihnen die Euphorie nicht langsam unheimlich?',
+    'Nach {n} Siegen in Serie: Kommt jetzt {gegner} genau richtig?', 'Ihre Mannschaft gewinnt und gewinnt. Was ist Ihr Geheimnis?'],
+  serieNiederlage: ['{n} Niederlagen in Folge. Wackelt Ihr Stuhl, Trainer?', '{n} Pleiten in Serie. Wie wollen Sie gegen {gegner} die Wende schaffen?',
+    'Die Fans pfeifen nach {n} Niederlagen. Haben Sie die Kabine noch im Griff?', 'Nach {n} Spielen ohne Punkt: Denken Sie über Rücktritt nach?'],
+  favorit: ['Gegen {gegner} sind Sie klarer Favorit. Wie hoch gewinnen Sie?', '{gegner} kommt als Außenseiter. Unterschätzen Sie den Gegner nicht?',
+    'Alle tippen auf Sie gegen {gegner}. Ist das nicht gefährlich?', 'Gegen {gegner} zählt nur ein Sieg, oder?'],
+  aussenseiter: ['{gegner} gilt als klarer Favorit. Haben Sie überhaupt eine Chance?', 'David gegen Goliath: Was haben Sie sich gegen {gegner} ausgedacht?',
+    'Die Buchmacher geben Ihnen gegen {gegner} kaum eine Chance. Ärgert Sie das?', 'Gegen {gegner} wäre ein Punkt schon ein Erfolg, oder?'],
+  normal: ['Was erwarten Sie vom Spiel gegen {gegner}?', 'Wie ist die Stimmung in der Mannschaft vor dem Spiel gegen {gegner}?',
+    'Gegen {gegner}: Gibt es personelle Überraschungen?', 'Wo sehen Sie Ihre Mannschaft am Saisonende?', 'Was haben Sie unter der Woche im Training besonders geübt?',
+    'Welcher Spieler hat Sie zuletzt am meisten überrascht?']
 };
+// Wer fragt: wechselt, damit es nicht immer gleich klingt (der erste ist die Lokalzeitung)
+export const PRESSE_MEDIEN = ['Grünland-Bote', 'Radio Kreiswelle', 'Sportblog Abseitsfalle', 'Wochenblatt am Sonntag', 'Kreisliga-Podcast'];
 // Antworten: moral wirkt aufs nächste Spiel, gegnerMoral auf den Gegner (der liest auch Zeitung).
 // sieg/niederlage: Wirkung nach dem Spiel, je nach Ergebnis (ein Remis zählt nur bei bescheiden als Erfolg).
 export const PRESSE_ANTWORTEN = {
-  bescheiden: { name: 'Bescheiden', antwort: 'Wir nehmen jeden Gegner ernst und schauen von Spiel zu Spiel.', moral: 1, gegnerMoral: 1,
+  bescheiden: { name: 'Bescheiden', antwort: ['Wir nehmen jeden Gegner ernst und schauen von Spiel zu Spiel.', 'Wir bleiben auf dem Boden. Abgerechnet wird am Ende.', 'Der Gegner hat Qualität, wir müssen hellwach sein.', 'Ich rede lieber nach dem Spiel.'], moral: 1, gegnerMoral: 1,
     sieg: { fans: 1 }, niederlage: {}, hinweis: 'kein Risiko',
     titelSieg: 'Bescheiden und erfolgreich: {verein} schlägt {gegner}', titelNiederlage: '{verein} verliert gegen {gegner}, der Trainer bleibt gelassen' },
-  selbstbewusst: { name: 'Selbstbewusst', antwort: 'Wir sind gut drauf und wollen die drei Punkte. Punkt.', moral: 1.02, gegnerMoral: 1,
+  selbstbewusst: { name: 'Selbstbewusst', antwort: ['Wir sind gut drauf und wollen die drei Punkte. Punkt.', 'Wir wissen, was wir können. Und das zeigen wir.', 'Wir haben einen Plan, und die Jungs ziehen mit.', 'Ich vertraue meiner Mannschaft voll und ganz.'], moral: 1.02, gegnerMoral: 1,
     sieg: { fans: 2, ruf: 1 }, niederlage: { fans: -2, vertrauen: -1, ruf: -1 }, hinweis: 'Moral +2 %',
     titelSieg: 'Gesagt, getan: {verein} hält Wort gegen {gegner}', titelNiederlage: 'Große Worte, keine Punkte: {verein} unterliegt {gegner}' },
-  angriffslustig: { name: 'Angriffslustig', antwort: 'Die sollen sich warm anziehen. Wir schießen die aus dem Stadion!', moral: 1.04, gegnerMoral: 1.03,
+  angriffslustig: { name: 'Angriffslustig', antwort: ['Die sollen sich warm anziehen. Wir schießen die aus dem Stadion!', 'Ich habe die Kabine schon für die Siegerfeier gebucht.', 'Der Gegner kann froh sein, wenn er einstellig verliert.', 'Wir fahren da hin und holen uns, was uns gehört.'], moral: 1.04, gegnerMoral: 1.03,
     sieg: { fans: 3, ruf: 2 }, niederlage: { fans: -3, vertrauen: -2, ruf: -2 }, hinweis: 'Moral +4 %, Gegner +3 %',
     titelSieg: 'Kampfansage eingelöst! {verein} fegt {gegner} vom Platz', titelNiederlage: 'Großmaul-Alarm: {verein} blamiert sich gegen {gegner}' }
 };
