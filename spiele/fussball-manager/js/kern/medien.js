@@ -8,6 +8,8 @@ import { MEDIEN, WERTE } from '../daten.js';
 import { vereinsDaten, eigenerVerein, platz, tabelleSortiert, naechstesSpiel, buche, euro, stufeVon, schnittStaerke, saisonVorbei, ligaIds } from './liga.js';
 import { staerke } from './spieler.js';
 import { karriere } from './karriere.js';
+import { zufall } from './zufall.js';
+import { jugend } from './jugend.js';
 
 const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
 const fuelle = (vorlage, werte) => vorlage.replace(/\{(\w+)\}/g, (m, k) => (werte[k] ?? m));
@@ -22,11 +24,17 @@ export const geldWert = (stand, betrag) => Math.round(betrag * LIGEN[stufeVon(st
 
 function spielerName(stand, id) { const s = eigenerVerein(stand).kader.find(x => x.id === id); return s ? s.name : 'ein Spieler'; }
 function werteFuer(stand, e, spielerId) {
-  return { spieler: spielerName(stand, spielerId), verein: vereinsDaten(stand.eigen).name, geld: euro(Math.abs(geldWert(stand, e.wahl[0].wirkung.kasse ?? 0))) };
+  const n = naechstesSpiel(stand), erstesGeld = e.wahl.map(w => w.wirkung.kasse).find(x => x) ?? 0;
+  return { spieler: spielerName(stand, spielerId), verein: vereinsDaten(stand.eigen).name, gegner: n ? vereinsDaten(n.gegner).name : 'dem Gegner', geld: euro(Math.abs(geldWert(stand, erstesGeld))) };
 }
 
 // Wirkung als kurzer Text für die Knöpfe, z. B. „−400 €, Fans +1“.
-export function wirkungText(stand, w) {
+// Mit Wagnis: „60 %: Fans +3, sonst Ruf −2“.
+export function wirkungText(stand, w, wagnis) {
+  if (wagnis) {
+    const vorab = wirkungText(stand, w), g = wirkungText(stand, wagnis.gut).replace('keine Folgen', 'alles gut'), sc = wirkungText(stand, wagnis.schlecht);
+    return (vorab !== 'keine Folgen' ? vorab + '; ' : '') + `${Math.round(wagnis.chance * 100)} %: ${g}, sonst ${sc}`;
+  }
   const teile = [], zahl = n => (n > 0 ? '+' : '−') + Math.abs(n);
   if (w.kasse) teile.push((w.kasse > 0 ? '+' : '−') + euro(Math.abs(geldWert(stand, w.kasse))));
   if (w.fans) teile.push('Fans ' + zahl(w.fans));
@@ -35,6 +43,7 @@ export function wirkungText(stand, w) {
   if (w.moral && w.moral !== 1) teile.push('Moral ' + zahl(Math.round((w.moral - 1) * 100)) + ' %');
   if (w.frische) teile.push('Frische Team ' + zahl(w.frische));
   if (w.spielerFrische) teile.push('Frische Spieler ' + zahl(w.spielerFrische));
+  if (w.heilen) teile.push(`Verletzung −${w.heilen} Sp.`);
   return teile.join(', ') || 'keine Folgen';
 }
 
@@ -47,6 +56,7 @@ export function wirkeAus(stand, w, spielerId = 0) {
   if (w.moral) m.moral = Math.round(m.moral * w.moral * 1000) / 1000;
   if (w.frische) for (const s of v.kader) s.frische = begrenze(Math.round(s.frische + w.frische), WERTE.frischeMin, 100);
   if (w.spielerFrische) { const s = v.kader.find(x => x.id === spielerId); if (s) s.frische = begrenze(Math.round(s.frische + w.spielerFrische), WERTE.frischeMin, 100); }
+  if (w.heilen) { const s = v.kader.find(x => x.id === spielerId); if (s) s.verletzt = Math.max(0, s.verletzt - w.heilen); }
 }
 
 function post(stand, von, titel, text) {
@@ -68,6 +78,10 @@ function moeglich(stand, e) {
   if (e.nur === 'heim') return !!n?.zuhause;
   if (e.nur === 'auswaerts') return !!n && !n.zuhause;
   if (e.nur === 'flutlicht') return !!stand.verein?.stadion?.flutlicht;
+  if (e.nur === 'verletzt') return eigenerVerein(stand).kader.some(s => s.verletzt >= 2);
+  if (e.nur === 'jugend') return jugend(stand).spieler.length >= 3;
+  if (e.nur === 'spitze') return stand.spieltag >= 3 && platz(stand) <= 2;
+  if (e.nur === 'keller') return stand.spieltag >= 3 && platz(stand) >= ligaIds(stand).length - 1;
   return true;
 }
 export function neuesEreignis(stand, r, id) {
@@ -76,7 +90,8 @@ export function neuesEreignis(stand, r, id) {
   const liste = EREIGNISSE.filter(e => (id ? e.id === id : true) && moeglich(stand, e));
   if (!liste.length) return null;
   const e = r.wahl(liste);
-  const kandidaten = eigenerVerein(stand).kader.filter(s => !s.verletzt).sort((a, b) => staerke(b) - staerke(a)).slice(0, 6);
+  // Bei „verletzt“ geht es um einen Verletzten, sonst um einen der sechs Besten
+  const kandidaten = e.nur === 'verletzt' ? eigenerVerein(stand).kader.filter(s => s.verletzt >= 2) : eigenerVerein(stand).kader.filter(s => !s.verletzt).sort((a, b) => staerke(b) - staerke(a)).slice(0, 6);
   const spieler = kandidaten.length ? r.wahl(kandidaten).id : 0, w = werteFuer(stand, e, spieler);
   const standard = e.wahl[e.standard];
   const nr = post(stand, 'Manager-Assistent', fuelle(e.titel, w), `${fuelle(e.text, w)} Entscheiden Sie bis zum Anpfiff, sonst gilt: ${standard.name}.`);
@@ -91,11 +106,20 @@ export function entscheide(stand, wahl, automatisch = false) {
   const e = ereignisDaten(o.id), w = e?.wahl[wahl];
   if (!w) return { ok: false, grund: 'Diese Wahl gibt es nicht' };
   wirkeAus(stand, w.wirkung, o.spieler);
-  const werte = werteFuer(stand, e, o.spieler), folge = fuelle(w.folge, werte), p = postVon(stand, o.nr);
+  // Wagnis: Ausgang mit festem Zufall aus Spielstand, Spieltag und Ereignis (Neuladen ändert nichts)
+  let text = w.folge, titel = w.schlagzeile, geklappt = null;
+  if (w.wagnis) {
+    geklappt = zufall((stand.seed ^ (stand.saison * 7919 + stand.spieltag * 131 + EREIGNISSE.indexOf(e) * 17) ^ 0x5a6e) >>> 0).zahl() < w.wagnis.chance;
+    const a = geklappt ? w.wagnis.gut : w.wagnis.schlecht;
+    wirkeAus(stand, a, o.spieler);
+    text = `${w.folge} ${geklappt ? w.wagnis.folgeGut : w.wagnis.folgeSchlecht}`;
+    titel = geklappt ? w.wagnis.schlagzeileGut : w.wagnis.schlagzeileSchlecht;
+  }
+  const werte = werteFuer(stand, e, o.spieler), folge = fuelle(text, werte), p = postVon(stand, o.nr);
   if (p) p.text = `${p.text.replace(/ Entscheiden Sie bis zum Anpfiff.*$/, '')} ${automatisch ? 'Keine Entscheidung, also' : 'Entschieden'}: ${w.name}. ${folge}`.slice(0, 1000);
-  if (w.schlagzeile) schlagzeile(stand, fuelle(w.schlagzeile, werte));
+  if (titel) schlagzeile(stand, fuelle(titel, werte));
   m.ereignis = null;
-  return { ok: true, folge, wahl: w.name };
+  return { ok: true, folge, wahl: w.name, geklappt };
 }
 
 // ---------- Pressekonferenz ----------
