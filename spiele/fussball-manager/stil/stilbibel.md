@@ -36,4 +36,5 @@ Gefühl in einem Satz: Abendspiel unter Flutlicht – ruhige Konzentration im Tr
 ## Entscheidungen
 - 2026-12-20 · Route „Flutlicht“ gewählt (aus drei Routen) · moderner Look, gute Lesbarkeit auf dem Handy, ohne Bilddateien machbar
 - 2026-12-20 · Rot für Gefahr-Knöpfe auf #d13f45 abgedunkelt · weiße Schrift erreicht so Kontrast 4,7
-- 2026-12-20 · Comic-Bilder (KI, Gemini) für besondere Momente, zuerst Kabine zur Halbzeit in drei Ligastufen und drei Stimmungen · Bilder stehen in einem hellen Rahmen auf der dunklen Karte, so passen sie zum Flutlicht-Look
+- 2026-12-20 · Comic-Bilder (KI, Gemini) für besondere Momente, zuerst Kabine zur Halbzeit in drei Ligastufen und drei Stimmungen · erste Fassung mit hellem Rahmen (am 21.12. ersetzt)
+- 2026-12-21 · Comic-Bilder ohne Rahmen, Farben ins Stadionblau gezogen (Schatten nach #0a1220, leichter Blauschleier, weniger Sättigung), Ränder weich in die Kartenfarbe #14223a ausgeblendet · heller Comic-Rahmen und warme Farben wirkten aufgeklebt. Prompt-Zusatz für neue Bilder: "No frame, no border, full bleed. Night-time floodlight mood, cool dark navy blue shadows (#0a1220), muted colours, a single lime green accent (#c8f03c)."
