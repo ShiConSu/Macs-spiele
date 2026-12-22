@@ -1,4 +1,4 @@
-# UI-Plan: Tabellenführer
+# UI-Plan: Tore, Titel & Tantiemen
 ## Wege
 Titel (3 Spielstände) → Zentrale ⇄ Spieltag → Zentrale … → Saisonende → Zentrale (neue Saison)
 „Zum Spiel“ ist von jedem Bereich einen Tipper entfernt (oben rechts, in der Zentrale groß in der Spielkarte).

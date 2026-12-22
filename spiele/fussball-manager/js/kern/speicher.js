@@ -49,8 +49,8 @@ export const alleplaetze = speicher => Array.from({ length: SPEICHERPLAETZE }, (
 export function exportText(stand) { return JSON.stringify({ format: EXPORT_FORMAT, version: STAND_VERSION, stand }); }
 export function importText(text) {
   if (typeof text !== 'string' || text.length > MAX_DATEI) return { ok: false, grund: 'Datei ist zu groß oder leer' };
-  let d; try { d = JSON.parse(text); } catch { return { ok: false, grund: 'Datei ist kein Tabellenführer-Spielstand' }; }
-  if (!d || d.format !== EXPORT_FORMAT) return { ok: false, grund: 'Datei ist kein Tabellenführer-Spielstand' };
+  let d; try { d = JSON.parse(text); } catch { return { ok: false, grund: 'Datei ist kein Spielstand dieses Spiels' }; }
+  if (!d || d.format !== EXPORT_FORMAT) return { ok: false, grund: 'Datei ist kein Spielstand dieses Spiels' };
   if (d.version !== STAND_VERSION) return { ok: false, grund: 'Spielstand stammt aus einer anderen Version' };
   const stand = pruefeStand(d.stand);
   return stand ? { ok: true, stand } : { ok: false, grund: 'Spielstand ist beschädigt' };

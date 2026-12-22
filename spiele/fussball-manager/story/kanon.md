@@ -1,4 +1,4 @@
-# Kanon: Tabellenführer
+# Kanon: Tore, Titel & Tantiemen
 
 ## Welt
 Die Kreisliga Grünland: acht Dorf- und Kleinstadtvereine, Bratwurst am Spielfeldrand, Kreidelinien, die nicht ganz gerade sind.

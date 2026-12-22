@@ -1,4 +1,4 @@
-# Lizenzen: Tabellenführer
+# Lizenzen: Tore, Titel & Tantiemen
 
 **Stil:** „Flutlicht“, siehe `stil/stilbibel.md` und `stil/palette.json`. Kein Text im Bild, keine Logos, keine echten Vereine.
 
@@ -15,3 +15,4 @@
 | bilder/kabine/kreis_gut, kreis_mittel, kreis_schlecht, profi_gut, profi_mittel, profi_schlecht, bundes_gut, bundes_mittel, bundes_schlecht (.jpg) | KI-generiert mit Google Gemini im Auftrag des Studios, zugeschnitten (Comic-Rahmen entfernt), farblich an das Spiel angepasst, verkleinert auf 1056 × 594, Metadaten entfernt | eigene Erzeugung; Google beansprucht laut Nutzungsbedingungen (Stand 30.07.2026) kein Eigentum an erzeugten Inhalten | KI-generiert, kein Werk eines Menschen |
 | bilder/laden/hintergrund.webp, teile.webp | KI-generiert mit Google Gemini im Auftrag des Studios, für die Bewegung in Hintergrund und Einzelteile zerlegt, verkleinert, Metadaten entfernt | eigene Erzeugung; Google beansprucht laut Nutzungsbedingungen (Stand 30.07.2026) kein Eigentum an erzeugten Inhalten | KI-generiert, kein Werk eines Menschen |
 | bilder/laden/teile.json | Lage der Einzelteile in teile.webp, selbst erzeugt | eigene Erzeugung, frei | – |
+| bilder/schriftzug.webp | Titelschriftzug, im Studio per Skript gezeichnet (verformte Buchstabenumrisse, Tiefe, Schraffur) auf Grundlage der Schrift Luckiest Guy (Astigmatic), npm-Paket @fontsource/luckiest-guy 5.3.1 | Zeichnung: eigene Erzeugung; Schrift: Apache License 2.0 | die Schriftdatei selbst wird nicht ausgeliefert |

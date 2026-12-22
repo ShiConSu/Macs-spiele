@@ -33,6 +33,13 @@ export function hd(s) {
   s.cameras.main.setZoom(SCHAERFE).centerOn(BREITE / 2, HOEHE / 2);
 }
 
+// Name des Spiels als Comic-Schriftzug (Bild). Fehlt das Bild, steht der Name als Text da.
+export function schriftzug(s, x, y, breite) {
+  if (!s.textures.exists('schriftzug')) return zahl(s, x, y, 'Tore, Titel & Tantiemen', 84).setOrigin(0.5);
+  const bild = s.add.image(x, y, 'schriftzug');
+  return bild.setScale(breite / bild.width);
+}
+
 // Hintergrund: dunkles Stadionblau mit Lichtkegel von oben (Textur entsteht einmal in Laden.js).
 export function hintergrund(s) {
   return s.add.image(BREITE / 2, HOEHE / 2, 'flutlicht');

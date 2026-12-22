@@ -365,7 +365,7 @@ export class Buero extends Phaser.Scene {
     this.rein(knopf(this, r + b / 2, Y + 252, b - 48, KNOPF_H, 'Zum Titelbild', () => { this.sichern(); this.scene.start('Titel'); }, { farbe: K.flaeche }));
   }
   exportieren() {
-    const ok = dateiSpeichern(exportText(this.stand), `tabellenfuehrer-saison-${this.stand.saison}-spieltag-${this.stand.spieltag}.json`);
+    const ok = dateiSpeichern(exportText(this.stand), `tore-titel-tantiemen-saison-${this.stand.saison}-spieltag-${this.stand.spieltag}.json`);
     this.meldungText = ok ? 'Datei wird heruntergeladen. Bewahre sie gut auf.' : 'Sichern hat nicht geklappt.';
     this.menueWunsch = ''; this.neu();
   }

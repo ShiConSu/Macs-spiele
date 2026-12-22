@@ -1,4 +1,4 @@
-import { text, fett, zahl, knopf, wappen, tafel, tippflaeche, hintergrund, umschalter, passend, ton, hd, T, F, K } from '../ui.js';
+import { text, fett, zahl, knopf, wappen, tafel, tippflaeche, hintergrund, umschalter, passend, ton, hd, schriftzug, T, F, K } from '../ui.js';
 import { VEREINE, LIGEN } from '../daten/inhalte.js';
 import { SPEICHERPLAETZE, ALTER_SCHLUESSEL, BREITE, HOEHE } from '../daten.js';
 import { neuesSpiel, euro } from '../kern/liga.js';
@@ -15,9 +15,8 @@ export class Titel extends Phaser.Scene {
     try { localStorage.removeItem(ALTER_SCHLUESSEL); } catch { /* egal */ }
     hintergrund(this);
     this.add.image(b / 2, h / 2, 'spielfeld').setAlpha(0.07);
-    wappen(this, b / 2, 92, VEREINE.find(v => v.eigen), 110);
-    zahl(this, b / 2, 202, 'Tabellenführer', 84, T.text, { shadow: { offsetY: 6, color: '#000000', blur: 18, fill: true } }).setOrigin(0.5);
-    text(this, b / 2, 262, 'Fußball-Manager, von der Kreisliga bis zur 1. Liga', 28, T.text2).setOrigin(0.5);
+    schriftzug(this, b / 2, 129, 690);
+    text(this, b / 2, 270, 'Von der Kreisliga bis zur 1. Liga', 28, T.text2).setOrigin(0.5);
     this.meldung = text(this, 24, 660, '', 28, T.gelb).setOrigin(0, 0.5);
     this.loeschWunsch = 0; this.neu = null;
     this.zeichnePlaetze();
