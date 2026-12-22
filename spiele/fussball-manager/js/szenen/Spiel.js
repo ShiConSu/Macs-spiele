@@ -1,7 +1,8 @@
 import {
   text, fett, zahl, knopf, hauptknopf, auswahlKnopf, auswahlBlatt, umschalter, wappen, tafel, zeile, position, blaettern, passend, abdunkeln, fensterRahmen,
-  ton, stummKnopf, frische, hintergrund, hd, karte, vergleich, runde1, FENSTER, T, F, K
+  ton, stummKnopf, frische, hintergrund, hd, vergleich, runde1, FENSTER, T, F, K
 } from '../ui.js';
+import { spielsymbol, SYMBOLE } from '../ui/symbole.js';
 import { Stadion, stimmung } from '../ui/klang.js';
 import { zeichneFeld } from '../ui/feld.js';
 import { TAKTIKEN, PRESSING, HAERTE, ANSPRACHE, POSITIONEN, FORMATIONEN, HALBZEIT } from '../daten/inhalte.js';
@@ -48,7 +49,7 @@ export class Spiel extends Phaser.Scene {
     passend(zahl(this, b - 112, 56, gast.name, 36).setOrigin(1, 0.5), 400);
     this.anzeige = zahl(this, b / 2, 58, '0 : 0', 84).setOrigin(0.5);
     this.uhr = zahl(this, b / 2, 124, '', 36).setOrigin(0.5);
-    text(this, 24, 124, this.pokal ? `Pokal, ${rundenName(stand.lauf.runde)}` : 'Spielverlauf', 24, T.text2).setOrigin(0, 0.5);
+    text(this, 24, 124, 'Torgefahr: je höher die Welle, desto mehr', 24, T.text2).setOrigin(0, 0.5);
     this.live = text(this, b - 24, 124, '', 24, T.text2).setOrigin(1, 0.5);
     this.verlauf = this.add.container(0, 0);
 
@@ -110,7 +111,7 @@ export class Spiel extends Phaser.Scene {
     const nah = tab.length && [s.heim, s.gast].some(id => Math.abs(tab.indexOf(id) - ich) <= 2);
     if (!nah && this.r.zahl() > (m >= 85 ? 0.6 : 0.25)) return;
     const l = [...(nah && m >= 30 ? ['wichtig'] : []), ...(m >= 85 ? ['spaet'] : []), ...(d === 1 ? ['fuehrung'] : d === 0 ? ['ausgleich'] : d >= 3 ? ['klar'] : [])];
-    this.schreibe(this.satz('konferenz', 0, { lagen: l, heimort: ort(s.heim), fuer: ort(e.seite === 0 ? s.heim : s.gast), gegenort: ort(e.seite === 0 ? s.gast : s.heim), spieler: e.spieler, stand: `${t[0]}:${t[1]}` }), FARBE.grau);
+    this.schreibe(this.satz('konferenz', 0, { lagen: l, heimort: ort(s.heim), fuer: ort(e.seite === 0 ? s.heim : s.gast), gegenort: ort(e.seite === 0 ? s.gast : s.heim), spieler: e.spieler, stand: `${t[0]}:${t[1]}` }), FARBE.grau, 'konferenz');
   }
   // art wählt das Zeichen: tor, gegentor, gelb, rot, wechsel, pfiff oder nichts (Punkt)
   schreibe(inhalt, farbe, art = '') {
@@ -130,6 +131,7 @@ export class Spiel extends Phaser.Scene {
       const h = t.height + (tor ? 28 : 20);
       if (y + h > unten) { t.destroy(); break; }
       if (tor) c.add(zeile(this, 36, y, 752, h - 4, { hell: true }));
+      if (tor) c.add(this.add.rectangle(36, y + 8, 6, h - 20, z.art === 'tor' ? F.gut : F.schlecht).setOrigin(0).setRounded(3)); // grün = unser Tor, rot = Gegentor
       const m = y + h / 2 - 2;
       t.setOrigin(0, 0.5).setY(m);
       c.add([zahl(this, 52, m, `${z.m ?? alt ?? ''}'`, 28, tor ? T.text : T.leise).setOrigin(0, 0.5), t]);
@@ -138,29 +140,31 @@ export class Spiel extends Phaser.Scene {
     }
   }
   zeichen(c, x, y, z) {
-    if (z.art === 'tor' || z.art === 'gegentor') this.ball(c, x, y, z.art === 'tor' ? F.gut : F.schlecht, 17);
-    else if (z.art === 'gelb' || z.art === 'rot') c.add(karte(this, x, y, z.art));
-    else if (z.art === 'wechsel') c.add(this.add.graphics({ x, y }).fillStyle(F.gut).fillTriangle(-14, -2, 0, -2, -7, -13).fillStyle(F.schlecht).fillTriangle(0, 2, 14, 2, 7, 13));
+    const art = { tor: 'ball', gegentor: 'ball' }[z.art] ?? z.art;
+    if (SYMBOLE.includes(art)) c.add(spielsymbol(this, x, y, art, art === 'ball' ? 38 : 34));
     else c.add(this.add.circle(x, y, 6, Phaser.Display.Color.HexStringToColor(z.farbe).color));
   }
-  ball(c, x, y, farbe, r = 13) {
-    const g = this.add.graphics({ x, y }).fillStyle(farbe).fillCircle(0, 0, r).fillStyle(F.nacht);
-    g.fillPoints([0, 1, 2, 3, 4].map(i => ({ x: Math.sin(i * Math.PI * 0.4) * r * 0.45, y: -Math.cos(i * Math.PI * 0.4) * r * 0.45 })), true);
-    c.add(g);
-  }
 
-  // ---------- Verlaufsleiste: je fünf Minuten ein Balken, wir oben, der Gegner unten, Bälle für Tore ----------
+  // ---------- Torgefahr: oben unsere Angriffe, unten die des Gegners, je höher die Welle, desto gefährlicher. Fußbälle sind Tore. ----------
   zeichneVerlauf(l) {
-    const c = this.verlauf, d = l.druck, teile = l.verl ? 24 : 18, x0 = 24, w = (BREITE - 48) / teile, y0 = 192, g = this.add.graphics();
+    const c = this.verlauf, d = l.druck, teile = this.sp.nv ? 24 : 18, x0 = 96, w = (BREITE - 24 - x0) / teile, y0 = 186, H = 36, g = this.add.graphics(), ende = teile * VERLAUF_SCHRITT;
     c.removeAll(true); c.add(g);
-    g.fillStyle(0x3d5273).fillRect(x0, y0 - 1, BREITE - 48, 2);
-    if (d) for (let i = 0; i < teile; i++) [[d[this.ich][i], F.blau, 1], [d[1 - this.ich][i], F.gegner, -1]].forEach(([wert, farbe, hoch]) => {
-      const h = Math.min(42, wert * 7); if (wert) g.fillStyle(farbe).fillRoundedRect(x0 + i * w + 6, hoch > 0 ? y0 - 1 - h : y0 + 1, w - 12, h, 3);
+    const stelle = m => x0 + Math.min(teile, m / VERLAUF_SCHRITT) * w, jetzt = this.fertig ? BREITE - 24 : stelle(l.minute);
+    g.fillStyle(F.karte, 0.55).fillRoundedRect(x0, y0 - H - 2, BREITE - 24 - x0, H * 2 + 4, 8).fillStyle(F.flaecheHoch, 0.75).fillRect(x0, y0 - H - 2, jetzt - x0, H * 2 + 4);
+    // Welle je Mannschaft: weiche Kurve durch die Werte der Fünf-Minuten-Abschnitte
+    [[this.ich, F.blau, -1], [1 - this.ich, F.gegner, 1]].forEach(([seite, farbe, r]) => {
+      const wert = i => (d && i >= 0 && i < teile ? Math.min(H - 4, d[seite][i] * 8) : 0), oben = [];
+      for (let x = x0; x <= jetzt; x += 4) { const p = (x - x0) / w - 0.5, i = Math.floor(p), t = p - i, k = (1 - Math.cos(t * Math.PI)) / 2; oben.push({ x, y: y0 + r * (3 + wert(i) * (1 - k) + wert(i + 1) * k) }); }
+      if (oben.length < 2) return;
+      g.fillStyle(farbe, 0.8).fillPoints([{ x: x0, y: y0 }, ...oben, { x: oben.at(-1).x, y: y0 }], true).lineStyle(2, farbe, 1).strokePoints(oben);
     });
-    const stelle = m => x0 + Math.min(teile, m / VERLAUF_SCHRITT) * w;
-    g.fillStyle(0x7f95b8); for (const m of l.verl ? [45, 90, 105] : [45]) for (let y = y0 - 42; y < y0 + 42; y += 10) g.fillRect(stelle(m) - 1, y, 2, 5);
-    if (!this.fertig) g.fillStyle(F.weiss).fillRect(stelle(l.minute) - 1.5, y0 - 46, 3, 92);
-    for (const t of this.sp.tore_liste) { const wir = t.seite === this.ich; this.ball(c, Math.max(x0 + 13, stelle(t.minute - 0.5)), wir ? y0 - 34 : y0 + 34, wir ? F.gut : F.schlecht); }
+    g.fillStyle(0xeef3ff, 0.5).fillRect(x0, y0 - 1, BREITE - 24 - x0, 2);
+    // Beschriftung: Mannschaften links, Minuten unten
+    const namen = [this.sp.heim, this.sp.gast].map(id => vereinsDaten(id).kurz);
+    c.add([fett(this, 24, y0 - 19, namen[this.ich], 24, T.blau).setOrigin(0, 0.5), fett(this, 24, y0 + 19, namen[1 - this.ich], 24, '#b9a3e0').setOrigin(0, 0.5)]);
+    for (let m = 15; m < ende; m += 15) { const halb = m === 45 || m === 90 || m === 105; g.fillStyle(0xeef3ff, halb ? 0.6 : 0.2).fillRect(stelle(m) - 1, y0 - H - 2, 2, H * 2 + 4); c.add(text(this, stelle(m), 235, m === 45 ? 'Halbzeit' : `${m}'`, 24, halb ? T.text2 : T.leise).setOrigin(0.5)); }
+    if (!this.fertig) g.fillStyle(F.weiss).fillRect(jetzt - 1.5, y0 - H - 6, 3, H * 2 + 12);
+    for (const t of this.sp.tore_liste) c.add(spielsymbol(this, Math.max(x0 + 16, Math.min(BREITE - 40, stelle(t.minute - 0.5))), t.seite === this.ich ? y0 - 19 : y0 + 19, 'ball', 32));
   }
 
   // ---------- Anzeige: Stand, Statistik, andere Plätze ----------
@@ -172,7 +176,7 @@ export class Spiel extends Phaser.Scene {
     this.taktikKnopf.beschrifte('Taktik: ' + (TAKTIKEN.find(t => t.id === this.seite.taktik)?.name ?? ''));
     this.zeichneTicker(); this.zeichneVerlauf(l);
     const live = this.stand.lauf && !this.pokal ? tabelleLive(this.stand) : null;
-    this.live.setText(live ? `Live: Platz ${live.findIndex(z => z.id === this.stand.eigen) + 1}` : '');
+    this.live.setText(live ? `Live: Platz ${live.findIndex(z => z.id === this.stand.eigen) + 1}` : this.pokal ? `Pokal, ${rundenName((this.stand.lauf ?? this.endLauf).runde)}` : '');
     const c = this.rechts, x = 836, b = 400; c.removeAll(true);
     const [a, z] = sp.stat, besitz = a.besitz + z.besitz ? Math.round(100 * a.besitz / (a.besitz + z.besitz)) : 50, andere = l.spiele.filter(s => s !== sp), viele = andere.length > 3;
     const farben = this.ich ? [F.gegner, F.blau] : [F.blau, F.gegner];
@@ -200,23 +204,23 @@ export class Spiel extends Phaser.Scene {
       if (e.art === 'chance') e.alu = this.r.zahl() < 0.18; // Pfosten oder Latte: anderer Satz, anderer Ton
       if (['gelb', 'gelbrot', 'rot'].includes(e.art)) this.karten++;
       this.klang(e);
-      if (e.art === 'nachspielzeit') this.schreibe(this.satz('nachspielzeit', 0, { nach: `${e.nach} ${e.nach === 1 ? 'Minute' : 'Minuten'}` }), FARBE.gelb);
-      else if (e.art === 'verlaengerung') this.schreibe('Anpfiff zur Verlängerung! Zweimal 15 Minuten.', FARBE.gelb);
+      if (e.art === 'nachspielzeit') this.schreibe(this.satz('nachspielzeit', 0, { nach: `${e.nach} ${e.nach === 1 ? 'Minute' : 'Minuten'}` }), FARBE.gelb, 'uhr');
+      else if (e.art === 'verlaengerung') this.schreibe('Anpfiff zur Verlängerung! Zweimal 15 Minuten.', FARBE.gelb, 'pfiff');
       else if (e.art === 'seitenwechsel') this.schreibe(`Seitenwechsel in der Verlängerung, ${this.sp.tore[0]} : ${this.sp.tore[1]}.`, FARBE.grau);
-      else if (e.art === 'kiTaktik') this.schreibe(this.satz('kiTaktik', 1 - this.ich, { text: e.text }), FARBE.gelb);
-      else if (e.art === 'umstellung') this.schreibe(this.satz('umstellung', e.seite, { text: e.text }), FARBE.gelb);
+      else if (e.art === 'kiTaktik') this.schreibe(this.satz('kiTaktik', 1 - this.ich, { text: e.text }), FARBE.gelb, 'taktik');
+      else if (e.art === 'umstellung') this.schreibe(this.satz('umstellung', e.seite, { text: e.text }), FARBE.gelb, 'taktik');
       else if (e.art === 'tor') this.tor(e, meins);
-      else if (e.art === 'verletzung') { this.schreibe(this.satz('verletzung', e.seite, e), meins ? FARBE.schlecht : FARBE.leise); if (meins) anhalten = `${e.spieler} ist verletzt. Wen bringst du?`; }
-      else if (['gelb', 'gelbrot', 'rot'].includes(e.art)) this.schreibe(this.satz(e.art, e.seite, e), e.art === 'gelb' ? FARBE.gelb : FARBE.schlecht, e.art === 'gelb' ? 'gelb' : 'rot');
+      else if (e.art === 'verletzung') { this.schreibe(this.satz('verletzung', e.seite, e), meins ? FARBE.schlecht : FARBE.leise, 'verletzt'); if (meins) anhalten = `${e.spieler} ist verletzt. Wen bringst du?`; }
+      else if (['gelb', 'gelbrot', 'rot'].includes(e.art)) this.schreibe(this.satz(e.art, e.seite, e), e.art === 'gelb' ? FARBE.gelb : FARBE.schlecht, e.art);
       else if (e.art === 'wechsel') this.schreibe(this.satz('wechsel', e.seite, e), FARBE.leise, 'wechsel');
-      else this.schreibe(this.satz(e.art, e.seite, e), FARBE.normal);
+      else this.schreibe(this.satz(e.art, e.seite, e), FARBE.normal, e.art);
     }
     if (!l.plus && !ereignisse.some(e => e.spiel === this.sp) && m % 6 === 4) { this.schreibe(this.satz('ruhe', this.r.ganz(0, 1)), FARBE.leise); this.gesang(); }
     this.stadion.auf(stimmung({ tore: this.sp.tore, minute: m, pokal: this.pokal }));
     if (m >= 87 && Math.abs(this.sp.tore[0] - this.sp.tore[1]) <= 1 && TEMPO[this.tempo] < 16) ton(this, 'herzschlag', 0.5);
     if (m % 5 === 0) this.sichern();
     this.zeichneAlles();
-    if (istHalbzeit(l)) { ton(this, 'halbzeitpfiff', 0.8); this.stadion.menge('applaus', 0.4); this.stadion.auf(0.25); this.schreibe(this.satz('halbzeit', this.ich), FARBE.grau); this.sichern(); this.zeigeHalbzeit(); }
+    if (istHalbzeit(l)) { ton(this, 'halbzeitpfiff', 0.8); this.stadion.menge('applaus', 0.4); this.stadion.auf(0.25); this.schreibe(this.satz('halbzeit', this.ich), FARBE.grau, 'pfiff'); this.sichern(); this.zeigeHalbzeit(); }
     else if (spielAus(l, this.sp)) this.abpfiff();
     else if (verlaengerungSteht(l)) { this.schreibe(`Nach 90 Minuten steht es ${this.sp.tore[0]} : ${this.sp.tore[1]}. Verlängerung!`, FARBE.gelb); this.sichern(); this.zeigeVerlaengerung(); }
     else if (anhalten) { this.sichern(); this.zeigeWechsel(anhalten); }
@@ -267,7 +271,7 @@ export class Spiel extends Phaser.Scene {
   abpfiff() {
     if (this.fertig) return;
     this.fertig = true;
-    this.schreibe(this.satz('abpfiff', 0), FARBE.gelb);
+    this.schreibe(this.satz('abpfiff', 0), FARBE.gelb, 'pfiff');
     this.endLauf = this.stand.lauf;
     if (this.pokal) { this.pokalEnde(); return; }
     this.ergebnis = beendeSpieltag(this.stand); // Tabelle, Geld, Karten, Bericht – sofort gespeichert
@@ -275,7 +279,7 @@ export class Spiel extends Phaser.Scene {
     const ich = this.sp.tore[this.ich], du = this.sp.tore[1 - this.ich];
     this.schlusspfiff(ich - du);
     this.endText = ich > du ? 'Sieg! 3 Punkte' : ich === du ? 'Unentschieden' : 'Niederlage';
-    if (this.ergebnis?.zuschauer) this.endLauf.ticker.push({ text: `${this.ergebnis.zuschauer.toLocaleString('de-DE')} Zuschauer waren heute da.`, farbe: FARBE.leise, m: '90' });
+    if (this.ergebnis?.zuschauer) this.endLauf.ticker.push({ text: `${this.ergebnis.zuschauer.toLocaleString('de-DE')} Zuschauer waren heute da.`, farbe: FARBE.leise, art: 'publikum', m: '90' });
     this.zeigeWeiter();
   }
   // Pfiff, Reaktion der Ränge, dann ein kurzes Motiv je nach Ergebnis
@@ -351,7 +355,7 @@ export class Spiel extends Phaser.Scene {
       if (!e) return;
       const farbe = e.faktor >= 1 ? FARBE.gut : FARBE.schlecht;
       antwort.setText(e.text).setColor(farbe);
-      this.schreibe(`Kabine: ${ANSPRACHE[art].name}. ${e.text}`, farbe);
+      this.schreibe(`Kabine: ${ANSPRACHE[art].name}. ${e.text}`, farbe, 'kabine');
       festlegen(art); this.sichern();
     }, { farbe: K.flaeche }));
     // Gewählte Ansprache bleibt markiert, die anderen werden gesperrt.

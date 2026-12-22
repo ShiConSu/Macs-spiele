@@ -1,6 +1,6 @@
 // Zentrale: der Startbildschirm im Büro. Links das nächste Spiel, rechts was vorher zu tun ist und die Tabelle.
 // Alle Funktionen bekommen die Büro-Szene (sz) und zeichnen in deren Inhaltsbereich.
-import { text, fett, zahl, knopf, hauptknopf, tafel, wappen, formZeile, passend, INHALT, runde1, T, F, K } from '../ui.js';
+import { text, fett, zahl, knopf, hauptknopf, tafel, wappen, formZeile, passend, INHALT, runde1, T, F, K, kachel } from '../ui.js';
 import { arenaTextur } from '../ui/arena.js';
 import { auslastung, stadionBild, fremdesStadion } from '../kern/verein.js';
 import { LIGEN } from '../daten/inhalte.js';
@@ -101,7 +101,7 @@ function vorDemSpiel(sz) {
   }
   l.slice(sz.seite.aufgaben * pro, (sz.seite.aufgaben + 1) * pro).forEach((a, i) => {
     const y = Y + 110 + i * 86;
-    sz.rein(sz.add.rectangle(x + 46, y, 52, 52, a.art === 'achtung' ? F.gelb : F.blau).setRounded(14), zahl(sz, x + 46, y, a.zeichen, 36, T.akzentText).setOrigin(0.5));
+    sz.rein(kachel(sz, x + 46, y, 52, a.art === 'achtung' ? F.gelb : F.blau, 14), zahl(sz, x + 46, y, a.zeichen, 36, T.akzentText).setOrigin(0.5));
     const k = sz.rein(knopf(sz, x + b - 88, y, 144, 72, a.knopf, () => erledige(sz, a), { farbe: K.flaeche, groesse: 24 }));
     k.aufgabe = a.id;
     sz.rein(passend(fett(sz, x + 88, y - 16, a.titel, 28).setOrigin(0, 0.5), b - 258), passend(text(sz, x + 88, y + 17, a.text, 24, T.text2).setOrigin(0, 0.5), b - 258));

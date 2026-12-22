@@ -45,3 +45,5 @@ Gefühl in einem Satz: Abendspiel unter Flutlicht – ruhige Konzentration im Tr
 - 2026-12-22 · Stadion räumlich statt flach, dieselbe Zeichnung für Zentrale, Verein und Zeitung · flache Formen wirkten billig, und eine Quelle hält alle Bilder gleich
 - 2026-12-22 · Wappen mit Form, Muster, Metallrand und Motiv statt Einheitsschild mit Buchstabe · Vereine sind auch klein in der Tabelle zu unterscheiden
 - 2026-12-22 · Töne: echte Stadionstimmung statt Pieptönen, Größe wächst mit der Liga · Motive nur zu besonderen Momenten, keine Dauermusik
+- 2026-12-22 · Spielsymbole plastisch (js/ui/symbole.js): Verlauf, Lichtkante, Dicke und Schatten, Licht von links oben wie bei den Wappen. Navigation und Knöpfe bleiben flach · Dinge aus dem Spiel sind greifbar, Bedienung bleibt ruhig
+- 2026-12-22 · Tor = Fußball, eigenes Tor mit grüner, Gegentor mit roter Kante an der Zeile · eingefärbter Ball war nicht als Ball zu erkennen

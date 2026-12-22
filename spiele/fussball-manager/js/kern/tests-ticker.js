@@ -7,6 +7,7 @@ import { zufall } from './zufall.js';
 import { neuesSpiel } from './liga.js';
 import { exportText, importText } from './speicher.js';
 import { bauplan } from '../ui/wappen.js';
+import { SYMBOLE } from '../ui/symbole.js';
 import { TONLISTE, stimmung } from '../ui/klang.js';
 
 export function tickerTests(ok) {
@@ -52,6 +53,8 @@ export function tickerTests(ok) {
   ok('Wappen: alle Vereine sehen verschieden aus', new Set(bp).size === VEREINE.length);
   const hell = h => { const [x, y, z] = [h >> 16, (h >> 8) & 255, h & 255].map(c => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * x + 0.7152 * y + 0.0722 * z; };
   ok('Wappen: das Motiv hebt sich vom Grund ab', VEREINE.every(v => { const p = bauplan(v), [x, y] = [hell(p.figur), hell(p.grund)].sort((c, d) => d - c); return (x + 0.05) / (y + 0.05) >= 4; }));
+  // Symbole: jedes Zeichen, das der Ticker setzt, ist gezeichnet und wird beim Laden angenommen
+  ok('Symbole: alle Tickerzeichen vorhanden', ['ball', 'gelb', 'rot', 'gelbrot', 'wechsel', 'verletzt', 'pfiff', 'uhr', 'ecke', 'parade', 'chance', 'foul', 'konferenz', 'taktik', 'publikum', 'kabine'].every(a => SYMBOLE.includes(a)) && SYMBOLE.every(a => a.length <= 16));
   // Töne
   ok('Töne: keiner doppelt, je drei Stadiongrößen', new Set(TONLISTE).size === TONLISTE.length && ['klein', 'mittel', 'gross'].every(g => TONLISTE.includes(`atmo_${g}`) && TONLISTE.includes(`jubel_${g}`)));
   ok('Töne: enge Schlussphase ist lauter als ein klarer Rückstand', stimmung({ tore: [1, 1], minute: 89 }) > stimmung({ tore: [1, 1], minute: 40 }) && stimmung({ tore: [0, 3], minute: 89 }) < stimmung({ tore: [0, 0], minute: 10 }));

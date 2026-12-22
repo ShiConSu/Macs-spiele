@@ -6,6 +6,8 @@ export { T, F, K, SCHRIFT, SCHRIFT_ZAHL, schriftGroesse } from './ui/thema.js';
 import { ton, istStumm, setzeStumm } from './ui/klang.js';
 export { ton } from './ui/klang.js';
 export { wappen } from './ui/wappen.js';
+import { spielsymbol, kachel } from './ui/symbole.js';
+export { spielsymbol, kachel } from './ui/symbole.js';
 
 // Raster aller Bildschirme: Kopfleiste bis OBEN, Bereichsleiste ab UNTEN, dazwischen der Inhalt mit Rand.
 export const KOPF = 88, FUSS = 632, RAND = 24, INHALT = { x: 24, y: 104, b: 1232, h: 512, r: 1256, u: 616 };
@@ -215,18 +217,18 @@ export function vergleich(s, x, y, b, name, a, g, na = parseFloat(a) || 0, ng = 
 // Form der letzten Spiele als Quadrate mit S, U, N. x = Mitte.
 export function formZeile(s, x, y, form, g = 34) {
   const farben = { S: F.gut, U: F.leise, N: F.schlecht }, o = [], x0 = x - (form.length * (g + 6) - 6) / 2;
-  form.forEach((e, i) => o.push(s.add.rectangle(x0 + i * (g + 6) + g / 2, y, g, g, farben[e]).setRounded(8), fett(s, x0 + i * (g + 6) + g / 2, y, e, 24, T.akzentText).setOrigin(0.5)));
+  form.forEach((e, i) => o.push(kachel(s, x0 + i * (g + 6) + g / 2, y, g, farben[e], 8), fett(s, x0 + i * (g + 6) + g / 2, y, e, 24, T.akzentText).setOrigin(0.5)));
   return o;
 }
 
 // Kleine Spielkarte (gelb oder rot), leicht schräg wie im Stadion, optional mit Zahl daneben. Liefert die Objekte als Liste.
 export function karte(s, x, y, art = 'gelb', zahlDaneben = '') {
-  const o = [s.add.rectangle(x, y, 16, 22, art === 'rot' ? F.gefahr : F.gelb).setRounded(3).setAngle(8)];
+  const o = [spielsymbol(s, x, y, art, 32)];
   if (zahlDaneben !== '') o.push(fett(s, x + 14, y, String(zahlDaneben), 24, T.text2).setOrigin(0, 0.5));
   return o;
 }
-// Verletzungskreuz mit Zahl der Spieltage
-export const verletzt = (s, x, y, n) => [s.add.rectangle(x, y, 20, 7, F.schlecht), s.add.rectangle(x, y, 7, 20, F.schlecht), fett(s, x + 16, y, String(n), 24, T.schlecht).setOrigin(0, 0.5)];
+// Pflaster mit Zahl der Spieltage
+export const verletzt = (s, x, y, n) => [spielsymbol(s, x, y, 'verletzt', 30), fett(s, x + 16, y, String(n), 24, T.schlecht).setOrigin(0, 0.5)];
 // Zeichen hinter einem Namen: verletzt, gesperrt, Gelbe Karten.
 export function zeichen(s, x, y, sp) {
   const o = []; let nx = x;
