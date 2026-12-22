@@ -1,6 +1,6 @@
 // Oberfläche für den Bereich „Liga“: eigene Liga, alle anderen Ligen und der Pokal (Rekorde, Erfolge in ruhmeshalle.js).
 // Alle Funktionen bekommen die Büro-Szene (sz) und zeichnen in deren Inhaltsbereich.
-import { text, fett, tafel, wappen, passend, umschalter, blaettern, INHALT, KNOPF_H, T, F } from '../ui.js';
+import { text, fett, tafel, wappen, passend, umschalter, blaettern, zeile, INHALT, KNOPF_H, T, F } from '../ui.js';
 import { LIGEN, aufsteiger, absteiger } from '../daten/inhalte.js';
 import { vereinsDaten, tabelleSortiert, stufeVon, ligaIds, euro } from '../kern/liga.js';
 import { imPokal, rundenName, pokalTage, pokalName } from '../kern/pokal.js';
@@ -8,12 +8,12 @@ import { pokalPraemie } from '../kern/geld.js';
 import { zeichneRekorde, zeichneErfolge } from './ruhmeshalle.js';
 
 const { x: X, y: Y, b: B, h: H } = INHALT, HB = (B - 16) / 2, X2 = X + HB + 16;
-export const TABELLEN_ANSICHTEN = [['liga', 'Meine Liga'], ['andere', 'Andere Ligen'], ['pokal', 'Pokal'], ['rekorde', 'Rekorde'], ['erfolge', 'Erfolge']];
+export const TABELLEN_ANSICHTEN = [['liga', 'Meine Liga'], ['plan', 'Spielplan'], ['andere', 'Andere Ligen'], ['pokal', 'Pokal'], ['rekorde', 'Rekorde'], ['erfolge', 'Erfolge']];
 // Kurzer Name: der Ort, z. B. „Kieselbach“
 export const ort = id => vereinsDaten(id).name.split(' ').at(-1);
 
 export function zeichneTabelle(sz) {
-  ({ andere, pokal, rekorde: zeichneRekorde, erfolge: zeichneErfolge }[sz.tabellenAnsicht] ?? liga)(sz);
+  ({ plan: spielplanAnsicht, andere, pokal, rekorde: zeichneRekorde, erfolge: zeichneErfolge }[sz.tabellenAnsicht] ?? liga)(sz);
 }
 
 // Markierung links am Rand: grün = Aufstiegsplatz, rot = Abstiegsplatz.
@@ -57,12 +57,45 @@ function liga(sz) {
   sz.rein(tafel(sz, X, Y, LB, H), tafel(sz, x, Y, b, H));
   sz.rein(zeichneLigatabelle(sz, s, st, X, Y + 24, LB, SPALTEN, { zh: Math.min(34, Math.floor((H - 84) / n)), namen: 320 }));
   legende(sz, X + 24, Y + H - 20, st);
-  // Rechts: nächster oder letzter Spieltag der eigenen Liga
-  const ids = ligaIds(s), naechster = s.plan[s.spieltag], letzter = (s.ergebnisse.at(-1) ?? []).filter(e => ids.includes(e.heim)), f = (h, g) => (h === s.eigen || g === s.eigen ? T.gelb : T.text);
-  const art = !letzter.length ? 'naechster' : !naechster ? 'letzter' : sz.ligaSpieltag ?? 'naechster', y0 = Y + 84;
-  sz.rein(umschalter(sz, x + 12, Y + 12, b - 24, KNOPF_H, [['letzter', letzter.length ? `${s.ergebnisse.length}. Spieltag` : 'Ergebnisse'], ['naechster', naechster ? `${s.spieltag + 1}. Spieltag` : 'Saisonende']], art, w => { sz.ligaSpieltag = w; sz.neu(); }));
-  if (art === 'letzter') letzter.forEach((e, i) => partie(sz, x + 12, y0 + i * 32, b - 24, e.heim, e.gast, `${e.th}:${e.tg}`, f(e.heim, e.gast)));
-  else (naechster ?? []).forEach(([hm, g], i) => partie(sz, x + 12, y0 + i * 32, b - 24, hm, g, 'gegen', f(hm, g)));
+  spieltagKarte(sz, x, Y, b, H);
+}
+
+// ---------- Spielplan: ein Spieltag mit allen Partien, zum Durchklicken ----------
+// Gewählter Spieltag (0-basiert): ohne Wahl der nächste, nach Saisonende der letzte.
+export const planTag = (sz, n = sz.stand.plan.length) => Math.max(0, Math.min(n - 1, sz.planTag ?? sz.stand.spieltag));
+// Ergebnis einer Partie an einem Spieltag (nur gespielte Tage der eigenen Liga)
+export function ergebnisAm(stand, tag, heim, gast) {
+  return tag < stand.spieltag ? (stand.ergebnisse[tag] ?? []).find(e => e.heim === heim && e.gast === gast) ?? null : null;
+}
+export function spieltagKarte(sz, x, y, b, h) {
+  const s = sz.stand, n = s.plan.length, tag = planTag(sz, n), paare = s.plan[tag] ?? [], f = (hm, g) => (hm === s.eigen || g === s.eigen ? T.gelb : T.text);
+  const status = tag < s.spieltag ? 'gespielt' : tag === s.spieltag ? 'als Nächstes' : 'noch offen';
+  sz.rein(fett(sz, x + 20, y + 32, `${tag + 1}. Spieltag`, 36).setOrigin(0, 0.5), text(sz, x + 20, y + 62, status, 24, tag === s.spieltag ? T.gut : T.leise).setOrigin(0, 0.5));
+  sz.rein(blaettern(sz, x + b - 12, y + 32, tag, n, z => { sz.planTag = z; sz.neu(); }));
+  const zh = Math.min(34, Math.floor((h - 150) / Math.max(1, paare.length)));
+  paare.forEach(([hm, g], i) => { const e = ergebnisAm(s, tag, hm, g); partie(sz, x + 12, y + 104 + i * zh, b - 24, hm, g, e ? `${e.th}:${e.tg}` : tag < s.spieltag ? '–:–' : 'gegen', f(hm, g)); });
+  const runde = pokalTage(s).indexOf(tag + 1);
+  if (runde >= 0 && runde < 5) sz.rein(text(sz, x + 20, y + h - 24, `Danach: Pokal, ${rundenName(runde)}`, 24, T.leise).setOrigin(0, 0.5));
+}
+// Links unsere Saison in zwei Spalten (antippen wählt den Spieltag), rechts der gewählte Spieltag
+function spielplanAnsicht(sz) {
+  const s = sz.stand, n = s.plan.length, tag = planTag(sz, n), x2 = X + LB + 16, b2 = B - LB - 16;
+  sz.rein(tafel(sz, X, Y, LB, H), tafel(sz, x2, Y, b2, H));
+  sz.rein(fett(sz, X + 24, Y + 32, 'Unsere Saison', 36).setOrigin(0, 0.5), text(sz, X + LB - 24, Y + 32, 'Spieltag antippen', 24, T.leise).setOrigin(1, 0.5));
+  const proSpalte = Math.ceil(n / 2), sb = (LB - 56) / 2, zh = Math.min(32, Math.floor((H - 80) / proSpalte));
+  s.plan.forEach((paare, i) => {
+    const p = paare.find(x => x.includes(s.eigen)); if (!p) return;
+    const heim = p[0] === s.eigen, geg = heim ? p[1] : p[0], e = ergebnisAm(s, i, p[0], p[1]);
+    const zx = X + 20 + Math.floor(i / proSpalte) * (sb + 16), zy = Y + 64 + (i % proSpalte) * zh, m = zy + zh / 2;
+    sz.rein(zeile(sz, zx, zy + 1, sb, zh - 2, { gewaehlt: i === tag, hell: i === s.spieltag, aktion: () => { sz.planTag = i; sz.neu(); } }));
+    let erg = i < s.spieltag ? '–:–' : '', farbe = T.leise;
+    if (e) { const [a, g] = heim ? [e.th, e.tg] : [e.tg, e.th]; erg = `${a}:${g}`; farbe = a > g ? T.gut : a < g ? T.schlecht : T.text2; }
+    sz.rein(text(sz, zx + 36, m, `${i + 1}.`, 24, T.leise).setOrigin(1, 0.5), text(sz, zx + 46, m, heim ? 'H' : 'A', 24, heim ? T.text : T.text2).setOrigin(0, 0.5),
+      wappen(sz, zx + 80, m, vereinsDaten(geg), Math.min(22, zh - 6)), passend(text(sz, zx + 98, m, ort(geg), 24, i === s.spieltag ? T.gelb : T.text).setOrigin(0, 0.5), sb - 170),
+      fett(sz, zx + sb - 12, m, erg, 24, farbe).setOrigin(1, 0.5));
+  });
+  sz.rein(text(sz, X + 24, Y + H - 18, 'H = Heimspiel, A = Auswärtsspiel', 24, T.leise).setOrigin(0, 0.5));
+  spieltagKarte(sz, x2, Y, b2, H);
 }
 
 // ---------- Alle anderen Ligen: Liga wählen, ganze Tabelle ----------

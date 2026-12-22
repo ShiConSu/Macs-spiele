@@ -87,7 +87,7 @@ export class Buero extends Phaser.Scene {
     this.postAnsicht = 'briefe'; this.postOffen = stand.post[0]?.nr ?? 0; this.kaderAnsicht = 'vertrag'; this.kaderWahl = 0;
     this.menueWunsch = ''; this.meldungText = ''; this.meldung = ''; this.fenster = null; this.kasseAlt = undefined;
     this.transfer = { ansicht: 'markt', pos: '', alter: '', sortierung: 'staerke', nurListe: false };
-    this.vereinAnsicht = 'finanzen'; this.trainingAnsicht = 'plan'; this.jugendFrage = 0; this.pateFuer = 0; this.tabellenAnsicht = 'liga'; this.wechselFrage = ''; this.antragFrage = '';
+    this.vereinAnsicht = 'finanzen'; this.trainingAnsicht = 'plan'; this.jugendFrage = 0; this.pateFuer = 0; this.tabellenAnsicht = 'liga'; this.planTag = null; this.wechselFrage = ''; this.antragFrage = '';
     const b = BREITE;
     hintergrund(this);
     this.add.rectangle(0, 0, b, 56, F.nacht, 0.95).setOrigin(0);
