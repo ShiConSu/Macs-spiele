@@ -15,7 +15,7 @@ Großer Bildschirm ist führend (seit 22.12.2026), das Handy bleibt bedienbar, a
 - Zentrale: Übersicht (nächstes Spiel, Stärkevergleich, Form, Aufgaben mit Knopf, Tabellenausschnitt), Post, Zeitung (Titelseite je Spieltag, blättern durch die Ausgaben)
 - Team: Aufstellung (Feld links, ganzer Kader rechts), Kader (alle Spieler mit allen Werten, sortierbar, Details rechts), Training, Einzeltraining, Jugend
 - Transfers: Markt, Angebote (links Angebote oder Verkaufsliste, rechts Werte, Vertrag, Bilanz, Rolle, Ersatz und Vergleich mit dem Marktwert), Verlauf
-- Liga: Meine Liga, Andere Ligen, Pokal, Rekorde, Erfolge
+- Liga: Meine Liga, Spielplan (ganze Saison links, Spieltag rechts zum Durchklicken), Andere Ligen, Pokal, Rekorde, Erfolge
 - Verein: Finanzen, Sponsoren, Stadion, Fans, Personal, Vorstand
 - Jeder Bereich merkt sich die zuletzt offene Ansicht. Ton (alles stumm, dazu Stadion und Effekte in vier Stufen), Speichern und Titel liegen im Menü.
 
@@ -47,3 +47,4 @@ Großer Bildschirm ist führend (seit 22.12.2026), das Handy bleibt bedienbar, a
 - 2026-12-22 · Großer Bildschirm statt Handy führend: Schrift 16/18/24/56 statt 24/28/36/84, Knöpfe 40 statt 72, Bereiche oben statt unten, Kader, Aufstellung und Tabellen ohne Blättern · mehr Inhalt auf einmal; ersetzt die Handy-Regeln vom selben Tag, auf Probe
 - 2026-12-22 · Trikot-Symbol statt „Elf“ für Spieler der Startelf · Symbol ist schneller erfasst als ein Wort
 - 2026-12-22 · Halbzeit-Reiter heißt „Analyse“, Kräfte entfallen, Schlussoffensive ist Teil der Taktik · Begriff passte nicht, Kräfte doppelten die Taktik
+- 2026-12-22 · Reiter „Spielplan“: alle Spieltage der Saison auf einer Seite, jeder Spieltag mit allen Partien per Pfeil oder Antippen erreichbar; „Meine Liga“ nutzt dieselbe Spieltagskarte · Wunsch nach einem Spielplan zum Durchklicken

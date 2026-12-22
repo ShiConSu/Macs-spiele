@@ -182,7 +182,10 @@ export function blaettern(s, x, y, seite, seiten, geh, h = KNOPF_H) {
     k.zweck = d > 0 ? 'weiter' : 'zurueck';
     return k;
   };
-  return [pfeil(x - h * 2 - 40 + h / 2, -1), text(s, x - h - 20, y, `${seite + 1}/${seiten}`, 24, T.text2).setOrigin(0.5), pfeil(x - h / 2, 1)];
+  // Lücke zwischen den Pfeilen wächst mit der Anzeige (z. B. „10/34“)
+  const t = text(s, 0, y, `${seite + 1}/${seiten}`, 24, T.text2).setOrigin(0.5), l = Math.max(40, Math.ceil(t.width) + 16);
+  t.x = x - h - l / 2;
+  return [pfeil(x - h * 2 - l + h / 2, -1), t, pfeil(x - h / 2, 1)];
 }
 export const BLAETTERN_B = 2 * KNOPF_H + 40;
 
