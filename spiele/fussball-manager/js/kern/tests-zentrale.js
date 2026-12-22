@@ -44,6 +44,11 @@ export function zentraleTests(ok) {
   ok('Verlaufsleiste: ändert das Spiel nicht und zeigt Druck', JSON.stringify(ohne) === JSON.stringify(B.lauf) && druck.flat().some(x => x > 0) && verlaufOk(druck));
   ok('Verlaufsleiste: nach jedem Tor steht dort ein Balken', meinSpiel(A).tore_liste.every(t => druck[t.seite][verlaufStelle(t.minute)] >= 3) && toreGezaehlt[0] === meinSpiel(A).tore[0]);
   ok('Verlaufsleiste: Minute 1 vorn, Minute 45 im 9. Balken, Minute 120 im letzten', verlaufStelle(1) === 0 && verlaufStelle(45) === 8 && verlaufStelle(46) === 9 && verlaufStelle(120) === VERLAUF_MAX - 1 && verlaufStelle(999) === VERLAUF_MAX - 1);
+  // Karten in der Leiste: jede Karte des Spieltags steht mit Minute und Seite in sp.karten
+  const kartenOk = A.lauf.spiele.every(sp => (sp.karten ?? []).length === sp.stat[0].gelb + sp.stat[0].rot + sp.stat[1].gelb + sp.stat[1].rot && (sp.karten ?? []).every(k => sp.stat[k.seite].gelb + sp.stat[k.seite].rot > 0));
+  ok('Verlaufsleiste: alle Karten sind gemerkt', kartenOk && A.lauf.spiele.some(sp => sp.karten?.length), A.lauf.spiele.map(sp => (sp.karten ?? []).length).join(','));
+  { const K = kopie(A); meinSpiel(K).karten = [{ minute: 12, seite: 0, art: 'blau' }]; const K2 = kopie(A); delete meinSpiel(K2).karten;
+    ok('Speichern: kaputte Karten werden abgelehnt, fehlende sind erlaubt', !importText(exportText(K)).stand?.lauf && importText(exportText(K2)).stand?.lauf?.spiele.length === K2.lauf.spiele.length && importText(exportText(A)).stand?.lauf?.spiele.some(sp => sp.karten?.length)); }
   // Speichern: mit, ohne und mit kaputter Leiste
   const S = kopie(s); starteSpieltag(S);
   for (let i = 0; i < 30; i++) merkeVerlauf(S.lauf, meinSpiel(S), naechsteMinute(S));

@@ -75,6 +75,7 @@ function pruefeLauf(l, s) {
     return l.spiele.every(sp => sp && vids.includes(sp.heim) && vids.includes(sp.gast) && Array.isArray(sp.tore) && sp.tore.every(t => ganz(t, 0, 99))
       && (sp.nv === undefined || typeof sp.nv === 'boolean')
       && Array.isArray(sp.tore_liste) && sp.tore_liste.length <= 99 && sp.tore_liste.every(t => t && ganz(t.minute, 1, ende) && (t.plus === undefined || ganz(t.plus, 1, 10)) && ganz(t.seite, 0, 1) && textOk(t.name, 40)) && nachOk(sp.nach)
+      && (sp.karten === undefined || (Array.isArray(sp.karten) && sp.karten.length <= 40 && sp.karten.every(k => k && ganz(k.minute, 1, ende) && ganz(k.seite, 0, 1) && ['gelb', 'rot', 'gelbrot'].includes(k.art))))
       && Array.isArray(sp.stat) && sp.stat.length === 2 && sp.stat.every(st => st && ['schuesse', 'aufsTor', 'ecken', 'gelb', 'rot'].every(k => ganz(st[k], 0, 999)) && zahl(st.besitz, 0, ende + 20))
       && Array.isArray(sp.seiten) && sp.seiten.length === 2 && sp.seiten.every((se, i) => {
         const v = s.vereine[se?.id], kader = new Set(v?.kader.map(x => x.id));

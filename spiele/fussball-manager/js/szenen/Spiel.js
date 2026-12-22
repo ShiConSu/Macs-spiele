@@ -54,7 +54,7 @@ export class Spiel extends Phaser.Scene {
     passend(zahl(this, b - 88, 44, gast.name, 36).setOrigin(1, 0.5), 400);
     this.anzeige = zahl(this, b / 2, 38, '0 : 0', 84).setOrigin(0.5);
     this.uhr = zahl(this, b / 2, 78, '', 28, T.text2).setOrigin(0.5);
-    text(this, 24, 100, 'Torgefahr: je höher die Welle, desto mehr', 24, T.leise).setOrigin(0, 0.5);
+    text(this, 24, 100, 'Torgefahr', 24, T.leise).setOrigin(0, 0.5);
     this.live = text(this, b - 24, 100, '', 24, T.text2).setOrigin(1, 0.5);
     this.verlauf = this.add.container(0, 0);
 
@@ -151,7 +151,7 @@ export class Spiel extends Phaser.Scene {
     else c.add(this.add.circle(x, y, 4, Phaser.Display.Color.HexStringToColor(z.farbe).color));
   }
 
-  // ---------- Torgefahr: oben unsere Angriffe, unten die des Gegners, je höher die Welle, desto gefährlicher. Fußbälle sind Tore. ----------
+  // ---------- Torgefahr: oben unsere Angriffe, unten die des Gegners, je höher die Welle, desto gefährlicher. Fußbälle sind Tore, dazu die Karten. ----------
   zeichneVerlauf(l) {
     const c = this.verlauf, d = l.druck, teile = this.sp.nv ? 24 : 18, x0 = 96, w = (BREITE - 24 - x0) / teile, y0 = 140, H = 26, g = this.add.graphics(), ende = teile * VERLAUF_SCHRITT;
     c.removeAll(true); c.add(g);
@@ -170,7 +170,12 @@ export class Spiel extends Phaser.Scene {
     c.add([fett(this, 24, y0 - 14, namen[this.ich], 24, T.blau).setOrigin(0, 0.5), fett(this, 24, y0 + 14, namen[1 - this.ich], 24, '#b9a3e0').setOrigin(0, 0.5)]);
     for (let m = 15; m < ende; m += 15) { const halb = m === 45 || m === 90 || m === 105; g.fillStyle(0xeef3ff, halb ? 0.6 : 0.2).fillRect(stelle(m) - 1, y0 - H - 2, 2, H * 2 + 4); c.add(text(this, stelle(m), 180, m === 45 ? 'Halbzeit' : `${m}'`, 24, halb ? T.text2 : T.leise).setOrigin(0.5)); }
     if (!this.fertig) g.fillStyle(F.weiss).fillRect(jetzt - 1.5, y0 - H - 6, 3, H * 2 + 12);
-    for (const t of this.sp.tore_liste) c.add(spielsymbol(this, Math.max(x0 + 16, Math.min(BREITE - 40, stelle(t.minute - 0.5))), t.seite === this.ich ? y0 - 14 : y0 + 14, 'ball', 22));
+    // Tore (Ball) und Karten in der Leiste; liegen zwei zu dicht, rückt das spätere nach rechts
+    const marken = [...this.sp.tore_liste.map(t => ({ ...t, art: 'ball' })), ...(this.sp.karten ?? [])].sort((a, z) => a.minute - z.minute), letzte = [-99, -99];
+    for (const t of marken) {
+      const x = Math.max(x0 + 16, Math.min(BREITE - 40, Math.max(stelle(t.minute - 0.5), letzte[t.seite] + 22))); letzte[t.seite] = x;
+      c.add(spielsymbol(this, x, t.seite === this.ich ? y0 - 14 : y0 + 14, t.art, t.art === 'ball' ? 22 : 20));
+    }
   }
 
   // ---------- Anzeige: Stand, Statistik, andere Plätze ----------
@@ -242,12 +247,13 @@ export class Spiel extends Phaser.Scene {
     }
     if (e.art === 'rot' || e.art === 'gelbrot') { ton(this, 'foulpfiff', 0.8); st.menge(heim ? 'pfiffe' : 'jubel', heim ? 0.9 : 0.45); return; }
     if (schnell) return; // im Schnelldurchlauf nur das Wichtigste
-    if (e.art === 'chance') { ton(this, e.alu ? 'pfosten' : 'schuss', e.alu ? 0.8 : 0.5); this.time.delayedCall(e.alu ? 300 : 140, () => { st.menge('raunen', e.alu ? 0.9 : heim ? 0.6 : 0.35); st.welle(0.15); }); }
+    if (e.art === 'chance') { ton(this, e.alu ? 'pfosten' : 'schuss', e.alu ? 0.8 : 0.5); this.time.delayedCall(e.alu ? 300 : 140, () => { st.menge('raunen', e.alu ? 0.9 : heim ? 0.6 : 0.35); st.welle(0.15); });
+      if (heim && Math.random() < 0.6) this.time.delayedCall(1500, () => st.menge('applaus', 0.4, 4000)); } // aufmunternder Beifall nach eigener Chance
     else if (e.art === 'parade') { ton(this, 'schuss', 0.6); this.time.delayedCall(200, () => st.menge(heim ? 'raunen' : 'applaus', 0.6)); }
     else if (e.art === 'foul') { ton(this, 'foulpfiff', 0.45); if (heim) st.menge('pfiffe', 0.3, 8000); }
     else if (e.art === 'gelb') { ton(this, 'foulpfiff', 0.6); st.menge(heim ? 'pfiffe' : 'applaus', heim ? 0.6 : 0.3); }
     else if (e.art === 'ecke') { if (heim) st.menge('klatschen', 0.4, 9000); }
-    else if (e.art === 'verletzung') { ton(this, 'foulpfiff', 0.45); st.menge('stoehnen', 0.4); }
+    else if (e.art === 'verletzung') { ton(this, 'foulpfiff', 0.45); st.menge('stoehnen', 0.4); this.time.delayedCall(3000, () => st.menge('applaus', 0.4)); } // Beifall, wenn der Verletzte vom Platz geht
     else if (e.art === 'wechsel') st.menge('applaus', heim ? 0.45 : 0.2);
   }
   // In ruhigen Minuten singt oder klatscht das Publikum, in der Kreisliga nur selten, in großen Stadien oft.
@@ -291,6 +297,7 @@ export class Spiel extends Phaser.Scene {
     const heim = this.sp.tore[0] - this.sp.tore[1];
     ton(this, 'abpfiff', 0.85); this.stadion.auf(0.3, 6000);
     this.time.delayedCall(900, () => this.stadion.menge(heim > 0 ? 'jubel' : heim < 0 ? 'stoehnen' : 'applaus', heim < 0 ? 0.6 : 0.8, 0));
+    if (heim > 0 || heim === -1) this.time.delayedCall(heim > 0 ? 3600 : 2600, () => this.stadion.menge('applaus', heim > 0 ? 0.7 : 0.35, 0)); // Beifall nach Sieg, nach knapper Niederlage für den Einsatz
     if (d) this.time.delayedCall(2400, () => ton(this, d > 0 ? 'sieg' : 'niederlage', 0.7));
   }
   zeigeWeiter() {
@@ -338,7 +345,7 @@ export class Spiel extends Phaser.Scene {
     const W = GROSS, f = this.oeffneFenster([abdunkeln(this, null, 0.9), tafel(this, W.x, W.y, W.b, W.h).setInteractive(), zahl(this, W.x + 32, W.y + 40, titel, 36).setOrigin(0, 0.5)]);
     f.add(knopf(this, W.x + 32 + 110, W.u - 40, 220, 48, 'Wechseln', () => this.zeigeWechsel('', wieder), { farbe: K.flaeche }));
     f.add(knopf(this, W.x + 268 + 110, W.u - 40, 220, 48, 'Taktik', () => this.zeigeTaktik(wieder), { farbe: K.flaeche }));
-    f.add(hauptknopf(this, W.r - 32 - 160, W.u - 40, 320, 48, weiter, () => this.zu()));
+    f.add(hauptknopf(this, W.r - 32 - 160, W.u - 40, 320, 48, weiter, () => { this.zu(); ton(this, 'anpfiff', 0.7); this.stadion.menge('applaus', 0.45); })); // Wiederanpfiff: Pfiff und Beifall, wenn die Mannschaften zurückkommen
     return f;
   }
 
