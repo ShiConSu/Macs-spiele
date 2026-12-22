@@ -1,16 +1,16 @@
 // Bausteine für die Oberfläche im Stil „Flutlicht“: Text, Knopf, Karte, Listenzeile, Umschalter, Auswahlblatt, Balken, Wappen, Ton.
 // Farben und Schriften kommen aus ui/thema.js (Quelle: stil/palette.json).
-import { T, F, K, SCHRIFT, SCHRIFT_ZAHL, RADIUS, KNOPF_RADIUS, SCHAERFE, schriftGroesse } from './ui/thema.js';
+import { T, F, K, SCHRIFT, SCHRIFT_ZAHL, RADIUS, KNOPF_RADIUS, SCHAERFE, KNOPF_H, ZEILE_H, schriftGroesse } from './ui/thema.js';
 import { BREITE, HOEHE } from './daten.js';
-export { T, F, K, SCHRIFT, SCHRIFT_ZAHL, schriftGroesse } from './ui/thema.js';
+export { T, F, K, SCHRIFT, SCHRIFT_ZAHL, KNOPF_H, ZEILE_H, LUECKE, schriftGroesse } from './ui/thema.js';
 import { ton, istStumm, setzeStumm } from './ui/klang.js';
 export { ton } from './ui/klang.js';
 export { wappen } from './ui/wappen.js';
 import { spielsymbol, kachel } from './ui/symbole.js';
 export { spielsymbol, kachel } from './ui/symbole.js';
 
-// Raster aller Bildschirme: Kopfleiste bis OBEN, Bereichsleiste ab UNTEN, dazwischen der Inhalt mit Rand.
-export const KOPF = 88, FUSS = 632, RAND = 24, INHALT = { x: 24, y: 104, b: 1232, h: 512, r: 1256, u: 616 };
+// Raster aller Bildschirme (großer Bildschirm zuerst): oben Bereichsleiste (56) und Reiterleiste (40), darunter der Inhalt mit Rand.
+export const KOPF = 96, RAND = 16, INHALT = { x: 16, y: 108, b: 1248, h: 596, r: 1264, u: 704 };
 
 export const text = (s, x, y, inhalt, groesse = 28, farbe = T.text, extra = {}) =>
   s.add.text(x, y, inhalt, { fontFamily: SCHRIFT, fontSize: schriftGroesse(groesse) + 'px', color: farbe, resolution: SCHAERFE, ...extra });
@@ -88,7 +88,7 @@ export function knopf(s, x, y, b, h, beschriftung, aktion, { farbe = K.haupt, gr
   c.setFarbe = f => { c.farbe = f; zeichne(); return c; };
   c.beschrifte = inhalt => {
     t.setFontSize(schriftGroesse(groesse)).setText(inhalt);
-    if (t.width > b - 20) t.setFontSize(24);
+    if (t.width > b - 20) t.setFontSize(schriftGroesse(24));
     if (!String(inhalt).includes('\n')) passend(t, b - 12);
     return c;
   };
@@ -107,7 +107,7 @@ export function umschalter(s, x, y, b, h, optionen, aktiv, wahl, { groesse = 28,
     if (an && umriss) r.setStrokeStyle(3, F.akzent, 1);
     r.setInteractive({ useHandCursor: true });
     const t = fett(s, cx, y + h / 2, name, groesse, an ? T.text : T.leise, { align: 'center' }).setOrigin(0.5);
-    if (t.width > w - 14) t.setFontSize(24);
+    if (t.width > w - 14) t.setFontSize(schriftGroesse(24));
     if (!name.includes('\n')) passend(t, w - 8);
     r.wert = id; r.t = t;
     tippbar(s, r, () => wahl(id), { druck: d => t.setAlpha(d ? 0.6 : 1) });
@@ -117,24 +117,24 @@ export function umschalter(s, x, y, b, h, optionen, aktiv, wahl, { groesse = 28,
 }
 
 // Auswahlknopf: kleine Beschriftung oben, Wert darunter, Pfeil rechts. Öffnet ein Auswahlblatt.
-export function auswahlKnopf(s, x, y, b, name, wert, aktion, h = 72) {
+export function auswahlKnopf(s, x, y, b, name, wert, aktion, h = 48) {
   const k = knopf(s, x + b / 2, y + h / 2, b, h, '', aktion, { farbe: K.flaeche });
-  const g = s.add.graphics().lineStyle(3, F.leise, 1);
-  g.beginPath(); g.moveTo(b / 2 - 34, -4); g.lineTo(b / 2 - 25, 5); g.lineTo(b / 2 - 16, -4); g.strokePath();
-  k.add([text(s, -b / 2 + 18, -17, name, 24, T.leise).setOrigin(0, 0.5), passend(fett(s, -b / 2 + 18, 14, wert, 28).setOrigin(0, 0.5), b - 62), g]);
+  const g = s.add.graphics().lineStyle(2, F.leise, 1);
+  g.beginPath(); g.moveTo(b / 2 - 24, -3); g.lineTo(b / 2 - 18, 3); g.lineTo(b / 2 - 12, -3); g.strokePath();
+  k.add([text(s, -b / 2 + 12, -h / 4 + 1, name, 24, T.leise).setOrigin(0, 0.5), passend(fett(s, -b / 2 + 12, h / 4, wert, 28).setOrigin(0, 0.5), b - 40), g]);
   return k;
 }
 // Auswahlblatt über dem Bildschirm: Titel, je Möglichkeit eine Zeile mit Erklärung. optionen = [{ id, name, info }].
 export function auswahlBlatt(s, titel, optionen, aktiv, wahl, zu) {
-  const zh = Math.min(88, 470 / optionen.length), h = 104 + optionen.length * (zh + 8) + 12, y = (HOEHE - h) / 2, x = 290, b = 700;
-  const o = [abdunkeln(s, zu), tafel(s, x, y, b, h).setInteractive(), zahl(s, x + 28, y + 52, titel, 36).setOrigin(0, 0.5), schliessKnopf(s, x + b - 52, y + 52, zu)];
+  const zh = Math.min(optionen.some(e => e.info) ? 52 : 40, 520 / optionen.length), h = 72 + optionen.length * (zh + 6) + 10, y = (HOEHE - h) / 2, x = 400, b = 480;
+  const o = [abdunkeln(s, zu), tafel(s, x, y, b, h).setInteractive(), zahl(s, x + 20, y + 32, titel, 36).setOrigin(0, 0.5), schliessKnopf(s, x + b - 32, y + 32, zu)];
   optionen.forEach((e, i) => {
-    const yy = y + 100 + i * (zh + 8);
-    const r = zeile(s, x + 16, yy, b - 32, zh, { gewaehlt: e.id === aktiv, aktion: () => wahl(e.id) });
+    const yy = y + 64 + i * (zh + 6);
+    const r = zeile(s, x + 12, yy, b - 24, zh, { gewaehlt: e.id === aktiv, aktion: () => wahl(e.id) });
     r.wert = e.id;
     o.push(r);
-    if (e.info) o.push(fett(s, x + 40, yy + zh / 2 - 17, e.name, 28).setOrigin(0, 0.5), passend(text(s, x + 40, yy + zh / 2 + 17, e.info, 24, T.text2).setOrigin(0, 0.5), b - 80));
-    else o.push(fett(s, x + 40, yy + zh / 2, e.name, 28).setOrigin(0, 0.5));
+    if (e.info) o.push(fett(s, x + 28, yy + zh / 2 - 11, e.name, 28).setOrigin(0, 0.5), passend(text(s, x + 28, yy + zh / 2 + 11, e.info, 24, T.text2).setOrigin(0, 0.5), b - 56));
+    else o.push(fett(s, x + 28, yy + zh / 2, e.name, 28).setOrigin(0, 0.5));
   });
   return o;
 }
@@ -146,44 +146,49 @@ export function abdunkeln(s, zu = null, alpha = 0.72) {
   return r;
 }
 export function schliessKnopf(s, x, y, zu) {
-  const k = knopf(s, x, y, 72, 72, '', zu, { farbe: K.flaeche });
-  k.add(s.add.graphics().lineStyle(4, 0xeef3ff, 1).lineBetween(-11, -11, 11, 11).lineBetween(11, -11, -11, 11));
+  const k = knopf(s, x, y, KNOPF_H, KNOPF_H, '', zu, { farbe: K.flaeche });
+  k.add(s.add.graphics().lineStyle(3, 0xeef3ff, 1).lineBetween(-7, -7, 7, 7).lineBetween(7, -7, -7, 7));
   k.zweck = 'schliessen';
   return k;
 }
 // Fensterrahmen: Schleier, Karte, Titel, Schließen oben rechts. Liefert die Objekte als Liste.
-export const FENSTER = { x: 120, y: 56, b: 1040, h: 608, r: 1160, u: 664 };
+export const FENSTER = { x: 200, y: 80, b: 880, h: 560, r: 1080, u: 640 };
 export function fensterRahmen(s, titel, zu, { x, y, b, h } = FENSTER) {
-  return [abdunkeln(s), tafel(s, x, y, b, h).setInteractive(), passend(zahl(s, x + 32, y + 52, titel, 36).setOrigin(0, 0.5), b - 140), schliessKnopf(s, x + b - 52, y + 52, zu)];
+  return [abdunkeln(s), tafel(s, x, y, b, h).setInteractive(), passend(zahl(s, x + 24, y + 32, titel, 36).setOrigin(0, 0.5), b - 100), schliessKnopf(s, x + b - 32, y + 32, zu)];
 }
 
 // Listenzeile: eine Form für alle Listen. Ohne aktion nur Fläche. Ausgewählt = heller mit Limetten-Umriss.
 export function zeile(s, x, y, b, h, { gewaehlt = false, hell = false, aktion = null, blank = false } = {}) {
   const grund = gewaehlt || hell ? F.flaecheHoch : blank ? F.karte : F.flaeche;
-  const r = s.add.rectangle(x + b / 2, y + h / 2, b, h, grund, 1).setRounded(14);
-  if (gewaehlt) r.setStrokeStyle(3, F.akzent, 1);
-  if (aktion) { r.setInteractive({ useHandCursor: true }); tippbar(s, r, aktion, { druck: an => r.setAlpha(an ? 0.6 : 1) }); }
+  const r = s.add.rectangle(x + b / 2, y + h / 2, b, h, grund, 1).setRounded(Math.min(8, h / 2));
+  if (gewaehlt) r.setStrokeStyle(2, F.akzent, 1);
+  if (aktion) {
+    r.setInteractive({ useHandCursor: true }); tippbar(s, r, aktion, { druck: an => r.setAlpha(an ? 0.6 : 1) });
+    // Maus darüber: Zeile hellt auf (großer Bildschirm)
+    r.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OVER, () => r.setFillStyle(F.flaecheHoch, 1));
+    r.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => r.setFillStyle(grund, 1));
+  }
   return r;
 }
 // Positionskürzel: ruhige schmale Schrift statt bunter Kreise.
 export const position = (s, x, y, pos) => zahl(s, x, y, pos, 28, T.leise).setOrigin(0, 0.5);
 
 // Blättern: ◀ 1/3 ▶ rechtsbündig bei x. Bei nur einer Seite erscheint nichts.
-export function blaettern(s, x, y, seite, seiten, geh, h = 72) {
+export function blaettern(s, x, y, seite, seiten, geh, h = KNOPF_H) {
   if (seiten < 2) return [];
   const pfeil = (px, d) => {
-    const k = knopf(s, px, y, 72, h, '', () => geh((seite + d + seiten) % seiten), { farbe: K.flaeche });
-    k.add(s.add.graphics().fillStyle(0xeef3ff, 1).fillTriangle(d * -7, -11, d * -7, 11, d * 10, 0));
+    const k = knopf(s, px, y, h, h, '', () => geh((seite + d + seiten) % seiten), { farbe: K.flaeche });
+    k.add(s.add.graphics().fillStyle(0xeef3ff, 1).fillTriangle(d * -5, -8, d * -5, 8, d * 7, 0));
     k.zweck = d > 0 ? 'weiter' : 'zurueck';
     return k;
   };
-  return [pfeil(x - 200, -1), text(s, x - 118, y, `${seite + 1}/${seiten}`, 24, T.text2).setOrigin(0.5), pfeil(x - 36, 1)];
+  return [pfeil(x - h * 2 - 40 + h / 2, -1), text(s, x - h - 20, y, `${seite + 1}/${seiten}`, 24, T.text2).setOrigin(0.5), pfeil(x - h / 2, 1)];
 }
-export const BLAETTERN_B = 236;
+export const BLAETTERN_B = 2 * KNOPF_H + 40;
 
 // Lautsprecher-Symbol (mit Schallwellen oder Kreuz), gezeichnet statt Schriftzeichen.
 function lautsprecher(s, an) {
-  const g = s.add.graphics();
+  const g = s.add.graphics().setScale(0.7);
   g.fillStyle(0xeef3ff, 1).fillRect(-16, -7, 8, 14).fillTriangle(-8, -7, 4, -16, 4, 16).fillTriangle(-8, -7, -8, 7, 4, 16);
   g.lineStyle(3, 0xeef3ff, 1);
   if (an) { g.beginPath(); g.arc(6, 0, 8, -0.9, 0.9); g.strokePath(); g.beginPath(); g.arc(6, 0, 15, -0.9, 0.9); g.strokePath(); }
@@ -192,7 +197,7 @@ function lautsprecher(s, an) {
 }
 // Stummschalter, Zustand gilt für das ganze Spiel. Zum Testen liest .zustand den Zustand als Text.
 export function stummKnopf(s, x, y) {
-  const k = knopf(s, x, y, 72, 72, '', () => { setzeStumm(s, !istStumm()); zeichne(); }, { farbe: K.flaeche });
+  const k = knopf(s, x, y, KNOPF_H, KNOPF_H, '', () => { setzeStumm(s, !istStumm()); zeichne(); }, { farbe: K.flaeche });
   let symbol = null;
   const zeichne = () => { symbol?.destroy(); symbol = lautsprecher(s, !istStumm()); k.add(symbol); k.zustand = istStumm() ? 'Ton aus' : 'Ton an'; };
   zeichne();
@@ -207,40 +212,40 @@ export function balken(s, x, y, b, h, anteil, farbe = F.blau) {
 }
 // Frische: ab 60 grün, darunter rot, dazu immer die Zahl.
 export const frischeFarbe = f => (f >= 60 ? F.gut : F.schlecht);
-export const frische = (s, x, y, b, f) => [...balken(s, x, y, b, 12, f / 100, frischeFarbe(f)), text(s, x + b + 10, y, String(Math.round(f)), 24, T.text2).setOrigin(0, 0.5)];
+export const frische = (s, x, y, b, f) => [...balken(s, x, y, b, 8, f / 100, frischeFarbe(f)), text(s, x + b + 8, y, String(Math.round(f)), 24, T.text2).setOrigin(0, 0.5)];
 // Vergleich zweier Werte: Zahlen außen, Name in der Mitte, darunter ein geteilter Balken (farben: links, rechts; wir blau, Gegner lila).
 export function vergleich(s, x, y, b, name, a, g, na = parseFloat(a) || 0, ng = parseFloat(g) || 0, farben = [F.blau, F.gegner]) {
   const teil = na + ng > 0 ? na / (na + ng) : 0.5, w = (b - 4) * Math.max(0.03, Math.min(0.97, teil));
   return [fett(s, x, y, String(a), 24), text(s, x + b / 2, y, name, 24, T.text2).setOrigin(0.5, 0), fett(s, x + b, y, String(g), 24).setOrigin(1, 0),
-    s.add.rectangle(x, y + 36, w, 8, farben[0]).setOrigin(0, 0.5).setRounded(4), s.add.rectangle(x + w + 4, y + 36, b - 4 - w, 8, farben[1]).setOrigin(0, 0.5).setRounded(4)];
+    s.add.rectangle(x, y + 26, w, 6, farben[0]).setOrigin(0, 0.5).setRounded(3), s.add.rectangle(x + w + 4, y + 26, b - 4 - w, 6, farben[1]).setOrigin(0, 0.5).setRounded(3)];
 }
 // Form der letzten Spiele als Quadrate mit S, U, N. x = Mitte.
-export function formZeile(s, x, y, form, g = 34) {
+export function formZeile(s, x, y, form, g = 24) {
   const farben = { S: F.gut, U: F.leise, N: F.schlecht }, o = [], x0 = x - (form.length * (g + 6) - 6) / 2;
-  form.forEach((e, i) => o.push(kachel(s, x0 + i * (g + 6) + g / 2, y, g, farben[e], 8), fett(s, x0 + i * (g + 6) + g / 2, y, e, 24, T.akzentText).setOrigin(0.5)));
+  form.forEach((e, i) => o.push(kachel(s, x0 + i * (g + 6) + g / 2, y, g, farben[e], 6), fett(s, x0 + i * (g + 6) + g / 2, y, e, 24, T.akzentText).setOrigin(0.5)));
   return o;
 }
 
 // Kleine Spielkarte (gelb oder rot), leicht schräg wie im Stadion, optional mit Zahl daneben. Liefert die Objekte als Liste.
 export function karte(s, x, y, art = 'gelb', zahlDaneben = '') {
-  const o = [spielsymbol(s, x, y, art, 32)];
-  if (zahlDaneben !== '') o.push(fett(s, x + 14, y, String(zahlDaneben), 24, T.text2).setOrigin(0, 0.5));
+  const o = [spielsymbol(s, x, y, art, 22)];
+  if (zahlDaneben !== '') o.push(fett(s, x + 10, y, String(zahlDaneben), 24, T.text2).setOrigin(0, 0.5));
   return o;
 }
 // Pflaster mit Zahl der Spieltage
-export const verletzt = (s, x, y, n) => [spielsymbol(s, x, y, 'verletzt', 30), fett(s, x + 16, y, String(n), 24, T.schlecht).setOrigin(0, 0.5)];
+export const verletzt = (s, x, y, n) => [spielsymbol(s, x, y, 'verletzt', 20), fett(s, x + 11, y, String(n), 24, T.schlecht).setOrigin(0, 0.5)];
 // Zeichen hinter einem Namen: verletzt, gesperrt, Gelbe Karten.
 export function zeichen(s, x, y, sp) {
   const o = []; let nx = x;
-  if (sp.verletzt > 0) { o.push(...verletzt(s, nx, y, sp.verletzt)); nx += 46; }
-  if (sp.sperre > 0) { o.push(...karte(s, nx, y, 'rot', sp.sperre)); nx += 44; }
+  if (sp.verletzt > 0) { o.push(...verletzt(s, nx, y, sp.verletzt)); nx += 32; }
+  if (sp.sperre > 0) { o.push(...karte(s, nx, y, 'rot', sp.sperre)); nx += 30; }
   if (sp.gelb > 0 && nx === x) o.push(...karte(s, nx, y, 'gelb', sp.gelb));
   return o;
 }
 // Zählmarke, z. B. offene Aufgaben (Gelb = Achtung)
-export function marke(s, x, y, inhalt, farbe = F.gelb, g = 32) {
+export function marke(s, x, y, inhalt, farbe = F.gelb, g = 22) {
   const t = fett(s, 0, 0, String(inhalt), 24, T.akzentText).setOrigin(0.5);
-  const r = s.add.rectangle(0, 0, Math.max(g, t.width + 18), g, farbe).setRounded(g / 2);
+  const r = s.add.rectangle(0, 0, Math.max(g, t.width + 12), g, farbe).setRounded(g / 2);
   return s.add.container(x, y, [r, t]);
 }
 

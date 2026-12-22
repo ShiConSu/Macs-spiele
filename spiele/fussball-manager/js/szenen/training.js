@@ -1,6 +1,6 @@
 // Oberfläche für Training, Einzeltraining und Jugend (Bereich „Team“).
 // Alle Funktionen bekommen die Büro-Szene (sz) und zeichnen in deren Inhaltsbereich.
-import { text, fett, zahl, knopf, tafel, zeile, position, umschalter, balken, passend, fensterRahmen, runde1, FENSTER, INHALT, T, F, K } from '../ui.js';
+import { text, fett, zahl, knopf, tafel, zeile, position, umschalter, balken, passend, fensterRahmen, runde1, FENSTER, INHALT, KNOPF_H, T, F, K } from '../ui.js';
 import { POSITIONEN, STUFEN, WERTNAMEN } from '../daten/inhalte.js';
 import { TRAINING, TRANSFER } from '../daten.js';
 import { eigenerVerein, euro, spielerVon } from '../kern/liga.js';
@@ -10,7 +10,8 @@ import { training, setzeTraining, trainingslager, lagerMoeglich, lagerKosten, fo
 import { jugend, hochziehen, entlassen, talentSchaetzung, mentorKandidaten, setzeMentor, sichtung, sichtungMoeglich, sichtungsKosten, waehleKandidat } from '../kern/jugend.js';
 import { zufall } from '../kern/zufall.js';
 
-const { x: X, y: Y, b: B, h: H, r: R } = INHALT, LINKS = 608, RX = X + LINKS + 16, RB = R - RX;
+const { x: X, y: Y, b: B, h: H, r: R } = INHALT, LINKS = 560, RX = X + LINKS + 16, RB = R - RX;
+const zeilenHoehe = n => Math.min(30, Math.floor((H - 104) / Math.max(1, n)));
 export const TRAINING_ANSICHTEN = [['plan', 'Training'], ['einzel', 'Einzeltraining'], ['jugend', 'Jugend']];
 export const SCHWERPUNKT_TEXT = {
   ausgewogen: ['Ausgewogen', 'Alle Werte wachsen gleichmäßig.'],
@@ -40,37 +41,41 @@ export function lagerBuchen(sz) {
 function plan(sz) {
   const s = sz.stand, t = training(s), int = TRAINING.intensitaeten[t.intensitaet];
   sz.rein(tafel(sz, X, Y, LINKS, H));
-  sz.rein(fett(sz, X + 24, Y + 34, 'Schwerpunkt der Woche', 28).setOrigin(0, 0.5));
+  sz.rein(fett(sz, X + 24, Y + 30, 'Schwerpunkt der Woche', 36).setOrigin(0, 0.5));
   const b = (LINKS - 48 - 16) / 3;
   Object.keys(SCHWERPUNKT_TEXT).forEach((id, i) => {
-    sz.rein(knopf(sz, X + 24 + b / 2 + (i % 3) * (b + 8), Y + 98 + Math.floor(i / 3) * 80, b, 72, SCHWERPUNKT_TEXT[id][0], () => waehleTraining(sz, { schwerpunkt: id }), { farbe: t.schwerpunkt === id ? K.wahl : K.flaeche }));
+    sz.rein(knopf(sz, X + 24 + b / 2 + (i % 3) * (b + 8), Y + 82 + Math.floor(i / 3) * 48, b, KNOPF_H, SCHWERPUNKT_TEXT[id][0], () => waehleTraining(sz, { schwerpunkt: id }), { farbe: t.schwerpunkt === id ? K.wahl : K.flaeche }));
   });
-  sz.rein(text(sz, X + 24, Y + 238, SCHWERPUNKT_TEXT[t.schwerpunkt][1], 24, T.text2).setOrigin(0, 0.5));
-  sz.rein(umschalter(sz, X + 24, Y + 268, LINKS - 48, 72, Object.entries(INTENSITAET_TEXT), t.intensitaet, id => waehleTraining(sz, { intensitaet: id })));
+  sz.rein(text(sz, X + 24, Y + 158, SCHWERPUNKT_TEXT[t.schwerpunkt][1], 28, T.text2).setOrigin(0, 0.5));
+  sz.rein(fett(sz, X + 24, Y + 206, 'Intensität', 36).setOrigin(0, 0.5));
+  sz.rein(umschalter(sz, X + 24, Y + 232, LINKS - 48, KNOPF_H, Object.entries(INTENSITAET_TEXT), t.intensitaet, id => waehleTraining(sz, { intensitaet: id })));
   const risiko = int.risiko === 0 ? 'keine Verletzungen' : int.risiko < 0.01 ? 'selten Verletzungen' : 'öfter Verletzungen';
   const fr = int.frische ? `Frische ${int.frische > 0 ? '+' : '−'}${Math.abs(int.frische)}` : 'Frische bleibt';
-  sz.rein(text(sz, X + 24, Y + 366, `Tempo ${Math.round(int.fortschritt * 100)} %, ${fr}, ${risiko}`, 24, T.text2).setOrigin(0, 0.5));
+  sz.rein(text(sz, X + 24, Y + 292, `Tempo ${Math.round(int.fortschritt * 100)} %, ${fr}, ${risiko}`, 28, T.text2).setOrigin(0, 0.5));
   // Trainingslager
   const m = lagerMoeglich(s);
-  sz.rein(sz.add.rectangle(X + 24, Y + 394, LINKS - 48, 2, 0xffffff, 0.1).setOrigin(0));
-  sz.rein(fett(sz, X + 24, Y + 434, 'Trainingslager', 28).setOrigin(0, 0.5));
-  sz.rein(text(sz, X + 24, Y + 468, t.teamgeist > 0 ? `Teamgeist noch ${t.teamgeist} ${t.teamgeist > 1 ? 'Spieltage' : 'Spieltag'}` : 'Vor Spieltag 1 und im Winter', 24, t.teamgeist > 0 ? T.gut : T.text2).setOrigin(0, 0.5));
-  sz.rein(knopf(sz, X + LINKS - 24 - 105, Y + 452, 210, 72, euro(lagerKosten(sz.stand)), () => lagerBuchen(sz), { farbe: K.flaeche }).setAktiv(m.ok));
+  sz.rein(sz.add.rectangle(X + 24, Y + 324, LINKS - 48, 1, 0xffffff, 0.1).setOrigin(0));
+  sz.rein(fett(sz, X + 24, Y + 356, 'Trainingslager', 36).setOrigin(0, 0.5));
+  sz.rein(text(sz, X + 24, Y + 384, t.teamgeist > 0 ? `Teamgeist noch ${t.teamgeist} ${t.teamgeist > 1 ? 'Spieltage' : 'Spieltag'}` : 'Vor Spieltag 1 und im Winter', 28, t.teamgeist > 0 ? T.gut : T.text2).setOrigin(0, 0.5));
+  sz.rein(text(sz, X + 24, Y + 410, 'Alle Spieler frisch, Teamgeist für 3 Spieltage.', 24, T.leise).setOrigin(0, 0.5));
+  sz.rein(knopf(sz, X + LINKS - 24 - 90, Y + 370, 180, KNOPF_H, euro(lagerKosten(sz.stand)), () => lagerBuchen(sz), { farbe: K.flaeche }).setAktiv(m.ok));
 
   // Rechts: Entwicklung seit Saisonbeginn
   const v = eigenerVerein(s), liste = [...v.kader].sort((a, c) => veraenderung(s, c) - veraenderung(s, a) || staerke(c) - staerke(a));
   const neu = new Set((s.letzteFortschritte ?? []).map(([id]) => id)); // Pfeil = in der letzten Woche besser geworden
   sz.rein(tafel(sz, RX, Y, RB, H));
-  sz.rein(fett(sz, RX + 24, Y + 34, 'Entwicklung', 28).setOrigin(0, 0.5), text(sz, RX + 24, Y + 66, 'seit Saisonbeginn', 24, T.text2).setOrigin(0, 0.5));
-  sz.rein(text(sz, RX + 24, Y + 110, 'Spieler', 24, T.leise).setOrigin(0, 0.5), text(sz, RX + 372, Y + 110, 'Plus', 24, T.leise).setOrigin(1, 0.5), text(sz, RX + 392, Y + 110, 'Nächster', 24, T.leise).setOrigin(0, 0.5), text(sz, RX + RB - 24, Y + 110, 'Stärke', 24, T.leise).setOrigin(1, 0.5));
-  sz.blaettern('training', liste, 7, RX + RB - 16, Y + 48).forEach((sp, i) => {
-    const y = Y + 154 + i * 51, d = veraenderung(s, sp);
+  sz.rein(fett(sz, RX + 24, Y + 30, 'Entwicklung seit Saisonbeginn', 36).setOrigin(0, 0.5));
+  sz.rein(text(sz, RX + 24, Y + 68, 'Spieler', 24, T.leise).setOrigin(0, 0.5), text(sz, RX + 372, Y + 68, 'Plus', 24, T.leise).setOrigin(1, 0.5), text(sz, RX + 400, Y + 68, 'Nächster Punkt', 24, T.leise).setOrigin(0, 0.5), text(sz, RX + RB - 24, Y + 68, 'Stärke', 24, T.leise).setOrigin(1, 0.5));
+  const rh = zeilenHoehe(liste.length);
+  liste.forEach((sp, i) => {
+    const y = Y + 84 + rh / 2 + i * rh, d = veraenderung(s, sp);
+    if (i % 2 === 0) sz.rein(sz.add.rectangle(RX + 10, y, RB - 20, rh - 2, F.flaeche, 0.6).setOrigin(0, 0.5).setRounded(6));
     sz.rein(position(sz, RX + 24, y, sp.pos));
-    const n = sz.rein(passend(fett(sz, RX + 72, y, sp.name, 28, sp.verletzt > 0 ? T.schlecht : T.text).setOrigin(0, 0.5), 190));
-    if (neu.has(sp.id)) sz.rein(sz.add.triangle(RX + 72 + n.width + 18, y, 0, 14, 8, 0, 16, 14, F.gut));
+    const n = sz.rein(passend(fett(sz, RX + 64, y, `${sp.vorname} ${sp.name}`, 28, sp.verletzt > 0 ? T.schlecht : T.text).setOrigin(0, 0.5), 230));
+    if (neu.has(sp.id)) sz.rein(sz.add.triangle(RX + 64 + n.width + 14, y, 0, 10, 6, 0, 12, 10, F.gut));
     sz.rein(text(sz, RX + 372, y, zahl1(d), 28, d > 0 ? T.gut : d < 0 ? T.schlecht : T.text2).setOrigin(1, 0.5));
-    sz.rein(balken(sz, RX + 392, y, 100, 12, Math.max(0.02, Math.min(1, fortschritt(sp)))));
-    sz.rein(zahl(sz, RX + RB - 24, y, runde1(staerke(sp)), 36).setOrigin(1, 0.5));
+    sz.rein(balken(sz, RX + 400, y, 120, 8, Math.max(0.02, Math.min(1, fortschritt(sp)))));
+    sz.rein(zahl(sz, RX + RB - 24, y, runde1(staerke(sp)), 28).setOrigin(1, 0.5));
   });
 }
 
@@ -85,28 +90,30 @@ export function einzelRaus(sz, id) { const e = entferneEinzel(sz.stand, id); sz.
 function einzelAnsicht(sz) {
   const s = sz.stand, v = eigenerVerein(s), liste = einzel(s), E = TRAINING.einzel;
   sz.rein(tafel(sz, X, Y, LINKS, H));
-  sz.rein(fett(sz, X + 24, Y + 34, `${liste.length} von ${E.max} Plätzen belegt`, 28).setOrigin(0, 0.5));
-  sz.rein(text(sz, X + 24, Y + 66, `Lernt ${String(E.fokus).replace('.', ',')}-mal so schnell, Frische −${E.frische} je Woche`, 24, T.text2).setOrigin(0, 0.5));
+  sz.rein(fett(sz, X + 24, Y + 30, `${liste.length} von ${E.max} Plätzen belegt`, 36).setOrigin(0, 0.5));
+  sz.rein(text(sz, X + 24, Y + 58, `Lernt ${String(E.fokus).replace('.', ',')}-mal so schnell, Frische −${E.frische} je Woche`, 24, T.text2).setOrigin(0, 0.5));
   if (!liste.length) sz.rein(text(sz, X + LINKS / 2, Y + 280, 'Rechts einen Spieler antippen.\nJunge Talente lernen am schnellsten.', 28, T.text2, { align: 'center' }).setOrigin(0.5));
   liste.forEach((e, i) => {
-    const sp = spielerVon(v, e.id), y = Y + 92 + i * 140, werte = einzelWerte(sp), b = (LINKS - 48 - 84 - (werte.length - 1) * 6) / werte.length;
-    sz.rein(sz.add.rectangle(X + 12, y, LINKS - 24, 132, F.flaeche).setOrigin(0).setRounded(14));
-    sz.rein(position(sz, X + 28, y + 28, sp.pos), passend(fett(sz, X + 80, y + 28, `${sp.vorname} ${sp.name}, ${sp.alter}`, 28).setOrigin(0, 0.5), 400), zahl(sz, X + LINKS - 28, y + 28, runde1(staerke(sp)), 36).setOrigin(1, 0.5));
-    werte.forEach((k, j) => sz.rein(knopf(sz, X + 24 + b / 2 + j * (b + 6), y + 88, b, 72, `${WERTNAMEN[k]}\n${sp.werte[k]}`, () => einzelWahl(sz, e.id, k), { farbe: e.wert === k ? K.wahl : K.flaeche, groesse: 24 })));
-    const weg = knopf(sz, X + LINKS - 24 - 36, y + 88, 72, 72, '', () => einzelRaus(sz, e.id), { farbe: K.flaeche });
-    weg.add(sz.add.graphics().lineStyle(4, 0xeef3ff, 1).lineBetween(-10, -10, 10, 10).lineBetween(10, -10, -10, 10));
+    const sp = spielerVon(v, e.id), y = Y + 84 + i * 100, werte = einzelWerte(sp), b = (LINKS - 48 - 52 - (werte.length - 1) * 6) / werte.length;
+    sz.rein(sz.add.rectangle(X + 12, y, LINKS - 24, 92, F.flaeche).setOrigin(0).setRounded(10));
+    sz.rein(position(sz, X + 28, y + 22, sp.pos), passend(fett(sz, X + 68, y + 22, `${sp.vorname} ${sp.name}, ${sp.alter}`, 28).setOrigin(0, 0.5), 380), zahl(sz, X + LINKS - 28, y + 22, runde1(staerke(sp)), 36).setOrigin(1, 0.5));
+    werte.forEach((k, j) => sz.rein(knopf(sz, X + 24 + b / 2 + j * (b + 6), y + 64, b, KNOPF_H, `${WERTNAMEN[k]} ${sp.werte[k]}`, () => einzelWahl(sz, e.id, k), { farbe: e.wert === k ? K.wahl : K.flaeche, groesse: 24 })));
+    const weg = knopf(sz, X + LINKS - 24 - 20, y + 64, KNOPF_H, KNOPF_H, '', () => einzelRaus(sz, e.id), { farbe: K.flaeche });
+    weg.add(sz.add.graphics().lineStyle(3, 0xeef3ff, 1).lineBetween(-7, -7, 7, 7).lineBetween(7, -7, -7, 7));
     sz.rein(weg);
   });
   // Rechts: Kader zum Auswählen (jüngste zuerst)
   const kader = [...v.kader].sort((a, b) => a.alter - b.alter || staerke(b) - staerke(a));
   sz.rein(tafel(sz, RX, Y, RB, H));
-  sz.rein(fett(sz, RX + 24, Y + 34, 'Wer trainiert extra?', 28).setOrigin(0, 0.5), text(sz, RX + 24, Y + 66, 'Balken: Fortschritt', 24, T.text2).setOrigin(0, 0.5));
-  sz.blaettern('einzel', kader, 6, RX + RB - 16, Y + 48).forEach((sp, i) => {
-    const y = Y + 98 + i * 68, m = y + 32, drin = liste.some(e => e.id === sp.id);
+  sz.rein(fett(sz, RX + 24, Y + 30, 'Wer trainiert extra?', 36).setOrigin(0, 0.5));
+  sz.rein(text(sz, RX + 24, Y + 68, 'Spieler', 24, T.leise).setOrigin(0, 0.5), text(sz, RX + 330, Y + 68, 'Alter', 24, T.leise).setOrigin(0, 0.5), text(sz, RX + 400, Y + 68, 'Fortschritt', 24, T.leise).setOrigin(0, 0.5), text(sz, RX + RB - 24, Y + 68, 'Stärke', 24, T.leise).setOrigin(1, 0.5));
+  const rh = zeilenHoehe(kader.length);
+  kader.forEach((sp, i) => {
+    const y = Y + 84 + i * rh, m = y + rh / 2, drin = liste.some(e => e.id === sp.id);
     const bester = einzelWerte(sp).sort((a, b) => POSITIONEN[sp.pos].gewichte[b] - POSITIONEN[sp.pos].gewichte[a])[0];
-    sz.rein(zeile(sz, RX + 12, y, RB - 24, 64, { gewaehlt: drin, aktion: () => (drin ? einzelRaus(sz, sp.id) : einzelWahl(sz, sp.id, bester)) })).spieler = sp.id;
-    sz.rein(position(sz, RX + 28, m, sp.pos), passend(fett(sz, RX + 80, m, sp.name, 28).setOrigin(0, 0.5), 220), text(sz, RX + 330, m, `${sp.alter} J.`, 28, T.text2).setOrigin(0, 0.5));
-    sz.rein(balken(sz, RX + 410, m, 90, 12, Math.max(0.02, Math.min(1, fortschritt(sp)))), zahl(sz, RX + RB - 28, m, runde1(staerke(sp)), 36).setOrigin(1, 0.5));
+    sz.rein(zeile(sz, RX + 10, y, RB - 20, rh, { gewaehlt: drin, blank: i % 2 === 1, aktion: () => (drin ? einzelRaus(sz, sp.id) : einzelWahl(sz, sp.id, bester)) })).spieler = sp.id;
+    sz.rein(position(sz, RX + 24, m, sp.pos), passend(fett(sz, RX + 64, m, `${sp.vorname} ${sp.name}`, 28).setOrigin(0, 0.5), 250), text(sz, RX + 330, m, `${sp.alter} J.`, 28, T.text2).setOrigin(0, 0.5));
+    sz.rein(balken(sz, RX + 400, m, 120, 8, Math.max(0.02, Math.min(1, fortschritt(sp)))), zahl(sz, RX + RB - 24, m, runde1(staerke(sp)), 28).setOrigin(1, 0.5));
   });
 }
 
@@ -147,38 +154,38 @@ function jugendAnsicht(sz) {
   sz.rein(tafel(sz, X, Y, B, H));
   const kand = j.sichtung?.saison === s.saison ? j.sichtung.kandidaten : [];
   if (kand.length) return sichtungstag(sz, kand, j);
-  sz.rein(fett(sz, X + 24, Y + 34, j.spieler.length ? `${j.spieler.length} Talente, Trainer: ${STUFEN[personal(s, 'jugend')]}` : 'Keine Talente in der Jugend', 28).setOrigin(0, 0.5));
+  sz.rein(fett(sz, X + 24, Y + 30, j.spieler.length ? `${j.spieler.length} Talente, Trainer: ${STUFEN[personal(s, 'jugend')]}` : 'Keine Talente in der Jugend', 36).setOrigin(0, 0.5));
   const aj = j.spieler.length < TRAINING.jugendSpielMin ? `Die A-Jugend spielt erst ab ${TRAINING.jugendSpielMin} Talenten.` : `A-Jugend: ${b[0]} Siege, ${b[1]} Remis, ${b[2]} Niederlagen` + (l ? `, zuletzt ${l.th}:${l.tg}` : '');
-  sz.rein(passend(text(sz, X + 24, Y + 66, aj, 24, T.text2).setOrigin(0, 0.5), 620));
+  sz.rein(passend(text(sz, X + 24, Y + 58, aj, 28, T.text2).setOrigin(0, 0.5), 620));
   const m = sichtungMoeglich(s), fertig = j.sichtung?.saison === s.saison;
-  sz.rein(knopf(sz, j.spieler.length > 5 ? R - 392 : R - 147, Y + 52, 270, 72, fertig ? 'Sichtung war schon' : `Sichtungstag ${euro(sichtungsKosten(s))}`, () => sichtungStarten(sz), { farbe: K.flaeche }).setAktiv(m.ok));
+  sz.rein(knopf(sz, j.spieler.length > 9 ? R - 260 - 12 : R - 110 - 12, Y + 32, 220, KNOPF_H, fertig ? 'Sichtung war schon' : `Sichtungstag ${euro(sichtungsKosten(s))}`, () => sichtungStarten(sz), { farbe: K.flaeche }).setAktiv(m.ok));
   const liste = [...j.spieler].sort((a, c) => staerke(c) - staerke(a));
   if (!liste.length) sz.rein(text(sz, X + B / 2, Y + 290, 'Im Sommer kommt der nächste Jahrgang.\nOder du lädst zum Sichtungstag ein.', 28, T.text2, { align: 'center' }).setOrigin(0.5));
-  else [['Name', 80, 0], ['Alter', 380, 1], ['Talent', 410, 0], ['Stärke', 660, 1]].forEach(([n, x, o]) => sz.rein(text(sz, X + x, Y + 112, n, 24, T.leise).setOrigin(o, 0.5)));
-  sz.blaettern('jugend', liste, 5, R - 12, Y + 52).forEach((sp, i) => {
-    const y = Y + 130 + i * 76, t = talentSchaetzung(s, sp), my = y + 36, pate = sp.mentor ? spielerVon(v, sp.mentor) : null, frage = sz.jugendFrage === sp.id;
-    sz.rein(zeile(sz, X + 12, y, B - 24, 72));
-    sz.rein(position(sz, X + 28, my, sp.pos), passend(fett(sz, X + 80, my, `${sp.vorname} ${sp.name}`, 28).setOrigin(0, 0.5), 240));
+  else [['Pos', 28, 0], ['Name', 68, 0], ['Alter', 380, 1], ['Talent', 410, 0], ['Genauigkeit', 520, 0], ['Stärke', 700, 1]].forEach(([n, x, o]) => sz.rein(text(sz, X + x, Y + 84, n, 24, T.leise).setOrigin(o, 0.5)));
+  sz.blaettern('jugend', liste, 10, R - 12, Y + 32).forEach((sp, i) => {
+    const y = Y + 100 + i * 48, t = talentSchaetzung(s, sp), my = y + 22, pate = sp.mentor ? spielerVon(v, sp.mentor) : null, frage = sz.jugendFrage === sp.id;
+    sz.rein(zeile(sz, X + 12, y, B - 24, 44));
+    sz.rein(position(sz, X + 28, my, sp.pos), passend(fett(sz, X + 68, my, `${sp.vorname} ${sp.name}`, 28).setOrigin(0, 0.5), 260));
     sz.rein(text(sz, X + 380, my, String(sp.alter), 28, sp.alter >= TRAINING.jugendAusscheiden - 1 ? T.gelb : T.text).setOrigin(1, 0.5));
-    sz.rein(text(sz, X + 410, my - 14, sterne(t), 24, T.text).setOrigin(0, 0.5), text(sz, X + 410, my + 16, genau(t), 24, T.leise).setOrigin(0, 0.5));
-    sz.rein(zahl(sz, X + 660, my, runde1(staerke(sp)), 36).setOrigin(1, 0.5));
-    const kn = (x, br, name, fn, farbe = K.flaeche) => sz.rein(knopf(sz, x + br / 2, my, br, 64, name, fn, { farbe, groesse: 24 }));
-    kn(X + 684, 186, pate ? `Pate ${pate.name}` : 'Pate wählen', () => { sz.pateFuer = sp.id; sz.neu(); }, pate ? K.wahl : K.flaeche);
-    kn(X + 878, 172, 'Zu den Profis', () => jugendHoch(sz, sp.id)).setAktiv(v.kader.length < TRANSFER.kaderMax);
-    kn(X + 1058, 154, frage ? 'Sicher?' : 'Entlassen', () => jugendWeg(sz, sp.id), frage ? K.gefahr : K.flaeche);
+    sz.rein(text(sz, X + 410, my, sterne(t), 24, T.text).setOrigin(0, 0.5), text(sz, X + 520, my, genau(t), 24, T.leise).setOrigin(0, 0.5));
+    sz.rein(zahl(sz, X + 700, my, runde1(staerke(sp)), 28).setOrigin(1, 0.5));
+    const kn = (x, br, name, fn, farbe = K.flaeche) => sz.rein(knopf(sz, x + br / 2, my, br, 34, name, fn, { farbe, groesse: 24 }));
+    kn(X + 740, 180, pate ? `Pate ${pate.name}` : 'Pate wählen', () => { sz.pateFuer = sp.id; sz.neu(); }, pate ? K.wahl : K.flaeche);
+    kn(X + 928, 150, 'Zu den Profis', () => jugendHoch(sz, sp.id)).setAktiv(v.kader.length < TRANSFER.kaderMax);
+    kn(X + 1086, 140, frage ? 'Sicher?' : 'Entlassen', () => jugendWeg(sz, sp.id), frage ? K.gefahr : K.flaeche);
   });
   if (sz.pateFuer) pateFenster(sz);
 }
 // Drei Kandidaten, einer darf bleiben
 function sichtungstag(sz, kand, j) {
-  sz.rein(fett(sz, X + B / 2, Y + 50, 'Sichtungstag: Einer darf bleiben', 36).setOrigin(0.5));
+  sz.rein(fett(sz, X + B / 2, Y + 40, 'Sichtungstag: Einer darf bleiben', 36).setOrigin(0.5));
   kand.forEach((sp, i) => {
-    const b = (B - 48 - 32) / 3, x = X + 24 + i * (b + 16), y = Y + 100, m = x + b / 2, t = talentSchaetzung(sz.stand, sp);
-    sz.rein(sz.add.rectangle(x, y, b, H - 124, F.flaeche).setOrigin(0).setRounded(16));
-    sz.rein(passend(fett(sz, m, y + 50, `${sp.vorname} ${sp.name}`, 28).setOrigin(0.5), b - 32), text(sz, m, y + 90, `${POSITIONEN[sp.pos].name}, ${sp.alter} Jahre`, 28, T.text2).setOrigin(0.5));
-    sz.rein(zahl(sz, m, y + 164, runde1(staerke(sp)), 84).setOrigin(0.5));
-    sz.rein(text(sz, m, y + 236, sterne(t), 36).setOrigin(0.5), text(sz, m, y + 272, `Talent ${genau(t)}`, 24, T.leise).setOrigin(0.5));
-    sz.rein(knopf(sz, m, y + 336, b - 40, 72, 'Aufnehmen', () => kandidatNehmen(sz, sp.id), { farbe: K.flaeche }).setAktiv(j.spieler.length < TRAINING.jugendMax));
+    const b = (B - 48 - 32) / 3, x = X + 24 + i * (b + 16), y = Y + 80, m = x + b / 2, t = talentSchaetzung(sz.stand, sp);
+    sz.rein(sz.add.rectangle(x, y, b, 330, F.flaeche).setOrigin(0).setRounded(10));
+    sz.rein(passend(fett(sz, m, y + 40, `${sp.vorname} ${sp.name}`, 36).setOrigin(0.5), b - 32), text(sz, m, y + 72, `${POSITIONEN[sp.pos].name}, ${sp.alter} Jahre`, 28, T.text2).setOrigin(0.5));
+    sz.rein(zahl(sz, m, y + 140, runde1(staerke(sp)), 84).setOrigin(0.5));
+    sz.rein(text(sz, m, y + 204, sterne(t), 36).setOrigin(0.5), text(sz, m, y + 234, `Talent ${genau(t)}`, 24, T.leise).setOrigin(0.5));
+    sz.rein(knopf(sz, m, y + 290, b - 40, KNOPF_H, 'Aufnehmen', () => kandidatNehmen(sz, sp.id), { farbe: K.flaeche }).setAktiv(j.spieler.length < TRAINING.jugendMax));
   });
 }
 // Fenster: Pate für ein Talent auswählen
@@ -187,12 +194,12 @@ function pateFenster(sz) {
   if (!t) { sz.pateFuer = 0; return; }
   const zu = () => { sz.pateFuer = 0; sz.neu(); }, kand = mentorKandidaten(s, t).slice(0, 8);
   sz.rein(fensterRahmen(sz, `Pate für ${t.vorname} ${t.name} (${t.pos})`, zu));
-  sz.rein(text(sz, W.x + 32, W.y + 106, `Gleiche Position lernt ${Math.round((TRAINING.mentorGleich - 1) * 100)} % schneller, andere ${Math.round((TRAINING.mentorAnders - 1) * 100)} %.`, 24, T.text2).setOrigin(0, 0.5));
+  sz.rein(text(sz, W.x + 24, W.y + 72, `Gleiche Position lernt ${Math.round((TRAINING.mentorGleich - 1) * 100)} % schneller, andere ${Math.round((TRAINING.mentorAnders - 1) * 100)} %.`, 24, T.text2).setOrigin(0, 0.5));
   if (!kand.length) sz.rein(text(sz, W.x + W.b / 2, W.y + 300, `Kein freier Spieler ab ${TRAINING.mentorAb} Jahren im Kader.`, 28, T.text2).setOrigin(0.5));
   kand.forEach((m, i) => {
-    const b = (W.b - 64 - 16) / 2, x = W.x + 32 + (i % 2) * (b + 16), y = W.y + 136 + Math.floor(i / 2) * 84;
-    sz.rein(zeile(sz, x, y, b, 76, { gewaehlt: t.mentor === m.id, aktion: () => pateWaehlen(sz, t.id, m.id) }));
-    sz.rein(position(sz, x + 18, y + 38, m.pos), passend(fett(sz, x + 72, y + 38, m.name, 28).setOrigin(0, 0.5), b - 260), text(sz, x + b - 18, y + 38, `${m.alter} Jahre`, 24, m.pos === t.pos ? T.gut : T.text2).setOrigin(1, 0.5));
+    const b = (W.b - 48 - 16) / 2, x = W.x + 24 + (i % 2) * (b + 16), y = W.y + 100 + Math.floor(i / 2) * 56;
+    sz.rein(zeile(sz, x, y, b, 48, { gewaehlt: t.mentor === m.id, aktion: () => pateWaehlen(sz, t.id, m.id) }));
+    sz.rein(position(sz, x + 16, y + 24, m.pos), passend(fett(sz, x + 56, y + 24, m.name, 28).setOrigin(0, 0.5), b - 200), text(sz, x + b - 16, y + 24, `${m.alter} Jahre`, 24, m.pos === t.pos ? T.gut : T.text2).setOrigin(1, 0.5));
   });
-  if (t.mentor) sz.rein(knopf(sz, W.x + W.b / 2, W.u - 60, 360, 72, 'Ohne Pate', () => pateWaehlen(sz, t.id, 0), { farbe: K.flaeche }));
+  if (t.mentor) sz.rein(knopf(sz, W.x + W.b / 2, W.u - 44, 280, KNOPF_H, 'Ohne Pate', () => pateWaehlen(sz, t.id, 0), { farbe: K.flaeche }));
 }
