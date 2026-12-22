@@ -457,3 +457,19 @@ export const ZEITUNG_LIGA = {
   tabellenfuehrer: 'Neuer Spitzenreiter: {verein} übernimmt die Tabellenführung',
   torjaeger: '{spieler} ({verein}) führt mit {n} Toren die Torjägerliste an'
 };
+// Artikeltexte der Zeitung nach dem eigenen Spiel ({verein}, {gegner}, {ich}, {du}, {platz}, {punkte}, {tore}, {naechster}, {wo}).
+export const ZEITUNG_TEXT = {
+  kantersieg: ['Was für ein Nachmittag! {gegner} kam nie ins Spiel, und {verein} machte einfach weiter.', 'Schon früh war klar, wohin die Reise geht. Am Ende hatten die Fans vom Jubeln keine Stimme mehr.'],
+  sieg: ['Es war kein Spaziergang, aber am Ende zählte nur eins: drei Punkte für {verein}.', '{gegner} hielt lange dagegen. Den längeren Atem hatte {verein}.', 'Mit viel Einsatz und etwas Glück brachte {verein} den Vorsprung über die Zeit.'],
+  remis: ['Beide Trainer nannten das Ergebnis gerecht. Glücklich sah dabei keiner aus.', 'Ein Spiel mit zwei Gesichtern: Mal drückte {verein}, mal {gegner}. Am Ende blieb für jeden ein Punkt.'],
+  niederlage: ['Der Wille war da, die Tore fielen auf der anderen Seite. {gegner} nutzte die Fehler eiskalt.', 'Nach dem Abpfiff war es still in der Kabine. Gegen {gegner} war mehr drin.', '{verein} lief viel und traf zu selten. So gewinnt man gegen {gegner} nicht.'],
+  debakel: ['Schon zur Pause schauten die ersten Fans lieber in ihre Bratwurst. {gegner} war in allen Belangen besser.', 'Ein Tag zum Vergessen: {verein} fand gegen {gegner} zu keiner Zeit ins Spiel.'],
+  erster: ['Damit grüßt {verein} mit {punkte} Punkten von der Tabellenspitze.', 'Ganz oben steht weiter {verein}: {punkte} Punkte und {tore} Tore.'],
+  oben: ['Mit {punkte} Punkten steht der Verein auf Platz {platz} und darf nach oben schauen.', 'Platz {platz}, {punkte} Punkte: Die Spitze bleibt in Sichtweite.'],
+  mitte: ['In der Tabelle bedeutet das Platz {platz} mit {punkte} Punkten.', '{punkte} Punkte und {tore} Tore reichen derzeit für Platz {platz}.'],
+  unten: ['Auf Platz {platz} wird die Luft langsam dünn. Erst {punkte} Punkte stehen auf dem Konto.', 'Der Blick auf die Tabelle tut weh: Platz {platz} mit {punkte} Punkten.'],
+  ausblick: ['Als Nächstes geht es {wo} gegen {naechster}.', 'Am kommenden Spieltag heißt der Gegner {naechster}, gespielt wird {wo}.'],
+  ende: 'Damit ist die Saison beendet. Jetzt darf der Rasen sich erholen.',
+  stimme: ['„Fußball ist einfach“, sagte der Platzwart, „nur mähen ist schwer.“', '„Ich habe schon schlechtere Spiele gesehen“, meinte ein Rentner am Geländer.', 'Die Bratwurst war übrigens nach 60 Minuten ausverkauft.', '„Wir denken von Spiel zu Spiel“, erklärte der Kapitän.', 'Der Schiedsrichter verließ das Gelände durch den Hinterausgang.'],
+  archiv: ['Aus dem Archiv: Mehr als diese Schlagzeilen ist von der Ausgabe nicht erhalten. Der Rest diente als Fischpapier.', 'Aus dem Archiv: Der Artikel fiel einem Kaffeefleck in der Redaktion zum Opfer.']
+};

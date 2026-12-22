@@ -1,0 +1,40 @@
+// Lokalzeitung: macht aus Schlagzeilen und Ergebnissen eine Ausgabe je Spieltag. Liest nur, ändert nichts am Spielstand.
+import { vereinsDaten, ligaIds, leereTabelle, eintragen } from './liga.js';
+import { medien } from './medien.js';
+import { ZEITUNG_TEXT } from '../daten/medien.js';
+
+// Alle Ausgaben, neueste zuerst: { saison, spieltag, titel: [Schlagzeilen, die wichtigste zuerst] }
+export function ausgaben(stand) {
+  const l = [], eigen = vereinsDaten(stand.eigen).name;
+  for (const e of medien(stand).zeitung) {
+    let a = l.find(x => x.saison === e.saison && x.spieltag === e.spieltag);
+    if (!a) l.push(a = { saison: e.saison, spieltag: e.spieltag, titel: [] });
+    a.titel.push(e.titel);
+  }
+  // Aufmacher ist das eigene Spiel (die Schlagzeile mit Vereinsname und Ergebnis), sonst die jüngste Meldung
+  for (const a of l) a.titel.sort((p, q) => rang(q, eigen) - rang(p, eigen));
+  return l;
+}
+const rang = (t, eigen) => (/\d+:\d+/.test(t) ? 2 : 0) + (t.includes(eigen) ? 1 : 0);
+
+export function tabelleAm(stand, spieltag) {
+  const ids = ligaIds(stand), tab = leereTabelle(ids);
+  for (const tag of stand.ergebnisse.slice(0, spieltag)) for (const e of tag) if (ids.includes(e.heim)) eintragen(tab, e);
+  return ids.map(id => ({ id, ...tab[id], diff: tab[id].tf - tab[id].tg })).sort((a, b) => b.pkt - a.pkt || b.diff - a.diff || b.tf - a.tf || vereinsDaten(a.id).name.localeCompare(vereinsDaten(b.id).name));
+}
+
+// Inhalt einer Ausgabe. Ältere Saisons haben keine Ergebnisse mehr, dann bleiben spiel, tabelle und partien leer.
+export function artikel(stand, a) {
+  const da = a.saison === stand.saison && a.spieltag >= 1 && a.spieltag <= stand.ergebnisse.length, ids = ligaIds(stand);
+  const tag = da ? stand.ergebnisse[a.spieltag - 1].filter(e => ids.includes(e.heim)) : [], e = tag.find(x => x.heim === stand.eigen || x.gast === stand.eigen);
+  const nr = a.saison * 31 + a.spieltag * 7, wahl = (l, k = 0) => l[(nr + k) % l.length];
+  if (!e) return { art: 'archiv', satz: [wahl(ZEITUNG_TEXT.archiv)], tabelle: [], partien: [] };
+  const zuhause = e.heim === stand.eigen, ich = zuhause ? e.th : e.tg, du = zuhause ? e.tg : e.th, d = ich - du, art = d >= 3 ? 'kantersieg' : d > 0 ? 'sieg' : d === 0 ? 'remis' : d > -3 ? 'niederlage' : 'debakel';
+  const tab = tabelleAm(stand, a.spieltag), z = tab.find(x => x.id === stand.eigen), p = tab.indexOf(z) + 1, n = tab.length;
+  const naechste = stand.plan[a.spieltag]?.find(x => x.includes(stand.eigen));
+  const w = { verein: vereinsDaten(stand.eigen).name, gegner: vereinsDaten(zuhause ? e.gast : e.heim).name, ich, du, platz: p, punkte: z.pkt, tore: `${z.tf}:${z.tg}`,
+    naechster: naechste ? vereinsDaten(naechste.find(id => id !== stand.eigen)).name : '', wo: naechste?.[0] === stand.eigen ? 'zu Hause' : 'auswärts' };
+  const f = t => t.replace(/\{(\w+)\}/g, (_, k) => w[k] ?? '');
+  const satz = [wahl(ZEITUNG_TEXT[art]), wahl(p === 1 ? ZEITUNG_TEXT.erster : p <= n / 3 ? ZEITUNG_TEXT.oben : p > n - n / 4 ? ZEITUNG_TEXT.unten : ZEITUNG_TEXT.mitte, 1), naechste ? wahl(ZEITUNG_TEXT.ausblick, 2) : ZEITUNG_TEXT.ende, wahl(ZEITUNG_TEXT.stimme, 3)].map(f);
+  return { art, satz, tabelle: tab, partien: tag, platz: p };
+}
