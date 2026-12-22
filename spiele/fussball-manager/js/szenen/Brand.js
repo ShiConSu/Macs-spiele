@@ -44,7 +44,7 @@ export class Brand extends Phaser.Scene {
     this.lichter = {};
     for (const o of ORTE) { const t = TEILE[o.id], l = this.add.image(o.x, t.fuss - 20, 'glut').setDisplaySize(t.b * 2.4, 330).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0); this.lichter[o.id] = l; this.welt.add(l); }
     this.flammen = Object.fromEntries([...ORTE.map(o => o.id), 'stich'].map(id => [id, this.teil('feuer0', 0, 0).setOrigin(0.5, 0.94).setVisible(false)])); this.rauch = [...Array(46)].map(() => this.teil('wolke', 0, 0).setOrigin(0.5).setVisible(false)); this.wasser = this.add.graphics();
-    this.wursti = this.add.image(1010, 706, 'brand_teile', 'maskottchen').setOrigin(0.5, 0.97).setScale(0.92 / FEIN); this.lauf = { x: 1010, richtung: -1 };
+    this.wursti = this.add.image(1010, 706, 'brand_teile', 'wurst_angst').setOrigin(0.5, 0.97).setScale(0.92 / FEIN); this.lauf = { x: 1010, richtung: -1 };
     this.duese = this.add.image(DUESE.x, DUESE.y, 'brand_teile', 'duese').setOrigin(0.5, 0.92).setScale(0.9 / FEIN);
     this.welt.add([this.wursti, this.wasser, this.duese]);
     this.blase = this.baueBlase(); this.baueAnzeige();
@@ -100,7 +100,7 @@ export class Brand extends Phaser.Scene {
     this.laeuft = false; this.spritzt = false; const art = ergebnis(this.b), g = gerettet(this.b), folgen = this.daten.folgen?.[art] ?? '';
     for (const k of Object.values(this.klaenge)) this.tweens.add({ targets: k, volume: 0, duration: 500 });
     ton(this, art === 'held' ? 'erfolg' : art === 'abgebrannt' ? 'fehler' : 'wechsel', 0.7);
-    this.sage(art === 'held' ? 'Du bist mein Held!' : art === 'glimpflich' ? 'Knusprig, aber lebendig.' : 'Meine Familie!', 99); this.jubel = art === 'held';
+    this.sage(art === 'held' ? 'Du bist mein Held!' : art === 'glimpflich' ? 'Knusprig, aber lebendig.' : 'Meine Familie!', 99); this.jubel = art === 'held'; this.wursti.setFrame(art === 'abgebrannt' ? 'wurst_pleite' : 'wurst_jubel');
     this.time.delayedCall(1300, () => {
       const x = 370, y = 190, w = 540, farbe = art === 'held' ? T.gut : art === 'glimpflich' ? T.gelb : T.schlecht;
       const o = this.add.container(0, 20).setAlpha(0), bericht = text(this, 640, y + 132, BERICHT[art], 28, T.text2, { align: 'center', wordWrap: { width: w - 70 }, lineSpacing: 5 }).setOrigin(0.5, 0);
@@ -127,7 +127,7 @@ export class Brand extends Phaser.Scene {
     if (this.laeuft) {
       const k = 1 - Math.exp(-dt * 14); this.ziel.x += (this.zeiger.x - this.ziel.x) * k; this.ziel.y += (this.zeiger.y - this.ziel.y) * k;
       this.fliesst = schritt(this.b, dt, this.spritzt ? this.ziel : null);
-      if (this.fliesst && this.uhr > (this.nassBis ?? 0) && Math.abs(this.ziel.x - this.lauf.x) < 50 && this.ziel.y > 500) { this.nassBis = this.uhr + 5; this.sage(['Ich brenne nicht!', 'Kalt! KALT!', 'Das ist Feinripp!'][this.nassNr = ((this.nassNr ?? -1) + 1) % 3], 1.5); }
+      if (this.fliesst && this.uhr > (this.nassBis ?? 0) && Math.abs(this.ziel.x - this.lauf.x) < 50 && this.ziel.y > 500) { this.nassBis = this.uhr + 5; this.sage(['Ich brenne nicht!', 'Kalt! KALT!', 'Nicht auf die Hose!'][this.nassNr = ((this.nassNr ?? -1) + 1) % 3], 1.5); }
       for (const m of this.b.meldungen.splice(0)) this.melde(m);
       if (this.b.fertig) this.ende();
     } else this.fliesst = false;
