@@ -243,6 +243,15 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   const b3 = bieten(B, ziel2.s, { betrag: preis, gehalt: lohn, laufzeit: 3 });
   ok('Kauf: Ablöse wird abgebucht, Spieler wechselt, alter Verein bleibt aufstellbar', b3.ok && B.kasse === k2 - preis && bv.kader.includes(ziel2.s) && !verkaeufer.kader.includes(ziel2.s) && !verkaeufer.aufstellung.includes(ziel2.s.id) && pruefeAufstellung(verkaeufer).ok && B.markt.transfers[0].betrag === preis);
   ok('Finanzen: Transfers und Scout erscheinen in der Saisonübersicht', saisonFinanzen(B).transfers === -preis && saisonFinanzen(M).scout === -60);
+  { // Torhüter: jeder Verein hat nur 2, trotzdem kaufbar; Verkäufer holt sofort Ersatz und bleibt aufstellbar
+    const W = neuesSpiel(34), wv = eigenerVerein(W); W.kasse = 1e7;
+    const tws = marktListe(W, { pos: 'TW' }).filter(e => e.verein);
+    const kaufbar = tws.filter(e => !unverkaeuflich(W, e.s));
+    const e = kaufbar.find(x => !absageGrund(W, x.s)) ?? kaufbar[0], alt = besitzer(W, e.s);
+    const k = bieten(W, e.s, { betrag: e.preis, gehalt: gehaltsWunsch(W, e.s, true, 2) * 2, laufzeit: 2 });
+    const twAlt = alt.kader.filter(s => s.pos === 'TW'), gesperrtOk = tws.filter(x => unverkaeuflich(W, x.s)).every(x => W.vereine[x.verein].kader.filter(s => s.pos === 'TW').length < 2);
+    ok('Torhüter: kaufbar, Verkäufer holt Ersatz und hat wieder 2 Torhüter', tws.length > 0 && kaufbar.length === tws.length && gesperrtOk && k.ok && wv.kader.includes(e.s) && twAlt.length === 2 && !twAlt.includes(e.s) && pruefeAufstellung(alt).ok, { tws: tws.length, kaufbar: kaufbar.length, k: k.grund, tw: twAlt.length });
+  }
   const nach3 = marktListe(B).find(e => e.verein && !unverkaeuflich(B, e.s) && !absageGrund(B, e.s) && e.s !== ziel2.s);
   for (let i = 0; i < TRANSFER.maxVersuche; i++) bieten(B, nach3.s, { betrag: 0, gehalt: 1, laufzeit: 2 });
   ok('Verhandlung: nach drei gescheiterten Versuchen bricht der Spieler ab', bieten(B, nach3.s, { betrag: 1e5, gehalt: 1e5, laufzeit: 2 }).endgueltig === true);
