@@ -1,9 +1,10 @@
 import { BREITE, HOEHE } from '../daten.js';
 import { LADETEILE, BLITZE, BALL, FLUTLICHTER, TRIBUENEN } from '../daten/ladebild.js';
 import { TONLISTE, istStumm } from '../ui/klang.js';
-import { erzeugeHintergrund, hintergrund, hd, zahl, T, F } from '../ui.js';
+import { erzeugeHintergrund, hintergrund, hd, schriftzug, F } from '../ui.js';
 
 const MINDESTENS = 3500; // so lange ist das Bild mindestens zu sehen (ms), Antippen kürzt ab
+const GROESSE = 0.86; // Szene etwas kleiner und unten verankert, damit oben Platz für den Schriftzug ist
 const ruhig = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 // Ladebildschirm: erst kommt nur das Ladebild (klein), dann läuft es, während der Rest lädt.
@@ -14,6 +15,7 @@ export class Laden extends Phaser.Scene {
     erzeugeHintergrund(this); hintergrund(this);
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, f => console.error('Datei fehlt: ' + f.src));
     this.load.image('ladebild', 'assets/bilder/laden/hintergrund.webp');
+    this.load.image('schriftzug', 'assets/bilder/schriftzug.webp');
     this.load.atlas('ladeteile', 'assets/bilder/laden/teile.webp', 'assets/bilder/laden/teile.json');
   }
 
@@ -28,7 +30,8 @@ export class Laden extends Phaser.Scene {
 
   baueBild() {
     const mx = BREITE / 2, my = HOEHE / 2;
-    this.bild = this.add.container(mx, my).setScale(1.02);
+    this.add.rectangle(mx, my, BREITE, HOEHE, F.grund); // die Bildränder laufen weich in diese Farbe aus
+    this.bild = this.add.container(mx, HOEHE - my * GROESSE).setScale(GROESSE);
     this.bild.add(this.add.image(0, 0, 'ladebild').setDisplaySize(BREITE, HOEHE));
     this.erzeugeSchein();
     const leuchten = (x, y, groesse) => {
@@ -59,7 +62,11 @@ export class Laden extends Phaser.Scene {
   baueBalken() {
     const m = BREITE / 2, y = 684;
     this.balkenBreite = BREITE * 0.4;
-    zahl(this, m, 58, 'Tabellenführer', 84, T.text, { shadow: { offsetY: 4, color: '#000000', blur: 14, fill: true } }).setOrigin(0.5);
+    const titel = schriftzug(this, m, 108, 600);
+    if (titel && this.bild && !ruhig()) { // springt einmal kurz auf, danach steht er still
+      const ziel = titel.scale; titel.setScale(ziel * 0.8);
+      this.tweens.add({ targets: titel, scale: ziel, duration: 520, delay: 120, ease: 'Back.easeOut' });
+    }
     this.add.rectangle(m, y, this.balkenBreite + 8, 16, F.nacht, 0.75).setRounded(8);
     this.balken = this.add.rectangle(m - this.balkenBreite / 2, y, 8, 8, F.akzent).setOrigin(0, 0.5).setRounded(4);
   }
@@ -82,7 +89,7 @@ export class Laden extends Phaser.Scene {
   bewege(ms) {
     const s = ms / 1000, fahrt = 0.5 - 0.5 * Math.cos(Math.min(s, 12) / 12 * Math.PI);
     const stoss = 1 - Math.pow(1 - Math.min(1, s / 1.6), 3); // Druckwelle am Anfang, läuft weich aus
-    this.bild.setScale(1.02 + 0.035 * fahrt);
+    this.bild.setScale(GROESSE * (1 + 0.035 * fahrt));
     for (const t of this.teile) {
       const a = s * 1.15 + t.phase, raus = (stoss - 1) * 9 * t.tiefe + fahrt * 7 * t.tiefe;
       t.o.setPosition(t.x + t.rx * raus + Math.sin(a * 0.8) * t.weg * 0.5, t.y + t.ry * raus + Math.sin(a) * t.weg);

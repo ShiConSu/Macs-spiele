@@ -1,4 +1,4 @@
-// Inhalte für Tabellenführer. Texte und Zahlen hier ändern, ohne die Technik anzufassen.
+// Inhalte für Tore, Titel & Tantiemen. Texte und Zahlen hier ändern, ohne die Technik anzufassen.
 // Alle Vereine, Orte und Personen sind erfunden.
 
 import { VEREINE } from './vereine.js';

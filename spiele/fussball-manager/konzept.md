@@ -1,4 +1,4 @@
-# Tabellenführer
+# Tore, Titel & Tantiemen
 
 **In einem Satz:** Du übernimmst einen kleinen Dorfverein in der untersten Liga und führst ihn über Jahre nach oben: Du stellst auf, trainierst, kaufst und verkaufst Spieler, baust das Stadion aus und hältst Sponsoren, Fans und Vorstand bei Laune, dabei drohen leere Kassen, Formkrisen und ein ungeduldiger Vorstand.
 **Stimmung:** bodenständig, augenzwinkernd, spannend

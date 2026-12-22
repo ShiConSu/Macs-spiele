@@ -1,4 +1,4 @@
-# Stilbibel: Tabellenführer
+# Stilbibel: Tore, Titel & Tantiemen
 Gefühl in einem Satz: Abendspiel unter Flutlicht – ruhige Konzentration im Trainerbüro, Spannung, wenn der Ball rollt.
 
 ## Look
@@ -48,3 +48,5 @@ Gefühl in einem Satz: Abendspiel unter Flutlicht – ruhige Konzentration im Tr
 - 2026-12-22 · Spielsymbole plastisch (js/ui/symbole.js): Verlauf, Lichtkante, Dicke und Schatten, Licht von links oben wie bei den Wappen. Navigation und Knöpfe bleiben flach · Dinge aus dem Spiel sind greifbar, Bedienung bleibt ruhig
 - 2026-12-22 · Tor = Fußball, eigenes Tor mit grüner, Gegentor mit roter Kante an der Zeile · eingefärbter Ball war nicht als Ball zu erkennen
 - 2026-12-22 · Ladebildschirm als Comic-Bild (KI, Gemini) mit Bewegung in Zeitlupe: Papier, Geld und Tasse schweben, Telefon klingelt, Flutlicht flimmert leicht, einzelne Fotoblitze · Figuren selbst bleiben still, bewegte Gesichter würden gebastelt wirken
+- 2026-12-22 · Spiel heißt „Tore, Titel & Tantiemen“ (vorher „Tabellenführer“) · der alte Name war zu allgemein, der neue nennt Sport, Erfolg und Geld. Interne Kennungen der Spielstände bleiben gleich, damit alte Stände laden
+- 2026-12-22 · Name als Comic-Schriftzug (bilder/schriftzug.webp): gebogen, gelb-orange mit roter Tiefe, Tuscherand und Schraffur, Band in Limette · einziges Element mit dieser Schrift, Oberfläche bleibt bei Barlow

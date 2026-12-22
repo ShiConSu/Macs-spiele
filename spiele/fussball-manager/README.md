@@ -1,4 +1,4 @@
-# Tabellenführer
+# Tore, Titel & Tantiemen
 
 Fußball-Manager für den Browser: Übernimm einen Verein, ob in der Kreisliga oder ganz oben, stell deine Elf in einer von fünf Formationen auf, behalte Kasse und Posteingang im Blick und verfolge jedes Spiel im Liveticker. Acht Ligen von der Kreisliga bis zur 1. Liga mit 138 erfundenen Vereinen, 30 oder 34 Spieltagen, Auf- und Abstieg und Pokal. Preise, Gehälter und Zuschauer wachsen mit jeder Liga (Quellen in stil/zahlen.md). Der Vorstand bewertet deine Arbeit: Bei Pleite oder ohne Vertrauen fliegst du raus und suchst dir einen neuen Verein, nach starken Spielzeiten fragen größere Vereine an. Unterwegs passiert allerlei: Der Platzwart streikt, das Maskottchen verschwindet, Reporter wollen Antworten, und der „Grünland-Bote“ schreibt über alles.
 
