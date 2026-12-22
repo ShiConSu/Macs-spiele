@@ -2,6 +2,7 @@
 import { weltTests } from './tests-welt.js';
 import { zentraleTests } from './tests-zentrale.js';
 import { zeitungTests } from './tests-zeitung.js';
+import { tickerTests } from './tests-ticker.js';
 import { VEREINE, FORMATIONEN, SPERRE } from '../daten/inhalte.js';
 import { zufall } from './zufall.js';
 import { erzeugeSpieler, positionsStaerke, staerke, gehalt, marktwert } from './spieler.js';
@@ -63,7 +64,7 @@ function naechsteSaisonNach(stand) { while (!saisonVorbei(stand)) spieltagSpiele
 
 // Die Tests sind in Teile gegliedert. In Node laufen alle, mit „node kern/tests.js 1,2“ nur diese Teile (so lassen sie sich nebeneinander starten).
 // Im Browser laufen nur die schnellen Teile, damit der Selbsttest nicht minutenlang rechnet.
-export const TEILE_BROWSER = [2, 3, 6, 15, 16, 18];
+export const TEILE_BROWSER = [2, 3, 6, 15, 16, 18, 19];
 export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_BROWSER) {
   const nurNode = typeof window === 'undefined';
   const teil = (n, fn) => { if (teile && !teile.includes(n)) return; try { fn(); } catch (e) { ok(`Teil ${n} läuft durch`, false, `${e.message} ${e.stack?.split('\n')[1]?.trim() ?? ''}`); } };
@@ -1109,6 +1110,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   ok('Speichern: Halbzeit-Spielplan übersteht Export und Import, mit unbekannten Werten wird das laufende Spiel verworfen', isv.ok && JSON.stringify(meineSeite(isv.stand).hz) === JSON.stringify(meineSeite(SV).hz) && isv2.ok && !isv2.stand.lauf);
   });
   teil(18, () => weltTests(ok));
+  teil(19, () => tickerTests(ok)); // Ticker, Wappen, Tonliste
   zentraleTests(ok);
   zeitungTests(ok);
   return t;

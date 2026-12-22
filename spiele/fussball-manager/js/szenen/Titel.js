@@ -1,4 +1,4 @@
-import { text, fett, zahl, knopf, wappen, tafel, tippflaeche, hintergrund, umschalter, passend, hd, T, F, K } from '../ui.js';
+import { text, fett, zahl, knopf, wappen, tafel, tippflaeche, hintergrund, umschalter, passend, ton, hd, T, F, K } from '../ui.js';
 import { VEREINE, LIGEN } from '../daten/inhalte.js';
 import { SPEICHERPLAETZE, ALTER_SCHLUESSEL, BREITE, HOEHE } from '../daten.js';
 import { neuesSpiel, euro } from '../kern/liga.js';
@@ -65,6 +65,7 @@ export class Titel extends Phaser.Scene {
   starte(nr, verein) {
     let stand = laden(nr);
     if (!stand) { stand = neuesSpiel(undefined, verein); speichern(stand, nr); }
+    ton(this, 'titel', 0.6);
     this.scene.start(stand.lauf ? 'Spiel' : 'Buero', { stand, nr });
   }
 

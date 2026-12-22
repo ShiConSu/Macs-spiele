@@ -20,7 +20,7 @@ Gefühl in einem Satz: Abendspiel unter Flutlicht – ruhige Konzentration im Tr
 - Orte: Zentrale (Spielkarte unter Flutlicht), Vereinsbereiche (Karten auf Stadionblau), Spieltag (Anzeigetafel mit Verlaufsleiste, Ticker links, Zahlen rechts), Saisonende
 - Positionen stehen als Kürzel (TW, AB, MF, ST) in ruhigem Grau, ohne eigene Farbe
 - Frische: Ring um den Spieler auf dem Feld, Balken in Listen (grün, gelb, rot)
-- Vereinswappen werden aus den Vereinsfarben gezeichnet (Schild mit Schrägstreifen)
+- Vereinswappen werden aus den Vereinsfarben gezeichnet: sechs Schildformen, zehn Muster, Gold- oder Silberrand, Medaillon mit einem Motiv zum Ortsnamen, ab 80 px ein Band mit dem Kürzel. Kein Verein gleicht einem anderen
 - Zeitung ist bewusst anders: Titelseite auf Papier mit Serifenschrift (Kopf 56, Aufmacher 42, Meldungen 26, Text 24), Fotos einfarbig im Druckraster, dazu Tabelle und Anzeige des Sponsors
 - Stadionbilder kommen alle aus js/ui/arena.js: räumlich gezeichnet, Ausbau, Zuschauer und Vereinsfarben wie im Spielstand. Mit Flutlicht Nacht und Lichtkegel, ohne Flutlicht Abendrot
 
@@ -43,3 +43,7 @@ Gefühl in einem Satz: Abendspiel unter Flutlicht – ruhige Konzentration im Tr
 - 2026-12-21 · Comic-Bilder ohne Rahmen, Farben ins Stadionblau gezogen (Schatten nach #0a1220, leichter Blauschleier, weniger Sättigung), Ränder weich in die Kartenfarbe #14223a ausgeblendet · heller Comic-Rahmen und warme Farben wirkten aufgeklebt. Prompt-Zusatz für neue Bilder: "No frame, no border, full bleed. Night-time floodlight mood, cool dark navy blue shadows (#0a1220), muted colours, a single lime green accent (#c8f03c)."
 - 2026-12-22 · Einheitliches Design für alle Bildschirme: vier Schriftgrößen statt 17, jede Farbe hat genau eine Bedeutung, alle Bildschirme aus demselben Baukasten (js/ui.js) · vorher wirkten Bereiche verschieden, Gelb und Blau waren mehrdeutig
 - 2026-12-22 · Stadion räumlich statt flach, dieselbe Zeichnung für Zentrale, Verein und Zeitung · flache Formen wirkten billig, und eine Quelle hält alle Bilder gleich
+- 2026-12-22 · Wappen mit Form, Muster, Metallrand und Motiv statt Einheitsschild mit Buchstabe · Vereine sind auch klein in der Tabelle zu unterscheiden
+- 2026-12-22 · Töne: echte Stadionstimmung statt Pieptönen, Größe wächst mit der Liga · Motive nur zu besonderen Momenten, keine Dauermusik
+- 2026-12-22 · Spielsymbole plastisch (js/ui/symbole.js): Verlauf, Lichtkante, Dicke und Schatten, Licht von links oben wie bei den Wappen. Navigation und Knöpfe bleiben flach · Dinge aus dem Spiel sind greifbar, Bedienung bleibt ruhig
+- 2026-12-22 · Tor = Fußball, eigenes Tor mit grüner, Gegentor mit roter Kante an der Zeile · eingefärbter Ball war nicht als Ball zu erkennen

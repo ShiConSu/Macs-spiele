@@ -14,10 +14,10 @@ Titel (3 Spielstände) → Zentrale ⇄ Spieltag → Zentrale … → Saisonende
 - Transfers: Markt, Angebote (links Angebote oder Verkaufsliste, rechts Werte, Vertrag, Bilanz, Rolle, Ersatz und Vergleich mit dem Marktwert), Verlauf
 - Liga: Meine Liga, Andere Ligen, Pokal, Rekorde, Erfolge
 - Verein: Finanzen, Sponsoren, Stadion, Fans, Personal, Vorstand
-- Jeder Bereich merkt sich die zuletzt offene Ansicht. Ton, Speichern und Titel liegen im Menü.
+- Jeder Bereich merkt sich die zuletzt offene Ansicht. Ton (alles stumm, dazu Stadion und Effekte in vier Stufen), Speichern und Titel liegen im Menü.
 
 ## Spieltag
-- Anzeigetafel mit Verlaufsleiste (Druck je 5 Minuten, Tore und Platzverweise), Ticker links, Vergleichswerte und Konferenz rechts
+- Anzeigetafel mit Torgefahr-Welle (oben wir, unten der Gegner, Minuten darunter, Fußbälle für Tore), Ticker links, Vergleichswerte und Konferenz rechts
 - Unten: Pause, Tempo, Ton, Wechseln, Taktik
 - Wechseln im ganzen Bildschirm: Feld links, passende Ersatzspieler rechts
 - Halbzeit: „Kabine“ (Bild und Ansprache) und „Spielplan“ als zwei Reiter
