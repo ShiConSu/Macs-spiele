@@ -1,8 +1,8 @@
 import { BREITE, HOEHE } from '../daten.js';
-import { T, F, K } from '../ui/thema.js';
-import { text, zahl, knopf, tafel, ton, wappen, hintergrund, hd } from '../ui.js';
-import { ABSCHLUSS, LIGEN, AUFSTEIGER } from '../daten/inhalte.js';
-import { tabelleSortiert, vereinsDaten, platz, naechsteSaison, euro, stufeVon } from '../kern/liga.js';
+import { text, fett, zahl, hauptknopf, umschalter, tafel, ton, wappen, passend, hintergrund, hd, T, F } from '../ui.js';
+import { zeichneLigatabelle } from './ligen.js';
+import { ABSCHLUSS, LIGEN } from '../daten/inhalte.js';
+import { vereinsDaten, platz, naechsteSaison, euro, stufeVon } from '../kern/liga.js';
 import { speichern } from '../kern/speicher.js';
 import { meldeBereit } from '../test.js';
 
@@ -14,59 +14,56 @@ export class Ende extends Phaser.Scene {
     this.stand = stand; this.nr = nr; this.ansicht = 'tabelle';
     const b = BREITE, h = HOEHE, p = platz(stand), a = stand.abschluss ?? { platz: p, praemie: 0, ziel: stand.ziel };
     hintergrund(this);
-    tafel(this, 190, 16, 900, h - 32);
-    const bew = a.bewegung === 'auf' ? ' · Aufstieg!' : a.bewegung === 'ab' ? ' · Abstieg' : '';
-    zahl(this, b / 2, 58, ((p === 1 ? 'Meister!' : `Platz ${p}`) + bew).toUpperCase(), 68, a.bewegung === 'ab' ? T.schlecht : p === 1 || a.bewegung === 'auf' ? T.akzent : T.text, { letterSpacing: 1 }).setOrigin(0.5);
-    text(this, b / 2, 104, ABSCHLUSS[p - 1], 26, T.text2, { align: 'center', wordWrap: { width: 840 } }).setOrigin(0.5, 0);
-    text(this, b / 2, 172, `Ziel war Platz ${a.ziel}${p <= a.ziel ? ' – geschafft!' : ' – verfehlt.'} · Prämie: ${euro(a.praemie)}`, 26, p <= a.ziel ? T.gut : T.gelb).setOrigin(0.5, 0);
+    // Links: Ergebnis der Saison. Rechts: Tabelle oder Rückblick.
+    tafel(this, 24, 24, 440, h - 48);
+    const auf = a.bewegung === 'auf', ab = a.bewegung === 'ab', m = 244;
+    wappen(this, m, 134, vereinsDaten(stand.eigen), 130);
+    zahl(this, m, 268, p === 1 ? 'Meister!' : `Platz ${p}`, 84, p === 1 ? T.gelb : T.text).setOrigin(0.5);
+    if (auf || ab) fett(this, m, 330, auf ? 'Aufstieg!' : 'Abstieg', 36, auf ? T.gut : T.schlecht).setOrigin(0.5);
+    text(this, m, 366, ABSCHLUSS[p - 1], 28, T.text2, { align: 'center', wordWrap: { width: 392 } }).setOrigin(0.5, 0);
+    fett(this, m, 506, p <= a.ziel ? `Ziel Platz ${a.ziel} geschafft` : `Ziel Platz ${a.ziel} verfehlt`, 28, p <= a.ziel ? T.gut : T.gelb).setOrigin(0.5);
+    text(this, m, 546, `Prämie ${euro(a.praemie)}`, 28, T.text2).setOrigin(0.5);
+    tafel(this, 480, 24, 776, h - 48);
     this.seite = this.add.container(0, 0);
-    this.knoepfe = [['tabelle', 'Tabelle', 330], ['rueckblick', 'Rückblick', 950]].map(([id, name, x]) => [id, knopf(this, x, 646, 180, 76, name, () => this.zeige(id), { farbe: K.flaeche, groesse: 26 })]);
     if (p === 1) { ton(this, 'meister', 0.9); this.cameras.main.flash(300, 242, 194, 48); }
-    knopf(this, b / 2, 646, 420, 76, `Weiter in die Saison ${stand.saison + 1}`, () => {
+    hauptknopf(this, m, 632, 392, 80, `Saison ${stand.saison + 1} starten`, () => {
       naechsteSaison(this.stand); speichern(this.stand, this.nr);
       this.scene.start('Buero', { stand: this.stand, nr: this.nr, bereich: 'Post' });
-    }, { groesse: 28 });
+    });
     this.zeige('tabelle');
     meldeBereit(this);
   }
 
   zeige(ansicht) {
     this.ansicht = ansicht; this.seite.removeAll(true);
-    for (const [id, k] of this.knoepfe) k.setFarbe(id === ansicht ? K.wahl : K.flaeche);
-    const rein = (...o) => this.seite.add(o.flat()), stand = this.stand;
+    const rein = (...o) => this.seite.add(o.flat()), stand = this.stand, x = 504, r = 1232, b = r - x;
+    rein(umschalter(this, x, 40, b, 72, [['tabelle', 'Tabelle'], ['rueckblick', 'Rückblick']], ansicht, id => this.zeige(id)));
     if (ansicht === 'tabelle') {
-      rein(text(this, 270, 222, 'Pl  Verein', 24, T.leise), text(this, 760, 222, 'S-U-N   Tore   Pkt', 24, T.leise));
-      const st = stufeVon(stand);
-      tabelleSortiert(stand).forEach((z, i, tab) => {
-        const f = z.id === stand.eigen ? T.gelb : T.text, y = 256 + i * 40;
-        if (i < AUFSTEIGER && st < LIGEN.length - 1) rein(this.add.rectangle(254, y + 2, 6, 32, F.gut).setOrigin(0));
-        if (i >= tab.length - AUFSTEIGER && st > 0) rein(this.add.rectangle(254, y + 2, 6, 32, F.schlecht).setOrigin(0));
-        rein(text(this, 270, y, `${i + 1}.`, 26, f), wappen(this, 330, y + 15, vereinsDaten(z.id), 30), text(this, 356, y, vereinsDaten(z.id).name, 26, f));
-        rein(text(this, 760, y, `${z.s}-${z.u}-${z.n}   ${z.tf}:${z.tg}`, 26, f), text(this, 1010, y, String(z.pkt), 26, f).setOrigin(1, 0));
-      });
+      rein(zeichneLigatabelle(this, stand, stufeVon(stand), 480, 148, 776, [['S', 506, z => z.s], ['U', 552, z => z.u], ['N', 598, z => z.n], ['Tore', 704, z => `${z.tf}:${z.tg}`], ['Pkt', 752, z => z.pkt]], { zh: 60, namen: 350 }));
       return;
     }
     const a = stand.abschluss ?? {};
-    rein(text(this, 640, 216, a.schlagzeile ? `„${a.schlagzeile}“` : 'Saison beendet', 24, T.gelb, { fontStyle: 'italic', align: 'center', wordWrap: { width: 840 } }).setOrigin(0.5, 0));
-    // Links: Torjäger der Liga
-    rein(text(this, 230, 284, 'Torjäger der Liga', 24, T.text, { fontStyle: 'bold' }));
-    (a.torjaeger ?? []).forEach((t, i) => {
-      const y = 324 + i * 42, f = t.verein === stand.eigen ? T.gelb : T.text;
-      rein(text(this, 230, y, `${i + 1}.`, 24, f), wappen(this, 282, y + 14, vereinsDaten(t.verein), 28), text(this, 306, y, t.name, 24, f), text(this, 620, y, `${t.tore} Tore`, 24, f).setOrigin(1, 0));
+    if (a.schlagzeile) rein(passend(text(this, x + b / 2, 146, `„${a.schlagzeile}“`, 28, T.text2, { fontStyle: 'italic' }).setOrigin(0.5), b));
+    // Oben links Torjäger der Liga, rechts die eigene Saison
+    const mitte = 880;
+    rein(fett(this, x, 200, 'Torjäger der Liga', 28).setOrigin(0, 0.5));
+    (a.torjaeger ?? []).slice(0, 5).forEach((t, i) => {
+      const y = 246 + i * 44, f = t.verein === stand.eigen ? T.gelb : T.text;
+      rein(wappen(this, x + 16, y, vereinsDaten(t.verein), 32), passend(text(this, x + 44, y, t.name, 28, f).setOrigin(0, 0.5), 230), fett(this, mitte - 32, y, String(t.tore), 28, f).setOrigin(1, 0.5));
     });
-    if (!a.torjaeger?.length) rein(text(this, 230, 324, 'Keine Daten für diese Saison.', 22, T.leise));
-    // Rechts: eigene Saison und Chronik
-    rein(text(this, 670, 284, 'Unsere Saison', 24, T.text, { fontStyle: 'bold' }));
-    const zeile = (n, w, i, f = T.text) => rein(text(this, 670, 322 + i * 34, n, 22, T.text2), text(this, 800, 322 + i * 34, w, 22, f));
-    const best = (x, einheit) => (x ? `${x.name} (${String(x.wert).replace('.', ',')}${einheit})` : '–');
-    zeile('Torjäger', best(a.torschuetze, ' Tore'), 0);
-    zeile('Einsätze', best(a.dauerbrenner, ' Spiele'), 1);
-    zeile('Fortschritt', a.aufsteiger ? `${a.aufsteiger.name} (+${String(a.aufsteiger.wert).replace('.', ',')})` : '–', 2);
-    if (a.saldo !== undefined) zeile('Finanzen', (a.saldo > 0 ? '+' : '') + euro(a.saldo), 3, a.saldo < 0 ? T.schlecht : T.gut);
-    rein(text(this, 670, 474, 'Vereinsgeschichte', 24, T.text, { fontStyle: 'bold' }));
+    if (!a.torjaeger?.length) rein(text(this, x, 246, 'Keine Daten.', 24, T.text2).setOrigin(0, 0.5));
+    rein(fett(this, mitte, 200, 'Unsere Besten', 28).setOrigin(0, 0.5));
+    const wert = w => String(w).replace('.', ',');
+    [['Tore', a.torschuetze, w => wert(w)], ['Spiele', a.dauerbrenner, w => wert(w)], ['Fortschritt', a.aufsteiger, w => '+' + wert(w)]].forEach(([n, z, f], i) => {
+      const y = 246 + i * 62;
+      rein(text(this, mitte, y, n, 24, T.leise).setOrigin(0, 0.5), passend(text(this, mitte, y + 28, z ? z.name : 'niemand', 28).setOrigin(0, 0.5), 270));
+      if (z) rein(fett(this, r, y + 28, f(z.wert), 28).setOrigin(1, 0.5));
+    });
+    if (a.saldo !== undefined) rein(text(this, mitte, 446, 'Gewinn', 24, T.leise).setOrigin(0, 0.5), fett(this, r, 446, (a.saldo > 0 ? '+' : '') + euro(a.saldo), 28, a.saldo < 0 ? T.schlecht : T.gut).setOrigin(1, 0.5));
+    rein(this.add.rectangle(x, 482, b, 2, 0xffffff, 0.12).setOrigin(0), fett(this, x, 516, 'Vereinsgeschichte', 28).setOrigin(0, 0.5));
     (stand.chronik ?? []).slice(-3).reverse().forEach((c, i) => {
-      const f = c.platz === 1 ? T.gelb : T.text;
-      rein(text(this, 670, 510 + i * 30, `${c.saison}: ${LIGEN[c.liga ?? 0].kurz}, Platz ${c.platz}${c.bewegung === 'auf' ? ' ↑' : c.bewegung === 'ab' ? ' ↓' : ''}`, 21, f), text(this, 1060, 510 + i * 30, `Meister ${vereinsDaten(c.meister).kurz}`, 21, T.leise).setOrigin(1, 0));
+      const y = 562 + i * 42, weg = c.bewegung === 'auf' ? ', Aufstieg' : c.bewegung === 'ab' ? ', Abstieg' : '';
+      rein(text(this, x, y, `${c.saison}: ${LIGEN[c.liga ?? 0].kurz}, Platz ${c.platz}${weg}`, 24, c.platz === 1 ? T.gelb : T.text).setOrigin(0, 0.5), passend(text(this, r, y, `Meister ${vereinsDaten(c.meister).name}`, 24, T.leise).setOrigin(1, 0.5), 340));
     });
   }
 

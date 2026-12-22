@@ -1,12 +1,17 @@
-import { T, F, K } from '../ui/thema.js';
-import { text, zahl, knopf, wappen, tafel, ton, stummKnopf, tippflaeche, balken, kuerze, hintergrund, hd, karte } from '../ui.js';
+import {
+  text, fett, zahl, knopf, hauptknopf, auswahlKnopf, auswahlBlatt, umschalter, wappen, tafel, zeile, position, blaettern, passend, abdunkeln, fensterRahmen,
+  ton, stummKnopf, frische, hintergrund, hd, karte, vergleich, runde1, FENSTER, T, F, K
+} from '../ui.js';
+import { zeichneFeld } from '../ui/feld.js';
 import { TICKER, TAKTIKEN, PRESSING, HAERTE, ANSPRACHE, POSITIONEN, FORMATIONEN, HALBZEIT } from '../daten/inhalte.js';
 import { WERTE, BREITE, HOEHE } from '../daten.js';
-import { vereinsDaten, saisonVorbei, wertAuf } from '../kern/liga.js';
-import { istHalbzeit, spielAus, minutenText, istPokal, maxWechselJetzt, verlaengerungSteht, beendePokal, tauschePlaetze, stelleUm, setzePressing, setzeHaerte } from '../kern/spieltag.js';
-import { planSetzen, schwaecheTipp, praemieBetrag } from '../kern/spieltag.js';
-import { euro } from '../kern/liga.js';
-import { naechsteMinute, beendeSpieltag, meinSpiel, meineSeite, bankVon, wechsle, setzeLaufTaktik, halbzeitAnsprache, tabelleLive, spielerAufPlatz, kabinenBild } from '../kern/spieltag.js';
+import { vereinsDaten, saisonVorbei, wertAuf, euro } from '../kern/liga.js';
+import {
+  istHalbzeit, spielAus, minutenText, istPokal, maxWechselJetzt, verlaengerungSteht, beendePokal, tauschePlaetze, stelleUm, setzePressing, setzeHaerte,
+  planSetzen, schwaecheTipp, praemieBetrag, naechsteMinute, beendeSpieltag, meinSpiel, meineSeite, bankVon, wechsle, setzeLaufTaktik, halbzeitAnsprache,
+  tabelleLive, spielerAufPlatz, kabinenBild
+} from '../kern/spieltag.js';
+import { merkeVerlauf, VERLAUF_SCHRITT } from '../kern/zentrale.js';
 import { rundenName } from '../kern/pokal.js';
 import { speichern } from '../kern/speicher.js';
 import { regelTests } from '../kern/tests.js';
@@ -14,8 +19,9 @@ import { zufall } from '../kern/zufall.js';
 import { meldeBereit } from '../test.js';
 
 const TEMPO = [1, 4, 16];
-const runde1 = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',');
 const FARBE = { gut: T.gut, schlecht: T.schlecht, normal: T.text, leise: T.text2, grau: T.leise, gelb: T.gelb };
+const GROSS = { x: 24, y: 16, b: 1232, h: 688, r: 1256, u: 704 }; // großes Fenster (Halbzeit)
+const ort = id => vereinsDaten(id).name.split(' ').at(-1);
 
 // Spieltag live: Ticker, Konferenz, Statistik. Aufstellung (Wechsel, Positionen, Formation), Taktik (Ausrichtung,
 // Pressing, Härte) und Halbzeitansprache greifen sofort. Pokalabende laufen hier auch, mit Verlängerung und Elfmeterschießen.
@@ -27,36 +33,36 @@ export class Spiel extends Phaser.Scene {
     this.sp = meinSpiel(stand); this.seite = meineSeite(stand);
     this.ich = this.sp.heim === stand.eigen ? 0 : 1;
     this.r = zufall((stand.lauf.zufall ^ 0x5eed) >>> 0); this.ruheGenutzt = new Set(); this.seltenDa = false; // nur für die Textauswahl
-    this.pause = false; this.tempo = 0; this.fertig = false; this.fenster = null; this.auswahlPlatz = -1; this.endText = '';
+    this.pause = false; this.tempo = 0; this.fertig = false; this.fenster = null; this.auswahlPlatz = -1; this.bankSeite = 0; this.endText = '';
     this.pokal = istPokal(stand.lauf);
     const b = BREITE, h = HOEHE;
     hintergrund(this);
 
-    // Anzeigetafel
-    tafel(this, 200, 16, 880, 132);
+    // Kopf: Wappen, Namen, Spielstand, Minute
     const heim = vereinsDaten(this.sp.heim), gast = vereinsDaten(this.sp.gast);
-    wappen(this, 256, 82, heim, 80); wappen(this, 1024, 82, gast, 80);
-    text(this, 308, 64, heim.name, 26, T.text, { fontStyle: 'bold' }).setOrigin(0, 0.5);
-    text(this, 972, 64, gast.name, 26, T.text, { fontStyle: 'bold' }).setOrigin(1, 0.5);
-    this.add.rectangle(b / 2, 78, 196, 76, F.nacht, 0.85).setRounded(14).setStrokeStyle(1.5, F.karteRand, 0.18);
-    this.anzeige = zahl(this, b / 2, 78, '0 : 0', 68, T.text).setOrigin(0.5);
-    this.uhr = zahl(this, b / 2, 132, "0'", 26, T.akzent, { letterSpacing: 1 }).setOrigin(0.5);
-    stummKnopf(this, 1196, 50);
-    if (this.pokal) text(this, 308, 104, `Pokal · ${rundenName(stand.lauf.runde)}`, 22, T.akzent, { fontStyle: 'bold' }).setOrigin(0, 0.5);
+    wappen(this, 62, 58, heim, 84); wappen(this, b - 62, 58, gast, 84);
+    passend(zahl(this, 112, 56, heim.name, 36).setOrigin(0, 0.5), 400);
+    passend(zahl(this, b - 112, 56, gast.name, 36).setOrigin(1, 0.5), 400);
+    this.anzeige = zahl(this, b / 2, 58, '0 : 0', 84).setOrigin(0.5);
+    this.uhr = zahl(this, b / 2, 124, '', 36).setOrigin(0.5);
+    text(this, 24, 124, this.pokal ? `Pokal, ${rundenName(stand.lauf.runde)}` : 'Spielverlauf', 24, T.text2).setOrigin(0, 0.5);
+    this.live = text(this, b - 24, 124, '', 24, T.text2).setOrigin(1, 0.5);
+    this.verlauf = this.add.container(0, 0);
 
-    tafel(this, 16, 160, 760, 476);
-    tafel(this, 792, 160, 472, 476);
-    this.tickerZeilen = []; this.rechts = this.add.container(0, 0);
+    tafel(this, 24, 248, 776, 360);
+    tafel(this, 816, 248, 440, 360);
+    this.ticker = this.add.container(0, 0); this.rechts = this.add.container(0, 0);
 
     // Steuerleiste
-    this.pauseKnopf = knopf(this, 116, 680, 200, 64, 'Pause', () => this.umschaltenPause(), { farbe: K.flaeche, groesse: 26 });
-    this.tempoKnopf = knopf(this, 316, 680, 184, 64, '', () => { this.tempo = (this.tempo + 1) % TEMPO.length; this.taktGeben(); }, { farbe: K.flaeche, groesse: 26 });
-    this.wechselKnopf = knopf(this, 530, 680, 228, 64, '', () => this.zeigeWechsel(), { farbe: K.zweit, groesse: 26 });
-    this.taktikKnopf = knopf(this, 800, 680, 296, 64, '', () => this.zeigeTaktik(), { farbe: K.flaeche, groesse: 26 });
-    this.weiterKnopf = knopf(this, 1110, 680, 360, 68, '', () => this.verlassen(), { groesse: 28, glanz: true });
-    this.weiterKnopf.setVisible(false);
+    this.add.rectangle(0, 616, b, h - 616, F.nacht, 0.95).setOrigin(0);
+    this.pauseKnopf = knopf(this, 114, 666, 180, 80, 'Pause', () => this.umschaltenPause(), { farbe: K.flaeche });
+    this.tempoKnopf = knopf(this, 306, 666, 180, 80, '', () => { this.tempo = (this.tempo + 1) % TEMPO.length; this.taktGeben(); }, { farbe: K.flaeche });
+    this.tonKnopf = stummKnopf(this, 448, 666);
+    this.wechselKnopf = knopf(this, 680, 666, 368, 80, '', () => this.zeigeWechsel());
+    this.taktikKnopf = knopf(this, 1066, 666, 380, 80, '', () => this.zeigeTaktik(), { farbe: K.flaeche });
+    this.weiterKnopf = hauptknopf(this, b / 2, 666, 560, 80, '', () => this.verlassen()).setVisible(false);
 
-    if (!stand.lauf.ticker.length) { this.schreibe(this.satz('anpfiff', this.ich), FARBE.normal); ton(this, 'anpfiff', 0.9); }
+    if (!stand.lauf.ticker.length) { this.schreibe(this.satz('anpfiff', this.ich), FARBE.normal, 'pfiff'); ton(this, 'anpfiff', 0.9); }
     this.zeichneAlles();
     this.takt = this.time.addEvent({ delay: 1000, loop: true, callback: () => this.minute() });
     this.taktGeben();
@@ -72,11 +78,11 @@ export class Spiel extends Phaser.Scene {
   taktGeben() {
     this.takt.delay = WERTE.sekundenProMinute * 1000 / TEMPO[this.tempo];
     this.takt.paused = this.pause || !!this.fenster || this.fertig;
-    this.tempoKnopf.t.setText(`Tempo ${TEMPO[this.tempo]}×`);
+    this.tempoKnopf.beschrifte(`Tempo ${TEMPO[this.tempo]}×`);
   }
   umschaltenPause() {
     if (this.fertig || this.fenster) return;
-    this.pause = !this.pause; this.pauseKnopf.t.setText(this.pause ? 'Weiter ▶' : 'Pause'); this.taktGeben();
+    this.pause = !this.pause; this.pauseKnopf.beschrifte(this.pause ? 'Weiter' : 'Pause'); this.taktGeben();
   }
   get gegner() { return this.sp.seiten[1 - this.ich]; }
 
@@ -93,54 +99,88 @@ export class Spiel extends Phaser.Scene {
       .replaceAll('{raus}', e.raus ?? 'jemand').replaceAll('{tore}', `${this.sp.tore[0]} : ${this.sp.tore[1]}`)
       .replaceAll('{spiel}', e.spiel ?? '').replaceAll('{stand}', e.stand ?? '');
   }
-  schreibe(inhalt, farbe) {
+  // art wählt das Zeichen: tor, gegentor, gelb, rot, wechsel, pfiff oder nichts (Punkt)
+  schreibe(inhalt, farbe, art = '') {
     const l = this.stand.lauf ?? this.endLauf; if (!l) return;
-    l.ticker.push({ text: `${minutenText(l).padStart(2, ' ')}'  ${inhalt}`.slice(0, 300), farbe });
+    l.ticker.push({ text: inhalt.slice(0, 300), farbe, m: minutenText(l), ...(art ? { art } : {}) });
     if (l.ticker.length > 40) l.ticker.splice(0, l.ticker.length - 40);
     this.zeichneTicker();
   }
+  // Neueste Meldung oben, so viele wie in die Karte passen. Tore bekommen eine helle Zeile.
   zeichneTicker() {
-    this.tickerZeilen.forEach(z => z.destroy());
-    const liste = (this.stand.lauf ?? this.endLauf).ticker.slice(-11).reverse();
-    this.tickerZeilen = liste.map((z, i) => text(this, 36, 176 + i * 41, z.text, 24, z.farbe, { wordWrap: { width: 720 }, maxLines: 1 }).setAlpha(1 - i * 0.06));
+    const c = this.ticker, liste = [...(this.stand.lauf ?? this.endLauf).ticker].reverse(), unten = 600;
+    c.removeAll(true);
+    let y = 258;
+    for (const [i, z] of liste.entries()) {
+      const [, alt, rest] = z.m === undefined ? z.text.match(/^\s*([\d+]+)'\s+(.*)$/s) ?? [] : []; // Spielstand von vor dem neuen Design
+      const tor = z.art === 'tor' || z.art === 'gegentor', t = (tor ? fett : text)(this, 184, 0, rest ?? z.text, 28, tor ? T.text : i ? T.text2 : z.farbe, { wordWrap: { width: 590 }, maxLines: 2 });
+      const h = t.height + (tor ? 28 : 20);
+      if (y + h > unten) { t.destroy(); break; }
+      if (tor) c.add(zeile(this, 36, y, 752, h - 4, { hell: true }));
+      const m = y + h / 2 - 2;
+      t.setOrigin(0, 0.5).setY(m);
+      c.add([zahl(this, 52, m, `${z.m ?? alt ?? ''}'`, 28, tor ? T.text : T.leise).setOrigin(0, 0.5), t]);
+      this.zeichen(c, 148, m, z);
+      y += h;
+    }
+  }
+  zeichen(c, x, y, z) {
+    if (z.art === 'tor' || z.art === 'gegentor') this.ball(c, x, y, z.art === 'tor' ? F.gut : F.schlecht, 17);
+    else if (z.art === 'gelb' || z.art === 'rot') c.add(karte(this, x, y, z.art));
+    else if (z.art === 'wechsel') c.add(this.add.graphics({ x, y }).fillStyle(F.gut).fillTriangle(-14, -2, 0, -2, -7, -13).fillStyle(F.schlecht).fillTriangle(0, 2, 14, 2, 7, 13));
+    else c.add(this.add.circle(x, y, 6, Phaser.Display.Color.HexStringToColor(z.farbe).color));
+  }
+  ball(c, x, y, farbe, r = 13) {
+    const g = this.add.graphics({ x, y }).fillStyle(farbe).fillCircle(0, 0, r).fillStyle(F.nacht);
+    g.fillPoints([0, 1, 2, 3, 4].map(i => ({ x: Math.sin(i * Math.PI * 0.4) * r * 0.45, y: -Math.cos(i * Math.PI * 0.4) * r * 0.45 })), true);
+    c.add(g);
   }
 
-  // ---------- Rechte Seite: Konferenz und Statistik ----------
-  zeichneAlles() {
-    const l = this.stand.lauf ?? this.endLauf, sp = this.sp;
-    this.anzeige.setText(`${sp.tore[0]} : ${sp.tore[1]}`);
-    this.uhr.setText(this.fertig ? this.endText || 'Abpfiff' : istHalbzeit(l) ? 'Halbzeit' : verlaengerungSteht(l) ? 'Verlängerung' : minutenText(l) + "'");
-    this.wechselKnopf.t.setText(`Aufstellung ${this.seite.wechsel}/${maxWechselJetzt(l)}`);
-    this.wechselKnopf.setAktiv(!this.fertig);
-    this.taktikKnopf.t.setText('Taktik: ' + (TAKTIKEN.find(t => t.id === this.seite.taktik)?.name ?? ''));
-    this.zeichneTicker();
-    const c = this.rechts; c.removeAll(true);
-    const add = (...o) => c.add(o);
-    add(zahl(this, 812, 172, 'KONFERENZ', 26, T.leise, { letterSpacing: 1 }));
-    const andere = l.spiele.filter(x => x !== sp), zweiSpalten = andere.length > 3;
-    andere.forEach((x, i) => add(text(this, zweiSpalten ? 812 + (i % 2) * 226 : 812, zweiSpalten ? 206 + Math.floor(i / 2) * 30 : 210 + i * 34,
-      `${vereinsDaten(x.heim).kurz} ${x.tore[0]}:${x.tore[1]} ${vereinsDaten(x.gast).kurz}${x.nv ? ' nV' : ''}`, zweiSpalten ? 24 : 26, FARBE.leise)));
-    const live = this.stand.lauf && !this.pokal ? tabelleLive(this.stand) : null;
-    const p = live ? live.findIndex(z => z.id === this.stand.eigen) + 1 : null;
-    if (p) add(text(this, 1244, 210, `Live: Platz ${p}`, 26, FARBE.gelb, { fontStyle: 'bold' }).setOrigin(1, 0));
-    add(zahl(this, 812, 330, 'STATISTIK', 26, T.leise, { letterSpacing: 1 }));
-    const [a, bb] = sp.stat, besitz = Math.round(100 * a.besitz / Math.max(1, a.besitz + bb.besitz));
-    const zeilen = [['Ballbesitz', `${besitz} %`, `${100 - besitz} %`], ['Schüsse', a.schuesse, bb.schuesse], ['Aufs Tor', a.aufsTor, bb.aufsTor], ['Ecken', a.ecken, bb.ecken], ['Gelb', a.gelb, bb.gelb], ['Rot', a.rot, bb.rot]];
-    zeilen.forEach(([n, x, y], i) => {
-      const yy = 368 + i * 38;
-      add(text(this, 832, yy, String(x), 26, T.text), text(this, 1028, yy, n, 24, FARBE.grau).setOrigin(0.5, 0), text(this, 1224, yy, String(y), 26, T.text).setOrigin(1, 0));
+  // ---------- Verlaufsleiste: je fünf Minuten ein Balken, wir oben, der Gegner unten, Bälle für Tore ----------
+  zeichneVerlauf(l) {
+    const c = this.verlauf, d = l.druck, teile = l.verl ? 24 : 18, x0 = 24, w = (BREITE - 48) / teile, y0 = 192, g = this.add.graphics();
+    c.removeAll(true); c.add(g);
+    g.fillStyle(0x3d5273).fillRect(x0, y0 - 1, BREITE - 48, 2);
+    if (d) for (let i = 0; i < teile; i++) [[d[this.ich][i], F.blau, 1], [d[1 - this.ich][i], F.gegner, -1]].forEach(([wert, farbe, hoch]) => {
+      const h = Math.min(42, wert * 7); if (wert) g.fillStyle(farbe).fillRoundedRect(x0 + i * w + 6, hoch > 0 ? y0 - 1 - h : y0 + 1, w - 12, h, 3);
     });
-    if (besitz > 0) { add(this.add.rectangle(832, 608, 392 * besitz / 100, 10, F.akzent).setOrigin(0, 0.5), this.add.rectangle(832 + 392 * besitz / 100, 608, 392 * (100 - besitz) / 100, 10, F.blau).setOrigin(0, 0.5)); }
+    const stelle = m => x0 + Math.min(teile, m / VERLAUF_SCHRITT) * w;
+    g.fillStyle(0x7f95b8); for (const m of l.verl ? [45, 90, 105] : [45]) for (let y = y0 - 42; y < y0 + 42; y += 10) g.fillRect(stelle(m) - 1, y, 2, 5);
+    if (!this.fertig) g.fillStyle(F.weiss).fillRect(stelle(l.minute) - 1.5, y0 - 46, 3, 92);
+    for (const t of this.sp.tore_liste) { const wir = t.seite === this.ich; this.ball(c, Math.max(x0 + 13, stelle(t.minute - 0.5)), wir ? y0 - 34 : y0 + 34, wir ? F.gut : F.schlecht); }
+  }
+
+  // ---------- Anzeige: Stand, Statistik, andere Plätze ----------
+  zeichneAlles() {
+    const l = this.stand.lauf ?? this.endLauf, sp = this.sp, noch = maxWechselJetzt(l) - this.seite.wechsel;
+    this.anzeige.setText(`${sp.tore[0]} : ${sp.tore[1]}`);
+    this.uhr.setText(this.fertig ? this.endText || 'Abpfiff' : istHalbzeit(l) ? 'Halbzeit' : verlaengerungSteht(l) ? 'Verlängerung' : `${minutenText(l)}. Minute`);
+    this.wechselKnopf.beschrifte(noch > 0 ? `Wechseln, noch ${noch}` : 'Umstellen').setAktiv(!this.fertig);
+    this.taktikKnopf.beschrifte('Taktik: ' + (TAKTIKEN.find(t => t.id === this.seite.taktik)?.name ?? ''));
+    this.zeichneTicker(); this.zeichneVerlauf(l);
+    const live = this.stand.lauf && !this.pokal ? tabelleLive(this.stand) : null;
+    this.live.setText(live ? `Live: Platz ${live.findIndex(z => z.id === this.stand.eigen) + 1}` : '');
+    const c = this.rechts, x = 836, b = 400; c.removeAll(true);
+    const [a, z] = sp.stat, besitz = a.besitz + z.besitz ? Math.round(100 * a.besitz / (a.besitz + z.besitz)) : 50, andere = l.spiele.filter(s => s !== sp), viele = andere.length > 3;
+    const farben = this.ich ? [F.gegner, F.blau] : [F.blau, F.gegner];
+    [['Ballbesitz', `${besitz} %`, `${100 - besitz} %`, besitz, 100 - besitz], ['Schüsse', a.schuesse, z.schuesse], ['Aufs Tor', a.aufsTor, z.aufsTor], ['Ecken', a.ecken, z.ecken]].slice(0, viele ? 3 : 4)
+      .forEach(([n, w1, w2, n1 = w1, n2 = w2], i) => c.add(vergleich(this, x, 262 + i * 57, b, n, w1, w2, n1, n2, farben)));
+    const y0 = viele ? 456 : 508, zeig = s => `${s.tore[0]} : ${s.tore[1]}`;
+    andere.forEach((s, i) => {
+      if (viele) c.add(text(this, x + (i % 2) * 206, y0 + Math.floor(i / 2) * 36, `${vereinsDaten(s.heim).kurz} ${s.tore[0]}:${s.tore[1]} ${vereinsDaten(s.gast).kurz}`, 24, T.text2).setOrigin(0, 0.5));
+      else c.add([passend(text(this, x, y0 + i * 34, `${ort(s.heim)} : ${ort(s.gast)}`, 24, T.text2).setOrigin(0, 0.5), b - 70), fett(this, x + b, y0 + i * 34, zeig(s), 24).setOrigin(1, 0.5)]);
+    });
   }
 
   // ---------- Takt ----------
   minute() {
     if (this.fertig || this.pause || this.fenster || !this.stand.lauf) return;
     const ereignisse = naechsteMinute(this.stand), m = this.stand.lauf.minute, l = this.stand.lauf;
+    merkeVerlauf(l, this.sp, ereignisse);
     let anhalten = '';
     for (const e of ereignisse) {
       if (e.spiel !== this.sp) {
-        if (e.art === 'tor') this.schreibe(this.satz('konferenz', 0, { spiel: `${vereinsDaten(e.spiel.heim).kurz}–${vereinsDaten(e.spiel.gast).kurz}`, stand: `${e.spiel.tore[0]}:${e.spiel.tore[1]}` }), FARBE.grau);
+        if (e.art === 'tor') this.schreibe(this.satz('konferenz', 0, { spiel: `${ort(e.spiel.heim)} gegen ${ort(e.spiel.gast)}`, stand: `${e.spiel.tore[0]}:${e.spiel.tore[1]}` }), FARBE.grau);
         continue;
       }
       const meins = e.seite === this.ich;
@@ -151,8 +191,8 @@ export class Spiel extends Phaser.Scene {
       else if (e.art === 'umstellung') this.schreibe(`${vereinsDaten(e.seite === 0 ? this.sp.heim : this.sp.gast).name} reagiert und spielt jetzt ${e.text}.`, FARBE.gelb);
       else if (e.art === 'tor') this.tor(e, meins);
       else if (e.art === 'verletzung') { this.schreibe(this.satz('verletzung', e.seite, e), meins ? FARBE.schlecht : FARBE.leise); if (meins) anhalten = `${e.spieler} ist verletzt. Wen bringst du?`; }
-      else if (['gelb', 'gelbrot', 'rot'].includes(e.art)) this.schreibe(this.satz(e.art, e.seite, e), e.art === 'gelb' ? FARBE.gelb : FARBE.schlecht);
-      else if (e.art === 'wechsel') this.schreibe(this.satz('wechsel', e.seite, e), FARBE.leise);
+      else if (['gelb', 'gelbrot', 'rot'].includes(e.art)) this.schreibe(this.satz(e.art, e.seite, e), e.art === 'gelb' ? FARBE.gelb : FARBE.schlecht, e.art === 'gelb' ? 'gelb' : 'rot');
+      else if (e.art === 'wechsel') this.schreibe(this.satz('wechsel', e.seite, e), FARBE.leise, 'wechsel');
       else this.schreibe(this.satz(e.art, e.seite, e), FARBE.normal);
     }
     if (!l.plus && !ereignisse.some(e => e.spiel === this.sp) && m % 9 === 4) this.schreibe(this.satz('ruhe', this.r.ganz(0, 1)), FARBE.leise);
@@ -165,13 +205,13 @@ export class Spiel extends Phaser.Scene {
   }
 
   tor(e, meins) {
-    this.schreibe(this.satz('tor', e.seite, e), meins ? FARBE.gut : FARBE.schlecht);
+    this.schreibe(this.satz('tor', e.seite, e), meins ? FARBE.gut : FARBE.schlecht, meins ? 'tor' : 'gegentor');
     if (meins && e.joker) this.schreibe('Der Joker sticht! Die Einwechslung zur Pause zahlt sich aus.', FARBE.gelb);
     if (meins && e.fokus) this.schreibe('Der Fokus-Spieler trifft. Die Mannschaft wächst über sich hinaus (Moral +3 %).', FARBE.gelb);
     if (meins) {
       ton(this, 'jubel', 0.8); this.cameras.main.shake(250, 0.006);
-      const gross = zahl(this, BREITE / 2, 300, 'TOR!', 150, T.akzent, { stroke: T.grund, strokeThickness: 10, shadow: { offsetY: 8, color: '#000000', blur: 24, fill: true } }).setOrigin(0.5).setScale(0.3).setDepth(5);
-      this.tweens.add({ targets: gross, scale: 1, duration: 260, ease: 'Back.easeOut', yoyo: true, hold: 500, onComplete: () => gross.destroy() });
+      const gross = zahl(this, BREITE / 2, 360, 'TOR!', 84, T.akzent, { stroke: T.grund, strokeThickness: 10, shadow: { offsetY: 8, color: '#000000', blur: 24, fill: true } }).setOrigin(0.5).setScale(0.6).setDepth(5);
+      this.tweens.add({ targets: gross, scale: 1.8, duration: 260, ease: 'Back.easeOut', yoyo: true, hold: 500, onComplete: () => gross.destroy() });
     } else {
       ton(this, 'gegentor', 0.6);
       this.anzeige.setColor(FARBE.schlecht); this.time.delayedCall(700, () => this.anzeige.setColor(T.text));
@@ -190,13 +230,12 @@ export class Spiel extends Phaser.Scene {
     ton(this, 'abpfiff', 0.9);
     const ich = this.sp.tore[this.ich], du = this.sp.tore[1 - this.ich];
     this.endText = ich > du ? 'Sieg! 3 Punkte' : ich === du ? 'Unentschieden' : 'Niederlage';
-    if (this.ergebnis?.zuschauer) this.endLauf.ticker.push({ text: `90'  ${this.ergebnis.zuschauer.toLocaleString('de-DE')} Zuschauer waren heute da.`, farbe: FARBE.leise });
+    if (this.ergebnis?.zuschauer) this.endLauf.ticker.push({ text: `${this.ergebnis.zuschauer.toLocaleString('de-DE')} Zuschauer waren heute da.`, farbe: FARBE.leise, m: '90' });
     this.zeigeWeiter();
   }
   zeigeWeiter() {
-    [this.pauseKnopf, this.tempoKnopf, this.wechselKnopf, this.taktikKnopf].forEach(k => k.setVisible(false));
-    this.weiterKnopf.t.setText(saisonVorbei(this.stand) ? 'Zur Abschlusstabelle' : 'Zurück ins Büro');
-    this.weiterKnopf.setVisible(true).setPosition(BREITE / 2, 680);
+    [this.pauseKnopf, this.tempoKnopf, this.tonKnopf, this.wechselKnopf, this.taktikKnopf].forEach(k => k.setVisible(false));
+    this.weiterKnopf.beschrifte(saisonVorbei(this.stand) ? 'Zum Saisonabschluss' : 'Zurück ins Büro').setVisible(true);
     this.takt.paused = true;
     this.zeichneAlles();
   }
@@ -205,7 +244,7 @@ export class Spiel extends Phaser.Scene {
     this.ergebnis = beendePokal(this.stand); // weiter oder raus, Prämie, Brief – sofort gespeichert
     this.sichern();
     ton(this, 'abpfiff', 0.9);
-    [this.pauseKnopf, this.tempoKnopf, this.wechselKnopf, this.taktikKnopf].forEach(k => k.setVisible(false));
+    [this.pauseKnopf, this.tempoKnopf, this.tonKnopf, this.wechselKnopf, this.taktikKnopf].forEach(k => k.setVisible(false));
     this.takt.paused = true;
     const e = this.ergebnis, weiter = !!e?.gewonnen, sieger = weiter && this.stand.pokal.sieger === this.stand.eigen;
     const elf = e?.meins?.elf ? `, ${e.meins.elf[this.ich]}:${e.meins.elf[1 - this.ich]} i. E.` : '';
@@ -225,187 +264,152 @@ export class Spiel extends Phaser.Scene {
   verlassen() { this.scene.start(!this.pokal && saisonVorbei(this.stand) ? 'Ende' : 'Buero', { stand: this.stand, nr: this.nr, bereich: 'Post' }); }
 
   // ---------- Fenster ----------
-  oeffneFenster() {
+  oeffneFenster(objekte) {
     this.schliesseFenster();
-    const f = this.fenster = this.add.container(0, 0).setDepth(10);
-    const sperre = this.add.rectangle(0, 0, BREITE, HOEHE, 0x000000, 0.6).setOrigin(0).setInteractive();
-    f.add([sperre, tafel(this, 120, 70, 1040, 600, 0.97)]);
+    const f = this.fenster = this.add.container(0, 0, objekte).setDepth(10);
     this.taktGeben();
     return f;
   }
   schliesseFenster() { this.fenster?.destroy(); this.fenster = null; if (this.takt) this.taktGeben(); }
+  zu(zurueck) { if (zurueck) zurueck(); else { this.schliesseFenster(); this.zeichneAlles(); } }
+  // Fenster ohne Schließen-Kreuz, unten drei Knöpfe: Wechseln, Taktik, weiter
+  pausenFenster(titel, weiter, wieder) {
+    const W = GROSS, f = this.oeffneFenster([abdunkeln(this, null, 0.9), tafel(this, W.x, W.y, W.b, W.h).setInteractive(), zahl(this, W.x + 32, W.y + 48, titel, 36).setOrigin(0, 0.5)]);
+    f.add(knopf(this, W.x + 32 + 160, W.u - 56, 320, 80, 'Wechseln', () => this.zeigeWechsel('', wieder), { farbe: K.flaeche }));
+    f.add(knopf(this, W.x + 368 + 160, W.u - 56, 320, 80, 'Taktik', () => this.zeigeTaktik(wieder), { farbe: K.flaeche }));
+    f.add(hauptknopf(this, W.r - 32 - 240, W.u - 56, 480, 80, weiter, () => this.zu()));
+    return f;
+  }
 
   zeigeHalbzeit() {
-    const f = this.oeffneFenster(), b = BREITE, sp = this.sp;
-    f.add(text(this, 160, 112, `Halbzeit · ${sp.tore[0]} : ${sp.tore[1]}`, 44, T.text, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+    const W = GROSS, sp = this.sp, wieder = () => this.zeigeHalbzeit(), seite = this.hzSeite === 'plan' && this.seite.hz ? 'plan' : 'kabine';
+    const f = this.pausenFenster(`Halbzeit, ${sp.tore[0]} : ${sp.tore[1]}`, 'Zweite Halbzeit', wieder);
     // Zwei Seiten: Kabine (Bild und Ansprache) und Spielplan (sechs Entscheidungen für die zweite Hälfte)
-    const reiter = (x, id, name) => f.add(knopf(this, x, 112, 220, 56, name, () => { this.hzSeite = id; this.zeigeHalbzeit(); }, { farbe: (this.hzSeite ?? 'kabine') === id ? K.wahl : K.flaeche, groesse: 24 }));
-    reiter(820, 'kabine', 'Kabine'); reiter(1050, 'plan', 'Spielplan');
-    f.add(knopf(this, b / 2 - 340, 600, 300, 72, 'Aufstellung', () => this.zeigeWechsel('', () => this.zeigeHalbzeit()), { farbe: K.flaeche, groesse: 28 }));
-    f.add(knopf(this, b / 2, 600, 300, 72, 'Taktik', () => this.zeigeTaktik(() => this.zeigeHalbzeit()), { farbe: K.flaeche, groesse: 28 }));
-    f.add(knopf(this, b / 2 + 340, 600, 300, 72, '2. Halbzeit ▶', () => { this.schliesseFenster(); this.zeichneAlles(); }, { groesse: 28, glanz: true }));
-    if (this.hzSeite === 'plan' && this.seite.hz) return this.zeigePlan(f);
-    // Links das Kabinenbild (Liga und Halbzeitstand), rechts die Ansprache.
-    const bild = kabinenBild(this.stand);
-    if (bild && this.textures.exists(bild)) {
-      // Bild ohne Rahmen: Ränder sind schon in der Kartenfarbe weich ausgeblendet (siehe stil/stilbibel.md).
-      f.add(this.add.image(424, 312, bild).setDisplaySize(528, 297));
-    }
-    f.add(text(this, 940, 178, 'Was sagst du in der Kabine?', 26, FARBE.leise).setOrigin(0.5));
-    const antwort = text(this, 940, 470, '', 24, FARBE.gelb, { align: 'center', wordWrap: { width: 360 } }).setOrigin(0.5, 0);
+    if (this.seite.hz) f.add(umschalter(this, W.r - 432, W.y + 12, 400, 72, [['kabine', 'Kabine'], ['plan', 'Spielplan']], seite, id => { this.hzSeite = id; wieder(); }));
+    if (seite === 'plan') return this.zeigePlan(f);
+    // Links das Kabinenbild (Liga und Halbzeitstand, Ränder schon in Kartenfarbe ausgeblendet), rechts die Ansprache.
+    const bild = kabinenBild(this.stand), x = 748, b = W.r - 32 - x;
+    if (bild && this.textures.exists(bild)) f.add(this.add.image(W.x + 24, W.y + 124, bild).setOrigin(0).setDisplaySize(672, 378));
+    f.add(fett(this, x, W.y + 134, 'Was sagst du in der Kabine?', 28).setOrigin(0, 0.5));
+    const antwort = text(this, x, W.y + 446, '', 28, T.text2, { wordWrap: { width: b } }), arten = Object.keys(ANSPRACHE);
     f.add(antwort);
-    const knoepfe = Object.entries(ANSPRACHE).map(([art, a], i) => knopf(this, 940, 240 + i * 80, 360, 64, a.name, () => {
+    const knoepfe = arten.map((art, i) => knopf(this, x + b / 2, W.y + 212 + i * 88, b, 76, ANSPRACHE[art].name, () => {
       const e = halbzeitAnsprache(this.stand, art);
       if (!e) return;
-      antwort.setText(e.text).setColor(e.faktor >= 1 ? FARBE.gut : FARBE.schlecht);
-      this.schreibe(`Kabine: ${a.name}. ${e.text}`, e.faktor >= 1 ? FARBE.gut : FARBE.schlecht);
+      const farbe = e.faktor >= 1 ? FARBE.gut : FARBE.schlecht;
+      antwort.setText(e.text).setColor(farbe);
+      this.schreibe(`Kabine: ${ANSPRACHE[art].name}. ${e.text}`, farbe);
       festlegen(art); this.sichern();
-    }, { farbe: K.flaeche, groesse: 28 }));
-    const arten = Object.keys(ANSPRACHE);
+    }, { farbe: K.flaeche }));
     // Gewählte Ansprache bleibt markiert, die anderen werden gesperrt.
     const festlegen = gewaehlt => knoepfe.forEach((k, j) => (arten[j] === gewaehlt ? k.setFarbe(K.wahl).disableInteractive() : k.setAktiv(false)));
     if (this.stand.lauf.ansprache) festlegen(this.stand.lauf.ansprache);
     f.add(knoepfe);
   }
 
-  // Spielplan für die zweite Hälfte: je Zeile Name links, Knöpfe rechts, darunter die Wirkung.
+  // Spielplan für die zweite Hälfte: je Zeile links Name und Wirkung, rechts die Wahl.
   zeigePlan(f) {
-    const hz = this.seite.hz, H = HALBZEIT, neu = () => { this.sichern(); this.zeigeHalbzeit(); };
-    const zeile = (i, name, info) => {
-      const y = 186 + i * 66;
-      f.add(this.add.rectangle(140, y - 28, 1000, 62, 0xffffff, i % 2 ? 0.03 : 0.06).setOrigin(0).setRounded(10));
-      f.add(text(this, 160, y - 6, name, 24, T.text, { fontStyle: 'bold' }).setOrigin(0, 0.5));
-      const t = text(this, 160, y + 18, info, 20, FARBE.leise).setOrigin(0, 0.5);
-      let inhalt = info; while (t.width > 580 && inhalt.length > 8) { inhalt = inhalt.slice(0, -2).trimEnd(); t.setText(inhalt + '…'); }
-      f.add(t);
-      return y;
+    const hz = this.seite.hz, H = HALBZEIT, W = GROSS, rx = 800, rb = W.r - 28 - rx, neu = () => { this.sichern(); this.zeigeHalbzeit(); }, setze = was => id => { planSetzen(this.stand, was, id); neu(); };
+    const reihe = (i, name, info, farbe = T.text2) => {
+      const y = W.y + 96 + i * 82;
+      f.add([zeile(this, W.x + 16, y, W.b - 32, 78, { blank: true }), fett(this, W.x + 36, y + 23, name, 28).setOrigin(0, 0.5), passend(text(this, W.x + 36, y + 55, info, 24, farbe).setOrigin(0, 0.5), rx - W.x - 48)]);
+      return y + 39;
     };
-    const wahl = (x, y, b, name, aktiv, fn, an = true) => f.add(knopf(this, x, y, b, 48, name, fn, { farbe: aktiv ? K.wahl : K.flaeche, groesse: 22 }).setAktiv(an));
+    const wahl = (y, liste, aktiv, fn) => f.add(umschalter(this, rx, y - 36, rb, 72, liste, aktiv, fn));
+    const pz = w => Math.round(Math.abs(w - 1) * 100);
     // 1. Kräfte
-    const k = H.kraefte.find(x => x.id === hz.kraefte);
-    let y = zeile(0, 'Kräfte', k.info);
-    H.kraefte.forEach((x, j) => wahl(820 + j * 128, y, 120, x.name, hz.kraefte === x.id, () => { planSetzen(this.stand, 'kraefte', x.id); neu(); }));
-    // 2. Gegner-Schwäche
-    const tipp = schwaecheTipp(this.stand), namen = tipp.map(id => H.schwaechen.find(x => x.id === id).name);
-    const getroffen = hz.mittel ? H.schwaechen.find(x => x.id === hz.schwaeche).mittel === hz.mittel : null;
-    const info2 = hz.mittel ? (getroffen ? `Volltreffer! Angriff +${Math.round((H.treffer - 1) * 100)} %` : `Daneben: Die Schwäche war ${H.schwaechen.find(x => x.id === hz.schwaeche).name}. Angriff −${Math.round((1 - H.daneben) * 100)} %`)
-      : tipp.length === 1 ? `Der Scout weiß es: Schwäche ${namen[0]}. Treffer +${Math.round((H.treffer - 1) * 100)} %` : `Co-Trainer: „${namen.join(' oder ')}?“ Treffer +${Math.round((H.treffer - 1) * 100)} %, daneben −${Math.round((1 - H.daneben) * 100)} %`;
-    y = zeile(1, 'Gegner-Schwäche', info2);
-    H.schwaechen.forEach((x, j) => wahl(820 + j * 128, y, 120, x.mittel, hz.mittel === x.mittel, () => {
-      const e = planSetzen(this.stand, 'mittel', x.mittel);
-      if (e.ok) this.schreibe(e.treffer ? `Kabine: ${x.mittel} gegen die Schwäche. Volltreffer!` : `Kabine: ${x.mittel}. Leider die falsche Schwäche.`, e.treffer ? FARBE.gut : FARBE.schlecht);
+    wahl(reihe(0, 'Kräfte', H.kraefte.find(x => x.id === hz.kraefte).info), H.kraefte.map(x => [x.id, x.name]), hz.kraefte, setze('kraefte'));
+    // 2. Schwäche des Gegners raten (nur einmal)
+    const tipp = schwaecheTipp(this.stand), namen = tipp.map(id => H.schwaechen.find(x => x.id === id).name), die = H.schwaechen.find(x => x.id === hz.schwaeche);
+    const getroffen = hz.mittel ? die.mittel === hz.mittel : null;
+    const info = hz.mittel ? (getroffen ? `Volltreffer! Angriff +${pz(H.treffer)} %` : `Daneben, es war ${die.name}. Angriff −${pz(H.daneben)} %`)
+      : tipp.length === 1 ? `Der Scout weiß es: ${namen[0]}. Treffer: Angriff +${pz(H.treffer)} %` : `${namen.join(' oder ')}? Richtig +${pz(H.treffer)} %, falsch −${pz(H.daneben)} %`;
+    wahl(reihe(1, 'Schwäche des Gegners', info, hz.mittel ? (getroffen ? T.gut : T.schlecht) : T.text2), H.schwaechen.map(x => [x.mittel, x.mittel]), hz.mittel, id => {
+      if (hz.mittel) return;
+      const e = planSetzen(this.stand, 'mittel', id);
+      if (e.ok) this.schreibe(e.treffer ? `Kabine: ${id} gegen die Schwäche. Volltreffer!` : `Kabine: ${id}. Leider die falsche Schwäche.`, e.treffer ? FARBE.gut : FARBE.schlecht);
       neu();
-    }, !hz.mittel));
+    });
     // 3. Fokus-Spieler (Feldspieler auf dem Platz, durchblättern)
-    const feld = spielerAufPlatz(this.stand, this.seite).filter(x => x.s && x.pos !== 'TW').sort((a, b) => ({ ST: 0, MF: 1, AB: 2 }[a.pos] - { ST: 0, MF: 1, AB: 2 }[b.pos]));
+    const rang = { ST: 0, MF: 1, AB: 2 }, feld = spielerAufPlatz(this.stand, this.seite).filter(x => x.s && x.pos !== 'TW').sort((a, b) => rang[a.pos] - rang[b.pos]);
     const fi = feld.findIndex(x => x.s.id === hz.fokus), fs = fi >= 0 ? feld[fi].s : null;
-    y = zeile(2, 'Fokus-Spieler', fs ? `Trifft ${H.fokus.gewicht}× so oft, sein Tor gibt Moral +${Math.round((H.fokus.tor - 1) * 100)} %` : 'Ein Spieler bekommt die Bälle und trifft öfter, die anderen seltener');
-    const blaettern = d => { const n = feld[((fi + 1 + d + feld.length + 1) % (feld.length + 1)) - 1]; planSetzen(this.stand, 'fokus', n ? n.s.id : 0); neu(); };
-    wahl(800, y, 64, '◀', false, () => blaettern(-1));
-    f.add(text(this, 958, y, fs ? kuerze(`${fs.pos} ${fs.name}`, 14) : 'Kein Fokus', 22, fs ? FARBE.gelb : FARBE.leise, { fontStyle: 'bold' }).setOrigin(0.5));
-    wahl(1104, y, 64, '▶', false, () => blaettern(1));
+    let y = reihe(2, 'Fokus-Spieler', fs ? `Trifft ${H.fokus.gewicht}-mal so oft, sein Tor bringt Moral +${pz(H.fokus.tor)} %` : 'Einer bekommt die Bälle und trifft öfter, die anderen seltener');
+    const weiter = d => { const n = feld[((fi + 1 + d + feld.length + 1) % (feld.length + 1)) - 1]; planSetzen(this.stand, 'fokus', n ? n.s.id : 0); neu(); };
+    const pfeil = (x, d) => { const k = knopf(this, x, y, 72, 72, '', () => weiter(d), { farbe: K.flaeche }); k.add(this.add.graphics().fillStyle(0xeef3ff, 1).fillTriangle(d * -7, -11, d * -7, 11, d * 10, 0)); return k; };
+    f.add([pfeil(rx + 36, -1), passend(fett(this, rx + rb / 2, y, fs ? `${fs.name} (${fs.pos})` : 'Keiner', 28, fs ? T.text : T.leise).setOrigin(0.5), rb - 160), pfeil(rx + rb - 36, 1)]);
     // 4. Joker
     const joker = hz.joker ? this.stand.vereine[this.seite.id].kader.find(s => s.id === hz.joker) : null, aufBank = joker && bankVon(this.stand, this.seite).some(s => s.id === joker.id);
-    y = zeile(3, 'Joker', hz.jokerAktiv ? `${joker.name} ist drin: Angriff +${Math.round((H.joker.angriff - 1) * 100)} %, trifft öfter` : joker ? `Heute heiß: ${joker.name} (${joker.pos}). Jetzt einwechseln: Angriff +${Math.round((H.joker.angriff - 1) * 100)} %` : 'Heute ist kein Joker auf der Bank');
-    if (aufBank && !hz.jokerAktiv) wahl(1018, y, 236, 'Einwechseln', false, () => this.zeigeWechsel('', () => this.zeigeHalbzeit()));
-    else if (hz.jokerAktiv) f.add(text(this, 1136, y, 'drin', 22, FARBE.gut, { fontStyle: 'bold' }).setOrigin(1, 0.5));
-    // 5. Prämie
+    y = reihe(3, 'Joker', hz.jokerAktiv ? `${joker.name} ist drin: Angriff +${pz(H.joker.angriff)} %, trifft öfter` : joker ? `${joker.name} (${joker.pos}) ist heute heiß: eingewechselt Angriff +${pz(H.joker.angriff)} %` : 'Heute ist kein Joker auf der Bank');
+    if (aufBank && !hz.jokerAktiv) f.add(knopf(this, rx + rb / 2, y, rb, 72, 'Einwechseln', () => this.zeigeWechsel('', () => this.zeigeHalbzeit()), { farbe: K.flaeche }));
+    else if (hz.jokerAktiv) f.add(fett(this, rx + rb / 2, y, 'Eingewechselt', 28, T.gut).setOrigin(0.5));
+    // 5. Prämie, 6. Schlussoffensive
     const betrag = praemieBetrag(this.stand);
-    y = zeile(4, 'Siegprämie', `Moral +${Math.round((H.praemie.moral - 1) * 100)} % sofort, kostet ${euro(betrag)} nur bei Sieg`);
-    wahl(824, y, 120, 'Nein', !hz.praemie, () => { planSetzen(this.stand, 'praemie', false); neu(); });
-    wahl(1018, y, 236, `${euro(betrag)} versprechen`, hz.praemie, () => { planSetzen(this.stand, 'praemie', true); neu(); });
-    // 6. Schlussoffensive
-    y = zeile(5, 'Schlussoffensive', `Ab Minute ${H.schluss.ab}: Angriff +${Math.round((H.schluss.angriff - 1) * 100)} %, Abwehr −${Math.round((1 - H.schluss.abwehr) * 100)} %`);
-    wahl(824, y, 120, 'Nein', !hz.schluss, () => { planSetzen(this.stand, 'schluss', false); neu(); });
-    wahl(1018, y, 236, 'Alles nach vorn', hz.schluss, () => { planSetzen(this.stand, 'schluss', true); neu(); });
+    wahl(reihe(4, 'Siegprämie', `Moral +${pz(H.praemie.moral)} % sofort, bezahlt wird nur bei Sieg`), [[false, 'Keine'], [true, euro(betrag)]], !!hz.praemie, setze('praemie'));
+    wahl(reihe(5, 'Schlussoffensive', `Ab Minute ${H.schluss.ab}: Angriff +${pz(H.schluss.angriff)} %, Abwehr −${pz(H.schluss.abwehr)} %`), [[false, 'Nein'], [true, 'Alles nach vorn']], !!hz.schluss, setze('schluss'));
   }
 
   // Pokal: Pause vor der Verlängerung, mit einem zusätzlichen Wechsel.
   zeigeVerlaengerung() {
-    const f = this.oeffneFenster(), b = BREITE, sp = this.sp;
-    f.add(text(this, b / 2, 120, `Verlängerung · ${sp.tore[0]} : ${sp.tore[1]}`, 44, T.text, { fontStyle: 'bold' }).setOrigin(0.5));
-    f.add(text(this, b / 2, 200, 'Zweimal 15 Minuten. Steht es danach noch unentschieden, entscheidet das Elfmeterschießen.', 28, FARBE.leise, { align: 'center', wordWrap: { width: 900 } }).setOrigin(0.5, 0));
-    f.add(text(this, b / 2, 320, `In der Verlängerung hast du einen zusätzlichen Wechsel (${maxWechselJetzt({ verl: 1 })} statt ${WERTE.maxWechsel}).`, 28, FARBE.gelb, { align: 'center', wordWrap: { width: 900 } }).setOrigin(0.5, 0));
-    f.add(text(this, b / 2, 400, 'Achte auf die Kondition: Müde Spieler bringen deutlich weniger.', 26, FARBE.leise, { align: 'center', wordWrap: { width: 900 } }).setOrigin(0.5, 0));
-    f.add(knopf(this, b / 2 - 340, 600, 300, 72, 'Aufstellung', () => this.zeigeWechsel('', () => this.zeigeVerlaengerung()), { farbe: K.flaeche, groesse: 28 }));
-    f.add(knopf(this, b / 2, 600, 300, 72, 'Taktik', () => this.zeigeTaktik(() => this.zeigeVerlaengerung()), { farbe: K.flaeche, groesse: 28 }));
-    f.add(knopf(this, b / 2 + 340, 600, 300, 72, 'Anpfiff ▶', () => { this.schliesseFenster(); this.zeichneAlles(); }, { groesse: 28, glanz: true }));
+    const f = this.pausenFenster(`Verlängerung, ${this.sp.tore[0]} : ${this.sp.tore[1]}`, 'Weiter geht es', () => this.zeigeVerlaengerung()), m = BREITE / 2;
+    f.add(fett(this, m, 230, 'Zweimal 15 Minuten', 36).setOrigin(0.5));
+    f.add(text(this, m, 290, 'Steht es danach noch unentschieden, entscheidet das Elfmeterschießen.', 28, T.text2, { align: 'center', wordWrap: { width: 900 } }).setOrigin(0.5));
+    f.add(fett(this, m, 372, `Du darfst jetzt einmal mehr wechseln (${maxWechselJetzt({ verl: 1 })} statt ${WERTE.maxWechsel}).`, 28, T.gut).setOrigin(0.5));
+    f.add(text(this, m, 422, 'Müde Spieler bringen deutlich weniger. Ein frischer Mann hilft.', 28, T.text2).setOrigin(0.5));
   }
 
-  // Taktik: Ausrichtung, Pressing und Zweikampfhärte. Jede Zeile drei Knöpfe, darunter, was die Wahl bewirkt.
+  // Taktik: Ausrichtung, Pressing und Zweikampfhärte. Unter jedem Umschalter steht, was die Wahl bewirkt.
   zeigeTaktik(zurueck = null) {
     if (this.fertig) return;
-    const f = this.oeffneFenster(), se = this.seite, b = BREITE, g = this.gegner;
-    f.add(text(this, 150, 88, 'Taktik', 32, T.text, { fontStyle: 'bold' }));
-    const gegnerText = `${vereinsDaten(g.id).kurz}: ${TAKTIKEN.find(t => t.id === g.taktik)?.name ?? ''}, Pressing ${(PRESSING.find(t => t.id === (g.pressing ?? 'normal'))?.name ?? '').toLowerCase()}, ${g.formation}`;
-    f.add(text(this, 1130, 96, kuerze(gegnerText, 44), 24, FARBE.leise).setOrigin(1, 0));
-    const zeilen = [
-      ['Ausrichtung', TAKTIKEN, se.taktik, id => setzeLaufTaktik(se, id), t => (t.angriff === 1 && t.abwehr === 1 ? 'Ausgewogen' : `Angriff ${t.angriff > 1 ? '+' : '−'}${Math.round(Math.abs(t.angriff - 1) * 100)} %, Abwehr ${t.abwehr > 1 ? '+' : '−'}${Math.round(Math.abs(t.abwehr - 1) * 100)} %`)],
+    const W = FENSTER, fertig = () => this.zu(zurueck), f = this.oeffneFenster(fensterRahmen(this, 'Taktik', fertig)), se = this.seite, g = this.gegner;
+    const name = (liste, id) => liste.find(t => t.id === (id ?? 'normal'))?.name ?? '';
+    f.add(passend(text(this, W.r - 112, W.y + 52, `${ort(g.id)} spielt ${name(TAKTIKEN, g.taktik).toLowerCase()}, Pressing ${name(PRESSING, g.pressing).toLowerCase()}, ${g.formation}`, 24, T.text2).setOrigin(1, 0.5), 720));
+    const pz = w => `${w > 1 ? '+' : '−'}${Math.round(Math.abs(w - 1) * 100)} %`;
+    [['Ausrichtung', TAKTIKEN, se.taktik, id => setzeLaufTaktik(se, id), t => (t.angriff === 1 && t.abwehr === 1 ? 'Angriff und Abwehr gleich stark' : `Angriff ${pz(t.angriff)}, Abwehr ${pz(t.abwehr)}`)],
       ['Pressing', PRESSING, se.pressing ?? 'normal', id => setzePressing(se, id), t => t.info],
-      ['Härte', HAERTE, se.haerte ?? 'normal', id => setzeHaerte(se, id), t => t.info]
-    ];
-    zeilen.forEach(([name, liste, aktiv, setze, info], z) => {
-      const y = 170 + z * 140, gewaehlt = liste.find(t => t.id === aktiv) ?? liste[1];
-      f.add(text(this, 150, y + 4, name, 28, T.text, { fontStyle: 'bold' }));
-      liste.forEach((t, i) => f.add(knopf(this, 520 + i * 230, y + 24, 210, 64, t.name, () => {
-        if (t.id === aktiv) return;
-        setze(t.id); this.schreibe(`${name}: ${t.name}.`, FARBE.gelb); this.sichern(); this.zeigeTaktik(zurueck);
-      }, { farbe: t.id === aktiv ? K.wahl : K.flaeche, groesse: 26 })));
-      f.add(text(this, 405, y + 70, info(gewaehlt), 24, FARBE.leise).setOrigin(0, 0));
+      ['Härte', HAERTE, se.haerte ?? 'normal', id => setzeHaerte(se, id), t => t.info]].forEach(([titel, liste, aktiv, setze, info], i) => {
+      const y = W.y + 112 + i * 130, gewaehlt = liste.find(t => t.id === aktiv) ?? liste[1];
+      f.add(fett(this, W.x + 32, y + 36, titel, 28).setOrigin(0, 0.5));
+      f.add(umschalter(this, W.x + 240, y, W.b - 272, 72, liste.map(t => [t.id, t.name]), gewaehlt.id, id => {
+        if (id === aktiv) return;
+        setze(id); this.schreibe(`${titel}: ${liste.find(t => t.id === id).name}.`, FARBE.gelb); this.sichern(); this.zeigeTaktik(zurueck);
+      }));
+      f.add(text(this, W.x + 252, y + 94, info(gewaehlt), 24, T.text2).setOrigin(0, 0.5));
     });
-    f.add(knopf(this, 1040, 620, 220, 64, 'Fertig', () => { if (zurueck) zurueck(); else { this.schliesseFenster(); this.zeichneAlles(); } }, { groesse: 28 }));
+    f.add(hauptknopf(this, W.x + W.b / 2, W.u - 56, 420, 80, 'Fertig', fertig));
   }
 
-  // Aufstellung: links die Elf. Platz antippen, dann Ersatz rechts (= Wechsel) oder einen zweiten Platz (= Positionen tauschen).
+  // Wechseln: links das Feld. Platz antippen, dann Ersatz rechts (= Wechsel) oder einen zweiten Platz (= Positionen tauschen).
   // Oben rechts die Formation: Umstellen verteilt die Spieler passend auf die neuen Plätze.
   zeigeWechsel(hinweis = '', zurueck = null) {
     if (this.fertig) return;
     this.wechselHinweis = hinweis; this.zurueck = zurueck;
-    const f = this.oeffneFenster(), se = this.seite, grenze = maxWechselJetzt(this.stand.lauf);
-    f.add(text(this, 150, 88, `Aufstellung · Wechsel ${se.wechsel}/${grenze}`, 32, T.text, { fontStyle: 'bold' }));
-    const namen = Object.keys(FORMATIONEN);
-    f.add(knopf(this, 1010, 106, 260, 60, `Formation ${se.formation}`, () => {
-      const neu = namen[(namen.indexOf(se.formation) + 1) % namen.length];
-      if (stelleUm(this.stand, se, neu)) { this.schreibe(`Umstellung auf ${neu}.`, FARBE.gelb); this.auswahlPlatz = -1; this.sichern(); }
-      this.zeigeWechsel(hinweis, zurueck);
-    }, { farbe: K.flaeche, groesse: 24 }));
+    const f = this.oeffneFenster([abdunkeln(this, null, 1)]), se = this.seite, l = this.stand.lauf, noch = maxWechselJetzt(l) - se.wechsel, x = 656, b = 600, wieder = () => this.zeigeWechsel(hinweis, zurueck);
+    f.add(zahl(this, 24, 52, noch > 0 ? `Noch ${noch} Wechsel` : 'Kein Wechsel mehr übrig', 36).setOrigin(0, 0.5));
+    f.add(text(this, 24 + 616, 52, `${this.sp.tore[0]} : ${this.sp.tore[1]} in Minute ${minutenText(l)}`, 24, T.text2).setOrigin(1, 0.5));
+    f.add(auswahlKnopf(this, x, 16, 220, 'Formation', se.formation, () => f.add(auswahlBlatt(this, 'Formation', Object.keys(FORMATIONEN).map(id => ({ id, name: id })), se.formation, neu => {
+      if (neu !== se.formation && stelleUm(this.stand, se, neu)) { this.schreibe(`Umstellung auf ${neu}.`, FARBE.gelb); this.auswahlPlatz = -1; this.sichern(); }
+      wieder();
+    }, wieder))));
+    f.add(hauptknopf(this, 1256 - 164, 52, 328, 72, 'Fertig', () => { this.auswahlPlatz = -1; this.bankSeite = 0; this.zu(zurueck); }));
     // Stärke = Wert auf der Position mit der aktuellen Kondition (so zählt er gerade im Spiel)
-    const plaetze = spielerAufPlatz(this.stand, se), pos = this.auswahlPlatz >= 0 ? plaetze[this.auswahlPlatz].pos : null;
-    f.add([text(this, 150, 134, 'Auf dem Platz', 24, FARBE.grau), text(this, 520, 136, 'Stärke', 20, FARBE.grau).setOrigin(1, 0),
-      text(this, 690, 134, pos ? `Bank · Stärke als ${POSITIONEN[pos].name}` : 'Bank', 24, pos ? FARBE.gelb : FARBE.grau)]);
-    plaetze.forEach((k, i) => {
-      const y = 166 + i * 41, gesperrt = se.gesperrt.includes(i), gewaehlt = this.auswahlPlatz === i;
-      f.add(tippflaeche(this, 150, y, 510, 38, () => this.platzAntippen(i), { farbe: gewaehlt ? F.gelb : 0xffffff, alpha: gewaehlt ? 0.35 : 0.05 }));
-      f.add([this.add.circle(172, y + 19, 15, POSITIONEN[k.pos].farbe), text(this, 172, y + 19, k.pos, 16, T.grund, { fontStyle: 'bold' }).setOrigin(0.5)]);
-      if (k.s) {
-        const fremd = k.s.pos !== k.pos; // spielt nicht auf seiner Position
-        const name = text(this, 198, y + 19, kuerze(`${k.s.vorname[0]}. ${k.s.name}`, 15), 24, T.text).setOrigin(0, 0.5);
-        f.add(name);
-        let nx = 198 + name.width + 8;
-        if (fremd) { const t = text(this, nx, y + 19, `(${k.s.pos})`, 20, FARBE.leise).setOrigin(0, 0.5); f.add(t); nx += t.width + 8; }
-        if (se.gelb.includes(k.s.id)) f.add(karte(this, nx + 6, y + 19, 'gelb'));
-        f.add(text(this, 520, y + 19, runde1(wertAuf(k.s, k.pos, se.kond[k.s.id] ?? k.s.frische)), 24, T.text, { fontStyle: 'bold' }).setOrigin(1, 0.5));
-        f.add(balken(this, 540, y + 19, 100, 12, (se.kond[k.s.id] ?? 0) / 100));
-      } else if (gesperrt) f.add([...karte(this, 206, y + 19, 'rot'), text(this, 224, y + 19, 'Platzverweis', 24, FARBE.grau).setOrigin(0, 0.5)]);
-      else f.add(text(this, 198, y + 19, '– leer, bitte besetzen –', 24, FARBE.schlecht).setOrigin(0, 0.5));
+    const kond = s => se.kond[s.id] ?? s.frische, leute = spielerAufPlatz(this.stand, se), pos = this.auswahlPlatz >= 0 ? leute[this.auswahlPlatz].pos : null;
+    f.add(zeichneFeld(this, 24, 104, 616, 592, leute.map((k, i) => ({
+      x: FORMATIONEN[se.formation][i].x, y: FORMATIONEN[se.formation][i].y, pos: k.pos, gewaehlt: this.auswahlPlatz === i, rot: se.gesperrt.includes(i),
+      name: k.s ? k.s.name : se.gesperrt.includes(i) ? 'Rot' : 'leer', ...(k.s ? { wert: wertAuf(k.s, k.pos, kond(k.s)), frische: kond(k.s), fremd: k.s.pos !== k.pos, gelb: se.gelb.includes(k.s.id) } : {})
+    })), i => this.platzAntippen(i)));
+    const wert = s => wertAuf(s, pos ?? s.pos, kond(s)), bank = bankVon(this.stand, se).sort((a, z) => wert(z) - wert(a)), pro = 7, seiten = Math.max(1, Math.ceil(bank.length / pro));
+    this.bankSeite = Math.min(this.bankSeite, seiten - 1);
+    const breit = seiten > 1 ? b - 250 : b;
+    f.add(passend(fett(this, x, 128, pos ? `Wer kommt für ${leute[this.auswahlPlatz].s?.name ?? 'den freien Platz'}?` : 'Bank', 28).setOrigin(0, 0.5), breit));
+    this.wechselMeldung = text(this, x, 164, hinweis || (pos ? `Stärke als ${POSITIONEN[pos].name}` : 'Erst links einen Platz antippen'), 24, hinweis ? T.gelb : T.text2, { wordWrap: { width: breit }, maxLines: 2 }).setOrigin(0, 0.5);
+    f.add([this.wechselMeldung, ...blaettern(this, x + b, 146, this.bankSeite, seiten, n => { this.bankSeite = n; wieder(); })]);
+    bank.slice(this.bankSeite * pro, (this.bankSeite + 1) * pro).forEach((s, i) => {
+      const y = 196 + i * 72, m = y + 33, joker = se.hz?.joker === s.id;
+      f.add([zeile(this, x, y, b, 66, { hell: !!pos, aktion: () => this.einwechseln(s.id) }), position(this, x + 18, m, s.pos), passend(fett(this, x + 74, m, s.name, 28).setOrigin(0, 0.5), joker ? 180 : 270)]);
+      if (joker) f.add(fett(this, x + 340, m, 'Joker', 24, T.gelb).setOrigin(1, 0.5));
+      f.add([...frische(this, x + 366, m, 100, kond(s)), zahl(this, x + b - 18, m, runde1(wert(s)), 36, i === 0 && !this.bankSeite && pos ? T.gut : T.text).setOrigin(1, 0.5)]);
     });
-    const wert = s => wertAuf(s, pos ?? s.pos, se.kond[s.id] ?? s.frische);
-    const bank = bankVon(this.stand, se).sort((a, b) => wert(b) - wert(a));
-    bank.slice(0, 10).forEach((s, i) => {
-      const y = 166 + i * 41;
-      f.add(tippflaeche(this, 690, y, 440, 38, () => this.einwechseln(s.id), { alpha: pos ? 0.1 : 0.04 }));
-      f.add([this.add.circle(712, y + 19, 15, POSITIONEN[s.pos].farbe), text(this, 712, y + 19, s.pos, 16, T.grund, { fontStyle: 'bold' }).setOrigin(0.5)]);
-      const joker = se.hz?.joker === s.id;
-      f.add(text(this, 738, y + 19, kuerze(`${s.vorname[0]}. ${s.name}`, joker ? 12 : 15), 24, joker ? FARBE.gelb : T.text).setOrigin(0, 0.5));
-      if (joker) f.add(text(this, 956, y + 19, 'JOKER', 16, FARBE.gelb, { fontStyle: 'bold' }).setOrigin(1, 0.5));
-      f.add(text(this, 1006, y + 19, runde1(wert(s)), 24, i === 0 && pos ? T.gut : T.text, { fontStyle: 'bold' }).setOrigin(1, 0.5));
-      f.add(balken(this, 1024, y + 19, 92, 12, (se.kond[s.id] ?? s.frische) / 100));
-    });
-    if (!bank.length) f.add(text(this, 690, 170, 'Keine Ersatzspieler mehr', 24, FARBE.grau));
-    const tipp = hinweis || (this.auswahlPlatz >= 0 ? 'Ersatz antippen oder zweiten Platz zum Tauschen' : 'Erst einen Platz links antippen');
-    this.wechselMeldung = text(this, 690, 596, tipp, 24, hinweis ? FARBE.schlecht : FARBE.gelb, { wordWrap: { width: 220 } }).setOrigin(0, 0.5);
-    f.add(this.wechselMeldung);
-    f.add(knopf(this, 1040, 620, 220, 64, 'Fertig', () => { this.auswahlPlatz = -1; if (zurueck) zurueck(); else { this.schliesseFenster(); this.zeichneAlles(); } }, { groesse: 28 }));
+    if (!bank.length) f.add(text(this, x + b / 2, 360, 'Keine Ersatzspieler mehr.', 28, T.text2).setOrigin(0.5));
   }
   platzAntippen(i) {
     const a = this.auswahlPlatz;
@@ -419,10 +423,11 @@ export class Spiel extends Phaser.Scene {
     this.auswahlPlatz = -1; this.zeigeWechsel(this.wechselHinweis, this.zurueck);
   }
   einwechseln(id) {
-    if (this.auswahlPlatz < 0) { this.wechselMeldung.setText('Erst einen Platz links antippen.'); return; }
+    if (this.auswahlPlatz < 0) { this.wechselMeldung.setText('Erst links einen Platz antippen.').setColor(T.gelb); return; }
     const e = wechsle(this.stand, this.seite, this.auswahlPlatz, id);
     if (!e.ok) { this.wechselMeldung.setText(e.grund + '.').setColor(FARBE.schlecht); return; }
-    this.schreibe(this.satz('wechsel', this.ich, { spieler: e.rein.name, raus: e.raus?.name ?? 'den Verletzten' }), FARBE.gut);
+    this.schreibe(this.satz('wechsel', this.ich, { spieler: e.rein.name, raus: e.raus?.name ?? 'den Verletzten' }), FARBE.gut, 'wechsel');
+    this.bankSeite = 0;
     this.auswahlPlatz = -1; this.sichern();
     this.zeigeWechsel('', this.zurueck);
   }

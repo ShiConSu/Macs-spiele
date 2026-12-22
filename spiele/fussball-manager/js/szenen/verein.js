@@ -1,7 +1,6 @@
-import { T, F, K } from '../ui/thema.js';
-// Oberfläche für den Reiter „Verein“: Finanzen, Sponsoren, Stadion, Fans & Shop, Personal.
+// Oberfläche für den Bereich „Verein“: Finanzen, Sponsoren, Stadion, Fans, Personal (Vorstand in vorstand.js).
 // Alle Funktionen bekommen die Büro-Szene (sz) und zeichnen in deren Inhaltsbereich.
-import { text, knopf, tafel, balken, tippflaeche } from '../ui.js';
+import { text, fett, zahl, knopf, tafel, zeile, balken, umschalter, passend, INHALT, T, F, K } from '../ui.js';
 import { STADION, PERSONAL, AKTIONEN, STUFEN } from '../daten/inhalte.js';
 import { VEREIN } from '../daten.js';
 import { zeichneVorstand } from './vorstand.js';
@@ -11,11 +10,12 @@ import {
   sponsorAnnehmen, setzePersonal, personalKosten, ausbauDef, auslastung, ausbauNutzen
 } from '../kern/verein.js';
 
-const OBEN = 92, UNTEN = 632, GRAU = K.flaeche, GRUEN = K.wahl;
-export const ANSICHTEN = [['finanzen', 'Finanzen'], ['sponsoren', 'Sponsoren'], ['stadion', 'Stadion'], ['fans', 'Fans & Shop'], ['personal', 'Personal'], ['vorstand', 'Vorstand']];
+const { x: X, y: Y, b: B, h: H, r: R } = INHALT, HB = 608, X2 = X + HB + 16;
+export const ANSICHTEN = [['finanzen', 'Finanzen'], ['sponsoren', 'Sponsoren'], ['stadion', 'Stadion'], ['fans', 'Fans'], ['personal', 'Personal'], ['vorstand', 'Vorstand']];
 const plus = w => (w > 0 ? '+' : '') + euro(w);
 const farbe = w => (w < 0 ? T.schlecht : w > 0 ? T.gut : T.text2);
-const ART = { sicher: 'Sicher', ausgewogen: 'Ausgewogen', erfolg: 'Erfolgsabhängig' };
+const ART = { sicher: 'Sicher', ausgewogen: 'Ausgewogen', erfolg: 'Viel bei Sieg' };
+const tausend = n => n.toLocaleString('de-DE');
 
 // Nächstes Heimspiel (für die Zuschauerschätzung)
 export function naechstesHeimspiel(stand) {
@@ -27,112 +27,106 @@ export function naechstesHeimspiel(stand) {
 }
 
 export function zeichneVerein(sz) {
-  const y0 = OBEN + 8;
-  ANSICHTEN.forEach(([id, name], i) => sz.rein(knopf(sz, 124 + i * 208, y0 + 34, 200, 56, name, () => { sz.vereinAnsicht = id; sz.meldung = ''; sz.neu(); }, { farbe: sz.vereinAnsicht === id ? GRUEN : GRAU, groesse: 22 })));
-  const f = { finanzen, sponsoren, stadion, fans, personal, vorstand: zeichneVorstand }[sz.vereinAnsicht] ?? finanzen;
-  f(sz, y0 + 72);
-  if (sz.meldung) sz.rein(text(sz, 640, UNTEN - 18, sz.meldung, 22, T.gelb).setOrigin(0.5));
+  ({ sponsoren, stadion, fans, personal, vorstand: zeichneVorstand }[sz.vereinAnsicht] ?? finanzen)(sz);
 }
 const aktion = (sz, fn) => () => { const e = fn(); if (e && typeof e === 'object') sz.meldung = e.grund; sz.sichern(); sz.neu(); };
 
 // ---------- Finanzen ----------
-function finanzen(sz, y) {
-  const s = sz.stand, v = eigenerVerein(s), f = saisonFinanzen(s), h = UNTEN - y - 34;
-  sz.rein(tafel(sz, 16, y, 616, h), tafel(sz, 648, y, 616, h));
-  sz.rein(text(sz, 36, y + 14, 'Kontostand', 24, T.leise), text(sz, 612, y + 6, euro(s.kasse), 40, s.kasse < 0 ? T.schlecht : T.text, { fontStyle: 'bold' }).setOrigin(1, 0));
-  sz.rein(text(sz, 36, y + 64, `Saison ${s.saison} bisher`, 24, T.text, { fontStyle: 'bold' }));
+function finanzen(sz) {
+  const s = sz.stand, v = eigenerVerein(s), f = saisonFinanzen(s), b2 = B - 760;
+  sz.rein(tafel(sz, X, Y, 744, H), tafel(sz, X + 760, Y, b2, H));
   const ein = [['Eintritt', f.zuschauer], ['Sponsoren', f.sponsor], ['Fernsehgeld', f.fernsehen], ['Fanartikel, Imbiss', f.fanartikel], ['Transfers', f.transfers], ['Prämien', f.praemie]];
   const aus = [['Gehälter', f.gehaelter], ['Personal', f.personal], ['Stadion', f.stadion], ['Aktionen, Scout', f.aktionen + f.scout], ['Zinsen', f.zinsen], ['Ereignisse', f.sonstiges]];
+  sz.rein(fett(sz, X + 24, Y + 40, `Saison ${s.saison} bisher`, 28).setOrigin(0, 0.5), zahl(sz, X + 720, Y + 42, plus(f.saldo), 36, farbe(f.saldo)).setOrigin(1, 0.5));
   [ein, aus].forEach((liste, sp) => liste.forEach(([n, w], i) => {
-    const x = 36 + sp * 300, yy = y + 98 + i * 30;
-    sz.rein(text(sz, x, yy, n, 22, T.text2), text(sz, x + 276, yy, plus(w), 22, farbe(w)).setOrigin(1, 0));
+    const x = X + 24 + sp * 360, yy = Y + 104 + i * 48;
+    sz.rein(text(sz, x, yy, n, 24, T.text2).setOrigin(0, 0.5), text(sz, x + 336, yy, plus(w), 28, farbe(w)).setOrigin(1, 0.5));
   }));
-  sz.rein(sz.add.rectangle(36, y + 286, 576, 2, 0xffffff, 0.3).setOrigin(0));
-  sz.rein(text(sz, 36, y + 296, 'Ergebnis', 26, T.text, { fontStyle: 'bold' }), text(sz, 612, y + 296, plus(f.saldo), 26, farbe(f.saldo), { fontStyle: 'bold' }).setOrigin(1, 0));
-  sz.rein(text(sz, 36, y + 340, `Fest je Spieltag: Gehälter ${euro(wochenGehaelter(v))}, Personal ${euro(personalKosten(s))}`, 22, T.text2, { wordWrap: { width: 580 } }));
-  if (s.kasse < 0) sz.rein(text(sz, 36, y + 396, `Im Minus kostet jeder Spieltag ${String(VEREIN.zins * 100).replace('.', ',')} % Dispozinsen.`, 22, T.schlecht));
+  sz.rein(sz.add.rectangle(X + 24, Y + 388, 696, 2, 0xffffff, 0.12).setOrigin(0));
+  sz.rein(text(sz, X + 24, Y + 424, 'Fest je Spieltag', 24, T.text2).setOrigin(0, 0.5), text(sz, X + 720, Y + 424, `Gehälter ${euro(wochenGehaelter(v))}, Personal ${euro(personalKosten(s))}`, 24).setOrigin(1, 0.5));
+  if (s.kasse < 0) sz.rein(text(sz, X + 24, Y + 468, `Im Minus kostet jeder Spieltag ${String(VEREIN.zins * 100).replace('.', ',')} % Zinsen.`, 24, T.schlecht).setOrigin(0, 0.5));
+  else sz.rein(text(sz, X + 24, Y + 468, 'Heimspiele bringen Eintritt, auswärts kommt nur Sponsorengeld.', 24, T.leise).setOrigin(0, 0.5));
   // Rechts: Ergebnis der letzten Spieltage als Balken
-  const verlauf = s.verein.verlauf, max = Math.max(1000, ...verlauf.map(x => Math.abs(x.saldo)));
-  sz.rein(text(sz, 668, y + 14, 'Plus und Minus der letzten Spieltage', 24, T.text, { fontStyle: 'bold' }));
-  const mitte = y + 170, bb = 38;
-  sz.rein(sz.add.rectangle(668, mitte, 576, 2, 0xffffff, 0.4).setOrigin(0, 0.5));
+  const verlauf = s.verein.verlauf.slice(-8), max = Math.max(1000, ...verlauf.map(x => Math.abs(x.saldo))), x0 = X + 784, bb = (b2 - 48) / 8, mitte = Y + 270;
+  sz.rein(fett(sz, x0, Y + 40, 'Letzte Spieltage', 28).setOrigin(0, 0.5));
+  sz.rein(sz.add.rectangle(x0, mitte, b2 - 48, 2, 0xffffff, 0.4).setOrigin(0, 0.5));
   verlauf.forEach((x, i) => {
-    const hh = Math.max(2, Math.abs(x.saldo) / max * 110);
-    sz.rein(sz.add.rectangle(672 + i * 41, mitte, bb - 4, hh, x.saldo >= 0 ? F.gut : F.schlecht).setOrigin(0, x.saldo >= 0 ? 1 : 0));
-    sz.rein(text(sz, 672 + i * 41 + (bb - 4) / 2, y + 290, String(x.spieltag), 18, T.leise).setOrigin(0.5, 0));
+    const hh = Math.max(4, Math.abs(x.saldo) / max * 150);
+    sz.rein(sz.add.rectangle(x0 + i * bb + 4, mitte, bb - 8, hh, x.saldo >= 0 ? F.gut : F.schlecht).setOrigin(0, x.saldo >= 0 ? 1 : 0).setRounded(4));
+    sz.rein(text(sz, x0 + (i + 0.5) * bb, Y + 456, `${x.spieltag}.`, 24, T.leise).setOrigin(0.5));
   });
-  if (!verlauf.length) sz.rein(text(sz, 956, mitte - 40, 'Nach dem ersten Spieltag geht es los.', 22, T.leise).setOrigin(0.5));
-  sz.rein(text(sz, 668, y + 330, 'Grün = Plus, Rot = Minus. Heimspiele bringen Eintritt, auswärts gibt es nur Sponsorengeld und Online-Shop.', 20, T.leise, { wordWrap: { width: 576 } }));
+  if (!verlauf.length) sz.rein(text(sz, x0 + (b2 - 48) / 2, mitte - 50, 'Nach dem ersten Spieltag\ngeht es hier los.', 24, T.text2, { align: 'center' }).setOrigin(0.5));
 }
 
 // ---------- Sponsoren ----------
-function sponsoren(sz, y) {
-  const s = sz.stand, v = s.verein;
+function sponsoren(sz) {
+  const s = sz.stand, v = s.verein, h = 160;
   PLAETZE.forEach((slot, i) => {
-    const yy = y + i * 148, vertrag = v.sponsoren[slot];
-    sz.rein(tafel(sz, 16, yy, 1248, 140));
-    sz.rein(text(sz, 36, yy + 14, platzName(slot), 24, T.text, { fontStyle: 'bold' }));
+    const yy = Y + i * (h + 16), vertrag = v.sponsoren[slot];
+    sz.rein(tafel(sz, X, yy, B, h));
+    sz.rein(text(sz, X + 24, yy + 34, platzName(slot).replace(/ \(.*/, ''), 24, T.text2).setOrigin(0, 0.5));
     if (vertrag) {
-      sz.rein(text(sz, 36, yy + 52, vertrag.name, 30, T.gelb, { fontStyle: 'bold' }));
-      sz.rein(text(sz, 36, yy + 96, `${euro(vertrag.betrag)} je Spieltag · ${euro(vertrag.praemie)} je Sieg · Vertrag bis ${vertrag.bis}`, 24, T.text2));
+      sz.rein(passend(fett(sz, X + 24, yy + 86, vertrag.name, 36).setOrigin(0, 0.5), 480), text(sz, X + 24, yy + 128, `Vertrag bis ${vertrag.bis}`, 24, T.text2).setOrigin(0, 0.5));
+      [[euro(vertrag.betrag), 'je Spieltag', X + 800], [euro(vertrag.praemie), 'je Sieg', X + 1060]].forEach(([w, n, x]) => sz.rein(zahl(sz, x, yy + 66, w, 36).setOrigin(0.5), text(sz, x, yy + 106, n, 24, T.text2).setOrigin(0.5)));
       return;
     }
-    sz.rein(text(sz, 36, yy + 52, 'Frei. Bitte wählen:', 22, T.schlecht), text(sz, 36, yy + 80, `Sonst nimmt der Assistent\nin ${Math.max(1, VEREIN.sponsorAutoNach - v.sponsorLeer[slot])} Sp. „Ausgewogen“.`, 20, T.leise));
+    const rest = Math.max(1, VEREIN.sponsorAutoNach - v.sponsorLeer[slot]);
+    sz.rein(fett(sz, X + 24, yy + 72, 'Platz ist frei', 28, T.gelb).setOrigin(0, 0.5), text(sz, X + 24, yy + 116, `Assistent wählt\nin ${rest} ${rest === 1 ? 'Spieltag' : 'Spieltagen'}`, 24, T.leise).setOrigin(0, 0.5));
     v.sponsorAngebote[slot].forEach((a, j) => {
-      const x = 300 + j * 322;
-      sz.rein(sz.add.rectangle(x, yy + 8, 314, 124, 0xffffff, 0.06).setOrigin(0).setStrokeStyle(2, 0xffffff, 0.12));
-      sz.rein(text(sz, x + 12, yy + 14, `${ART[a.art]} · ${a.laufzeit} ${a.laufzeit === 1 ? 'Saison' : 'Saisons'}`, 20, T.leise));
-      sz.rein(text(sz, x + 12, yy + 40, a.name, 22, T.text, { fontStyle: 'bold' }));
-      sz.rein(text(sz, x + 12, yy + 72, `${euro(a.betrag)}/Sp.\n${euro(a.praemie)}/Sieg`, 20, T.text2));
-      sz.rein(knopf(sz, x + 240, yy + 96, 128, 52, 'Annehmen', aktion(sz, () => sponsorAnnehmen(s, slot, a.nr)), { farbe: K.zweit, groesse: 20 }));
+      const b = 316, x = X + 252 + j * (b + 8), m = yy + h / 2;
+      sz.rein(zeile(sz, x, yy + 12, b, h - 24, { aktion: aktion(sz, () => sponsorAnnehmen(s, slot, a.nr)) })).angebot = a.nr;
+      sz.rein(passend(fett(sz, x + 18, m - 42, a.name, 28).setOrigin(0, 0.5), b - 36));
+      sz.rein(text(sz, x + 18, m - 6, `${ART[a.art]}, ${a.laufzeit} ${a.laufzeit === 1 ? 'Saison' : 'Saisons'}`, 24, T.text2).setOrigin(0, 0.5));
+      sz.rein(passend(fett(sz, x + 18, m + 36, `${euro(a.betrag)} + ${euro(a.praemie)}/Sieg`, 24, T.akzent).setOrigin(0, 0.5), b - 30));
     });
   });
 }
 
 // ---------- Stadion ----------
 // Links das Stadion als Grafik (Draufsicht, wächst mit jedem Ausbau, Baustelle gelb gestrichelt), darunter die Auslastung,
-// rechts die Ausbauten mit Stufe, geschätztem Nutzen und Bau-Knopf.
-function stadion(sz, y) {
-  const s = sz.stand, v = s.verein, kap = kapazitaet(s), h = UNTEN - y - 34, au = auslastung(s);
-  sz.rein(tafel(sz, 16, y, 1248, h));
-  const bau = v.bau ? `Baustelle: ${ausbauDef(v.bau.id).name}, fertig in ${v.bau.rest} ${v.bau.rest === 1 ? 'Spieltag' : 'Spieltagen'}` : 'Keine Baustelle';
-  sz.rein(text(sz, 36, y + 12, `${(kap.steh + kap.sitz).toLocaleString('de-DE')} Plätze (${kap.steh} Steh, ${kap.sitz} Sitz) · ${bau}`, 24, v.bau ? T.gelb : T.text, { fontStyle: 'bold' }));
-  zeichneStadion(sz, 28, y + 48, 520, h - 136, s);
-  // Auslastung der letzten Heimspiele
-  const ya = y + h - 80, info = sz.stadionInfo && naechsteStufe(s, sz.stadionInfo) ? ausbauNutzen(s, sz.stadionInfo) : null;
-  if (info) { // angetippter Ausbau: ausführliche Schätzung
-    sz.rein(text(sz, 36, ya, ausbauDef(sz.stadionInfo).name, 20, T.gelb, { fontStyle: 'bold' }));
-    sz.rein(text(sz, 36, ya + 24, info.lang, 20, T.text2, { wordWrap: { width: 510 } }));
-  } else if (au) {
-    sz.rein(text(sz, 36, ya, `Auslastung: ${au.prozent} % (Ø ${au.zuschauer.toLocaleString('de-DE')} Zuschauer, letzte ${au.spiele === 1 ? 'Heimspiel' : `${au.spiele} Heimspiele`})`, 20, au.prozent >= 95 ? T.gelb : T.text, { fontStyle: 'bold' }));
-    sz.rein(balken(sz, 36, ya + 30, 504, 10, au.prozent / 100));
-    const ohne = au.ohneSteh + au.ohneSitz;
-    sz.rein(text(sz, 36, ya + 50, `Steh ${au.steh} %, Sitz ${au.sitz} %${ohne ? ` · im Schnitt ${ohne} ohne Platz` : ''}`, 20, T.text2));
-  } else sz.rein(text(sz, 36, ya + 10, 'Auslastung: Nach dem ersten Heimspiel steht hier, wie voll das Stadion ist und was ein Ausbau bringt.', 20, T.leise, { wordWrap: { width: 510 } }));
-  STADION.forEach((a, i) => {
-    const yy = y + 48 + i * 46, n = naechsteStufe(s, a.id), stufe = v.stadion[a.id], nutzen = n ? ausbauNutzen(s, a.id) : null;
-    sz.rein(sz.add.rectangle(562, yy, 690, 44, 0xffffff, i % 2 ? 0.03 : 0.07).setOrigin(0).setRounded(8));
-    sz.rein(text(sz, 574, yy + 13, a.name, 22, stufe ? T.gut : T.text, { fontStyle: 'bold' }).setOrigin(0, 0.5));
-    sz.rein(text(sz, 800, yy + 13, `${stufe}/${a.max}`, 22, T.text2).setOrigin(0, 0.5));
-    const gut = nutzen?.euro >= 10;
-    if (n) sz.rein(tippflaeche(sz, 562, yy, 436, 44, () => { sz.stadionInfo = sz.stadionInfo === a.id ? '' : a.id; sz.neu(); }, { alpha: sz.stadionInfo === a.id ? 0.08 : 0, rand: sz.stadionInfo === a.id ? 0.3 : 0 }));
-    sz.rein(passend(text(sz, 574, yy + 33, nutzen ? nutzen.kurz : a.text, 20, gut ? T.gut : T.leise).setOrigin(0, 0.5), n ? 420 : 560));
-    if (n) sz.rein(knopf(sz, 1124, yy + 22, 244, 40, `${euro(n.kosten)} · ${n.bau} Sp.`, aktion(sz, () => bauen(s, a.id)), { farbe: K.zweit, groesse: 20 }).setAktiv(!v.bau && s.kasse >= n.kosten));
-    else sz.rein(text(sz, 1240, yy + 22, 'fertig', 20, T.gut).setOrigin(1, 0.5));
+// rechts die Ausbauten: das Nützlichste zuerst, Fertiges zuletzt.
+function stadion(sz) {
+  const s = sz.stand, v = s.verein, kap = kapazitaet(s), au = auslastung(s), lb = 656, x = X + lb + 16, b = R - x;
+  sz.rein(tafel(sz, X, Y, lb, H), tafel(sz, x, Y, b, H));
+  zeichneStadion(sz, X + 8, Y + 8, lb - 16, 372, s);
+  const ya = Y + 404, info = sz.stadionInfo && naechsteStufe(s, sz.stadionInfo) ? ausbauNutzen(s, sz.stadionInfo) : null;
+  if (info) sz.rein(text(sz, X + 24, ya - 10, info.lang, 24, T.text2, { wordWrap: { width: lb - 48 } })); // angetippter Ausbau
+  else {
+    sz.rein(fett(sz, X + 24, ya, `${tausend(kap.steh + kap.sitz)} Plätze`, 28).setOrigin(0, 0.5));
+    if (!au) sz.rein(text(sz, X + 24, ya + 48, 'Nach dem ersten Heimspiel steht hier, wie voll es war.', 24, T.text2).setOrigin(0, 0.5));
+    else {
+      const ohne = au.ohneSteh + au.ohneSitz;
+      sz.rein(text(sz, X + lb - 24, ya, `zuletzt im Schnitt ${tausend(au.zuschauer)}` + (ohne >= 5 ? `, ${ohne} ohne Platz` : ''), 24, ohne >= 5 ? T.gelb : T.text2).setOrigin(1, 0.5));
+      [['Stehplätze', au.steh, kap.steh], ['Sitzplätze', au.sitz, kap.sitz]].forEach(([n, p, k], i) => {
+        const y = ya + 38 + i * 34;
+        sz.rein(text(sz, X + 24, y, k ? `${n} ${tausend(k)}` : `Keine ${n}`, 24, T.text2).setOrigin(0, 0.5));
+        if (k) sz.rein(balken(sz, X + 270, y, lb - 380, 12, p / 100), fett(sz, X + lb - 24, y, `${p} %`, 24).setOrigin(1, 0.5));
+      });
+    }
+  }
+  const rang = a => (naechsteStufe(s, a.id) ? (v.bau?.id === a.id ? 1e9 : ausbauNutzen(s, a.id).euro ?? 1) : -1);
+  const liste = [...STADION].sort((a, c) => rang(c) - rang(a));
+  const titel = v.bau ? 'Baustelle' : 'Ausbauen';
+  sz.rein(passend(fett(sz, x + 24, Y + 34, titel, 28, v.bau ? T.gelb : T.text).setOrigin(0, 0.5), b - 270), text(sz, x + 24, Y + 66, v.bau ? `Fertig in ${v.bau.rest} ${v.bau.rest === 1 ? 'Spieltag' : 'Spieltagen'}` : 'Antippen zeigt Details', 24, T.text2).setOrigin(0, 0.5));
+  sz.blaettern('stadion', liste, 4, x + b - 12, Y + 48).forEach((a, i) => {
+    const yy = Y + 96 + i * 102, n = naechsteStufe(s, a.id), stufe = v.stadion[a.id], nutzen = n ? ausbauNutzen(s, a.id) : null, imBau = v.bau?.id === a.id, breit = b - 24 - (n && !imBau ? 196 : 0);
+    sz.rein(zeile(sz, x + 12, yy, b - 24, 94, { gewaehlt: sz.stadionInfo === a.id && !!n, aktion: n ? () => { sz.stadionInfo = sz.stadionInfo === a.id ? '' : a.id; sz.neu(); } : null }));
+    const [vorn, hinten] = (nutzen ? nutzen.kurz : a.text).split(' · ');
+    sz.rein(passend(fett(sz, x + 28, yy + 21, a.name + (a.max > 1 ? ` ${stufe}/${a.max}` : ''), 28).setOrigin(0, 0.5), breit - 24));
+    sz.rein(passend(text(sz, x + 28, yy + 50, hinten ? hinten.replace('≈ ', 'ca. ') : vorn, 24, nutzen?.euro >= 10 ? T.gut : T.text2).setOrigin(0, 0.5), breit - 24));
+    if (hinten) sz.rein(passend(text(sz, x + 28, yy + 76, vorn, 24, T.leise).setOrigin(0, 0.5), breit - 24));
+    if (imBau) sz.rein(fett(sz, x + b - 32, yy + 24, 'im Bau', 24, T.gelb).setOrigin(1, 0.5));
+    else if (n) sz.rein(knopf(sz, x + b - 24 - 88, yy + 47, 176, 78, `${euro(n.kosten)}\n${n.bau} Spieltage`, aktion(sz, () => bauen(s, a.id)), { farbe: K.flaeche, groesse: 24 }).setAktiv(!v.bau && s.kasse >= n.kosten));
+    else sz.rein(fett(sz, x + b - 32, yy + 24, 'fertig', 24, T.gut).setOrigin(1, 0.5));
   });
-}
-// Text auf eine Breite in Pixeln kürzen
-function passend(t, breite) {
-  let inhalt = t.text;
-  while (t.width > breite && inhalt.length > 4) { inhalt = inhalt.slice(0, -2).trimEnd(); t.setText(inhalt + '…'); }
-  return t;
 }
 
 // Draufsicht: Spielfeld mit allen Linien in der Mitte, Stehränge hinter den Toren und gegenüber, Sitztribüne unten,
 // Dach mit Streben, Flutlichtmasten mit Lichtkegeln, Gebäude mit Details, Bäume und Wege. Zuschauer als Punkte,
 // so viele wie zuletzt im Schnitt da waren. Noch nicht Gebautes ist als blasser Umriss angedeutet.
-export function zeichneStadion(sz, x, y, w, h, stand) {
-  const v = stand.verein, st = v.stadion, bauId = v.bau?.id, g = sz.add.graphics(), labels = [];
+export function zeichneStadion(sz, x0, y0, breite, hoehe, stand) {
+  const w = 520, mass = breite / w, h = hoehe / mass, x = 0, y = 0; // Zeichnung in fester Größe, dann vergrößert
+  const v = stand.verein, st = v.stadion, bauId = v.bau?.id, g = sz.add.graphics({ x: x0, y: y0 }).setScale(mass), labels = [];
   const vd = vereinsDaten(stand.eigen), au = auslastung(stand);
   const vollSteh = au ? au.steh / 100 : 0.35, vollSitz = au ? au.sitz / 100 : 0.35;
   const zz = i => { const t = Math.sin(i * 12.9898 + 4.1414) * 43758.5453; return t - Math.floor(t); }; // fester Zufall, Bild bleibt gleich
@@ -233,7 +227,7 @@ export function zeichneStadion(sz, x, y, w, h, stand) {
       g.lineStyle(1.5, 0xffffff, 0.18).lineBetween(rx + 4, ry + rh / 2, rx + rw - 4, ry + rh / 2); // First
       details(rx, ry, rw, rh);
     } else { leer(rx, ry, rw, rh); if (id === bauId) baustelle(rx, ry, rw, rh); }
-    labels.push(text(sz, rx + rw / 2, ry + rh / 2, name, 20, st[id] ? T.text : id === bauId ? T.gelb : T.leise, { fontStyle: st[id] ? 'bold' : 'normal' }).setOrigin(0.5));
+    labels.push((st[id] ? fett : text)(sz, x0 + (rx + rw / 2) * mass, y0 + (ry + rh / 2) * mass, name, 24, st[id] ? T.text : id === bauId ? T.gelb : T.leise).setOrigin(0.5));
   };
   haus('heim', x + 6, y + h - 44, 112, 38, 0x6b4f3a, 'Vereinsheim', (rx, ry, rw) => {
     g.fillStyle(0xffd27a, 0.8); for (let i = 0; i < 4; i++) g.fillRect(rx + 10 + i * 28, ry + 3, 8, 5);
@@ -250,55 +244,50 @@ export function zeichneStadion(sz, x, y, w, h, stand) {
   g.fillStyle(F.gelb, 0.9).fillRect(cx - 16, y + 13, 10, 6).fillRect(cx + 6, y + 13, 10, 6);
   if (bauId) { // Kran neben der Baustelle
     g.lineStyle(2, F.gelb, 0.9).lineBetween(x + w - 40, y + 70, x + w - 40, y + 34).lineBetween(x + w - 64, y + 34, x + w - 12, y + 34).lineBetween(x + w - 20, y + 34, x + w - 20, y + 46);
-    labels.push(text(sz, x + w - 14, y + 22, 'Baustelle', 20, T.gelb, { fontStyle: 'bold' }).setOrigin(1, 0.5));
   }
   sz.rein(...labels);
 }
 
-// ---------- Fans & Shop ----------
-function regler(sz, x, y, name, wert, minus, plusF) {
-  sz.rein(text(sz, x, y, name, 22, T.leise).setOrigin(0, 0.5));
-  sz.rein(knopf(sz, x + 214, y, 60, 48, '−', minus, { farbe: GRAU, groesse: 26 }));
-  sz.rein(text(sz, x + 304, y, wert, 24, T.text, { fontStyle: 'bold' }).setOrigin(0.5));
-  sz.rein(knopf(sz, x + 394, y, 60, 48, '+', plusF, { farbe: GRAU, groesse: 26 }));
+// ---------- Fans ----------
+function regler(sz, x, y, b, name, info, wert, minus, plusF) {
+  sz.rein(fett(sz, x, y - (info ? 16 : 0), name, 28).setOrigin(0, 0.5));
+  if (info) sz.rein(text(sz, x, y + 17, info, 24, T.text2).setOrigin(0, 0.5));
+  sz.rein(knopf(sz, x + b - 224, y, 72, 72, '−', minus, { farbe: K.flaeche, groesse: 36 }), zahl(sz, x + b - 130, y, wert, 36).setOrigin(0.5), knopf(sz, x + b - 36, y, 72, 72, '+', plusF, { farbe: K.flaeche, groesse: 36 }));
 }
-function fans(sz, y) {
-  const s = sz.stand, v = s.verein, h = UNTEN - y - 34, heim = naechstesHeimspiel(s);
-  sz.rein(tafel(sz, 16, y, 616, h), tafel(sz, 648, y, 616, h));
-  const stimmung = v.fans >= 80 ? 'begeistert' : v.fans >= 60 ? 'zufrieden' : v.fans >= 40 ? 'geteilter Meinung' : v.fans >= 20 ? 'verärgert' : 'auf den Barrikaden';
-  sz.rein(text(sz, 36, y + 12, `Fans: ${Math.round(v.fans)}/100, ${stimmung}`, 24, T.text, { fontStyle: 'bold' }));
-  sz.rein(balken(sz, 36, y + 54, 576, 16, v.fans / 100));
+function fans(sz) {
+  const s = sz.stand, v = s.verein, heim = naechstesHeimspiel(s), kap = kapazitaet(s), z = heim ? zuschauer(s, heim.gegner) : null;
+  sz.rein(tafel(sz, X, Y, HB, H), tafel(sz, X2, Y, HB, H));
+  const stimmung = v.fans >= 80 ? 'begeistert' : v.fans >= 60 ? 'zufrieden' : v.fans >= 40 ? 'geteilter Meinung' : v.fans >= 20 ? 'verärgert' : 'richtig sauer';
+  sz.rein(fett(sz, X + 24, Y + 36, `Die Fans sind ${stimmung}`, 28).setOrigin(0, 0.5), zahl(sz, X + HB - 24, Y + 36, String(Math.round(v.fans)), 36).setOrigin(1, 0.5), balken(sz, X + 24, Y + 70, HB - 48, 12, v.fans / 100));
   const pr = (art, d) => aktion(sz, () => { setzePreis(s, art, v.preise[art] + d); });
-  regler(sz, 36, y + 102, 'Stehplatz', euro(v.preise.steh), pr('steh', -1), pr('steh', 1));
-  regler(sz, 36, y + 158, 'Sitzplatz', euro(v.preise.sitz), pr('sitz', -1), pr('sitz', 1));
-  if (heim) {
-    const z = zuschauer(s, heim.gegner), kap = kapazitaet(s);
-    sz.rein(text(sz, 36, y + 196, `Heimspiel ${heim.spieltag} gegen ${vereinsDaten(heim.gegner).kurz}: etwa ${z.steh}/${kap.steh} Steh, ${z.sitz}/${kap.sitz} Sitz`, 20, T.text2, { wordWrap: { width: 580 } }));
-  }
-  sz.rein(text(sz, 36, y + 248, `Aktion beim nächsten Heimspiel`, 22, T.text, { fontStyle: 'bold' }));
+  const erw = (n, k) => (z && k ? `erwartet ${tausend(n)} von ${tausend(k)}` : k ? '' : 'noch keine Plätze');
+  regler(sz, X + 24, Y + 136, HB - 48, 'Stehplatz', erw(z?.steh, kap.steh), euro(v.preise.steh), pr('steh', -1), pr('steh', 1));
+  regler(sz, X + 24, Y + 220, HB - 48, 'Sitzplatz', erw(z?.sitz, kap.sitz), euro(v.preise.sitz), pr('sitz', -1), pr('sitz', 1));
+  regler(sz, X + 24, Y + 304, HB - 48, 'Fanartikel', `Einkauf ${euro(VEREIN.shirtEinkauf)}`, euro(v.preise.shirt), pr('shirt', -1), pr('shirt', 1));
+  sz.rein(sz.add.rectangle(X + 24, Y + 356, HB - 48, 2, 0xffffff, 0.12).setOrigin(0));
+  // Lager
+  sz.rein(fett(sz, X + 24, Y + 388, `Lager: ${v.lager} Stück`, 28, v.lager ? T.text : T.gelb).setOrigin(0, 0.5), text(sz, X + HB - 24, Y + 388, v.autoBestellen ? `bestellt nach unter ${VEREIN.nachbestellenUnter}` : 'du bestellst selbst', 24, T.text2).setOrigin(1, 0.5));
+  sz.rein(knopf(sz, X + 24 + 168, Y + 456, 336, 72, `${VEREIN.bestellMenge} für ${euro(VEREIN.bestellMenge * VEREIN.shirtEinkauf)}`, aktion(sz, () => bestellen(s)), { farbe: K.flaeche }));
+  sz.rein(knopf(sz, X + HB - 24 - 108, Y + 456, 216, 72, 'Automatisch', aktion(sz, () => { v.autoBestellen = !v.autoBestellen; }), { farbe: v.autoBestellen ? K.wahl : K.flaeche }));
+  // Rechts: Aktionen beim nächsten Heimspiel
+  sz.rein(fett(sz, X2 + 24, Y + 36, 'Aktion beim nächsten Heimspiel', 28).setOrigin(0, 0.5));
+  sz.rein(passend(text(sz, X2 + 24, Y + 70, heim ? `${heim.spieltag}. Spieltag gegen ${vereinsDaten(heim.gegner).name}` : 'Diese Saison kein Heimspiel mehr', 24, T.text2).setOrigin(0, 0.5), HB - 48));
   AKTIONEN.forEach((a, i) => {
-    const yy = y + 296 + i * 54, geplant = v.aktion === a.id, nein = aktionMoeglich(s, a.id);
-    sz.rein(knopf(sz, 140, yy, 210, 48, geplant ? `✓ ${a.name}` : a.name, aktion(sz, () => aktionPlanen(s, geplant ? '' : a.id)), { farbe: geplant ? GRUEN : GRAU, groesse: 20 }).setAktiv(geplant || !nein));
-    sz.rein(text(sz, 256, yy, `${euro(a.kosten)} · ${nein && !geplant ? nein : a.text}`, 20, T.text2).setOrigin(0, 0.5));
+    const yy = Y + 102 + i * 134, geplant = v.aktion === a.id, nein = aktionMoeglich(s, a.id), m = yy + 63;
+    sz.rein(zeile(sz, X2 + 12, yy, HB - 24, 126, { gewaehlt: geplant }));
+    sz.rein(fett(sz, X2 + 32, m - 22, a.name, 28).setOrigin(0, 0.5), text(sz, X2 + 32, m + 18, nein && !geplant ? nein : a.text.replace(', ', '\n'), 24, nein && !geplant ? T.gelb : T.text2).setOrigin(0, 0.5).setY(m + (a.text.includes(', ') && !(nein && !geplant) ? 26 : 16)));
+    sz.rein(knopf(sz, X2 + HB - 28 - 98, m, 196, 72, geplant ? 'Absagen' : `Für ${euro(a.kosten)}`, aktion(sz, () => aktionPlanen(s, geplant ? '' : a.id)), { farbe: K.flaeche }).setAktiv(geplant || !nein));
   });
-  // Rechts: Fanartikel
-  sz.rein(text(sz, 668, y + 12, 'Fanartikel (Trikot, Schal, Mütze)', 24, T.text, { fontStyle: 'bold' }));
-  regler(sz, 668, y + 70, 'Verkaufspreis', euro(v.preise.shirt), pr('shirt', -1), pr('shirt', 1));
-  sz.rein(text(sz, 668, y + 120, `Im Lager: ${v.lager} Stück · Einkauf ${euro(VEREIN.shirtEinkauf)} je Stück`, 22, v.lager ? T.text2 : T.schlecht));
-  sz.rein(knopf(sz, 820, y + 178, 300, 56, `${VEREIN.bestellMenge} bestellen (${euro(VEREIN.bestellMenge * VEREIN.shirtEinkauf)})`, aktion(sz, () => bestellen(s)), { farbe: K.zweit, groesse: 22 }));
-  sz.rein(knopf(sz, 1150, y + 178, 200, 56, v.autoBestellen ? '✓ Automatisch' : 'Automatisch', aktion(sz, () => { v.autoBestellen = !v.autoBestellen; }), { farbe: v.autoBestellen ? GRUEN : GRAU, groesse: 20 }));
-  sz.rein(text(sz, 668, y + 230, `Automatisch: Der Assistent bestellt ${VEREIN.bestellMenge} Stück nach, sobald weniger als ${VEREIN.nachbestellenUnter} im Lager sind. Lagern kostet ${String(VEREIN.lagerKosten).replace('.', ',')} € je Stück und Spieltag.${v.stadion.shop ? ' Der Fanshop verkauft 50 % mehr.' : ''}`, 20, T.leise, { wordWrap: { width: 576 } }));
-  sz.rein(text(sz, 668, y + 330, 'Teurer heißt mehr Gewinn je Stück, aber weniger Käufer. Mehr Fans und mehr Zuschauer kaufen mehr.', 20, T.leise, { wordWrap: { width: 576 } }));
 }
 
 // ---------- Personal ----------
-function personal(sz, y) {
+function personal(sz) {
   const s = sz.stand, v = s.verein;
-  sz.rein(text(sz, 36, y + 4, `Personal kostet zusammen ${euro(personalKosten(s))} je Spieltag. Höhere Stufe = stärkere Wirkung.`, 22, T.text2));
+  sz.rein(tafel(sz, X, Y, B, H));
+  sz.rein(fett(sz, X + 24, Y + 34, `Kostet zusammen ${euro(personalKosten(s))} je Spieltag`, 28).setOrigin(0, 0.5));
   PERSONAL.forEach((p, i) => {
-    const yy = y + 40 + i * 84, stufe = v.personal[p.id];
-    sz.rein(tafel(sz, 16, yy, 1248, 78));
-    sz.rein(text(sz, 36, yy + 10, p.name, 24, T.text, { fontStyle: 'bold' }), text(sz, 36, yy + 44, p.text, 20, T.leise));
-    STUFEN.forEach((n, k) => sz.rein(knopf(sz, 520 + k * 186, yy + 39, 178, 62, `${n}\n${k ? euro(VEREIN.personalGehalt[k]) : '0 €'}`, aktion(sz, () => { setzePersonal(s, p.id, k); }), { farbe: stufe === k ? GRUEN : GRAU, groesse: 20 })));
+    const yy = Y + 64 + i * 88;
+    sz.rein(fett(sz, X + 24, yy + 24, p.name, 28).setOrigin(0, 0.5), text(sz, X + 24, yy + 57, p.text, 24, T.text2).setOrigin(0, 0.5));
+    sz.rein(umschalter(sz, X + 508, yy, B - 520, 80, STUFEN.map((n, k) => [k, `${k ? n : 'Keiner'}\n${k ? euro(VEREIN.personalGehalt[k]) : 'kostenlos'}`]), v.personal[p.id], k => { setzePersonal(s, p.id, k); sz.sichern(); sz.neu(); }, { groesse: 24 }));
   });
 }

@@ -67,12 +67,12 @@ export const FORMATIONEN = {
 // angriff/abwehr wirken auf die Mannschaftswerte, kond auf den Konditionsverlust je Minute, foul auf die Foulhäufigkeit.
 export const PRESSING = [
   { id: 'tief', name: 'Tief', angriff: 0.94, abwehr: 1.05, kond: 0.8, foul: 0.9, info: 'Weniger Chancen, stabiler, schont die Kräfte' },
-  { id: 'normal', name: 'Normal', angriff: 1, abwehr: 1, kond: 1, foul: 1, info: 'Ausgewogen' },
+  { id: 'normal', name: 'Normal', angriff: 1, abwehr: 1, kond: 1, foul: 1, info: 'Keine Vor- und Nachteile' },
   { id: 'hoch', name: 'Hoch', angriff: 1.07, abwehr: 0.97, kond: 1.35, foul: 1.15, info: 'Mehr Ballgewinne vorne, kostet viel Kraft' }
 ];
 export const HAERTE = [
   { id: 'fair', name: 'Fair', angriff: 1, abwehr: 0.96, kond: 1, foul: 0.6, info: 'Wenige Fouls und Karten, weniger Zweikämpfe gewonnen' },
-  { id: 'normal', name: 'Normal', angriff: 1, abwehr: 1, kond: 1, foul: 1, info: 'Ausgewogen' },
+  { id: 'normal', name: 'Normal', angriff: 1, abwehr: 1, kond: 1, foul: 1, info: 'Keine Vor- und Nachteile' },
   { id: 'hart', name: 'Hart', angriff: 1, abwehr: 1.05, kond: 1.05, foul: 1.6, info: 'Mehr Zweikämpfe gewonnen, viel mehr Karten' }
 ];
 

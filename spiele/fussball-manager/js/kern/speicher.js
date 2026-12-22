@@ -1,5 +1,6 @@
 // Speichern in drei Speicherplätzen (localStorage), Export als Datei und Import mit strenger Prüfung.
 // Nichts wird blind übernommen: jeder Stand wird vor dem Laden vollständig geprüft.
+import { verlaufOk } from './zentrale.js';
 import { VEREINE, LIGEN, FORMATIONEN, TAKTIKEN, PRESSING, HAERTE, POSITIONEN, ANSPRACHE, STADION, PERSONAL, AKTIONEN, HALBZEIT } from '../daten/inhalte.js';
 import { SPEICHER_PRAEFIX, SPEICHERPLAETZE, WERTE, VEREIN, TRAINING, POKAL, KARRIERE, VORSTAND } from '../daten.js';
 import { STAND_VERSION, spielplan, platz, vereinsDaten, startLigen, ligaIds, besteElf, eintragen, LIGA_GROESSE } from './liga.js';
@@ -64,7 +65,8 @@ function pruefeLauf(l, s) {
     if (l.spieltag !== s.spieltag || !ganz(l.minute, 0, ende) || !ganz(l.zufall, 0, 2 ** 32) || typeof l.halbzeit !== 'boolean') return false;
     const nachOk = n => n === undefined || (Array.isArray(n) && n.length === 2 && n.every(x => ganz(x, -1, 10)));
     if (!(l.plus === undefined || ganz(l.plus, 0, 10)) || !nachOk(l.nach)) return false;
-    if (!(l.ansprache === '' || l.ansprache in ANSPRACHE) || !Array.isArray(l.ticker) || l.ticker.length > 60 || !l.ticker.every(t => t && textOk(t.text, 300) && textOk(t.farbe, 10))) return false;
+    if (!(l.ansprache === '' || l.ansprache in ANSPRACHE) || !Array.isArray(l.ticker) || l.ticker.length > 60 || !l.ticker.every(t => t && textOk(t.text, 300) && textOk(t.farbe, 10) && (t.m === undefined || textOk(t.m, 8)) && (t.art === undefined || textOk(t.art, 16)))) return false;
+    if (!verlaufOk(l.druck)) return false; // Verlaufsleiste (fehlt bei älteren Spielständen)
     if (!Array.isArray(l.spiele) || l.spiele.length !== n / 2) return false;
     return l.spiele.every(sp => sp && vids.includes(sp.heim) && vids.includes(sp.gast) && Array.isArray(sp.tore) && sp.tore.every(t => ganz(t, 0, 99))
       && (sp.nv === undefined || typeof sp.nv === 'boolean')

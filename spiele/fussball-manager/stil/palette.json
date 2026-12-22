@@ -5,18 +5,18 @@
     { "name": "flutlicht", "hex": "#1f3b5c", "rolle": "Lichtkegel oben im Hintergrund" },
     { "name": "karte", "hex": "#14223a", "rolle": "Tafeln und Karten" },
     { "name": "rasen", "hex": "#1d6b3f", "rolle": "Spielfeld" },
-    { "name": "limette", "hex": "#c8f03c", "rolle": "Akzent: wichtigste Aktion, Auswahl" },
-    { "name": "himmelblau", "hex": "#3ec5ff", "rolle": "Zweitakzent: Balken, Werte" }
+    { "name": "limette", "hex": "#c8f03c", "rolle": "Akzent: die eine wichtigste Aktion, Auswahl" },
+    { "name": "himmelblau", "hex": "#3ec5ff", "rolle": "eigener Verein in Vergleichen, Balken" }
   ],
   "ui": {
     "grund": "#0a1220", "karte": "#14223a", "flaeche": "#1b2b45", "flaeche_hoch": "#243756",
-    "text": "#eef3ff", "text2": "#c9d6ea", "text_leise": "#8fa3c2",
+    "text": "#eef3ff", "text2": "#c9d6ea", "text_leise": "#9db0cd",
     "akzent": "#c8f03c", "akzent_text": "#0b1220", "blau": "#3ec5ff",
-    "gut": "#7ce39a", "gelb": "#ffcf4a", "schlecht": "#ff7a6b", "gefahr": "#d13f45", "weiss": "#ffffff"
+    "gut": "#7ce39a", "gelb": "#ffcf4a", "schlecht": "#ff7a6b", "gefahr": "#d13f45", "gegner": "#8d74b8", "weiss": "#ffffff"
   },
   "paare": [
     ["text", "grund"], ["text", "karte"], ["text", "flaeche"], ["text", "flaeche_hoch"],
-    ["text2", "karte"], ["text2", "flaeche"], ["text_leise", "grund"], ["text_leise", "karte"], ["text_leise", "flaeche", "gross"],
+    ["text2", "karte"], ["text2", "flaeche"], ["text_leise", "grund"], ["text_leise", "karte"], ["text_leise", "flaeche"],
     ["akzent_text", "akzent"], ["akzent", "karte"], ["akzent", "flaeche"],
     ["gut", "karte"], ["gelb", "karte"], ["schlecht", "karte"], ["blau", "karte"],
     ["weiss", "gefahr"], ["akzent_text", "gelb"]

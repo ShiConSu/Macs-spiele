@@ -29,8 +29,8 @@ export function fenster(stand) {
 export const fensterName = f => (f === 'sommer' ? 'Sommer' : 'Winter');
 export function fensterHinweis(stand) {
   const f = fenster(stand), halb = stand.plan.length / 2;
-  if (f) return `Transferfenster ${fensterName(f)} offen bis vor Spieltag ${(f === 'sommer' ? 0 : halb) + TRANSFER.fensterSpieltage + 1}`;
-  return stand.spieltag < halb ? `Transferfenster zu · Winterfenster ab Spieltag ${halb + 1}` : 'Transferfenster zu · öffnet wieder im Sommer';
+  if (f) return `Fenster offen bis vor Spieltag ${(f === 'sommer' ? 0 : halb) + TRANSFER.fensterSpieltage + 1}`;
+  return stand.spieltag < halb ? `Transferfenster zu bis Spieltag ${halb + 1}` : 'Transferfenster zu bis zum Sommer';
 }
 
 // Prüft, ob ein Fenster neu aufgegangen ist, und lässt dann die Computer-Vereine handeln.
