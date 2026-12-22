@@ -47,3 +47,4 @@ Gefühl in einem Satz: Abendspiel unter Flutlicht – ruhige Konzentration im Tr
 - 2026-12-22 · Töne: echte Stadionstimmung statt Pieptönen, Größe wächst mit der Liga · Motive nur zu besonderen Momenten, keine Dauermusik
 - 2026-12-22 · Spielsymbole plastisch (js/ui/symbole.js): Verlauf, Lichtkante, Dicke und Schatten, Licht von links oben wie bei den Wappen. Navigation und Knöpfe bleiben flach · Dinge aus dem Spiel sind greifbar, Bedienung bleibt ruhig
 - 2026-12-22 · Tor = Fußball, eigenes Tor mit grüner, Gegentor mit roter Kante an der Zeile · eingefärbter Ball war nicht als Ball zu erkennen
+- 2026-12-22 · Ladebildschirm als Comic-Bild (KI, Gemini) mit Bewegung in Zeitlupe: Papier, Geld und Tasse schweben, Telefon klingelt, Flutlicht flimmert leicht, einzelne Fotoblitze · Figuren selbst bleiben still, bewegte Gesichter würden gebastelt wirken
