@@ -5,11 +5,10 @@ export const SPEICHER_PRAEFIX = 'macs-fussball-manager-v2-platz'; // + 1, 2 oder
 export const SPEICHERPLAETZE = 3;
 export const ALTER_SCHLUESSEL = 'macs-fussball-manager-v1';      // Spielstand der ersten Version (wird nicht mehr gelesen)
 export const TRANSFER = {
-  fensterSpieltage: 2,      // so viele Spieltage bleibt ein Fenster offen (Sommer vor Spieltag 1–2, Winter vor 8–9)
+  fensterSpieltage: 3,      // so viele Spieltage bleibt ein Fenster offen (Sommer ab Saisonstart, Winter ab der Rückrunde; bei 14 Spieltagen nur 2)
   poolGroesse: 18, poolMax: 45, // vereinslose Spieler auf dem Markt
   kaderMin: 16, kaderMax: 25,
   scoutFehler: 1.5,         // Schätzung fremder Spieler: ± so viele Stärkepunkte
-  scoutKosten: 300,
   stammFaktor: 1.6, ergaenzungFaktor: 1.15, listenFaktor: 0.9, // Ablöse = Marktwert × Faktor
   wechselAufschlag: 1.15, verlaengerungAufschlag: 1.05,          // Gehaltswunsch = Gehalt nach Stärke × Aufschlag
   gegenangebotAb: 0.8,      // ab so viel vom Wunsch gibt es ein Gegenangebot statt einer Absage
@@ -37,7 +36,7 @@ export const WERTE = {
   verletzungJeMinute: 0.0012, // je Team
   konditionJeMinute: 0.2,   // Frische-Verlust während des Spiels
   gelbSperre: 5,            // so viele Gelbe Karten = 1 Spiel Sperre
-  postMax: 40,              // so viele Nachrichten bleiben im Posteingang
+  postMax: 60,              // so viele Nachrichten bleiben im Posteingang
   // Nachspielzeit je Halbzeit: Grundwert, mindestens, höchstens. schnitt = durchschnittliche Nachspielzeit
   // eines ganzen Spiels (per Simulation gemessen); damit werden die Werte „je Minute“ ausgeglichen.
   nachspielzeit: { basis: [1, 2], min: [1, 2], max: [5, 8], schnitt: 6.7 }
@@ -45,30 +44,30 @@ export const WERTE = {
 
 // Meilenstein 4: Geld, Marketing, Stadion. Alle Beträge in Euro, „je Spieltag“ = je Woche.
 export const VEREIN = {
-  basisSteh: 400, basisSitz: 80,       // Plätze im Stadion zu Beginn
-  stehAnteil: 0.86, sitzAnteil: 0.4,    // Anteil der Nachfrage je Bereich
-  refSteh: 8, refSitz: 12, refShirt: 15, // „faire“ Preise: darüber sinkt die Nachfrage, darunter steigt sie
+  basisSteh: 150, basisSitz: 20,        // so viele Plätze hat jedes Stadion mindestens
+  reserve: [1.5, 1.15],                 // Stadion zu Beginn: Zuschauerschnitt mal Reserve (Amateurligen, Profiligen ab der 3. Liga)
+  nachfrage: 1.02,                      // Interesse an Steh- und Sitzplätzen zusammen (übliche Preise je Liga: LIGEN)
+  anhangAufstieg: 0.45, anhangSaison: 0.2, // Zuschauerstamm wächst nach Aufstieg und jede Saison Richtung Ligaschnitt
+  platzGrenze: 80000,                   // größer wird kein Stadion
   elastizitaet: 1.5, shirtElastizitaet: 1.8,
-  preisGrenzen: { steh: [3, 30], sitz: [5, 50], shirt: [5, 60] },
-  shirtEinkauf: 6, bestellMenge: 100, lagerMax: 2000, lagerKosten: 0.05, nachbestellenUnter: 20,
+  lagerKosten: 0.008, nachbestellenUnter: 0.2, // je Stück und Woche Anteil des Einkaufspreises; Anteil einer Bestellung
   shirtQuote: 0.06, auswaertsShop: 0.3, // Anteil der Zuschauer, die ein Fanartikel kaufen; auswärts nur Online-Verkauf
   fansStart: 55, fansSieg: 3, fansNiederlage: 3, fansPreisZuHoch: 1.25, fansPreisNiedrig: 0.8,
-  stadionBetrieb: 250, unterhalt: 0.0015, // je Heimspiel fest, je Spieltag Anteil der Ausbaukosten
-  imbissJeZuschauer: 1,                 // mit Vereinsheim
+  unterhalt: 0.0008,                    // je Spieltag Anteil der Ausbaukosten
+  imbiss: 0.2,                          // mit Vereinsheim: je Zuschauer dieser Anteil des Stehplatzpreises
   zins: 0.015,                          // Dispozins je Spieltag auf ein Minus
-  sponsorHaupt: 900, sponsorBande: 260, praemieHaupt: 150, praemieBande: 40, flutlichtSponsor: 1.15,
+  sponsorBande: 0.3, sponsorPraemie: 0.17, flutlichtSponsor: 1.12, // Anteil am Trikotsponsor (LIGEN.sponsor); Siegprämie als Anteil des Festbetrags
   sponsorAutoNach: 2,                   // so viele Spieltage ohne Sponsor, dann unterschreibt der Assistent
   aktionAbstand: 3,                     // Spieltage zwischen zwei gleichen Aktionen
-  personalGehalt: [0, 90, 200, 380],    // je Spieltag, Stufe 0–3
+  personalGehalt: [0, 25, 55, 105],     // Kreisliga, je Spieltag, Stufe 0–3 (höhere Ligen: LIGEN.preis)
   coErholung: 5, physio: 0.25, twTrainer: 0.03, heizung: 0.02, jugend: 0.6,
-  scoutKosten: [300, 220, 150, 80], scoutFehler: [1.5, 1.2, 0.9, 0.6],
+  scoutKosten: [60, 45, 30, 15], scoutFehler: [1.5, 1.2, 0.9, 0.6],
   verlaufMax: 14,
   heimspieleMax: 7                      // so viele Heimspiele merkt sich die Auslastung
 };
 
 // Meilenstein 5: Training, Jugend, Saisonwechsel.
 export const TRAINING = {
-  spieltage: 14,                         // Entwicklung eines Jahres verteilt sich auf so viele Trainingswochen
   schwerpunkte: {                        // Faktor je Wert; fehlt ein Wert, gilt "sonst"
     ausgewogen: { sonst: 1 },
     technik: { tec: 1.8, ueb: 1.5, sonst: 0.45 },
@@ -85,13 +84,13 @@ export const TRAINING = {
   einsatzBonus: 1.15, bankFaktor: 0.8,    // wer mindestens 45 Minuten spielt, lernt mehr
   coFaktor: 0.1,                         // je Co-Trainer-Stufe über 1 mehr Fortschritt
   erfahrene: 0.15,                       // Jahresfortschritt für 28- bis 30-Jährige mit Training
-  lagerKosten: 3000, lagerEinheiten: 2, lagerTeamgeist: 3, teamgeist: 1.04,
+  lagerKosten: 600, lagerEinheiten: 2, lagerTeamgeist: 3, teamgeist: 1.04,
   // Jugend
   jahrgang: 3, jugendAbstand: 5.5, jugendMax: 10, jugendAusscheiden: 19,
   jugendFortschritt: 0.15,               // je Jugendtrainer-Stufe schneller
   einzel: { max: 3, fokus: 2.5, rest: 0.7, frische: 3 }, // Einzeltraining: gewählter Wert viel schneller, Rest etwas langsamer, kostet Frische
   mentorAb: 26, mentorMax: 3, mentorGleich: 1.5, mentorAnders: 1.25, // Pate aus dem Profikader (gleiche Position wirkt stärker)
-  sichtungKosten: [2000, 4000, 8000], sichtungKandidaten: 3, sichtungBonus: 0.8, // Sichtungstag je Liga, Kandidaten etwas besser als der Jahrgang
+  sichtungKosten: 500, sichtungKandidaten: 3, sichtungBonus: 0.8, // Sichtungstag (Kreisliga), Kandidaten etwas besser als der Jahrgang
   jugendSpielMin: 5, jugendSpiele: 8, jugendLuecke: 1, jugendGegner: 0.3, jugendBank: 0.75,     // A-Jugend spielt ab 5 Talenten (Lücken füllt die B-Jugend); so viele Ergebnisse bleiben gespeichert
   talentFehler: [2, 1.5, 1, 0],          // Schätzung des Talents je Jugendtrainer-Stufe (± Sterne)
   jugendGehalt: 0.8, jugendVertrag: 3,
@@ -111,29 +110,30 @@ export const ENTWICKLUNG = {
 
 // Meilenstein 7: Medien und Ereignisse (Texte in daten/medien.js).
 export const MEDIEN = {
-  ereignisChance: 0.45,  // je Spieltag: Wahrscheinlichkeit für ein neues Ereignis (höchstens eins offen)
+  ereignisChance: 0.32,  // je Spieltag: Wahrscheinlichkeit für ein neues Ereignis (höchstens eins offen)
   presseChance: 0.2,     // Pressefrage vor gewöhnlichen Spielen
   presseAbstand: 2,      // mindestens so viele Spieltage zwischen zwei Pressefragen
   presseChanceBesonders: 0.6, // vor Spitzenspiel, Kellerduell, Serie, klarem Favoriten oder Außenseiter
   favorit: 1.5,          // so viel stärker (Schnitt der besten Elf) gilt als klarer Favorit
-  zeitungMax: 30         // so viele Schlagzeilen bleiben im Archiv
+  geld: 0.3,             // Beträge der Ereignisse (daten/medien.js) mal diesem Wert gelten in der Kreisliga
+  zeitungMax: 80         // so viele Schlagzeilen bleiben im Archiv
 };
 
 // Meilenstein 6: Ligapyramide, Pokal, Karriere.
 export const POKAL = {
-  nachSpieltag: [2, 5, 8, 11, 13],      // nach diesen Spieltagen wird eine Pokalrunde gespielt
-  runden: ['1. Runde', 'Achtelfinale', 'Viertelfinale', 'Halbfinale', 'Finale'],
-  praemie: [1000, 2000, 4000, 7000, 12000], // für jede gewonnene Runde
+  nachSpieltag: { 14: [2, 5, 8, 11, 13], 30: [4, 10, 17, 22, 28], 34: [5, 12, 19, 25, 32] }, // Pokaltermine je Saisonlänge
+  runden: ['1. Runde', 'Achtelfinale', 'Viertelfinale', 'Halbfinale', 'Finale'], teilnehmer: 32,
+  praemie: [250, 500, 1000, 1800, 3200], // Kreisliga, für jede gewonnene Runde (höhere Ligen: LIGEN.pokal)
   elfmeter: 0.75
 };
 export const KARRIERE = {
   vertrauenStart: 60, vertrauenNeu: 55, rufStart: 30,
   sieg: 2, niederlage: 2, hinterZiel: 1,  // je Spieltag (hinterZiel ab Spieltag 4, wenn 3+ Plätze hinter dem Ziel)
+  langeSaison: { sieg: 1, niederlage: 1 }, // bei mehr als 14 Spieltagen; hinterZiel zählt dann nur jeden zweiten Spieltag
   minus: 1, tiefMinus: 4,                  // Kasse unter 0 bzw. unter der Warngrenze
   zielErreicht: 10, zielVerfehlt: 12, aufstieg: 20, meister: 10, abstieg: 30, pokalSieg: 10,
   warnung: 25,                             // Vorstand warnt unter diesem Vertrauen
-  pleite: [-30000, -60000, -120000],       // Kasse darunter: sofortige Entlassung (je Liga)
-  startKasse: [40000, 90000, 200000],      // Kasse eines neuen Vereins je Liga
+  pleite: 7000,                            // so tief darf die Kasse in der Kreisliga ins Minus (höhere Ligen: LIGEN.geld)
   angeboteEntlassen: 3, rufFuerAngebot: 50
 };
 // Vorstand: Saisonziel verhandeln, Wünsche während der Saison, Anträge (je Saison einmal).
@@ -141,15 +141,17 @@ export const VORSTAND = {
   ziele: {
     vorsichtig: { name: 'Vorsichtig', ziel: 2, erreicht: 5, verfehlt: 12 },
     normal: { name: 'Wie erwartet', ziel: 0, erreicht: 10, verfehlt: 12 },
-    ehrgeizig: { name: 'Ehrgeizig', ziel: -2, erreicht: 16, verfehlt: 16, zuschuss: [6000, 15000, 30000], praemie: [8000, 20000, 40000] }
+    ehrgeizig: { name: 'Ehrgeizig', ziel: -2, erreicht: 16, verfehlt: 16, zuschuss: 1200, praemie: 2000 }
   },
   wunschChance: 0.25,                      // je Spieltag, wenn gerade kein Wunsch offen ist
   wunschAb: 2, wunschBisVorEnde: 4,        // Wünsche nur zwischen Spieltag 2 und 4 Spieltage vor Saisonende
-  wunschVertrauen: 5, wunschGeld: [1500, 4000, 8000], wunschStrafe: 3,
-  kassePlus: [3000, 8000, 16000],          // Wunsch „Kasse“: so viel mehr in 4 Spieltagen
+  wunschVertrauen: 5, wunschGeld: 400, wunschStrafe: 3,          // Beträge für die Kreisliga (höhere Ligen: LIGEN.geld)
+  kassePlus: 800,          // Wunsch „Kasse“: so viel mehr in 4 Spieltagen
   jugendAlter: 21, jugendMinuten: 45,
   antragStadion: 0.5,                      // Anteil der laufenden Baukosten
-  antragZuschuss: [8000, 20000, 40000],    // Zuschuss für Neuzugänge je Liga
+  antragZuschuss: 1800,                    // Zuschuss für Neuzugänge
   antragNein: 2,                           // Vertrauen, das ein abgelehnter Antrag kostet
   antragMin: 0.05, antragMax: 0.95, antragAb: 30, antragSpanne: 60 // Chance = (Vertrauen − 30) / 60
 };
+// Saisonprämie des Verbands für den Meister der Kreisliga; je Platz weniger, untere Tabellenhälfte geht leer aus.
+export const PRAEMIE = 2500;

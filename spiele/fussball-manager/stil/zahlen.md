@@ -1,0 +1,21 @@
+# Zahlenmodell: woher die Beträge kommen
+Stand der Recherche: 22.12.2026. Alle Vereine, Ligen und Partner im Spiel sind erfunden, nur die Größenordnungen orientieren sich an der Wirklichkeit. Die Werte stehen in js/daten/ligen.js, gerechnet wird in js/kern/geld.js.
+
+## Quellen
+- Umsatz, Gehälter und Sponsoring je Ebene (1. Liga im Schnitt 284,6 Mio. € Umsatz, 95,7 Mio. € Spielergehälter; 3. Liga 19,7 Mio. € Umsatz, 6,4 Mio. € Personal; Kreisliga unter 100.000 €): https://www.drweb.de/kreisliga-champions-league-wirtschaft-vergleich/
+- 2. Liga je Verein (67 Mio. € Umsatz, davon Spiele 15, Werbung 12, Medien 16): https://report.bundesliga.de/2425/en/economic-report/economic-figures/bundesliga-2/income-statement.html
+- Zuschauer 1. und 2. Liga (rund 41.600 und 28.400 je Spiel): https://www.bundesliga.com/de/bundesliga/news/ticketrekord-profi-fussball-zuschauer-statistik-38415
+- Zuschauer 3. Liga (rund 1.600 bis 25.000 je Verein): https://www.diefalsche9.de/zuschauertabelle-3-liga-2025-26/
+- Bezahlung im Amateurfußball (Oberliga etwa 500 € im Monat, Etats Regionalliga 210.000 bis 1,3 Mio. €): https://www.drweb.de/amateurfussball-spieler-bezahlung-regeln/
+- Entschädigungen je Spielklasse: DFB-Spielordnung § 16, https://assets.dfb.de/uploads/000/322/302/original_Heft_04_Spielordnung_Schiedsrichterordnung_20250701.pdf
+
+## Muss geprüft werden
+- Zuschauer von der Regionalliga abwärts, Löhne unterhalb der Oberliga, Sponsorenbeträge der unteren Ligen und alle Baukosten sind geschätzt. Dafür fehlen belastbare Quellen.
+- Fernsehgeld und Spielbetrieb sind so gesetzt, dass ein durchschnittlicher Verein ungefähr ausgeglichen wirtschaftet. Beide sind kleiner als in der Wirklichkeit, weil das Spiel nicht alle Einnahmen und Ausgaben kennt.
+
+## Bewusst anders als in der Wirklichkeit
+- Jede Liga hat nur eine Staffel. Eine Saison dauert 30 Spieltage (16 Vereine) oder 34 Spieltage (18 Vereine).
+- Gehälter gelten je Spieltag statt je Monat und werden außerhalb der Saison nicht gezahlt.
+- Ausbauten dauern wenige Spieltage statt Jahre.
+- Auf- und Abstieg ohne Relegation: bis zur 3. Liga zwei Vereine, darüber drei.
+- Der Pokal hat 32 Vereine aus der eigenen Liga und der Nachbarliga, kein Teilnehmerfeld aus dem ganzen Land.

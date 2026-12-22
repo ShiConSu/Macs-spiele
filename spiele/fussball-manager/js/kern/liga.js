@@ -1,25 +1,33 @@
 // Spiellogik ohne Grafik: Karriere, Spielplan, Aufstellung, Simulation, Kasse, Posteingang.
 // Bewusst ohne Phaser, damit der Selbsttest im Browser und Node sie direkt prüfen können.
-import { VEREINE, LIGA, LIGEN, AUFSTEIGER, FORMATIONEN, TAKTIKEN, GELD, POST, FAZIT, ABSCHLUSS, SCHLAGZEILEN } from '../daten/inhalte.js';
-import { WERTE, TRAINING, KARRIERE } from '../daten.js';
+import { VEREINE, LIGA, LIGEN, aufsteiger, absteiger, FORMATIONEN, TAKTIKEN, POST, FAZIT, ABSCHLUSS, SCHLAGZEILEN } from '../daten/inhalte.js';
+import { WERTE, TRAINING } from '../daten.js';
+import { niveau, startKasse, saisonPraemie } from './geld.js';
+import { weltErweitern, weltFenster, fernEntwickeln, marktwerteNeu, abstiegsKlausel, ferneLigen, grosseWelt, MODELL } from './welt.js';
 import { neuerPokal } from './pokal.js';
+import { testSpiel } from './spieltag.js';
 import { neueMedien, medienNeueSaison, sonderZustellen } from './medien.js';
 import { neueKarriere, karriereSaisonende, anfragenVerteilen } from './karriere.js';
 import { neuesTraining, merkeSaisonstart, veraenderung } from './training.js';
 import { leereJugend, neuerJahrgang, jugendSaisonwechsel } from './jugend.js';
 import { zufall } from './zufall.js';
 import { fensterPruefen, vertraegeZumSaisonende, leererMarkt, angeboteErzeugen } from './transfer.js';
-import { neuerVerein, saisonwechselVerein } from './verein.js';
+import { neuerVerein, saisonwechselVerein, ligawechselVerein } from './verein.js';
 import { neueRekorde, rekordeSaison, akteSchreiben } from './rekorde.js';
 import { erzeugeKader, positionsStaerke, frischeFaktor, staerke, gehalt, entwickle } from './spieler.js';
 
 export const STAND_VERSION = 2;
-export const LIGA_GROESSE = 8;
-export const vereinsDaten = id => VEREINE.find(v => v.id === id);
+export const LIGA_MAX = 18, SPIELTAGE_MAX = 34; // größte Liga und längste Saison
+const NACH_ID = new Map(VEREINE.map(v => [v.id, v]));
+export const vereinsDaten = id => NACH_ID.get(id);
 export const eigeneId = stand => stand.eigen;
 export const eigenerVerein = stand => stand.vereine[stand.eigen];
 export const spielerVon = (v, id) => v.kader.find(s => s.id === id);
-export const euro = x => (x < 0 ? '−' : '') + Math.abs(Math.round(x)).toLocaleString('de-DE') + '\u00a0€'; // geschütztes Leerzeichen: kein Zeilenumbruch vor €
+// Beträge ab einer Million stehen kurz da („12,4 Mio. €“). Geschützte Leerzeichen: kein Zeilenumbruch vor €
+export function euro(x) {
+  const a = Math.abs(Math.round(x)), vor = x < 0 ? '−' : '';
+  return vor + (a >= 1e6 ? `${(a / 1e6).toLocaleString('de-DE', { maximumFractionDigits: a >= 1e8 ? 0 : a >= 1e7 ? 1 : 2 })}\u00a0Mio.` : a.toLocaleString('de-DE')) + '\u00a0€';
+}
 const fuelle = (vorlage, werte) => vorlage.replace(/\{(\w+)\}/g, (m, k) => (werte[k] ?? m));
 
 // Jeder gegen jeden mit Hin- und Rückrunde (Kreisverfahren): 2·(n−1) Spieltage, je n/2 Spiele.
@@ -29,7 +37,7 @@ export function spielplan(ids) {
     const tag = [];
     for (let i = 0; i < n / 2; i++) {
       const a = t[i], b = t[n - 1 - i];
-      tag.push((r + i) % 2 === 0 ? [a, b] : [b, a]);
+      tag.push((n === 8 ? r + i : i || r) % 2 === 0 ? [a, b] : [b, a]); // Heim und auswärts wechseln sich ab (8 Vereine: alte Spielstände behalten ihren Plan)
     }
     hin.push(tag);
     t.splice(1, 0, t.pop());
@@ -47,7 +55,7 @@ export function vorstandsZiel(stand) {
 }
 
 // ---------- Ligapyramide (Meilenstein 6) ----------
-// stand.ligen = drei Listen mit Vereins-IDs (0 Kreisliga, 1 Bezirksliga, 2 Landesliga). Spielpläne werden daraus berechnet.
+// stand.ligen = je Liga eine Liste mit Vereins-IDs (0 Kreisliga … 7 1. Liga). Spielpläne werden daraus berechnet.
 export const startLigen = () => LIGEN.map((_, i) => VEREINE.filter(v => v.stufe === i).map(v => v.id));
 export const stufeVon = (stand, id = stand.eigen) => (stand.ligen ?? startLigen()).findIndex(l => l.includes(id));
 export const ligaIds = (stand, stufe = stufeVon(stand)) => (stand.ligen ?? startLigen())[stufe];
@@ -56,8 +64,7 @@ export const plaene = stand => stand.ligen.map(l => spielplan(l));
 // Spielstärke, aus der Computer-Vereine ihren Nachwuchs holen: Heimatstärke, angeglichen an die aktuelle Liga.
 export function basisStaerke(stand, id) {
   const vd = vereinsDaten(id), st = stufeVon(stand, id);
-  const schnitt = VEREINE.filter(v => v.stufe === st).reduce((a, v) => a + v.staerke, 0) / VEREINE.filter(v => v.stufe === st).length;
-  return st === vd.stufe ? vd.staerke : vd.staerke * 0.5 + schnitt * 0.5;
+  return st === vd.stufe ? vd.staerke : vd.staerke * 0.3 + niveau(st) * 0.7;
 }
 export function schnittStaerke(v) {
   const besten = v.kader.map(staerke).sort((a, b) => b - a).slice(0, 11);
@@ -65,20 +72,14 @@ export function schnittStaerke(v) {
 }
 
 export function neuesSpiel(seed = Math.floor(Math.random() * 1e9), eigen = VEREINE.find(v => v.eigen).id) {
-  const r = zufall(seed), vergeben = new Set();
-  let id = 0; const naechsteId = () => ++id;
-  const vereine = {};
-  for (const vd of VEREINE) {
-    const v = { id: vd.id, kader: erzeugeKader(r, vd, LIGA.saisonStart, vergeben, naechsteId), formation: vd.formation, taktik: 'aus', aufstellung: [] };
-    besteElf(v);
-    vereine[vd.id] = v;
-  }
-  const ids = VEREINE.map(v => v.id), ligen = startLigen();
+  const r = zufall(seed), ligen = startLigen(), stufe = vereinsDaten(eigen).stufe;
   const stand = {
-    version: STAND_VERSION, seed, zufall: r.s, naechsteId: id, eigen, ligen,
-    saison: LIGA.saisonStart, spieltag: 0, plan: spielplan(ligen[VEREINE.find(v => v.id === eigen).stufe]), tabelle: leereTabelle(ids),
-    vereine, kasse: KARRIERE.startKasse[VEREINE.find(v => v.id === eigen).stufe], buchungen: [], post: [], postNr: 0, ergebnisse: [], ziel: 0, warnungKasse: -99
+    version: STAND_VERSION, modell: MODELL, seed, zufall: 0, naechsteId: 0, eigen, ligen, fern: Object.fromEntries(VEREINE.map(v => [v.id, v.staerke])),
+    saison: LIGA.saisonStart, spieltag: 0, plan: spielplan(ligen[stufe]), tabelle: leereTabelle(ligen.flat()),
+    vereine: {}, kasse: startKasse(stufe), buchungen: [], post: [], postNr: 0, ergebnisse: [], ziel: 0, warnungKasse: -99
   };
+  weltFenster(stand, r); // Kader für die eigene Liga und die Nachbarligen
+  stand.zufall = r.s;
   stand.ziel = vorstandsZiel(stand);
   stand.markt = leererMarkt();
   neuerVerein(stand);
@@ -189,10 +190,13 @@ export function naechstesSpiel(stand) {
 
 // ---------- Geld ----------
 export const wochenGehaelter = v => v.kader.reduce((a, s) => a + s.vertrag.gehalt, 0);
+export const BUCHUNGEN_MAX = 480;
 export function buche(stand, art, betrag) {
   stand.kasse += betrag;
-  stand.buchungen.push({ saison: stand.saison, spieltag: stand.spieltag + 1, art, betrag });
-  if (stand.buchungen.length > 120) stand.buchungen.splice(0, stand.buchungen.length - 120);
+  const l = stand.buchungen.at(-1), gleich = stand.buchungen.slice(-16).find(b => b.art === art && b.saison === stand.saison && b.spieltag === stand.spieltag + 1 && Math.sign(b.betrag) === Math.sign(betrag));
+  if (l && gleich) gleich.betrag += betrag; // gleiche Art am selben Spieltag: eine Zeile
+  else stand.buchungen.push({ saison: stand.saison, spieltag: stand.spieltag + 1, art, betrag });
+  if (stand.buchungen.length > BUCHUNGEN_MAX) stand.buchungen.splice(0, stand.buchungen.length - BUCHUNGEN_MAX);
 }
 export function saisonFinanzen(stand, saison = stand.saison) {
   const f = { zuschauer: 0, sponsor: 0, fernsehen: 0, fanartikel: 0, praemie: 0, transfers: 0, gehaelter: 0, personal: 0, stadion: 0, aktionen: 0, scout: 0, zinsen: 0, sonstiges: 0 };
@@ -200,13 +204,6 @@ export function saisonFinanzen(stand, saison = stand.saison) {
   f.saldo = Object.values(f).reduce((a, b) => a + b, 0);
   return f;
 }
-// Zuschauer: Grundwert des Vereins, mehr bei gutem Tabellenplatz und attraktivem Gegner.
-export function zuschauerZahl(stand, gegnerId, r) {
-  const n = ligaIds(stand).length, p = stand.spieltag === 0 ? (n + 1) / 2 : platz(stand);
-  const form = 1 + 0.25 * ((n + 1) / 2 - p) / n, gegner = 1 + (vereinsDaten(gegnerId).zuschauer - 400) / 2000;
-  return Math.round(vereinsDaten(stand.eigen).zuschauer * form * gegner * (0.9 + r.zahl() * 0.2));
-}
-
 // ---------- Post ----------
 export function schreibePost(stand, art, werte) {
   const v = POST[art];
@@ -217,13 +214,33 @@ export const ungelesen = stand => stand.post.filter(p => !p.gelesen).length;
 
 // Ende der Saison: Prämie, Rückblick (Torjäger, eigene Besten, Finanzen, Schlagzeile) und Vereinschronik.
 // Der Wechsel in die nächste Saison passiert erst mit naechsteSaison().
+// Ligen sind verschieden groß: Hat eine andere Liga noch Spieltage übrig, werden sie jetzt zu Ende gespielt.
+function saisonNachholen(stand) {
+  if (!grosseWelt(stand)) return;
+  const r = zufall((stand.zufall ^ 0x3e17) >>> 0);
+  for (let tag = stand.spieltag; tag < SPIELTAGE_MAX; tag++) { nahePartien(stand, tag, r); ferneLigen(stand, tag, r); }
+}
+function nahePartien(stand, tag, r) {
+  for (const [st, ids] of stand.ligen.entries()) if (stand.vereine[ids[0]] && st !== stufeVon(stand)) for (const [h, g] of spielplan(ids)[tag] ?? []) {
+    besteElf(stand.vereine[h]); besteElf(stand.vereine[g]);
+    const e = testSpiel(stand, h, g, r); eintragen(stand.tabelle, { heim: h, gast: g, th: e.th, tg: e.tg });
+  }
+}
+// Satz des Vorstands zum Tabellenplatz (n = Vereine in der Liga)
+export function abschlussSatz(p, n, bewegung = '') {
+  if (p <= 3) return ABSCHLUSS[p - 1];
+  if (bewegung === 'ab') return `Platz ${p}. ${ABSCHLUSS[7]}`;
+  return `Platz ${p}. ${ABSCHLUSS[p <= n * 0.35 ? 3 : p <= n * 0.6 ? 4 : p <= n * 0.8 ? 5 : 6]}`;
+}
 const kurzName = s => `${s.vorname[0]}. ${s.name}`;
-export function saisonAbschluss(stand) {
+// neuHier: Trainer kommt erst nach dem letzten Spieltag dieser Liga, dann gibt es weder Prämie noch Urteil des Vorstands
+export function saisonAbschluss(stand, neuHier = false) {
+  saisonNachholen(stand);
   const p = platz(stand), stufe = stufeVon(stand), n = ligaIds(stand).length;
-  const praemie = Math.max(0, GELD.praemieMeister - (p - 1) * GELD.praemieAbzug) * LIGEN[stufe].praemie;
-  const bewegung = p <= AUFSTEIGER && stufe < LIGEN.length - 1 ? 'auf' : p > n - AUFSTEIGER && stufe > 0 ? 'ab' : '';
+  const praemie = neuHier ? 0 : saisonPraemie(stufe, p, n), oben = stand.ligen.length - 1;
+  const bewegung = p <= aufsteiger(stufe) && stufe < oben ? 'auf' : p > n - absteiger(stufe) ? 'ab' : '';
   stand.spieltag = stand.plan.length;
-  buche(stand, 'praemie', praemie);
+  if (praemie) buche(stand, 'praemie', praemie);
   const stat = stand.statistik ?? {}, wert = (s, i) => stat[s.id]?.[i] ?? 0;
   const alle = Object.values(stand.vereine).flatMap(v => v.kader.map(s => [s, v.id]));
   const torjaeger = alle.filter(([s]) => wert(s, 1) > 0).sort((a, b) => wert(b[0], 1) - wert(a[0], 1) || a[0].id - b[0].id).slice(0, 5)
@@ -242,17 +259,19 @@ export function saisonAbschluss(stand) {
   stand.chronik = stand.chronik.filter(c => c.saison !== stand.saison);
   stand.chronik.push({ saison: stand.saison, platz: p, pkt: stand.tabelle[stand.eigen].pkt, meister: tabelleSortiert(stand)[0].id, saldo, verein: stand.eigen, liga: stufe, bewegung, pokal: stand.abschluss.pokal });
   if (stand.chronik.length > TRAINING.chronikMax) stand.chronik.shift();
+  if (neuHier) return;
   karriereSaisonende(stand, { platz: p, ziel: stand.ziel, bewegung, pokalSieg: stand.abschluss.pokal });
   rekordeSaison(stand); // Rekorde und Erfolge der Saison (zählt nur, verändert nichts)
 }
 
-// Auf- und Abstieg: die besten AUFSTEIGER jeder unteren Liga tauschen mit den letzten der Liga darüber.
+// Auf- und Abstieg: die besten Vereine jeder unteren Liga (Anzahl: aufsteiger in daten/ligen.js) tauschen mit den letzten der Liga darüber.
 export function ligenWechsel(stand) {
   const auf = [], ab = [];
   for (let st = 0; st < stand.ligen.length - 1; st++) {
     const unten = tabelleSortiert(stand, st), oben = tabelleSortiert(stand, st + 1);
-    auf.push([st, unten.slice(0, AUFSTEIGER).map(z => z.id)]);
-    ab.push([st + 1, oben.slice(-AUFSTEIGER).map(z => z.id)]);
+    const n = aufsteiger(st);
+    auf.push([st, unten.slice(0, n).map(z => z.id)]);
+    ab.push([st + 1, oben.slice(-n).map(z => z.id)]);
   }
   const neu = stand.ligen.map(l => [...l]);
   for (const [st, ids] of auf) { neu[st] = neu[st].filter(id => !ids.includes(id)); neu[st + 1].push(...ids); }
@@ -274,15 +293,18 @@ export function naechsteSaison(stand) {
   for (const s of stand.markt?.vereinslos ?? []) entwickle(r, s);
   const { abgaenge, jugend } = vertraegeZumSaisonende(stand, r, alt);
   const a = stand.abschluss ?? { platz: platz(stand), praemie: 0, ziel: stand.ziel };
-  schreibePost(stand, 'saisonende', { saison: alt, platz: a.platz, abschluss: ABSCHLUSS[a.platz - 1] ?? '', ziel: a.ziel, praemie: euro(a.praemie), abgaenge: abgaenge.join(', ') || 'keine', jugend: jugend.length ? ` Aus der eigenen Jugend rücken auf: ${jugend.join(', ')}.` : '' });
-  // Auf- und Abstieg für alle Ligen, danach neuer Spielplan und neuer Pokal
+  schreibePost(stand, 'saisonende', { saison: alt, platz: a.platz, abschluss: abschlussSatz(a.platz, stand.plan.length / 2 + 1, a.bewegung), ziel: a.ziel, praemie: euro(a.praemie), abgaenge: abgaenge.join(', ') || 'keine', jugend: jugend.length ? ` Aus der eigenen Jugend rücken auf: ${jugend.join(', ')}.` : '' });
+  // Auf- und Abstieg für alle Ligen, Kader rund um die neue Liga, danach neuer Spielplan und neuer Pokal
   const vorher = stufeVon(stand); ligenWechsel(stand); const jetzt = stufeVon(stand);
-  if (jetzt > vorher) schreibePost(stand, 'aufstieg', { liga: LIGEN[jetzt].name, ligaKurz: LIGEN[jetzt].kurz, fernsehen: LIGEN[jetzt].fernsehen ? ` und ${euro(LIGEN[jetzt].fernsehen)} Fernsehgeld je Spieltag` : '' });
-  if (jetzt < vorher) schreibePost(stand, 'abstieg', { liga: LIGEN[jetzt].name, ligaKurz: LIGEN[jetzt].kurz });
+  if (weltErweitern(stand)) schreibePost(stand, 'grosseWelt', { liga: LIGEN[jetzt].name, anzahl: ligaIds(stand).length, spieltage: 2 * (ligaIds(stand).length - 1) });
+  fernEntwickeln(stand, r); weltFenster(stand, r, alt + 1); marktwerteNeu(stand);
+  if (jetzt !== vorher) ligawechselVerein(stand, vorher, jetzt);
+  if (jetzt > vorher) schreibePost(stand, 'aufstieg', { liga: LIGEN[jetzt].name, ligaKurz: LIGEN[jetzt].kurz, fernsehen: LIGEN[jetzt].tv ? ` und ${euro(LIGEN[jetzt].tv)} Fernsehgeld je Spieltag` : '' });
+  if (jetzt < vorher) { const w = abstiegsKlausel(stand); schreibePost(stand, 'abstieg', { liga: LIGEN[jetzt].name, ligaKurz: LIGEN[jetzt].kurz, klausel: w ? ` Die Abstiegsklauseln greifen: Die Gehälter sinken um ${euro(w)} pro Woche.` : '' }); }
   stand.plan = spielplan(ligaIds(stand));
   anfragenVerteilen(stand);
   medienNeueSaison(stand);
-  stand.saison++; stand.spieltag = 0; stand.tabelle = leereTabelle(Object.keys(stand.vereine)); stand.ergebnisse = [];
+  stand.saison++; stand.spieltag = 0; stand.tabelle = leereTabelle(stand.ligen.flat()); stand.ergebnisse = [];
   neuerPokal(stand);
   stand.zufall = r.s; delete stand.abschluss; stand.warnungKasse = -99;
   stand.ziel = vorstandsZiel(stand);

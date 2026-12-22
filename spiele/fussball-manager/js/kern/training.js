@@ -1,11 +1,12 @@
 // Meilenstein 5: Training und Entwicklung des eigenen Kaders.
 // Computer-Vereine entwickeln sich weiter einmal im Jahr (entwickle in spieler.js). Der eigene Verein
 // lernt stattdessen Woche für Woche im Training: Schwerpunkt, Intensität, Einsatzzeit und Co-Trainer zählen.
+import { niveau, lagerPreis } from './geld.js';
 import { POSITIONEN, WERTNAMEN } from '../daten/inhalte.js';
 import { TRAINING, VEREIN } from '../daten.js';
 import { marktwert, staerke, lerne, wachstum } from './spieler.js';
 import { personal } from './verein.js';
-import { eigenerVerein, buche, schreibePost, spielerVon } from './liga.js';
+import { eigenerVerein, buche, schreibePost, spielerVon, stufeVon } from './liga.js';
 
 export const SCHWERPUNKTE = Object.keys(TRAINING.schwerpunkte);
 export const INTENSITAETEN = Object.keys(TRAINING.intensitaeten);
@@ -68,7 +69,7 @@ export function trainingsWoche(stand, r, minuten = null, { einheiten = 1, ohneRi
     if (t.schwerpunkt === 'erholung') s.frische = Math.min(100, s.frische + TRAINING.erholungFrische * einheiten);
     s.frische = Math.max(0, Math.min(100, s.frische + int.frische * einheiten - (eigen ? E.frische * einheiten : 0)));
     const einsatz = minuten === null ? 1 : (minuten[s.id] ?? 0) >= 45 ? TRAINING.einsatzBonus : TRAINING.bankFaktor;
-    const basis = jahresPlus(s) / TRAINING.spieltage * int.fortschritt * co * einsatz * einheiten;
+    const basis = jahresPlus(s) / stand.plan.length * int.fortschritt * co * einsatz * einheiten;
     let plus = 0;
     if (basis > 0) for (const k of Object.keys(POSITIONEN[s.pos].gewichte)) {
       const f = eigen ? (k === eigen.wert ? E.fokus : E.rest) : fokus(t.schwerpunkt, s, k);
@@ -76,7 +77,7 @@ export function trainingsWoche(stand, r, minuten = null, { einheiten = 1, ohneRi
       if (p) fortschritte.push({ s, k });
       plus += p;
     }
-    if (plus) s.marktwert = marktwert(s);
+    if (plus) s.marktwert = marktwert(s, niveau(stufeVon(stand)));
     if (!ohneRisiko && t.schwerpunkt !== 'erholung' && r.zahl() < int.risiko) {
       let dauer = r.ganz(1, 3);
       dauer = Math.max(1, dauer - Math.floor(personal(stand, 'physio') * dauer * VEREIN.physio));
@@ -94,6 +95,7 @@ export function trainingsWoche(stand, r, minuten = null, { einheiten = 1, ohneRi
 }
 
 // Trainingslager: in der Vorbereitung (vor Spieltag 1) oder in der Winterpause (Saisonmitte), je einmal.
+export const lagerKosten = stand => lagerPreis(stufeVon(stand));
 export function lagerFenster(stand) {
   const haelfte = stand.plan.length / 2;
   return stand.spieltag === 0 || stand.spieltag === haelfte ? `${stand.saison}-${stand.spieltag}` : '';
@@ -103,14 +105,14 @@ export function lagerMoeglich(stand) {
   if (!f) return { ok: false, grund: 'Nur in der Vorbereitung und in der Winterpause' };
   if (training(stand).lager === f) return { ok: false, grund: 'Schon gebucht' };
   if (stand.lauf) return { ok: false, grund: 'Der Spieltag läuft schon' };
-  if (stand.kasse < TRAINING.lagerKosten) return { ok: false, grund: 'Nicht genug Geld' };
+  if (stand.kasse < lagerKosten(stand)) return { ok: false, grund: 'Nicht genug Geld' };
   return { ok: true };
 }
 export function trainingslager(stand, r) {
   const m = lagerMoeglich(stand);
   if (!m.ok) return m;
   const t = training(stand);
-  buche(stand, 'aktionen', -TRAINING.lagerKosten);
+  buche(stand, 'aktionen', -lagerKosten(stand));
   t.lager = lagerFenster(stand); t.teamgeist = TRAINING.lagerTeamgeist;
   trainingsWoche(stand, r, null, { einheiten: TRAINING.lagerEinheiten, ohneRisiko: true });
   for (const s of eigenerVerein(stand).kader) if (!(s.verletzt > 0)) s.frische = 100;

@@ -1,5 +1,6 @@
 // Daten für die Zentrale (Startbildschirm): Form, Stärkevergleich, offene Aufgaben und ein Vorschlag zum Rotieren.
 // Liest nur; einzig rotiere() ändert die Aufstellung, und das nur auf Antippen.
+import { vorstandGeld } from './geld.js';
 import { eigenerVerein, spielerVon, plaetze, besteElf, wertAuf, verfuegbar, pruefeAufstellung, saisonVorbei, euro, stufeVon } from './liga.js';
 import { karriere } from './karriere.js';
 import { medien } from './medien.js';
@@ -64,7 +65,7 @@ export function aufgaben(stand) {
   if (ang) achtung('angebot', ang, ang > 1 ? 'Neue Angebote' : 'Neues Angebot', 'Für deine Spieler', 'Ansehen', ['Transfers', 'angebote']);
   const enden = v.kader.filter(s => s.vertrag.bis <= stand.saison).length;
   if (enden && !saisonVorbei(stand)) achtung('vertrag', enden, enden > 1 ? 'Verträge laufen aus' : 'Vertrag läuft aus', `Ende der Saison ${stand.saison}`, 'Ansehen', ['Kader', 'vertrag']);
-  if (k.wunsch) l.push({ id: 'wunsch', art: 'info', zeichen: '+', titel: `Vorstand: ${wunschKurz(k.wunsch)}`, text: `Prämie ${euro(VORSTAND.wunschGeld[stufeVon(stand)])}`, knopf: 'Lesen', ziel: ['Verein', 'vorstand'] });
+  if (k.wunsch) l.push({ id: 'wunsch', art: 'info', zeichen: '+', titel: `Vorstand: ${wunschKurz(k.wunsch)}`, text: `Prämie ${euro(vorstandGeld(stufeVon(stand), 'wunschGeld'))}`, knopf: 'Lesen', ziel: ['Verein', 'vorstand'] });
   const neu = stand.post.filter(x => !x.gelesen).length;
   if (neu) l.push({ id: 'post', art: 'info', zeichen: String(neu), titel: neu > 1 ? 'Neue Briefe' : 'Neuer Brief', text: stand.post.find(x => !x.gelesen).titel, knopf: 'Lesen', ziel: ['Post', 'briefe'] });
   return l;

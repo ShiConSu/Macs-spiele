@@ -6,7 +6,7 @@ import { TRAINING, TRANSFER } from '../daten.js';
 import { eigenerVerein, euro, spielerVon } from '../kern/liga.js';
 import { staerke } from '../kern/spieler.js';
 import { personal } from '../kern/verein.js';
-import { training, setzeTraining, trainingslager, lagerMoeglich, fortschritt, veraenderung, einzel, einzelWerte, setzeEinzel, entferneEinzel } from '../kern/training.js';
+import { training, setzeTraining, trainingslager, lagerMoeglich, lagerKosten, fortschritt, veraenderung, einzel, einzelWerte, setzeEinzel, entferneEinzel } from '../kern/training.js';
 import { jugend, hochziehen, entlassen, talentSchaetzung, mentorKandidaten, setzeMentor, sichtung, sichtungMoeglich, sichtungsKosten, waehleKandidat } from '../kern/jugend.js';
 import { zufall } from '../kern/zufall.js';
 
@@ -55,7 +55,7 @@ function plan(sz) {
   sz.rein(sz.add.rectangle(X + 24, Y + 394, LINKS - 48, 2, 0xffffff, 0.1).setOrigin(0));
   sz.rein(fett(sz, X + 24, Y + 434, 'Trainingslager', 28).setOrigin(0, 0.5));
   sz.rein(text(sz, X + 24, Y + 468, t.teamgeist > 0 ? `Teamgeist noch ${t.teamgeist} ${t.teamgeist > 1 ? 'Spieltage' : 'Spieltag'}` : 'Vor Spieltag 1 und im Winter', 24, t.teamgeist > 0 ? T.gut : T.text2).setOrigin(0, 0.5));
-  sz.rein(knopf(sz, X + LINKS - 24 - 105, Y + 452, 210, 72, euro(TRAINING.lagerKosten), () => lagerBuchen(sz), { farbe: K.flaeche }).setAktiv(m.ok));
+  sz.rein(knopf(sz, X + LINKS - 24 - 105, Y + 452, 210, 72, euro(lagerKosten(sz.stand)), () => lagerBuchen(sz), { farbe: K.flaeche }).setAktiv(m.ok));
 
   // Rechts: Entwicklung seit Saisonbeginn
   const v = eigenerVerein(s), liste = [...v.kader].sort((a, c) => veraenderung(s, c) - veraenderung(s, a) || staerke(c) - staerke(a));

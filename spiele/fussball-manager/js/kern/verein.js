@@ -1,11 +1,11 @@
 // Geld, Marketing und Stadion des eigenen Vereins: Eintritt, Fans, Fanartikel, Sponsoren, Ausbau, Personal, Zinsen.
 // Ohne Phaser, damit Selbsttest und Node alles direkt prüfen können. Computer-Vereine haben (noch) keine eigene Wirtschaft.
-import { VEREINE, LIGEN, STADION, PERSONAL, AKTIONEN, BRANCHEN, SPONSOR_PLAETZE, NAMEN_ANFANG, NAMEN_ENDE, SPERRE } from '../daten/inhalte.js';
+import { STADION, PERSONAL, AKTIONEN, BRANCHEN, BRANCHEN_REGION, BRANCHEN_LAND, SPONSOR_PLAETZE, NAMEN_ANFANG, NAMEN_ENDE, SPERRE } from '../daten/inhalte.js';
 import { VEREIN } from '../daten.js';
 import { zufall } from './zufall.js';
+import { ligaDaten, rundeGeld, bauKosten, platzSchritt, personalLohn, aktionPreis, gebuehr, shirtEinkauf, bestellMenge, lagerMax, preisGrenzen } from './geld.js';
 import { vereinsDaten, eigenerVerein, wochenGehaelter, buche, schreibePost, euro, platz, stufeVon, ligaIds } from './liga.js';
 
-const runde = (x, s) => Math.round(x / s) * s;
 const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
 export const PLAETZE = SPONSOR_PLAETZE.map(([id]) => id);
 export const platzName = id => SPONSOR_PLAETZE.find(([p]) => p === id)?.[1] ?? id;
@@ -14,10 +14,11 @@ export const aktionDef = id => AKTIONEN.find(a => a.id === id);
 
 // ---------- Anfang ----------
 export function neuerVerein(stand) {
-  const r = zufall((stand.seed ^ 0x5eed) >>> 0);
+  const r = zufall((stand.seed ^ 0x5eed) >>> 0), st = stufeVon(stand), vd = vereinsDaten(stand.eigen), schon = startAusbau(st);
+  const anhang = vd.stufe === st ? vd.zuschauer : mische(vd.zuschauer, ligaDaten(st).zuschauer, 0.5);
   const v = {
-    stadion: Object.fromEntries(STADION.map(a => [a.id, 0])), bau: null, investiert: 0,
-    preise: { steh: VEREIN.refSteh, sitz: VEREIN.refSitz, shirt: VEREIN.refShirt }, lager: 100, autoBestellen: true,
+    stadion: Object.fromEntries(STADION.map(a => [a.id, schon[a.id] ? 1 : 0])), plaetze: startPlaetze(anhang, st), anhang, bau: null, investiert: 0,
+    preise: uebliche(stand), lager: bestellMenge(st), autoBestellen: true,
     fans: VEREIN.fansStart, aktion: '', aktionZuletzt: Object.fromEntries(AKTIONEN.map(a => [a.id, -99])),
     sponsoren: { haupt: null, bande1: null, bande2: null }, sponsorAngebote: { haupt: [], bande1: [], bande2: [] }, sponsorLeer: { haupt: 0, bande1: 0, bande2: 0 },
     personal: Object.fromEntries(PERSONAL.map(p => [p.id, p.id === 'co' ? 1 : 0])), verlauf: [], sponsorNr: 0, zaehler: 0, heimspiele: []
@@ -31,17 +32,27 @@ export function neuerVerein(stand) {
 }
 
 // ---------- Stadion und Zuschauer ----------
-// Grundkapazität wächst mit der Größe des Vereins (größere Vereine haben größere Stadien).
-export function kapazitaet(stand) {
-  const s = stand.verein.stadion, z = vereinsDaten(stand.eigen).zuschauer;
-  const steh = Math.max(VEREIN.basisSteh, runde(z * 0.6, 50)), sitz = Math.max(VEREIN.basisSitz, runde(z * 0.12, 10));
-  return { steh: steh + 200 * s.steh, sitz: sitz + 150 * s.tribuene };
+// v.anhang: so viele Leute kommen im Schnitt zu den Spielen. v.plaetze: Steh- und Sitzplätze. Beides wächst mit dem Verein.
+export const uebliche = stand => { const l = ligaDaten(stufeVon(stand)); return { steh: l.steh, sitz: l.sitz, shirt: l.shirt }; }; // üblicher Preis in der eigenen Liga
+const mische = (a, b, f) => Math.max(20, Math.round(Math.pow(a, 1 - f) * Math.pow(b, f)));
+export function startPlaetze(anhang, stufe) {
+  const l = ligaDaten(stufe), alle = anhang * VEREIN.reserve[stufe >= 5 ? 1 : 0], schritt = alle >= 5000 ? 100 : 10, auf = x => Math.round(x / schritt) * schritt;
+  return { steh: Math.max(VEREIN.basisSteh, auf(alle * l.stehAnteil)), sitz: Math.max(VEREIN.basisSitz, auf(alle * (1 - l.stehAnteil))) };
 }
-// Spielt der Verein über seiner Heimatliga, kommen mehr Leute (neugierig auf die großen Gegner).
-export const ligaZuschauer = stand => ligaIds(stand).reduce((a, id) => a + vereinsDaten(id).zuschauer, 0) / ligaIds(stand).length;
-export function ligaFaktor(stand) {
-  const st = stufeVon(stand), heimat = VEREINE.filter(v => v.stufe === st), schnitt = heimat.reduce((a, v) => a + v.zuschauer, 0) / heimat.length;
-  return Math.max(1, Math.pow(schnitt / vereinsDaten(stand.eigen).zuschauer, 0.3));
+// Größere Vereine haben Flutlicht, Vereinsheim, Dach und mehr schon von Anfang an.
+const startAusbau = stufe => ({ flutlicht: stufe >= 3, heim: stufe >= 3, dach: stufe >= 4, shop: stufe >= 4, heizung: stufe >= 5, internat: stufe >= 5 });
+export const kapazitaet = stand => ({ steh: stand.verein.plaetze.steh, sitz: stand.verein.plaetze.sitz });
+// Was die Stadiongrafik zeigt (ui/arena.js): Ränge nach Zahl der Plätze, gross = 1 ab 5.000, 2 ab 25.000 Plätzen
+const stufeNach = (n, grenzen) => grenzen.filter(g => n >= g).length;
+export function stadionBild(stand) {
+  return bildStufen(stand.verein.stadion, kapazitaet(stand));
+}
+export function fremdesStadion(stand, id) {
+  const st = stufeVon(stand, id);
+  return bildStufen({ ...startAusbau(st), heim: true }, startPlaetze(vereinsDaten(id).zuschauer, st));
+}
+function bildStufen(bauten, { steh, sitz }) {
+  return { ...bauten, steh: stufeNach(steh, [200, 600, 2000]), tribuene: stufeNach(sitz, [100, 500]), gross: stufeNach(steh + sitz, [5000, 25000]) };
 }
 export const fansFaktor = stand => 0.7 + 0.6 * stand.verein.fans / 100;
 const preisFaktor = (preis, ref, e) => begrenze(Math.pow(ref / Math.max(1, preis), e), 0.05, 1.8);
@@ -49,12 +60,12 @@ const preisFaktor = (preis, ref, e) => begrenze(Math.pow(ref / Math.max(1, preis
 // Zuschauer bei einem Heimspiel: Grundinteresse × Tabelle × Gegner × Fans × Preis, begrenzt durch die Plätze.
 export function zuschauer(stand, gegnerId, r, faktor = 1) {
   const v = stand.verein, n = ligaIds(stand).length, p = stand.spieltag === 0 ? (n + 1) / 2 : platz(stand);
-  const form = 1 + 0.25 * ((n + 1) / 2 - p) / n, gegner = Math.pow(vereinsDaten(gegnerId).zuschauer / ligaZuschauer(stand), 0.3);
+  const form = 1 + 0.25 * ((n + 1) / 2 - p) / n, l = ligaDaten(stufeVon(stand)), gegner = begrenze(Math.pow(vereinsDaten(gegnerId).zuschauer / l.zuschauer, 0.2), 0.75, 1.3);
   const ausbau = (v.stadion.dach ? 1.08 : 1) * (v.stadion.flutlicht ? 1.04 : 1);
-  const grund = vereinsDaten(stand.eigen).zuschauer * ligaFaktor(stand) * form * gegner * fansFaktor(stand) * ausbau * faktor * (r ? 0.9 + r.zahl() * 0.2 : 1);
+  const grund = v.anhang * VEREIN.nachfrage * form * gegner * fansFaktor(stand) * ausbau * faktor * (r ? 0.9 + r.zahl() * 0.2 : 1);
   const kap = kapazitaet(stand);
-  const wunschSteh = Math.round(grund * VEREIN.stehAnteil * preisFaktor(v.preise.steh, VEREIN.refSteh, VEREIN.elastizitaet));
-  const wunschSitz = Math.round(grund * VEREIN.sitzAnteil * preisFaktor(v.preise.sitz, VEREIN.refSitz, VEREIN.elastizitaet));
+  const wunschSteh = Math.round(grund * l.stehAnteil * preisFaktor(v.preise.steh, l.steh, VEREIN.elastizitaet));
+  const wunschSitz = Math.round(grund * (1 - l.stehAnteil) * preisFaktor(v.preise.sitz, l.sitz, VEREIN.elastizitaet));
   const steh = Math.min(kap.steh, wunschSteh), sitz = Math.min(kap.sitz, wunschSitz);
   return { steh, sitz, gesamt: steh + sitz, wunsch: wunschSteh + wunschSitz, wunschSteh, wunschSitz, ausverkauft: wunschSteh > kap.steh && wunschSitz > kap.sitz };
 }
@@ -63,49 +74,57 @@ export function bauen(stand, id) {
   const v = stand.verein, a = ausbauDef(id);
   if (!a) return { ok: false, grund: 'Unbekannter Ausbau' };
   if (v.bau) return { ok: false, grund: `Es wird schon gebaut: ${ausbauDef(v.bau.id).name}` };
-  const stufe = v.stadion[id];
-  if (stufe >= a.max) return { ok: false, grund: 'Schon voll ausgebaut' };
-  const kosten = a.kosten[stufe];
+  const n = naechsteStufe(stand, id);
+  if (!n) return { ok: false, grund: 'Schon voll ausgebaut' };
+  const kosten = n.kosten;
   if (stand.kasse < kosten) return { ok: false, grund: `Dafür fehlen ${euro(kosten - stand.kasse)}` };
   buche(stand, 'stadion', -kosten);
   v.investiert += kosten;
-  v.bau = { id, rest: a.bau[stufe] };
-  return { ok: true, grund: `${a.name} wird gebaut. Fertig in ${a.bau[stufe]} Spieltagen.` };
+  v.bau = { id, rest: a.bau, kosten, plus: n.plus };
+  return { ok: true, grund: `${a.name} wird gebaut. Fertig in ${a.bau} Spieltagen.` };
 }
+const PLATZ_ART = { steh: 'steh', tribuene: 'sitz' };
 function bauFortschritt(stand) {
   const v = stand.verein;
   if (!v.bau) return;
   v.bau.rest--;
   if (v.bau.rest > 0) return;
-  const a = ausbauDef(v.bau.id);
-  v.stadion[a.id]++;
+  const a = ausbauDef(v.bau.id), plus = v.bau.plus;
   v.bau = null;
-  schreibePost(stand, 'bauFertig', { name: a.max > 1 ? `${a.name} (Stufe ${v.stadion[a.id]})` : a.name, text: a.text });
+  ausbauFertig(stand, a.id, plus);
+  schreibePost(stand, 'bauFertig', { name: a.name, text: plus ? `${plus.toLocaleString('de-DE')} neue Plätze` : a.text });
+}
+export function ausbauFertig(stand, id, plus = 0) {
+  const v = stand.verein, art = PLATZ_ART[id];
+  v.stadion[id]++;
+  if (art) v.plaetze[art] += plus;
 }
 
 // ---------- Preise, Fanartikel, Aktionen ----------
 export function setzePreis(stand, art, preis) {
-  const g = VEREIN.preisGrenzen[art];
-  if (!g || !Number.isFinite(preis)) return false;
+  if (!['steh', 'sitz', 'shirt'].includes(art)) return false;
+  const g = preisGrenzen(stufeVon(stand), art);
+  if (!Number.isFinite(preis)) return false;
   stand.verein.preise[art] = Math.round(begrenze(preis, g[0], g[1]));
   return true;
 }
-export function bestellen(stand, menge = VEREIN.bestellMenge) {
-  const v = stand.verein, platzImLager = VEREIN.lagerMax - v.lager;
+export function bestellen(stand, menge = bestellMenge(stufeVon(stand))) {
+  const v = stand.verein, platzImLager = lagerMax(stufeVon(stand)) - v.lager;
   if (menge <= 0 || platzImLager <= 0) return { ok: false, grund: 'Das Lager ist voll' };
   menge = Math.min(menge, platzImLager);
-  const kosten = menge * VEREIN.shirtEinkauf;
+  const kosten = menge * shirtEinkauf(stufeVon(stand));
   if (stand.kasse < kosten) return { ok: false, grund: 'Zu wenig Geld für die Bestellung' };
   buche(stand, 'fanartikel', -kosten);
   v.lager += menge;
   return { ok: true, grund: `${menge} Fanartikel bestellt für ${euro(kosten)}.` };
 }
+export const aktionKosten = (stand, id) => aktionPreis(stufeVon(stand), id);
 export function aktionMoeglich(stand, id) {
   const v = stand.verein, a = aktionDef(id);
   if (!a) return 'Unbekannte Aktion';
   const warte = v.aktionZuletzt[id] + VEREIN.aktionAbstand - v.zaehler;
   if (warte > 0) return `Erst wieder in ${warte} ${warte === 1 ? 'Spieltag' : 'Spieltagen'}`;
-  if (stand.kasse < a.kosten) return 'Zu wenig Geld';
+  if (stand.kasse < aktionKosten(stand, id)) return 'Zu wenig Geld';
   return '';
 }
 // Aktion für das nächste Heimspiel einplanen (bezahlt wird beim Spiel). Leerer Text hebt die Planung auf.
@@ -124,27 +143,28 @@ export function setzePersonal(stand, id, stufe) {
   stand.verein.personal[id] = stufe;
   return true;
 }
-export const personalKosten = stand => PERSONAL.reduce((a, p) => a + VEREIN.personalGehalt[personal(stand, p.id)], 0);
-export const scoutKosten = stand => VEREIN.scoutKosten[personal(stand, 'scout')];
+export const personalKosten = stand => PERSONAL.reduce((a, p) => a + personalLohn(stufeVon(stand), personal(stand, p.id)), 0);
+export const scoutKosten = stand => gebuehr(stufeVon(stand), VEREIN.scoutKosten[personal(stand, 'scout')]);
 export const scoutFehler = stand => VEREIN.scoutFehler[personal(stand, 'scout')];
 
 // ---------- Sponsoren ----------
 function sponsorName(stand, r) {
   const vergeben = new Set(PLAETZE.flatMap(p => [stand.verein.sponsoren[p]?.name, ...stand.verein.sponsorAngebote[p].map(a => a.name)]));
+  const branchen = stufeVon(stand) >= 6 ? BRANCHEN_LAND : stufeVon(stand) >= 4 ? BRANCHEN_REGION : BRANCHEN;
   for (let i = 0; i < 50; i++) {
-    const nach = r.wahl(NAMEN_ANFANG) + r.wahl(NAMEN_ENDE), name = `${r.wahl(BRANCHEN)} ${nach}`;
+    const nach = r.wahl(NAMEN_ANFANG) + r.wahl(NAMEN_ENDE), name = `${r.wahl(branchen)} ${nach}`;
     if (!SPERRE.includes(nach) && !vergeben.has(name)) return name;
   }
-  return `${r.wahl(BRANCHEN)} Grünland`;
+  return `${r.wahl(branchen)} Grünland`;
 }
 // Drei Angebote je Platz: sicher (viel fest, lange), ausgewogen, erfolgsabhängig (wenig fest, hohe Siegprämie, kurz).
 export function angebote(stand, r, slot) {
-  const v = stand.verein, n = ligaIds(stand).length, liga = LIGEN[stufeVon(stand)].sponsor;
+  const v = stand.verein, n = ligaIds(stand).length, l = ligaDaten(stufeVon(stand)), liga = l.sponsor * begrenze(Math.pow(stand.verein.anhang / l.zuschauer, 0.4), 0.7, 1.7); // große Vereine sind für Sponsoren mehr wert
   const p = stand.abschluss?.platz ?? (stand.spieltag ? platz(stand) : (n + 1) / 2);
-  const wert = (0.8 + 0.4 * v.fans / 100) * (1 + 0.04 * ((n + 1) / 2 - p)) * (v.stadion.flutlicht ? VEREIN.flutlichtSponsor : 1) * liga * (0.92 + r.zahl() * 0.16);
-  const haupt = slot === 'haupt', fest = (haupt ? VEREIN.sponsorHaupt : VEREIN.sponsorBande) * wert, praemie = (haupt ? VEREIN.praemieHaupt : VEREIN.praemieBande) * wert;
+  const wert = (0.8 + 0.4 * v.fans / 100) * (1 + 0.3 * ((n + 1) / 2 - p) / n) * (v.stadion.flutlicht ? VEREIN.flutlichtSponsor : 1) * liga * (0.92 + r.zahl() * 0.16);
+  const haupt = slot === 'haupt', fest = (haupt ? 1 : VEREIN.sponsorBande) * wert, praemie = fest * VEREIN.sponsorPraemie;
   return [['sicher', 1.1, 0.5, 3], ['ausgewogen', 1, 1, 2], ['erfolg', 0.75, 2.2, 1]].map(([art, f, pr, lz]) => ({
-    nr: ++v.sponsorNr, art, name: sponsorName(stand, r), betrag: runde(fest * f, 10), praemie: runde(praemie * pr, 10), laufzeit: lz
+    nr: ++v.sponsorNr, art, name: sponsorName(stand, r), betrag: rundeGeld(fest * f), praemie: rundeGeld(praemie * pr), laufzeit: lz
   }));
 }
 export function sponsorAnnehmen(stand, slot, nr) {
@@ -175,22 +195,24 @@ export function sponsorenPruefen(stand, r) {
 }
 
 // ---------- Spieltag ----------
+// Laufende Kosten: Platzpflege, Fahrten, Verbandsabgaben, Geschäftsstelle. Zur Hälfte fest, zur Hälfte nach Zuschauerzahl.
+export const betriebsKosten = stand => { const l = ligaDaten(stufeVon(stand)); return rundeGeld(l.betrieb * (0.5 + 0.5 * Math.min(2, stand.verein.anhang / l.zuschauer))); };
 // Bucht alles Geld eines Spieltags und bewegt Fans, Lager und Baustelle. ergebnis: 'sieg' | 'remis' | 'niederlage'.
 export function spieltagFinanzen(stand, naechstes, ergebnis, r) {
   if (!stand.verein) neuerVerein(stand);
-  const v = stand.verein, vorher = stand.kasse, a = naechstes.zuhause && v.aktion ? aktionDef(v.aktion) : null;
+  const v = stand.verein, st = stufeVon(stand), l = ligaDaten(st), vorher = stand.kasse, a = naechstes.zuhause && v.aktion ? aktionDef(v.aktion) : null;
   let z = null, verkauft = 0, imbiss = 0;
-  if (a) { buche(stand, 'aktionen', -a.kosten); v.fans = begrenze(v.fans + a.fans, 0, 100); v.aktionZuletzt[a.id] = v.zaehler; v.aktion = ''; }
+  if (a) { buche(stand, 'aktionen', -aktionPreis(st, a.id)); v.fans = begrenze(v.fans + a.fans, 0, 100); v.aktionZuletzt[a.id] = v.zaehler; v.aktion = ''; }
   if (naechstes.zuhause) {
     z = zuschauer(stand, naechstes.gegner, r, a?.zuschauer ?? 1);
     buche(stand, 'zuschauer', z.steh * v.preise.steh + z.sitz * v.preise.sitz);
-    if (v.stadion.heim) { imbiss = z.gesamt * VEREIN.imbissJeZuschauer; buche(stand, 'fanartikel', imbiss); }
-    buche(stand, 'stadion', -VEREIN.stadionBetrieb);
+    if (v.stadion.heim) { imbiss = Math.round(z.gesamt * l.steh * VEREIN.imbiss); buche(stand, 'fanartikel', imbiss); }
     if (z.ausverkauft) schreibePost(stand, 'ausverkauft', { gegner: vereinsDaten(naechstes.gegner).name, zahl: (z.wunsch - z.gesamt).toLocaleString('de-DE') });
   }
+  buche(stand, 'stadion', -betriebsKosten(stand)); // Spielbetrieb und Verwaltung
   // Fanartikel: Heimspiel im Stadion, auswärts nur online
-  const kaeufer = (z ? z.gesamt : vereinsDaten(stand.eigen).zuschauer * VEREIN.auswaertsShop) * VEREIN.shirtQuote * fansFaktor(stand)
-    * preisFaktor(v.preise.shirt, VEREIN.refShirt, VEREIN.shirtElastizitaet) * (v.stadion.shop ? 1.5 : 1) * (a?.shop ?? 1);
+  const kaeufer = (z ? z.gesamt : v.anhang * VEREIN.auswaertsShop) * VEREIN.shirtQuote * fansFaktor(stand)
+    * preisFaktor(v.preise.shirt, l.shirt, VEREIN.shirtElastizitaet) * (v.stadion.shop ? 1.5 : 1) * (a?.shop ?? 1);
   verkauft = Math.min(v.lager, Math.round(kaeufer));
   if (verkauft) { v.lager -= verkauft; buche(stand, 'fanartikel', verkauft * v.preise.shirt); }
   if (z) { // Auslastung merken: wer kam, wer gern gekommen wäre, wie viel Platz war
@@ -199,13 +221,15 @@ export function spieltagFinanzen(stand, naechstes, ergebnis, r) {
     if (v.heimspiele.length > VEREIN.heimspieleMax) v.heimspiele.splice(0, v.heimspiele.length - VEREIN.heimspieleMax);
   }
   const warLeer = v.lager === 0 && verkauft > 0;
-  if (v.lager) buche(stand, 'fanartikel', -Math.round(v.lager * VEREIN.lagerKosten));
-  if (v.autoBestellen && v.lager < VEREIN.nachbestellenUnter) bestellen(stand);
+  if (v.lager) buche(stand, 'fanartikel', -Math.round(v.lager * shirtEinkauf(st) * VEREIN.lagerKosten));
+  if (v.autoBestellen && v.lager < bestellMenge(st) * VEREIN.nachbestellenUnter) bestellen(stand);
   else if (warLeer) schreibePost(stand, 'lagerLeer', {});
   // Sponsoren: fester Betrag jede Woche, Prämie bei Sieg
   let sponsor = 0;
   for (const slot of PLAETZE) { const s = v.sponsoren[slot]; if (s) sponsor += s.betrag + (ergebnis === 'sieg' ? s.praemie : 0); }
   if (sponsor) buche(stand, 'sponsor', sponsor);
+  const tv = ligaDaten(st).tv; // Fernsehgeld ab der 3. Liga
+  if (tv) buche(stand, 'fernsehen', tv);
   // Ausgaben: Gehälter, Personal, Unterhalt, Zinsen auf ein Minus
   const lohn = wochenGehaelter(eigenerVerein(stand));
   buche(stand, 'gehaelter', -lohn);
@@ -213,8 +237,8 @@ export function spieltagFinanzen(stand, naechstes, ergebnis, r) {
   const unterhalt = Math.round(v.investiert * VEREIN.unterhalt); if (unterhalt) buche(stand, 'stadion', -unterhalt);
   if (stand.kasse < 0) buche(stand, 'zinsen', -Math.round(-stand.kasse * VEREIN.zins));
   // Fans: Ergebnis, Preise, Vereinsheim
-  const zuTeuer = v.preise.steh > VEREIN.refSteh * VEREIN.fansPreisZuHoch || v.preise.sitz > VEREIN.refSitz * VEREIN.fansPreisZuHoch;
-  const billig = v.preise.steh < VEREIN.refSteh * VEREIN.fansPreisNiedrig && v.preise.sitz < VEREIN.refSitz * VEREIN.fansPreisNiedrig;
+  const zuTeuer = v.preise.steh > l.steh * VEREIN.fansPreisZuHoch || v.preise.sitz > l.sitz * VEREIN.fansPreisZuHoch;
+  const billig = v.preise.steh < l.steh * VEREIN.fansPreisNiedrig && v.preise.sitz < l.sitz * VEREIN.fansPreisNiedrig;
   let df = ergebnis === 'sieg' ? VEREIN.fansSieg : ergebnis === 'niederlage' ? -VEREIN.fansNiederlage : 0;
   if (naechstes.zuhause) df += zuTeuer ? -1.5 : billig ? 0.5 : 0;
   if (v.stadion.heim) df += 0.3;
@@ -225,7 +249,7 @@ export function spieltagFinanzen(stand, naechstes, ergebnis, r) {
   v.zaehler++;
   v.verlauf.push({ saison: stand.saison, spieltag: stand.spieltag + 1, saldo: Math.round(stand.kasse - vorher) });
   if (v.verlauf.length > VEREIN.verlaufMax) v.verlauf.splice(0, v.verlauf.length - VEREIN.verlaufMax);
-  const einnahmen = (z ? z.steh * v.preise.steh + z.sitz * v.preise.sitz : 0) + imbiss + verkauft * v.preise.shirt + sponsor;
+  const einnahmen = (z ? z.steh * v.preise.steh + z.sitz * v.preise.sitz : 0) + imbiss + verkauft * v.preise.shirt + sponsor + tv;
   return { zuschauer: z?.gesamt ?? 0, ausverkauft: !!z?.ausverkauft, einnahmen, lohn, verkauft, saldo: Math.round(stand.kasse - vorher) };
 }
 
@@ -239,6 +263,16 @@ export function saisonwechselVerein(stand) {
   }
   sponsorenPruefen(stand, r);
   v.aktion = '';
+  const z = ligaDaten(stufeVon(stand)).zuschauer; // Zuschauerstamm wächst langsam Richtung Ligaschnitt, große Vereine verlieren nur wenig
+  v.anhang = mische(v.anhang, z, v.anhang < z ? VEREIN.anhangSaison : VEREIN.anhangSaison / 4);
+}
+// Auf- oder Abstieg: neue Fans oder weniger Laufkundschaft, übliche Preise der neuen Liga, neue Sponsorenverträge.
+export function ligawechselVerein(stand, vorher, jetzt) {
+  const v = stand.verein; if (!v) return;
+  const alt = ligaDaten(vorher), neu = ligaDaten(jetzt);
+  v.anhang = jetzt > vorher ? (v.anhang < neu.zuschauer ? mische(v.anhang, neu.zuschauer, VEREIN.anhangAufstieg) : v.anhang) : Math.round(v.anhang * 0.85);
+  for (const k of ['steh', 'sitz', 'shirt']) setzePreis(stand, k, v.preise[k] * neu[k] / alt[k]);
+  for (const slot of PLAETZE) { v.sponsoren[slot] = null; v.sponsorAngebote[slot] = []; }
 }
 
 // ---------- Auslastung und Nutzen der Ausbauten (nur Anzeige, ändert nichts) ----------
@@ -259,32 +293,34 @@ export function auslastung(stand) {
 export function ausbauNutzen(stand, id) {
   const v = stand.verein, hs = v?.heimspiele ?? [], a = ausbauDef(id);
   if (!a) return null;
-  const unterhalt = Math.round((naechsteStufe(stand, id)?.kosten ?? 0) * VEREIN.unterhalt);
+  const plus = naechsteStufe(stand, id)?.plus ?? 0, unterhalt = Math.round((naechsteStufe(stand, id)?.kosten ?? 0) * VEREIN.unterhalt), viel = plus.toLocaleString('de-DE');
   const extra = unterhalt ? ` Unterhalt danach ${euro(unterhalt)} je Spieltag.` : '';
   if (id === 'heizung') return { euro: null, kurz: 'Stärkerer Heimvorteil', lang: 'Die Rasenheizung macht den Heimvorteil größer, auch im Winter.' + extra };
   if (id === 'internat') return { euro: null, kurz: 'Bessere Talente aus der Jugend', lang: 'Das Internat bringt jedes Jahr bessere Talente in die eigene Jugend.' + extra };
-  const kurz = { steh: '+200 Steh', tribuene: '+150 Sitz', dach: '+8 % Zuschauer', flutlicht: '+4 % Zuschauer', heim: 'Imbiss, Fans', shop: '+50 % Fanartikel' }[id] ?? a.text;
+  const kurz = { steh: 'Preiswert, gute Stimmung', tribuene: 'Teurere Karten, mehr je Besucher', dach: '+8 % Zuschauer', flutlicht: '+4 % Zuschauer', heim: 'Imbiss, Fans', shop: '+50 % Fanartikel' }[id] ?? a.text;
   if (!hs.length) return { euro: null, kurz: `${kurz} · noch kein Heimspiel`, lang: 'Nach dem ersten Heimspiel steht hier, was der Ausbau ungefähr bringt.' + extra };
   const kap = kapazitaet(stand), p = v.preise, n = hs.length;
   const schnitt = f => hs.reduce((s, x) => s + f(x), 0) / n;
   const kommen = (w, k) => Math.min(k, w); // bei heutiger Kapazität
   let wert = 0, warum = '';
-  if (id === 'steh') { wert = schnitt(x => kommen(x.wunschSteh, kap.steh + 200) - kommen(x.wunschSteh, kap.steh)) * p.steh; warum = `Stehplätze zuletzt zu ${auslastung(stand).steh} % belegt, im Schnitt ${auslastung(stand).ohneSteh} ohne Platz.`; }
-  if (id === 'tribuene') { wert = schnitt(x => kommen(x.wunschSitz, kap.sitz + 150) - kommen(x.wunschSitz, kap.sitz)) * p.sitz; warum = `Sitzplätze zuletzt zu ${auslastung(stand).sitz} % belegt, im Schnitt ${auslastung(stand).ohneSitz} ohne Platz.`; }
+  if (id === 'steh') { wert = schnitt(x => kommen(x.wunschSteh, kap.steh + plus) - kommen(x.wunschSteh, kap.steh)) * p.steh; warum = `Stehplätze zuletzt zu ${auslastung(stand).steh} % belegt, im Schnitt ${auslastung(stand).ohneSteh} ohne Platz.`; }
+  if (id === 'tribuene') { wert = schnitt(x => kommen(x.wunschSitz, kap.sitz + plus) - kommen(x.wunschSitz, kap.sitz)) * p.sitz; warum = `Sitzplätze zuletzt zu ${auslastung(stand).sitz} % belegt, im Schnitt ${auslastung(stand).ohneSitz} ohne Platz.`; }
   if (id === 'dach' || id === 'flutlicht') {
     const f = id === 'dach' ? 1.08 : 1.04;
     wert = schnitt(x => (kommen(x.wunschSteh * f, kap.steh) - kommen(x.wunschSteh, kap.steh)) * p.steh + (kommen(x.wunschSitz * f, kap.sitz) - kommen(x.wunschSitz, kap.sitz)) * p.sitz);
     warum = `${Math.round((f - 1) * 100)} % mehr Interessierte, aber nur so viele, wie noch Platz ist (Auslastung ${auslastung(stand).prozent} %).${id === 'flutlicht' ? ' Dazu bessere Sponsorangebote.' : ''}`;
   }
-  if (id === 'heim') { wert = schnitt(x => x.steh + x.sitz) * VEREIN.imbissJeZuschauer; warum = `Imbiss bei im Schnitt ${auslastung(stand).zuschauer} Zuschauern, dazu zufriedenere Fans.`; }
-  if (id === 'shop') { wert = schnitt(x => x.shirts) * 0.5 * Math.max(0, p.shirt - VEREIN.shirtEinkauf); warum = `Zuletzt ${Math.round(schnitt(x => x.shirts))} Fanartikel je Heimspiel verkauft, mit Fanshop etwa die Hälfte mehr (Gewinn nach Einkauf).`; }
-  const e = Math.round(wert / 10) * 10;
+  if (id === 'heim') { wert = schnitt(x => x.steh + x.sitz) * ligaDaten(stufeVon(stand)).steh * VEREIN.imbiss; warum = `Imbiss bei im Schnitt ${auslastung(stand).zuschauer} Zuschauern, dazu zufriedenere Fans.`; }
+  if (id === 'shop') { wert = schnitt(x => x.shirts) * 0.5 * Math.max(0, p.shirt - shirtEinkauf(stufeVon(stand))); warum = `Zuletzt ${Math.round(schnitt(x => x.shirts))} Fanartikel je Heimspiel verkauft, mit Fanshop etwa die Hälfte mehr (Gewinn nach Einkauf).`; }
+  const e = rundeGeld(wert);
   return { euro: e, kurz: `${kurz} · ${e >= 10 ? `≈ +${euro(e)} je Heimspiel` : 'bringt derzeit kaum etwas'}`, lang: `${warum} Geschätzt ${e >= 10 ? `+${euro(e)}` : 'kaum mehr'} je Heimspiel.${extra}` };
 }
 
 // Für Anzeigen: was ein Ausbau als Nächstes kostet.
 export function naechsteStufe(stand, id) {
-  const a = ausbauDef(id), stufe = stand.verein.stadion[id];
-  return stufe >= a.max ? null : { stufe: stufe + 1, kosten: a.kosten[stufe], bau: a.bau[stufe] };
+  const a = ausbauDef(id), v = stand.verein, st = stufeVon(stand), art = PLATZ_ART[id];
+  if (v.stadion[id] >= a.max) return null;
+  const plus = art ? platzSchritt(st, id) : 0;
+  if (art && v.plaetze.steh + v.plaetze.sitz + plus > VEREIN.platzGrenze) return null;
+  return { stufe: v.stadion[id] + 1, kosten: bauKosten(st, id), bau: a.bau, plus };
 }
-export { VEREINE };

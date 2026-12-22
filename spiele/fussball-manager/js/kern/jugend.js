@@ -3,6 +3,7 @@
 // in den Profikader oder lässt sie gehen. Mit 19 verlässt ein Jugendspieler ohne Profivertrag den Verein.
 import { KADER_AUFBAU } from '../daten/inhalte.js';
 import { TRAINING, TRANSFER, VEREIN } from '../daten.js';
+import { gebuehr, niveau, rundeGeld } from './geld.js';
 import { zufall } from './zufall.js';
 import { erzeugeSpieler, staerke, gehalt, marktwert } from './spieler.js';
 import { personal } from './verein.js';
@@ -28,7 +29,7 @@ function neuesTalent(stand, r, vergeben, bonus = 0) {
   s.alter = r.ganz(16, 17);
   s.talent = begrenze(Math.round(2.4 + stufe * 0.4 + internat(stand) * 0.3 + bonus * 0.5 + r.normal(0, 1.1)), 1, 5);
   s.vertrag = { gehalt: 0, bis: stand.saison };
-  s.marktwert = marktwert(s);
+  s.marktwert = marktwert(s, niveau(stufeVon(stand)));
   return s;
 }
 // Neuer Jahrgang. Liefert die neuen Spieler.
@@ -70,7 +71,7 @@ export function setzeMentor(stand, talentId, mentorId) {
 export const mentorFaktor = (stand, s) => { if (!s.mentor) return 1; const m = spielerVon(eigenerVerein(stand), s.mentor); return !m ? 1 : m.pos === s.pos ? TRAINING.mentorGleich : TRAINING.mentorAnders; };
 
 // ---------- Sichtungstag: einmal je Saison Talente aus der Region einladen ----------
-export const sichtungsKosten = stand => TRAINING.sichtungKosten[stufeVon(stand)] ?? TRAINING.sichtungKosten[0];
+export const sichtungsKosten = stand => gebuehr(stufeVon(stand), TRAINING.sichtungKosten);
 export function sichtungMoeglich(stand) {
   const j = jugend(stand);
   if (j.sichtung?.saison === stand.saison) return { ok: false, grund: 'In dieser Saison war schon Sichtungstag' };
@@ -124,10 +125,10 @@ export function jugendWoche(stand, r) {
   mentoren(stand);
   for (const s of jugend(stand).spieler) {
     const praxis = !spiel || spiel.elf.includes(s.id) ? 1 : TRAINING.jugendBank; // wer in der A-Jugend nicht spielt, lernt langsamer
-    const basis = jahresPlus(s) / TRAINING.spieltage * f * praxis * mentorFaktor(stand, s);
+    const basis = jahresPlus(s) / stand.plan.length * f * praxis * mentorFaktor(stand, s);
     let plus = 0;
     for (const k of Object.keys(POSITIONEN[s.pos].gewichte)) plus += lerne(s, k, basis * (0.6 + r.zahl() * 0.8));
-    if (plus) s.marktwert = marktwert(s);
+    if (plus) s.marktwert = marktwert(s, niveau(stufeVon(stand)));
   }
 }
 
@@ -138,7 +139,7 @@ export function hochziehen(stand, id) {
   if (v.kader.length >= TRANSFER.kaderMax) return { ok: false, grund: `Der Kader ist voll (${TRANSFER.kaderMax})` };
   j.spieler = j.spieler.filter(x => x !== s);
   delete s.mentor;
-  s.vertrag = { gehalt: Math.round(gehalt(staerke(s)) * TRAINING.jugendGehalt / 5) * 5, bis: stand.saison + TRAINING.jugendVertrag };
+  s.vertrag = { gehalt: rundeGeld(gehalt(staerke(s), niveau(stufeVon(stand))) * TRAINING.jugendGehalt), bis: stand.saison + TRAINING.jugendVertrag };
   s.frische = 100;
   v.kader.push(s);
   if (stand.saisonstart) stand.saisonstart[s.id] = staerke(s);

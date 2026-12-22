@@ -3,6 +3,7 @@ import { text, fett, zahl, knopf, tafel, zeile, balken, umschalter, passend, INH
 import { LIGEN } from '../daten/inhalte.js';
 import { KARRIERE, VORSTAND } from '../daten.js';
 import { vereinsDaten, stufeVon, platz, euro } from '../kern/liga.js';
+import { zielGeld, vorstandGeld, startKasse } from '../kern/geld.js';
 import { karriere, pleiteGrenze, wechsleVerein, angebotAblehnen } from '../kern/karriere.js';
 import { ZIEL_ARTEN, zielArt, zielWaehlbar, zielFuer, waehleZiel, wunschText, wunschKurz, antragChance, antragMoeglich, antragBetrag, antragGestellt, antragStellen } from '../kern/vorstand.js';
 
@@ -29,13 +30,13 @@ export function zeichneVorstand(sz) {
   if (zielWaehlbar(s)) {
     sz.rein(fett(sz, x, Y + 156, 'Saisonziel festlegen', 28).setOrigin(0, 0.5), text(sz, x + b, Y + 156, 'bis zum 1. Spieltag', 24, T.gelb).setOrigin(1, 0.5));
     sz.rein(umschalter(sz, x, Y + 184, b, 84, ZIEL_ARTEN.map(a => [a, `${VORSTAND.ziele[a].name}\nPlatz ${zielFuer(s, a)}`]), art, a => zielWahl(sz, a), { groesse: 24 }));
-    const text2 = art === 'ehrgeizig' ? `${euro(VORSTAND.ziele.ehrgeizig.zuschuss[st])} sofort, ${euro(VORSTAND.ziele.ehrgeizig.praemie[st])} bei Erfolg. Verfehlen kostet viel Vertrauen.` : ZIEL_TEXT[art];
+    const text2 = art === 'ehrgeizig' ? `${euro(zielGeld(st, 'ehrgeizig', 'zuschuss'))} sofort, ${euro(zielGeld(st, 'ehrgeizig', 'praemie'))} bei Erfolg. Verfehlen kostet viel Vertrauen.` : ZIEL_TEXT[art];
     sz.rein(text(sz, x, Y + 282, text2, 24, T.text2, { wordWrap: { width: b } }));
   } else {
     const p = platz(s);
     sz.rein(fett(sz, x, Y + 156, `Saisonziel: Platz ${s.ziel}`, 28).setOrigin(0, 0.5));
     if (s.spieltag) sz.rein(fett(sz, x + b, Y + 156, `jetzt Platz ${p}`, 28, p > s.ziel ? T.gelb : T.gut).setOrigin(1, 0.5));
-    sz.rein(text(sz, x, Y + 186, `${z.name}. Geschafft: +${z.erreicht} Vertrauen` + (z.praemie ? ` und ${euro(z.praemie[st])}` : '') + `.\nVerfehlt: −${z.verfehlt} Vertrauen je Platz.`, 24, T.text2, { wordWrap: { width: b }, lineSpacing: 6 }));
+    sz.rein(text(sz, x, Y + 186, `${z.name}. Geschafft: +${z.erreicht} Vertrauen` + (z.praemie ? ` und ${euro(zielGeld(st, art, 'praemie'))}` : '') + `.\nVerfehlt: −${z.verfehlt} Vertrauen je Platz.`, 24, T.text2, { wordWrap: { width: b }, lineSpacing: 6 }));
   }
   linie(x, Y + 356);
   wert(Y + 392, 'Dein Ruf als Trainer', k.ruf, T.text, `Ab ${KARRIERE.rufFuerAngebot} fragen größere Vereine an.`);
@@ -46,7 +47,7 @@ export function zeichneVorstand(sz) {
   if (w) {
     const stand = w.art === 'tore' ? `Bisher ${w.zaehler} von ${w.ziel}. ` : w.art === 'kasse' ? `Jetzt ${euro(s.kasse)}. ` : '';
     sz.rein(text(sz, x2, Y + 60, wunschText(w), 24, T.text2, { wordWrap: { width: b } }));
-    sz.rein(text(sz, x2, Y + 146, `${stand}Lohn: ${euro(VORSTAND.wunschGeld[st])}, +${VORSTAND.wunschVertrauen} Vertrauen`, 24, T.gut).setOrigin(0, 0.5));
+    sz.rein(text(sz, x2, Y + 146, `${stand}Lohn: ${euro(vorstandGeld(st, 'wunschGeld'))}, +${VORSTAND.wunschVertrauen} Vertrauen`, 24, T.gut).setOrigin(0, 0.5));
   } else sz.rein(text(sz, x2, Y + 60, 'Ab und zu meldet er sich mit einem Wunsch, der Geld und Vertrauen bringt.', 24, T.text2, { wordWrap: { width: b } }));
   linie(x2, Y + 176);
   const ch = Math.round(antragChance(s) * 100);
@@ -68,7 +69,7 @@ function angebote(sz, k) {
   k.angebote.slice(0, 3).forEach((id, i) => {
     const vd = vereinsDaten(id), yy = yA + i * 88, frage = sz.wechselFrage === id, m = yy + 40;
     sz.rein(zeile(sz, X2 + 12, yy, HB - 24, 80));
-    sz.rein(passend(fett(sz, x + 4, m - 16, vd.name, 28).setOrigin(0, 0.5), 300), passend(text(sz, x + 4, m + 17, `${LIGEN[stufeVon(s, id)].kurz}, ${euro(KARRIERE.startKasse[stufeVon(s, id)])}`, 24, T.text2).setOrigin(0, 0.5), 300));
+    sz.rein(passend(fett(sz, x + 4, m - 16, vd.name, 28).setOrigin(0, 0.5), 300), passend(text(sz, x + 4, m + 17, `${LIGEN[stufeVon(s, id)].kurz}, ${euro(startKasse(stufeVon(s, id)))}`, 24, T.text2).setOrigin(0, 0.5), 300));
     sz.rein(knopf(sz, x + b - (k.entlassen ? 84 : 182), m, 168, 68, frage ? 'Sicher?' : 'Annehmen', () => annehmen(sz, id), { farbe: frage ? K.gefahr : K.flaeche }));
     if (!k.entlassen) sz.rein(knopf(sz, x + b - 43, m, 90, 68, 'Nein', () => ablehnen(sz, id), { farbe: K.flaeche }));
   });

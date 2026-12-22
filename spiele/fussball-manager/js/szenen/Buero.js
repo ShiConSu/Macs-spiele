@@ -1,3 +1,4 @@
+import { lagerPreis } from '../kern/geld.js';
 import { BREITE, HOEHE } from '../daten.js';
 import {
   text, fett, zahl, knopf, hauptknopf, auswahlKnopf, auswahlBlatt, wappen, tafel, stummKnopf, hintergrund, ton, hd, zeile, position, blaettern, balken, frische,
@@ -434,7 +435,7 @@ export class Buero extends Phaser.Scene {
       ok('Oberfläche: Training mit Trainingsplan und Jugend zeichnet', !trfehler, trfehler || undefined);
       this.trainingAnsicht = 'plan'; waehleTraining(this, { schwerpunkt: 'technik', intensitaet: 'hart' });
       this.stand.spieltag = 0; this.stand.training.lager = ''; this.stand.kasse = Math.max(this.stand.kasse, 50000); const kv = this.stand.kasse, lg = lagerBuchen(this);
-      ok('Oberfläche: Trainingsplan wählen und Trainingslager buchen', this.stand.training.schwerpunkt === 'technik' && this.stand.training.intensitaet === 'hart' && lg.ok && this.stand.kasse === kv - 3000);
+      ok('Oberfläche: Trainingsplan wählen und Trainingslager buchen', this.stand.training.schwerpunkt === 'technik' && this.stand.training.intensitaet === 'hart' && lg.ok && this.stand.kasse === kv - lagerPreis(stufeVon(this.stand)));
       this.trainingAnsicht = 'jugend'; if (v.kader.length >= 24) v.kader.length = 20;
       const tal = this.stand.jugend.spieler[0], tal2 = this.stand.jugend.spieler[1];
       const hz = tal ? jugendHoch(this, tal.id) : { ok: false, grund: 'keine Jugend' };
