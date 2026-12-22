@@ -24,7 +24,8 @@ import { LIGEN, aufsteiger, absteiger } from '../daten/inhalte.js';
 import { POKAL, KARRIERE } from '../daten.js';
 import { stufeVon, ligaIds, tabelleSortiert, ligenWechsel, schnittStaerke, basisStaerke } from './liga.js';
 import { pokalRunde, imPokal, neuerPokal, pokalFaellig, pokalTage, elfmeterSchiessen } from './pokal.js';
-import { planSetzen, planWirkung, schwaecheTipp, praemieBetrag, spielerAufPlatz } from './spieltag.js';
+import { planSetzen, planWirkung, schwaecheTipp, praemieBetrag, spielerAufPlatz, analyse, setzeSchluss } from './spieltag.js';
+import { belastung, nachEinsatz, erholen } from './liga.js';
 import { HALBZEIT } from '../daten/inhalte.js';
 import { startePokal, beendePokal, verlaengerungSteht, maxWechselJetzt, spielAus, spielLaeuft, tauschePlaetze, stelleUm, setzePressing, setzeHaerte, istPokal } from './spieltag.js';
 import { neuesEreignis, entscheide, neuePresse, antworte, serie, geldWert, medien, presseLage, wirkungText, sonderZustellen, medienNeueSaison } from './medien.js';
@@ -351,7 +352,11 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   const opferP = bankP[0], muede = bankP[1]; meineSeite(P).neueVerletzte.push({ id: opferP.id, dauer: 4 }); muede.frische = 50;
   const kP = P.kasse; beendeSpieltag(P);
   ok('Personal: Physio verkürzt Verletzungen (4 → 1 Spieltag)', opferP.verletzt === 1);
-  ok('Personal: Co-Trainer lässt Spieler schneller erholen', muede.frische === Math.min(100, 50 + WERTE.frischeErholung + 2 * VEREIN.coErholung));
+  ok('Personal: Co-Trainer lässt Spieler schneller erholen', muede.frische === Math.min(100, Math.round(50 + 50 * (WERTE.erholung + 2 * VEREIN.coErholung) + WERTE.bankErholung)), muede.frische);
+  // Frische: Erholung je Woche als Anteil der fehlenden Frische, Belastbarkeit aus Tempo und Kraft
+  const dauer = (tmp, kra) => { const x = { frische: 100, werte: { tmp, kra } }; for (let i = 0; i < 15; i++) { nachEinsatz(x, 90); erholen(x); } return x.frische; };
+  ok('Frische: Wer jede Woche durchspielt, pendelt sich ein (statt auf 40 % zu fallen), robuste Spieler höher', dauer(10, 10) >= 70 && dauer(10, 10) <= 85 && dauer(18, 18) > dauer(10, 10) && dauer(3, 3) < dauer(10, 10) && dauer(3, 3) > WERTE.frischeMin, [dauer(3, 3), dauer(10, 10), dauer(18, 18)]);
+  ok('Frische (Gegenprobe): Belastung reicht von 0,7 (Tempo/Kraft 20) bis 1,3 (1)', Math.abs(belastung({ werte: { tmp: 20, kra: 20 } }) - 0.7) < 1e-9 && Math.abs(belastung({ werte: { tmp: 1, kra: 1 } }) - 1.3) < 1e-9);
   ok('Personal: Gehälter des Personals werden gebucht', P.buchungen.some(b => b.art === 'personal' && b.betrag === -personalKosten(P)) && personalKosten(P) === 3 * personalLohn(0, 3));
   const fremdP = Object.values(P.vereine).find(v => v.id !== P.eigen).kader[0], ksc = P.kasse; scoute(P, fremdP);
   ok('Personal: Profi-Scout kostet weniger', P.kasse === ksc - VEREIN.scoutKosten[3]);
@@ -397,6 +402,12 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   const F1 = kopie(A0); for (const x of eigenerVerein(F1).kader) x.frische = 70; setzeTraining(F1, { intensitaet: 'hart' }); trainingsWoche(F1, zufall(3), null, { ohneRisiko: true });
   const F2 = kopie(A0); for (const x of eigenerVerein(F2).kader) x.frische = 70; setzeTraining(F2, { schwerpunkt: 'erholung' }); trainingsWoche(F2, zufall(3), null);
   ok('Training: hart kostet Frische, Erholung bringt Frische', eigenerVerein(F1).kader.every(x => x.frische === 64) && eigenerVerein(F2).kader.every(x => x.frische === 78));
+  // Belastungssteuerung: wer mindestens 45 Minuten gespielt hat, trainiert mit eigener Intensität
+  const F3 = kopie(A0), k3 = eigenerVerein(F3).kader, min3 = Object.fromEntries(k3.map((x, i) => [x.id, i % 2 ? 90 : 10]));
+  for (const x of k3) x.frische = 70; setzeTraining(F3, { intensitaet: 'hart', stamm: 'locker' }); trainingsWoche(F3, zufall(3), min3, { ohneRisiko: true });
+  ok('Training: Stammspieler trainieren locker (+4), die anderen hart (−6)', k3.every((x, i) => x.frische === (i % 2 ? 74 : 64)), k3.slice(0, 4).map(x => x.frische));
+  const F4 = kopie(A0); delete setzeTraining(F4, { intensitaet: 'hart' }).stamm; const k4 = eigenerVerein(F4).kader; for (const x of k4) x.frische = 70; trainingsWoche(F4, zufall(3), min3, { ohneRisiko: true });
+  ok('Training (Gegenprobe): ältere Spielstände ohne Stamm-Intensität trainieren alle gleich', k4.every(x => x.frische === 64));
   const R1 = kopie(A0), R2 = kopie(A0); setzeTraining(R1, { intensitaet: 'hart' }); setzeTraining(R2, { intensitaet: 'locker' }); let v1 = 0, v2 = 0;
   for (let i = 0; i < 30; i++) { v1 += trainingsWoche(R1, zufall(500 + i)).length; v2 += trainingsWoche(R2, zufall(500 + i)).length; for (const x of [...eigenerVerein(R1).kader, ...eigenerVerein(R2).kader]) x.verletzt = 0; }
   ok('Training: hartes Training verletzt Spieler, lockeres nicht', v1 > 0 && v2 === 0, { v1, v2 });
@@ -1067,12 +1078,18 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   const H = zurHalbzeit(1600), hz = meineSeite(H).hz, bank = bankVon(H, meineSeite(H));
   ok('Spielplan: Joker sitzt auf der Bank (kein Torwart), Tipp nennt zwei Schwächen, eine davon stimmt', istHalbzeit(H.lauf) && !!hz && bank.some(s => s.id === hz.joker && s.pos !== 'TW') && hz.tipp.length === 2 && hz.tipp[0] !== hz.tipp[1] && hz.tipp.includes(hz.schwaeche));
   const V = neuesSpiel(1600); starteSpieltag(V);
-  ok('Spielplan (Gegenprobe): vor der Halbzeit lässt sich nichts festlegen', !planSetzen(V, 'kraefte', 'voll').ok && meineSeite(V).hz.kraefte === 'normal');
-  // Wirkung als Zahl: erste Hälfte nichts, zweite Hälfte Kräfte × Gegenmaßnahme × Schlussoffensive
+  ok('Spielplan (Gegenprobe): vor der Halbzeit lässt sich nichts festlegen', !planSetzen(V, 'mittel', HALBZEIT.schwaechen[0].mittel).ok && meineSeite(V).hz.mittel === '' && !planSetzen(H, 'kraefte', 'voll').ok);
+  // Wirkung als Zahl: erste Hälfte nichts, zweite Hälfte Gegenmaßnahme, ab 75 Schlussoffensive (Taktik)
   const W = kopie(H), wz = meineSeite(W).hz, richtig = HALBZEIT.schwaechen.find(x => x.id === wz.schwaeche).mittel;
-  planSetzen(W, 'kraefte', 'voll'); const tr = planSetzen(W, 'mittel', richtig); planSetzen(W, 'schluss', true);
+  const tr = planSetzen(W, 'mittel', richtig); setzeSchluss(meineSeite(W), true);
   const pw = m => planWirkung(meineSeite(W), m), nah = (a, b) => Math.abs(a - b) < 1e-9;
-  ok('Spielplan: Vollgas, richtige Gegenmaßnahme und Schlussoffensive wirken erst in der zweiten Hälfte, die Offensive erst ab 75', tr.treffer && nah(pw(30).angriff, 1) && nah(pw(60).angriff, 1.06 * 1.12) && nah(pw(80).angriff, 1.06 * 1.12 * 1.15) && nah(pw(80).abwehr, 1.03 * 0.8), [pw(60), pw(80)]);
+  ok('Spielplan: richtige Gegenmaßnahme wirkt erst in der zweiten Hälfte, die Schlussoffensive erst ab 75', tr.treffer && nah(pw(30).angriff, 1) && nah(pw(60).angriff, 1.12) && nah(pw(80).angriff, 1.12 * 1.15) && nah(pw(80).abwehr, 0.8) && nah(pw(60).abwehr, 1), [pw(60), pw(80)]);
+  // Analyse: Notizen des Co-Trainers, drei verschiedene Gegenmittel, eines davon passt
+  const an = analyse(H), anS = (() => { const S = kopie(H); S.verein.personal.scout = 2; return analyse(S); })(), passt = m => HALBZEIT.schwaechen.find(x => x.id === meineSeite(H).hz.schwaeche).mittel === m;
+  ok('Analyse: zwei Notizen ohne Scout, eine mit Scout; drei verschiedene Gegenmittel, genau eines passt; Notizen ohne Platzhalter', an.notizen.length === 2 && !an.sicher && anS.notizen.length === 1 && anS.sicher && new Set(an.optionen).size === 3 && an.optionen.filter(passt).length === 1 && [...an.notizen, ...anS.notizen].every(n => n.length > 20 && !n.includes('{')), an);
+  ok('Analyse (Gegenprobe): gleiche Notizen nach dem Neuladen', JSON.stringify(analyse(kopie(H))) === JSON.stringify(an));
+  const vielfalt = new Set(); for (let n = 0; n < 30; n++) vielfalt.add(meineSeite(zurHalbzeit(1800 + n)).hz.schwaeche);
+  ok('Analyse: über 30 Spiele kommen mindestens 5 verschiedene Schwächen vor', vielfalt.size >= 5, [...vielfalt]);
   const F = kopie(H), falsch = HALBZEIT.schwaechen.find(x => x.id !== meineSeite(F).hz.schwaeche).mittel;
   ok('Spielplan: falsche Gegenmaßnahme kostet etwas, zweiter Versuch ist gesperrt', planSetzen(F, 'mittel', falsch).treffer === false && nah(planWirkung(meineSeite(F), 60).angriff, 0.97) && !planSetzen(F, 'mittel', richtig).ok);
   ok('Spielplan: Scout ab Stufe 2 verrät die Schwäche genau', (() => { const S = kopie(H); S.verein.personal.scout = 2; const t = schwaecheTipp(S); return t.length === 1 && t[0] === meineSeite(S).hz.schwaeche && schwaecheTipp(H).length === 2; })());
@@ -1094,29 +1111,24 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   };
   const betrag = praemieBetrag(H);
   ok('Prämie: kostet bei Sieg genau den Betrag auf dem Knopf, bei Niederlage nichts', geld(true, true) - geld(false, true) === -betrag && geld(true, false) === geld(false, false) && betrag >= 50, { mit: geld(true, true), ohne: geld(false, true), betrag });
-  // Kräfte: Frische nach dem Spiel
-  const frische = art => { const Q = kopie(H); planSetzen(Q, 'kraefte', art); const ids = meineSeite(Q).auf.filter(Boolean); beendeSpieltag(Q); const v = eigenerVerein(Q); return ids.map(id => spielerVon(v, id)?.frische ?? 0); };
-  const fn = frische('normal'), fv = frische('voll'), fsp = frische('sparen');
-  const unten = fn.filter((x, i) => x - fv[i] === 8).length, oben = fn.filter((x, i) => fsp[i] - x === 6 || (x >= 95 && fsp[i] === 100)).length;
-  ok('Kräfte: Vollgas kostet 8 Frische, Sparen bringt 6 (für alle, die durchgespielt haben)', unten >= 8 && oben >= 8, { unten, oben });
   // Fokus-Spieler trifft öfter (über viele Spiele), und Vollgas/Treffer bringt mehr eigene Tore
   let fokusTore = 0, ohneTore = 0, toreMit = 0, toreOhne = 0;
   for (let n = 0; n < 60; n++) {
     const X = zurHalbzeit(1700 + n), se = meineSeite(X), mf = spielerAufPlatz(X, se).find(k => k.pos === 'MF').s.id;
     const A = kopie(X), B = kopie(X), C = kopie(X);
     planSetzen(A, 'fokus', mf); // nur Fokus
-    planSetzen(C, 'kraefte', 'voll'); planSetzen(C, 'mittel', HALBZEIT.schwaechen.find(x => x.id === meineSeite(C).hz.schwaeche).mittel); planSetzen(C, 'schluss', true);
+    planSetzen(C, 'mittel', HALBZEIT.schwaechen.find(x => x.id === meineSeite(C).hz.schwaeche).mittel); setzeSchluss(meineSeite(C), true);
     for (const Q of [A, B, C]) for (let i = 0; i < 80 && !laufVorbei(Q); i++) naechsteMinute(Q);
     const tore = (Q, nurId) => { const sp = meinSpiel(Q), i = sp.heim === Q.eigen ? 0 : 1; return sp.tore_liste.filter(t => t.seite === i && t.minute > 45 && (!nurId || t.id === nurId)).length; };
     fokusTore += tore(A, mf); ohneTore += tore(B, mf); toreMit += tore(C); toreOhne += tore(B);
   }
   ok('Fokus-Spieler: trifft in der 2. Hälfte mindestens doppelt so oft wie ohne Fokus', fokusTore >= 2 * ohneTore && fokusTore >= 6, { fokusTore, ohneTore });
-  ok('Spielplan: Vollgas, richtige Gegenmaßnahme und Schlussoffensive bringen mehr Tore in der 2. Hälfte', toreMit > toreOhne * 1.1, { toreMit, toreOhne });
+  ok('Spielplan: richtige Gegenmaßnahme und Schlussoffensive bringen mehr Tore in der 2. Hälfte', toreMit > toreOhne * 1.1, { toreMit, toreOhne });
   // Speichern
-  const SV = kopie(H); planSetzen(SV, 'kraefte', 'sparen'); planSetzen(SV, 'schluss', true);
-  const isv = importText(exportText(SV)), SV2 = kopie(SV); meineSeite(SV2).hz.kraefte = 'turbo';
+  const SV = kopie(H); planSetzen(SV, 'praemie', true); setzeSchluss(meineSeite(SV), true);
+  const isv = importText(exportText(SV)), SV2 = kopie(SV); meineSeite(SV2).hz.mittel = 'Zaubertrick';
   const isv2 = importText(exportText(SV2));
-  ok('Speichern: Halbzeit-Spielplan übersteht Export und Import, mit unbekannten Werten wird das laufende Spiel verworfen', isv.ok && JSON.stringify(meineSeite(isv.stand).hz) === JSON.stringify(meineSeite(SV).hz) && isv2.ok && !isv2.stand.lauf);
+  ok('Speichern: Halbzeit-Spielplan übersteht Export und Import, mit unbekannten Werten wird das laufende Spiel verworfen', isv.ok && JSON.stringify(meineSeite(isv.stand).hz) === JSON.stringify(meineSeite(SV).hz) && meineSeite(isv.stand).schluss === true && isv2.ok && !isv2.stand.lauf);
   });
   teil(18, () => weltTests(ok));
   teil(19, () => tickerTests(ok)); // Ticker, Wappen, Tonliste

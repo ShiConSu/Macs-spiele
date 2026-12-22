@@ -10,7 +10,7 @@ import { WERTE, BREITE, HOEHE } from '../daten.js';
 import { vereinsDaten, stufeVon, saisonVorbei, wertAuf, euro } from '../kern/liga.js';
 import {
   istHalbzeit, spielAus, minutenText, istPokal, maxWechselJetzt, verlaengerungSteht, beendePokal, tauschePlaetze, stelleUm, setzePressing, setzeHaerte,
-  planSetzen, schwaecheTipp, praemieBetrag, naechsteMinute, beendeSpieltag, meinSpiel, meineSeite, bankVon, wechsle, setzeLaufTaktik, halbzeitAnsprache,
+  planSetzen, analyse, setzeSchluss, praemieBetrag, naechsteMinute, beendeSpieltag, meinSpiel, meineSeite, bankVon, wechsle, setzeLaufTaktik, halbzeitAnsprache,
   tabelleLive, spielerAufPlatz, kabinenBild
 } from '../kern/spieltag.js';
 import { merkeVerlauf, VERLAUF_SCHRITT } from '../kern/zentrale.js';
@@ -25,6 +25,11 @@ const TEMPO = [1, 4, 16];
 const FARBE = { gut: T.gut, schlecht: T.schlecht, normal: T.text, leise: T.text2, grau: T.leise, gelb: T.gelb };
 const GROSS = { x: 24, y: 16, b: 1232, h: 688, r: 1256, u: 704 }; // großes Fenster (Halbzeit)
 const ort = id => vereinsDaten(id).name.split(' ').at(-1);
+const { ab, angriff: sa, abwehr: sw } = HALBZEIT.schluss;
+const SCHLUSS = [
+  { id: 'nein', name: 'Normal', info: 'Bis zum Schluss wie eingestellt' },
+  { id: 'ja', name: `Ab ${ab}.: alles nach vorn`, info: `Ab Minute ${ab}: Angriff +${Math.round((sa - 1) * 100)} %, Abwehr −${Math.round((1 - sw) * 100)} %` }
+];
 
 // Spieltag live: Ticker, Konferenz, Statistik. Aufstellung (Wechsel, Positionen, Formation), Taktik (Ausrichtung,
 // Pressing, Härte) und Halbzeitansprache greifen sofort. Pokalabende laufen hier auch, mit Verlängerung und Elfmeterschießen.
@@ -340,8 +345,8 @@ export class Spiel extends Phaser.Scene {
   zeigeHalbzeit() {
     const W = GROSS, sp = this.sp, wieder = () => this.zeigeHalbzeit(), seite = this.hzSeite === 'plan' && this.seite.hz ? 'plan' : 'kabine';
     const f = this.pausenFenster(`Halbzeit, ${sp.tore[0]} : ${sp.tore[1]}`, 'Zweite Halbzeit', wieder);
-    // Zwei Seiten: Kabine (Bild und Ansprache) und Spielplan (sechs Entscheidungen für die zweite Hälfte)
-    if (this.seite.hz) f.add(umschalter(this, W.r - 352, W.y + 16, 320, 48, [['kabine', 'Kabine'], ['plan', 'Spielplan']], seite, id => { this.hzSeite = id; wieder(); }));
+    // Zwei Seiten: Kabine (Bild und Ansprache) und Analyse (Schwäche des Gegners, Fokus, Joker, Prämie)
+    if (this.seite.hz) f.add(umschalter(this, W.r - 352, W.y + 16, 320, 48, [['kabine', 'Kabine'], ['plan', 'Analyse']], seite, id => { this.hzSeite = id; wieder(); }));
     if (seite === 'plan') return this.zeigePlan(f);
     // Links das Kabinenbild (Liga und Halbzeitstand, Ränder schon in Kartenfarbe ausgeblendet), rechts die Ansprache.
     const bild = kabinenBild(this.stand), x = 748, b = W.r - 32 - x;
@@ -363,45 +368,57 @@ export class Spiel extends Phaser.Scene {
     f.add(knoepfe);
   }
 
-  // Spielplan für die zweite Hälfte: je Zeile links Name und Wirkung, rechts die Wahl.
+  // Analyse für die zweite Hälfte: links das Rätsel um die Schwäche des Gegners, rechts drei Kniffe (Fokus, Joker, Prämie).
   zeigePlan(f) {
-    const hz = this.seite.hz, H = HALBZEIT, W = GROSS, rx = 800, rb = W.r - 28 - rx, neu = () => { this.sichern(); this.zeigeHalbzeit(); }, setze = was => id => { planSetzen(this.stand, was, id); neu(); };
-    const reihe = (i, name, info, farbe = T.text2) => {
-      const y = W.y + 84 + i * 82;
-      f.add([zeile(this, W.x + 16, y, W.b - 32, 74, { blank: true }), fett(this, W.x + 36, y + 24, name, 28).setOrigin(0, 0.5), passend(text(this, W.x + 36, y + 50, info, 24, farbe).setOrigin(0, 0.5), rx - W.x - 48)]);
-      return y + 37;
-    };
-    const wahl = (y, liste, aktiv, fn) => f.add(umschalter(this, rx, y - 24, rb, 48, liste, aktiv, fn));
-    const pz = w => Math.round(Math.abs(w - 1) * 100);
-    // 1. Kräfte
-    wahl(reihe(0, 'Kräfte', H.kraefte.find(x => x.id === hz.kraefte).info), H.kraefte.map(x => [x.id, x.name]), hz.kraefte, setze('kraefte'));
-    // 2. Schwäche des Gegners raten (nur einmal)
-    const tipp = schwaecheTipp(this.stand), namen = tipp.map(id => H.schwaechen.find(x => x.id === id).name), die = H.schwaechen.find(x => x.id === hz.schwaeche);
-    const getroffen = hz.mittel ? die.mittel === hz.mittel : null;
-    const info = hz.mittel ? (getroffen ? `Volltreffer! Angriff +${pz(H.treffer)} %` : `Daneben, es war ${die.name}. Angriff −${pz(H.daneben)} %`)
-      : tipp.length === 1 ? `Der Scout weiß es: ${namen[0]}. Treffer: Angriff +${pz(H.treffer)} %` : `${namen.join(' oder ')}? Richtig +${pz(H.treffer)} %, falsch −${pz(H.daneben)} %`;
-    wahl(reihe(1, 'Schwäche des Gegners', info, hz.mittel ? (getroffen ? T.gut : T.schlecht) : T.text2), H.schwaechen.map(x => [x.mittel, x.mittel]), hz.mittel, id => {
-      if (hz.mittel) return;
-      const e = planSetzen(this.stand, 'mittel', id);
-      if (e.ok) this.schreibe(e.treffer ? `Kabine: ${id} gegen die Schwäche. Volltreffer!` : `Kabine: ${id}. Leider die falsche Schwäche.`, e.treffer ? FARBE.gut : FARBE.schlecht);
-      neu();
+    const hz = this.seite.hz, H = HALBZEIT, W = GROSS, neu = () => { this.sichern(); this.zeigeHalbzeit(); }, pz = w => Math.round(Math.abs(w - 1) * 100);
+    // Links: Gegner-Analyse
+    const lx = W.x + 16, lb = 660, a = analyse(this.stand);
+    f.add([zeile(this, lx, W.y + 76, lb, W.h - 76 - 80, { blank: true }), fett(this, lx + 24, W.y + 108, 'Gegner-Analyse', 36).setOrigin(0, 0.5)]);
+    f.add(text(this, lx + 24, W.y + 148, `Dein Co-Trainer hat den Gegner beobachtet. Finde die Schwäche des Gegners und wähle das passende Gegenmittel. Richtig: Angriff +${pz(H.treffer)} % in der 2. Halbzeit, falsch: −${pz(H.daneben)} %. Du hast einen Versuch.`, 24, T.text2, { wordWrap: { width: lb - 48 } }).setOrigin(0, 0));
+    f.add(fett(this, lx + 24, W.y + 232, a.sicher ? 'Notiz des Co-Trainers (der Scout ist sich sicher)' : 'Notizen des Co-Trainers (nur eine stimmt)', 24, a.sicher ? T.gut : T.gelb).setOrigin(0, 0.5));
+    let y = W.y + 252;
+    for (const n of a.notizen) {
+      const t = text(this, lx + 72, 0, `„${n}“`, 28, T.text, { wordWrap: { width: lb - 112 } }), h = Math.max(56, t.height + 24);
+      f.add([zeile(this, lx + 24, y, lb - 48, h, { hell: true }), spielsymbol(this, lx + 48, y + h / 2, 'kabine', 26), t.setOrigin(0, 0.5).setY(y + h / 2)]);
+      y += h + 10;
+    }
+    f.add(fett(this, lx + 24, y + 22, 'Welches Gegenmittel?', 24, T.text2).setOrigin(0, 0.5));
+    const kb = (lb - 48 - 16) / 3;
+    a.optionen.forEach((m, i) => {
+      const k = knopf(this, lx + 24 + kb / 2 + i * (kb + 8), y + 72, kb, 48, m, () => {
+        const e = planSetzen(this.stand, 'mittel', m);
+        if (e.ok) { this.schreibe(e.treffer ? `Kabine: ${m} gegen die Schwäche des Gegners. Volltreffer!` : `Kabine: ${m}. Leider die falsche Schwäche.`, e.treffer ? FARBE.gut : FARBE.schlecht, 'kabine'); ton(this, e.treffer ? 'sieg' : 'fehler', 0.5); }
+        neu();
+      }, { farbe: K.flaeche });
+      if (a.gewaehlt) { if (m === a.richtig) k.setFarbe(K.wahl); else if (m === a.gewaehlt) k.setFarbe(K.gefahr); k.disableInteractive(); }
+      f.add(k);
     });
-    // 3. Fokus-Spieler (Feldspieler auf dem Platz, durchblättern)
-    const rang = { ST: 0, MF: 1, AB: 2 }, feld = spielerAufPlatz(this.stand, this.seite).filter(x => x.s && x.pos !== 'TW').sort((a, b) => rang[a.pos] - rang[b.pos]);
+    const ergebnis = !a.gewaehlt ? (a.sicher ? '' : 'Tipp: Ein Scout ab Stufe 2 erkennt die Schwäche sicher.') : a.gewaehlt === a.richtig ? `Volltreffer! Ihre Schwäche: ${a.schwaeche}. Angriff +${pz(H.treffer)} %.` : `Daneben. Ihre Schwäche war: ${a.schwaeche} (richtig: ${a.richtig}). Angriff −${pz(H.daneben)} %.`;
+    f.add(text(this, lx + 24, y + 124, ergebnis, 24, !a.gewaehlt ? T.leise : a.gewaehlt === a.richtig ? T.gut : T.schlecht, { wordWrap: { width: lb - 48 } }).setOrigin(0, 0.5));
+    // Rechts: Kniffe
+    const rx = lx + lb + 16, rb = W.r - 16 - rx;
+    f.add(fett(this, rx + 8, W.y + 100, 'Kniffe für die 2. Halbzeit', 28).setOrigin(0, 0.5));
+    const karte = (i, name, info, farbe = T.text2) => {
+      const ky = W.y + 124 + i * 166;
+      f.add([zeile(this, rx, ky, rb, 156, { blank: true }), fett(this, rx + 20, ky + 26, name, 28).setOrigin(0, 0.5), text(this, rx + 20, ky + 52, info, 24, farbe, { wordWrap: { width: rb - 40 } }).setOrigin(0, 0)]);
+      return ky + 124;
+    };
+    // Fokus-Spieler (Feldspieler auf dem Platz, durchblättern)
+    const rang = { ST: 0, MF: 1, AB: 2 }, feld = spielerAufPlatz(this.stand, this.seite).filter(x => x.s && x.pos !== 'TW').sort((p, q) => rang[p.pos] - rang[q.pos]);
     const fi = feld.findIndex(x => x.s.id === hz.fokus), fs = fi >= 0 ? feld[fi].s : null;
-    let y = reihe(2, 'Fokus-Spieler', fs ? `Trifft ${H.fokus.gewicht}-mal so oft, sein Tor bringt Moral +${pz(H.fokus.tor)} %` : 'Einer bekommt die Bälle und trifft öfter, die anderen seltener');
+    let ky = karte(0, 'Fokus-Spieler', fs ? `Bekommt die Bälle und trifft ${H.fokus.gewicht}-mal so oft. Sein Tor bringt Moral +${pz(H.fokus.tor)} %.` : 'Ein Spieler bekommt alle Bälle und trifft öfter, die anderen seltener.');
     const weiter = d => { const n = feld[((fi + 1 + d + feld.length + 1) % (feld.length + 1)) - 1]; planSetzen(this.stand, 'fokus', n ? n.s.id : 0); neu(); };
-    const pfeil = (x, d) => { const k = knopf(this, x, y, 48, 48, '', () => weiter(d), { farbe: K.flaeche }); k.add(this.add.graphics().fillStyle(0xeef3ff, 1).fillTriangle(d * -7, -11, d * -7, 11, d * 10, 0)); return k; };
-    f.add([pfeil(rx + 24, -1), passend(fett(this, rx + rb / 2, y, fs ? `${fs.name} (${fs.pos})` : 'Keiner', 28, fs ? T.text : T.leise).setOrigin(0.5), rb - 120), pfeil(rx + rb - 24, 1)]);
-    // 4. Joker
+    const pfeil = (x, d) => { const k = knopf(this, x, ky, 48, 48, '', () => weiter(d), { farbe: K.flaeche }); k.add(this.add.graphics().fillStyle(0xeef3ff, 1).fillTriangle(d * -7, -11, d * -7, 11, d * 10, 0)); return k; };
+    f.add([pfeil(rx + 44, -1), passend(fett(this, rx + rb / 2, ky, fs ? `${fs.name} (${fs.pos})` : 'Keiner', 28, fs ? T.text : T.leise).setOrigin(0.5), rb - 160), pfeil(rx + rb - 44, 1)]);
+    // Joker
     const joker = hz.joker ? this.stand.vereine[this.seite.id].kader.find(s => s.id === hz.joker) : null, aufBank = joker && bankVon(this.stand, this.seite).some(s => s.id === joker.id);
-    y = reihe(3, 'Joker', hz.jokerAktiv ? `${joker.name} ist drin: Angriff +${pz(H.joker.angriff)} %, trifft öfter` : joker ? `${joker.name} (${joker.pos}) ist heute heiß: eingewechselt Angriff +${pz(H.joker.angriff)} %` : 'Heute ist kein Joker auf der Bank');
-    if (aufBank && !hz.jokerAktiv) f.add(knopf(this, rx + rb / 2, y, rb, 48, 'Einwechseln', () => this.zeigeWechsel('', () => this.zeigeHalbzeit()), { farbe: K.flaeche }));
-    else if (hz.jokerAktiv) f.add(fett(this, rx + rb / 2, y, 'Eingewechselt', 28, T.gut).setOrigin(0.5));
-    // 5. Prämie, 6. Schlussoffensive
+    ky = karte(1, 'Joker', hz.jokerAktiv ? `${joker.name} ist drin: Angriff +${pz(H.joker.angriff)} %, trifft öfter.` : joker ? `${joker.name} (${joker.pos}) ist heute heiß. Nur jetzt eingewechselt: Angriff +${pz(H.joker.angriff)} %.` : 'Heute ist kein Joker auf der Bank.');
+    if (aufBank && !hz.jokerAktiv) f.add(knopf(this, rx + rb / 2, ky, rb - 40, 48, `${joker.name} einwechseln`, () => this.zeigeWechsel('', () => this.zeigeHalbzeit()), { farbe: K.flaeche }));
+    else if (hz.jokerAktiv) f.add(fett(this, rx + rb / 2, ky, 'Eingewechselt', 28, T.gut).setOrigin(0.5));
+    // Siegprämie
     const betrag = praemieBetrag(this.stand);
-    wahl(reihe(4, 'Siegprämie', `Moral +${pz(H.praemie.moral)} % sofort, bezahlt wird nur bei Sieg`), [[false, 'Keine'], [true, euro(betrag)]], !!hz.praemie, setze('praemie'));
-    wahl(reihe(5, 'Schlussoffensive', `Ab Minute ${H.schluss.ab}: Angriff +${pz(H.schluss.angriff)} %, Abwehr −${pz(H.schluss.abwehr)} %`), [[false, 'Nein'], [true, 'Alles nach vorn']], !!hz.schluss, setze('schluss'));
+    ky = karte(2, 'Siegprämie', `Moral +${pz(H.praemie.moral)} % sofort. Bezahlt wird nur bei Sieg.`);
+    f.add(umschalter(this, rx + 20, ky - 24, rb - 40, 48, [[false, 'Keine'], [true, euro(betrag)]], !!hz.praemie, id => { planSetzen(this.stand, 'praemie', id); neu(); }));
   }
 
   // Pokal: Pause vor der Verlängerung, mit einem zusätzlichen Wechsel.
@@ -422,16 +439,17 @@ export class Spiel extends Phaser.Scene {
     const pz = w => `${w > 1 ? '+' : '−'}${Math.round(Math.abs(w - 1) * 100)} %`;
     [['Ausrichtung', TAKTIKEN, se.taktik, id => setzeLaufTaktik(se, id), t => (t.angriff === 1 && t.abwehr === 1 ? 'Angriff und Abwehr gleich stark' : `Angriff ${pz(t.angriff)}, Abwehr ${pz(t.abwehr)}`)],
       ['Pressing', PRESSING, se.pressing ?? 'normal', id => setzePressing(se, id), t => t.info],
-      ['Härte', HAERTE, se.haerte ?? 'normal', id => setzeHaerte(se, id), t => t.info]].forEach(([titel, liste, aktiv, setze, info], i) => {
-      const y = W.y + 96 + i * 120, gewaehlt = liste.find(t => t.id === aktiv) ?? liste[1];
+      ['Härte', HAERTE, se.haerte ?? 'normal', id => setzeHaerte(se, id), t => t.info],
+      ['Schlussphase', SCHLUSS, se.schluss || se.hz?.schluss ? 'ja' : 'nein', id => setzeSchluss(se, id === 'ja'), t => t.info]].forEach(([titel, liste, aktiv, setze, info], i) => {
+      const y = W.y + 84 + i * 104, gewaehlt = liste.find(t => t.id === aktiv) ?? liste[1];
       f.add(fett(this, W.x + 32, y + 24, titel, 28).setOrigin(0, 0.5));
       f.add(umschalter(this, W.x + 200, y, W.b - 232, 48, liste.map(t => [t.id, t.name]), gewaehlt.id, id => {
         if (id === aktiv) return;
         setze(id); this.schreibe(`${titel}: ${liste.find(t => t.id === id).name}.`, FARBE.gelb); this.sichern(); this.zeigeTaktik(zurueck);
       }));
-      f.add(text(this, W.x + 212, y + 70, info(gewaehlt), 24, T.text2).setOrigin(0, 0.5));
+      f.add(text(this, W.x + 212, y + 66, info(gewaehlt), 24, T.text2).setOrigin(0, 0.5));
     });
-    f.add(hauptknopf(this, W.x + W.b / 2, W.u - 44, 300, 48, 'Fertig', fertig));
+    f.add(hauptknopf(this, W.x + W.b / 2, W.u - 34, 300, 48, 'Fertig', fertig));
   }
 
   // Wechseln: links das Feld. Platz antippen, dann Ersatz rechts (= Wechsel) oder einen zweiten Platz (= Positionen tauschen).

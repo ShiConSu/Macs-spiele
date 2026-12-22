@@ -141,23 +141,23 @@ export const ANSPRACHE = {
   fordernd: { name: 'Fordern', wirkung: { vorne: 1.02, remis: 1.04, hinten: 1.04 }, gut: 'Klare Worte. Die Jungs nicken entschlossen.', schlecht: 'Die Ansage kommt an, aber ohne große Begeisterung.' },
   wuetend: { name: 'Wütend werden', wirkung: { vorne: 0.95, remis: 1.0, hinten: 1.08 }, gut: 'Die Kabinentür knallt. Jetzt brennen alle!', schlecht: 'Wutrede trotz Führung? Die Stimmung ist im Keller.' }
 };
-// Halbzeit-Spielplan: Entscheidungen für die zweite Hälfte (nur der eigene Verein). Alle Zahlen stehen auf den Knöpfen.
-// kraefte: angriff/abwehr wirken auf die Mannschaftswerte, kond auf den Konditionsverlust, verletzung auf das Risiko,
-//          frische auf die Frische nach dem Spiel (für alle, die in der 2. Hälfte gespielt haben).
-// schwaechen: der Gegner hat eine verdeckte Schwäche; die passende Gegenmaßnahme gibt treffer, die falsche daneben (Angriff).
+// Halbzeit-Analyse: Entscheidungen für die zweite Hälfte (nur der eigene Verein). Alle Zahlen stehen auf den Knöpfen.
+// schwaechen: der Gegner hat eine verdeckte Schwäche. Der Co-Trainer notiert Beobachtungen (hinweise, {spieler} = ein Gegenspieler
+//             auf Position pos). Das passende Gegenmittel gibt treffer, ein falsches daneben (Angriff in der 2. Hälfte).
 // fokus: Gewicht des Fokus-Spielers bei der Torschützenwahl, tor = Moral, wenn er trifft.
 // joker: ein Bankspieler ist heute heiß; zur Halbzeit eingewechselt: angriff solange er spielt, gewicht als Torschütze.
-// praemie: Moral für die 2. Hälfte, kostet bei Sieg anteil × Wochengehälter. schluss: ab Minute ab alles nach vorn.
+// praemie: Moral für die 2. Hälfte, kostet bei Sieg anteil × Wochengehälter.
+// schluss: Taktik „Schlussoffensive“, ab Minute ab alles nach vorn (jederzeit im Taktikfenster einstellbar).
 export const HALBZEIT = {
-  kraefte: [
-    { id: 'sparen', name: 'Sparen', angriff: 0.92, abwehr: 0.96, kond: 0.6, verletzung: 0.7, frische: 6, info: 'Angriff −8 %, Abwehr −4 %, danach Frische +6, weniger Verletzungen' },
-    { id: 'normal', name: 'Normal', angriff: 1, abwehr: 1, kond: 1, verletzung: 1, frische: 0, info: 'Keine Änderung' },
-    { id: 'voll', name: 'Vollgas', angriff: 1.06, abwehr: 1.03, kond: 1.5, verletzung: 1.6, frische: -8, info: 'Angriff +6 %, Abwehr +3 %, Frische −8, mehr Verletzungen' }
-  ],
   schwaechen: [
-    { id: 'tempo', name: 'Tempo', mittel: 'Steilpässe' },
-    { id: 'kondition', name: 'Kondition', mittel: 'Dauerdruck' },
-    { id: 'kopfball', name: 'Kopfball', mittel: 'Flanken' }
+    { id: 'tempo', name: 'langsame Abwehr', mittel: 'Steilpässe', pos: 'AB', hinweise: ['{spieler} dreht sich bei jedem Ball in die Tiefe viel zu spät um.', 'Ihre Abwehr steht hoch, aber hinten ist sie langsam wie ein Traktor.', 'Wenn wir den Ball schnell hinter die Kette spielen, laufen sie nur hinterher.'] },
+    { id: 'kondition', name: 'schlechte Kondition', mittel: 'Dauerdruck', pos: 'MF', hinweise: ['{spieler} schnauft schon seit der 30. Minute wie eine Dampflok.', 'Nach jedem Sprint stehen sie mit den Händen auf den Knien.', 'Ihr Mittelfeld läuft kaum noch zurück, wenn wir lange am Ball bleiben.'] },
+    { id: 'kopfball', name: 'schwach in der Luft', mittel: 'Flanken', pos: 'AB', hinweise: ['{spieler} ist groß, springt aber bei hohen Bällen nie richtig hoch.', 'Bei Bällen von außen in den Strafraum sind sie völlig unsortiert.', 'Jeder hohe Ball in ihren Sechzehner sorgt für Chaos.'] },
+    { id: 'torwart', name: 'unsicherer Torwart', mittel: 'Fernschüsse', pos: 'TW', hinweise: ['Ihr Torwart {spieler} lässt Bälle aus der Distanz nach vorne abprallen.', 'Der Keeper steht oft zwei Meter zu weit vor seinem Tor.', '{spieler} hat beim Warmmachen schon drei leichte Bälle fallen lassen.'] },
+    { id: 'aufbau', name: 'wackliger Spielaufbau', mittel: 'Hoch anlaufen', pos: 'AB', hinweise: ['Sobald man {spieler} unter Druck setzt, drischt er den Ball ins Aus.', 'Hinten spielen sie sich den Ball nervös hin und her.', 'Ihr Torwart weiß bei Rückpässen nie, wohin mit dem Ball.'] },
+    { id: 'zweikampf', name: 'stürmische Verteidiger', mittel: 'Ins Dribbling gehen', pos: 'AB', hinweise: ['{spieler} geht im Eins-gegen-eins jedes Mal zu früh in den Zweikampf.', 'Wer ihren Verteidiger einmal umspielt, hat danach freie Bahn.', 'Ihre Abwehr wirft sich in jeden Ball, aber steht danach auf dem falschen Fuß.'] },
+    { id: 'standards', name: 'Chaos bei Standards', mittel: 'Standards erzwingen', pos: 'MF', hinweise: ['Bei Ecken wissen sie nicht, wer wen decken soll.', 'Nach unserem letzten Freistoß standen zwei von uns völlig frei.', '{spieler} schreit bei jeder Ecke herum, aber keiner hört auf ihn.'] },
+    { id: 'seite', name: 'offene linke Seite', mittel: 'Über rechts angreifen', pos: 'AB', hinweise: ['{spieler} rückt auf links ständig mit nach vorn und fehlt dann hinten.', 'Auf ihrer linken Abwehrseite ist nach Ballverlusten oft niemand.', 'Fast alle ihre Gegentore der letzten Wochen kamen über ihre linke Seite.'] }
   ],
   treffer: 1.12, daneben: 0.97,
   fokus: { gewicht: 3, tor: 1.03 },

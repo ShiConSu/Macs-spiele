@@ -12,12 +12,15 @@ export const SCHWERPUNKTE = Object.keys(TRAINING.schwerpunkte);
 export const INTENSITAETEN = Object.keys(TRAINING.intensitaeten);
 
 export function neuesTraining() {
-  return { schwerpunkt: 'ausgewogen', intensitaet: 'normal', lager: '', teamgeist: 0, einzel: [] };
+  return { schwerpunkt: 'ausgewogen', intensitaet: 'normal', stamm: 'normal', lager: '', teamgeist: 0, einzel: [] };
 }
 export const training = stand => stand.training ?? (stand.training = neuesTraining());
 
-export function setzeTraining(stand, { schwerpunkt, intensitaet }) {
+// intensitaet gilt für alle, die am Spieltag weniger als 45 Minuten gespielt haben, stamm für die anderen (Belastungssteuerung).
+export const stammIntensitaet = t => t.stamm ?? t.intensitaet;
+export function setzeTraining(stand, { schwerpunkt, intensitaet, stamm }) {
   const t = training(stand);
+  if (stamm !== undefined && INTENSITAETEN.includes(stamm)) t.stamm = stamm;
   if (schwerpunkt !== undefined && SCHWERPUNKTE.includes(schwerpunkt)) t.schwerpunkt = schwerpunkt;
   if (intensitaet !== undefined && INTENSITAETEN.includes(intensitaet)) t.intensitaet = intensitaet;
   return t;
@@ -61,14 +64,15 @@ export function fokus(schwerpunkt, s, k) {
 // Eine Trainingswoche (nach jedem Spieltag). minuten: Id → gespielte Minuten (null = ohne Spiel, z. B. im Trainingslager).
 // Liefert Texte für den Spielbericht.
 export function trainingsWoche(stand, r, minuten = null, { einheiten = 1, ohneRisiko = false } = {}) {
-  const t = training(stand), int = TRAINING.intensitaeten[t.intensitaet], v = eigenerVerein(stand), texte = [], fortschritte = [];
+  const t = training(stand), v = eigenerVerein(stand), texte = [], fortschritte = [];
   const co = 1 + (personal(stand, 'co') - 1) * TRAINING.coFaktor, E = TRAINING.einzel, ez = einzel(stand);
   for (const s of v.kader) {
     if (s.verletzt > 0) continue;
+    const gespielt = minuten !== null && (minuten[s.id] ?? 0) >= 45, int = TRAINING.intensitaeten[gespielt ? stammIntensitaet(t) : t.intensitaet];
     const eigen = t.schwerpunkt === 'erholung' ? null : ez.find(e => e.id === s.id);
     if (t.schwerpunkt === 'erholung') s.frische = Math.min(100, s.frische + TRAINING.erholungFrische * einheiten);
     s.frische = Math.max(0, Math.min(100, s.frische + int.frische * einheiten - (eigen ? E.frische * einheiten : 0)));
-    const einsatz = minuten === null ? 1 : (minuten[s.id] ?? 0) >= 45 ? TRAINING.einsatzBonus : TRAINING.bankFaktor;
+    const einsatz = minuten === null ? 1 : gespielt ? TRAINING.einsatzBonus : TRAINING.bankFaktor;
     const basis = jahresPlus(s) / stand.plan.length * int.fortschritt * co * einsatz * einheiten;
     let plus = 0;
     if (basis > 0) for (const k of Object.keys(POSITIONEN[s.pos].gewichte)) {

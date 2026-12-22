@@ -80,7 +80,7 @@ function pruefeLauf(l, s) {
         const v = s.vereine[se?.id], kader = new Set(v?.kader.map(x => x.id));
         return se.id === (i ? sp.gast : sp.heim) && FORMATIONEN[se.formation] && TAKTIKEN.some(t => t.id === se.taktik)
           && Array.isArray(se.auf) && se.auf.length === 11 && se.auf.every(id => id === null || kader.has(id))
-          && idListe(se.raus) && idListe(se.gelb) && Array.isArray(se.gesperrt) && se.gesperrt.every(p => ganz(p, 0, 10)) && ganz(se.wechsel, 0, maxW) && (se.pressing === undefined || PRESSING.some(t => t.id === se.pressing)) && (se.haerte === undefined || HAERTE.some(t => t.id === se.haerte)) && (se.umgestellt === undefined || ganz(se.umgestellt, 0, 11)) && zahl(se.moral, 0.5, 1.5)
+          && idListe(se.raus) && idListe(se.gelb) && Array.isArray(se.gesperrt) && se.gesperrt.every(p => ganz(p, 0, 10)) && ganz(se.wechsel, 0, maxW) && (se.pressing === undefined || PRESSING.some(t => t.id === se.pressing)) && (se.haerte === undefined || HAERTE.some(t => t.id === se.haerte)) && (se.umgestellt === undefined || ganz(se.umgestellt, 0, 11)) && (se.schluss === undefined || typeof se.schluss === 'boolean') && zahl(se.moral, 0.5, 1.5)
           && se.einsatz && Object.entries(se.einsatz).every(([id, e]) => kader.has(Number(id)) && Array.isArray(e) && ganz(e[0], 0, ende) && ganz(e[1], 0, ende))
           && se.kond && Object.entries(se.kond).every(([id, k]) => kader.has(Number(id)) && zahl(k, 0, 100))
           && Array.isArray(se.neueVerletzte) && se.neueVerletzte.every(x => x && kader.has(x.id) && ganz(x.dauer, 1, 9))
@@ -93,9 +93,9 @@ function pruefeLauf(l, s) {
 // Halbzeit-Spielplan des eigenen Vereins (fehlt bei älteren Spielständen)
 function planOk(hz, kader) {
   const S = HALBZEIT.schwaechen, sid = id => S.some(x => x.id === id), idOk = id => id === 0 || kader.has(id);
-  return !!hz && HALBZEIT.kraefte.some(k => k.id === hz.kraefte) && sid(hz.schwaeche) && Array.isArray(hz.tipp) && hz.tipp.length === 2 && hz.tipp.every(sid) && hz.tipp.includes(hz.schwaeche)
+  return !!hz && (hz.kraefte === undefined || ['sparen', 'normal', 'voll'].includes(hz.kraefte)) && sid(hz.schwaeche) && Array.isArray(hz.tipp) && hz.tipp.length === 2 && hz.tipp.every(sid) && hz.tipp.includes(hz.schwaeche)
     && (hz.mittel === '' || S.some(x => x.mittel === hz.mittel)) && idOk(hz.fokus) && idOk(hz.joker)
-    && ['jokerAktiv', 'praemie', 'schluss'].every(k => typeof hz[k] === 'boolean');
+    && ['jokerAktiv', 'praemie'].every(k => typeof hz[k] === 'boolean') && (hz.schluss === undefined || typeof hz.schluss === 'boolean');
 }
 const ganz = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
 const zahl = (x, a, b) => typeof x === 'number' && Number.isFinite(x) && x >= a && x <= b;
@@ -114,10 +114,10 @@ function pruefeSpieler(s, ids) {
 
 // Meilenstein 5: Training, Jugend, Statistik, Chronik, Stärke zu Saisonbeginn. Liefert saubere Kopien oder null.
 function pruefeTraining(t) {
-  if (!t || !SCHWERPUNKTE.includes(t.schwerpunkt) || !INTENSITAETEN.includes(t.intensitaet) || !textOk(t.lager, 12) || !ganz(t.teamgeist, 0, TRAINING.lagerTeamgeist)) return null;
+  if (!t || !SCHWERPUNKTE.includes(t.schwerpunkt) || !INTENSITAETEN.includes(t.intensitaet) || (t.stamm !== undefined && !INTENSITAETEN.includes(t.stamm)) || !textOk(t.lager, 12) || !ganz(t.teamgeist, 0, TRAINING.lagerTeamgeist)) return null;
   const einzel = t.einzel === undefined ? [] : t.einzel; // fehlt bei älteren Spielständen
   if (!Array.isArray(einzel) || einzel.length > TRAINING.einzel.max || !einzel.every(e => e && ganz(e.id, 1, 1e6) && WERTE_LISTE.includes(e.wert)) || new Set(einzel.map(e => e.id)).size !== einzel.length) return null;
-  return { schwerpunkt: t.schwerpunkt, intensitaet: t.intensitaet, lager: t.lager, teamgeist: t.teamgeist, einzel: einzel.map(e => ({ id: e.id, wert: e.wert })) };
+  return { schwerpunkt: t.schwerpunkt, intensitaet: t.intensitaet, stamm: t.stamm ?? t.intensitaet, lager: t.lager, teamgeist: t.teamgeist, einzel: einzel.map(e => ({ id: e.id, wert: e.wert })) };
 }
 function pruefeJugend(j, ids) {
   if (!j || !Array.isArray(j.spieler) || j.spieler.length > TRAINING.jugendMax || !ganz(j.jahrgang, 2000, 2200)) return null;

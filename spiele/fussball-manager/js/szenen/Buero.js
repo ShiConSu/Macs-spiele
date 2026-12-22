@@ -6,11 +6,12 @@ import {
 } from '../ui.js';
 import { LAUTSTAERKEN, lautstaerke, setzeLautstaerke } from '../ui/klang.js';
 import { zeichneFeld } from '../ui/feld.js';
+import { spielsymbol } from '../ui/symbole.js';
 import { SCHAERFE } from '../ui/thema.js';
 import { POSITIONEN, TAKTIKEN, FORMATIONEN, WERTNAMEN } from '../daten/inhalte.js';
 import {
   vereinsDaten, eigenerVerein, spielerVon, plaetze, besteElf, setzeFormation, setzeSpieler, pruefeAufstellung,
-  platz, saisonVorbei, stufeVon, ungelesen, euro, verfuegbar, wertAuf
+  platz, saisonVorbei, stufeVon, ungelesen, euro, verfuegbar, wertAuf, belastbarkeit
 } from '../kern/liga.js';
 import { starteSpieltag, startePokal } from '../kern/spieltag.js';
 import { pokalFaellig, imPokal } from '../kern/pokal.js';
@@ -239,7 +240,7 @@ export class Buero extends Phaser.Scene {
     this.rein(passend(text(this, x + 496, Y + 36, sl || gew ? 'Stärke mit heutiger Frische' : status, 24, sl || gew ? T.text2 : farbe).setOrigin(0, 0.5), b - 496));
     const liste = this.sortierteListe(v, sl?.pos), ty = Y + 60, rh = Math.min(28, Math.floor((H - 60 - 40) / Math.max(1, liste.length)));
     this.rein(tafel(this, x, ty, b, H - 60));
-    this.rein(text(this, x + 16, ty + 18, 'Pos', 24, T.leise).setOrigin(0, 0.5), text(this, x + 52, ty + 18, 'Spieler', 24, T.leise).setOrigin(0, 0.5), text(this, x + 380, ty + 18, 'Frische', 24, T.leise).setOrigin(0, 0.5),
+    this.rein(text(this, x + 16, ty + 18, 'Pos', 24, T.leise).setOrigin(0, 0.5), text(this, x + 52, ty + 18, 'Spieler', 24, T.leise).setOrigin(0, 0.5), text(this, x + 380, ty + 18, 'Frische', 24, T.leise).setOrigin(0, 0.5), spielsymbol(this, x + 340, ty + 18, 'trikot', 16),
       text(this, x + b - 16, ty + 18, sl ? `Stärke als ${sl.pos}` : 'Stärke', 24, T.leise).setOrigin(1, 0.5));
     liste.forEach((sp, i) => {
       const y = ty + 34 + i * rh, imTeam = v.aufstellung.includes(sp.id), m = y + rh / 2;
@@ -247,7 +248,7 @@ export class Buero extends Phaser.Scene {
       this.rein(position(this, x + 16, m, sp.pos));
       const n = this.rein(passend(fett(this, x + 52, m, `${sp.vorname} ${sp.name}`, 24).setOrigin(0, 0.5), 220));
       this.rein(zeichen(this, x + 52 + n.width + 14, m, { ...sp, gelb: 0 }));
-      if (imTeam) this.rein(text(this, x + 340, m, 'Elf', 24, T.akzent).setOrigin(0.5));
+      if (imTeam) this.rein(spielsymbol(this, x + 340, m, 'trikot', 20)); // steht in der Startelf
       this.rein(frische(this, x + 380, m, 80, sp.frische));
       this.rein(zahl(this, x + b - 16, m, runde1(wertAuf(sp, sl?.pos ?? sp.pos)), 28).setOrigin(1, 0.5));
     });
@@ -305,15 +306,16 @@ export class Buero extends Phaser.Scene {
       const an = sort.nach === schluessel, t = this.rein(text(this, x, ky, name + (an ? (sort.ab ? '▾' : '▴') : ''), 24, an ? T.text : T.leise).setOrigin(origin, 0.5));
       t.setInteractive({ useHandCursor: true }).on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => { this.kaderSort = { nach: schluessel, ab: an ? !sort.ab : true }; ton(this, 'klick', 0.5); this.neu(); });
     };
-    kopf('pos', 'Pos', X + 18, 0); kopf('name', 'Spieler', X + 60, 0);
+    kopf('pos', 'Pos', X + 18, 0); kopf('name', 'Spieler', X + 80, 0); this.rein(spielsymbol(this, X + 66, ky, 'trikot', 16));
     spalten.forEach(([k, n, r]) => kopf(k, n, X + r, 1));
     liste.forEach((sp, i) => {
       const y = Y + 40 + i * rh, m = y + rh / 2;
       this.rein(zeile(this, X + 8, y, lb - 16, rh, { gewaehlt: sp.id === this.kaderWahl, blank: i % 2 === 1, aktion: () => { this.kaderWahl = sp.id; this.neu(); } })).spieler = sp.id;
       this.rein(position(this, X + 18, m, sp.pos));
       const da = sp.verletzt > 0 || sp.sperre > 0 || sp.gelb > 0;
-      const n = this.rein(passend(fett(this, X + 60, m, `${sp.vorname} ${sp.name}`, 28).setOrigin(0, 0.5), da ? 146 : 182));
-      this.rein(zeichen(this, X + 60 + n.width + 14, m, sp));
+      if (v.aufstellung.includes(sp.id)) this.rein(spielsymbol(this, X + 66, m, 'trikot', 18)); // steht in der Startelf
+      const n = this.rein(passend(fett(this, X + 80, m, `${sp.vorname} ${sp.name}`, 28).setOrigin(0, 0.5), da ? 130 : 166));
+      this.rein(zeichen(this, X + 80 + n.width + 14, m, sp));
       spalten.forEach(([k, , r, inhalt, , farbe]) => { if (k !== 'frische' && k !== 'staerke') this.rein(text(this, X + r, m, inhalt(sp), 24, farbe?.(sp) ?? T.text).setOrigin(1, 0.5)); });
       this.rein(frische(this, X + 500, m, 36, sp.frische));
       this.rein(zahl(this, X + lb - 16, m, runde1(staerke(sp)), 28).setOrigin(1, 0.5));
@@ -335,6 +337,7 @@ export class Buero extends Phaser.Scene {
     this.rein(this.add.rectangle(x + 20, y - 8, b - 40, 1, 0xffffff, 0.08).setOrigin(0));
     y += 8;
     info('Frische', `${Math.round(sp.frische)} %`, sp.frische >= 60 ? T.gut : T.schlecht);
+    info('Belastbarkeit', belastbarkeit(sp), { hoch: T.gut, mittel: T.text, gering: T.gelb }[belastbarkeit(sp)]);
     info('Saison', `${stat[0]} Spiele, ${stat[1]} Tore`);
     info('Vertrag', `bis ${sp.vertrag.bis}`, sp.vertrag.bis <= st.saison ? T.gelb : T.text);
     info('Gehalt', `${euro(sp.vertrag.gehalt)} pro Woche`);

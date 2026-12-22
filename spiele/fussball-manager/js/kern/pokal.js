@@ -5,7 +5,7 @@
 import { POKAL, WERTE } from '../daten.js';
 import { zufall } from './zufall.js';
 import { testSpiel, verlaengerung } from './spieltag.js';
-import { vereinsDaten, eigenerVerein, stufeVon, buche, schreibePost, euro, ersetzeAusfaelle, besteElf, pruefeAufstellung, spielerVon, ligaIds } from './liga.js';
+import { vereinsDaten, eigenerVerein, stufeVon, buche, schreibePost, euro, ersetzeAusfaelle, besteElf, pruefeAufstellung, spielerVon, ligaIds, nachEinsatz } from './liga.js';
 import { FAZIT, LIGEN } from '../daten/inhalte.js';
 import { pokalPraemie } from './geld.js';
 import { rekordePokal } from './rekorde.js';
@@ -71,7 +71,7 @@ function pokalFolgen(stand, sp) {
     const v = stand.vereine[seite.id];
     for (const [id, e] of Object.entries(seite.einsatz)) {
       const s = spielerVon(v, Number(id));
-      if (s && e[1] > e[0]) s.frische = Math.max(WERTE.frischeMin, Math.round(s.frische - WERTE.frischeVerlust * WERTE.pokalMuedigkeit * (e[1] - e[0]) / 90));
+      if (s && e[1] > e[0]) nachEinsatz(s, e[1] - e[0], WERTE.pokalMuedigkeit);
     }
     for (const x of seite.neueVerletzte) { const s = spielerVon(v, x.id); if (s) s.verletzt = Math.max(s.verletzt || 0, x.dauer); }
   }
