@@ -380,6 +380,8 @@ function spielMinute(stand, sp, m, r, plus = 0) {
         else { seite.gelb.push(k.s.id); sp.stat[i].gelb++; ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'gelb', spieler: k.s.name }); }
       } else ereignisse.push({ minute: m, spiel: sp, seite: 1 - i, art: 'foul', spieler: zufallsSpieler(stand, sp.seiten[1 - i], r)?.s?.name ?? 'jemand' });
     }
+    const kz = ereignisse.at(-1); // Karten merken (für die Torgefahr-Leiste)
+    if (kz?.spiel === sp && kz.minute === m && ['gelb', 'rot', 'gelbrot'].includes(kz.art)) (sp.karten ??= []).push({ minute: m, seite: kz.seite, art: kz.art });
   }
   // Verletzungen
   for (const i of [0, 1]) {

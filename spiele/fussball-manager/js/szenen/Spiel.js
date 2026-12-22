@@ -54,7 +54,7 @@ export class Spiel extends Phaser.Scene {
     passend(zahl(this, b - 88, 44, gast.name, 36).setOrigin(1, 0.5), 400);
     this.anzeige = zahl(this, b / 2, 38, '0 : 0', 84).setOrigin(0.5);
     this.uhr = zahl(this, b / 2, 78, '', 28, T.text2).setOrigin(0.5);
-    text(this, 24, 100, 'Torgefahr: je höher die Welle, desto mehr', 24, T.leise).setOrigin(0, 0.5);
+    text(this, 24, 100, 'Torgefahr', 24, T.leise).setOrigin(0, 0.5);
     this.live = text(this, b - 24, 100, '', 24, T.text2).setOrigin(1, 0.5);
     this.verlauf = this.add.container(0, 0);
 
@@ -151,7 +151,7 @@ export class Spiel extends Phaser.Scene {
     else c.add(this.add.circle(x, y, 4, Phaser.Display.Color.HexStringToColor(z.farbe).color));
   }
 
-  // ---------- Torgefahr: oben unsere Angriffe, unten die des Gegners, je höher die Welle, desto gefährlicher. Fußbälle sind Tore. ----------
+  // ---------- Torgefahr: oben unsere Angriffe, unten die des Gegners, je höher die Welle, desto gefährlicher. Fußbälle sind Tore, dazu die Karten. ----------
   zeichneVerlauf(l) {
     const c = this.verlauf, d = l.druck, teile = this.sp.nv ? 24 : 18, x0 = 96, w = (BREITE - 24 - x0) / teile, y0 = 140, H = 26, g = this.add.graphics(), ende = teile * VERLAUF_SCHRITT;
     c.removeAll(true); c.add(g);
@@ -170,7 +170,12 @@ export class Spiel extends Phaser.Scene {
     c.add([fett(this, 24, y0 - 14, namen[this.ich], 24, T.blau).setOrigin(0, 0.5), fett(this, 24, y0 + 14, namen[1 - this.ich], 24, '#b9a3e0').setOrigin(0, 0.5)]);
     for (let m = 15; m < ende; m += 15) { const halb = m === 45 || m === 90 || m === 105; g.fillStyle(0xeef3ff, halb ? 0.6 : 0.2).fillRect(stelle(m) - 1, y0 - H - 2, 2, H * 2 + 4); c.add(text(this, stelle(m), 180, m === 45 ? 'Halbzeit' : `${m}'`, 24, halb ? T.text2 : T.leise).setOrigin(0.5)); }
     if (!this.fertig) g.fillStyle(F.weiss).fillRect(jetzt - 1.5, y0 - H - 6, 3, H * 2 + 12);
-    for (const t of this.sp.tore_liste) c.add(spielsymbol(this, Math.max(x0 + 16, Math.min(BREITE - 40, stelle(t.minute - 0.5))), t.seite === this.ich ? y0 - 14 : y0 + 14, 'ball', 22));
+    // Tore (Ball) und Karten in der Leiste; liegen zwei zu dicht, rückt das spätere nach rechts
+    const marken = [...this.sp.tore_liste.map(t => ({ ...t, art: 'ball' })), ...(this.sp.karten ?? [])].sort((a, z) => a.minute - z.minute), letzte = [-99, -99];
+    for (const t of marken) {
+      const x = Math.max(x0 + 16, Math.min(BREITE - 40, Math.max(stelle(t.minute - 0.5), letzte[t.seite] + 22))); letzte[t.seite] = x;
+      c.add(spielsymbol(this, x, t.seite === this.ich ? y0 - 14 : y0 + 14, t.art, t.art === 'ball' ? 22 : 20));
+    }
   }
 
   // ---------- Anzeige: Stand, Statistik, andere Plätze ----------
