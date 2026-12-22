@@ -15,7 +15,7 @@ export const F = {
 export const K = { haupt: 'haupt', wahl: 'wahl', flaeche: 'flaeche', gefahr: 'gefahr' };
 export const SCHRIFT = 'Barlow, system-ui, -apple-system, "Segoe UI", sans-serif';
 export const SCHRIFT_ZAHL = '"Barlow Condensed", Barlow, system-ui, sans-serif';
-export const RADIUS = 20, KNOPF_RADIUS = 16;
+export const RADIUS = 12, KNOPF_RADIUS = 8;
 
 // Schärfe: Auf großen oder hochauflösenden Bildschirmen zeichnet das Spiel intern doppelt so fein (2 × 1280 × 720)
 // und verkleinert dann, statt ein kleines Bild hochzuziehen. Das hält Schrift und Linien scharf.
@@ -24,7 +24,10 @@ export const SCHAERFE = (() => {
   const px = Math.max(screen.width, screen.height) * (window.devicePixelRatio || 1);
   return px > 1500 ? 2 : 1;
 })();
-// Vier Schriftgrößen für das ganze Spiel: Klein 24, Text 28, Titel 36, Anzeige 84.
-// Jede Angabe rastet auf die nächste Stufe ein, damit nichts aus der Reihe tanzt.
-export const SCHRIFT_STUFEN = { klein: 24, text: 28, titel: 36, anzeige: 84 };
-export const schriftGroesse = g => (g <= 25 ? 24 : g <= 31 ? 28 : g <= 59 ? 36 : 84);
+// Großer Bildschirm zuerst (Entscheidung vom 22.12.2026): vier Schriftgrößen Klein 16, Text 18, Titel 24, Anzeige 56.
+// Im Code stehen die Stufen als 24 (klein), 28 (text), 36 (titel) und 84 (anzeige); jede Angabe rastet auf ihre Stufe ein.
+// Zurück zum Handy-Maß: hier wieder 24/28/36/84 eintragen.
+export const SCHRIFT_STUFEN = { klein: 16, text: 18, titel: 24, anzeige: 56 };
+export const schriftGroesse = g => (g <= 25 ? SCHRIFT_STUFEN.klein : g <= 31 ? SCHRIFT_STUFEN.text : g <= 59 ? SCHRIFT_STUFEN.titel : SCHRIFT_STUFEN.anzeige);
+// Raster für den großen Bildschirm: Knopfhöhe, Listenzeile, Abstand
+export const KNOPF_H = 40, ZEILE_H = 30, LUECKE = 8;

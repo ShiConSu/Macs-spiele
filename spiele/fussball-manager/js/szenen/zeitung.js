@@ -52,35 +52,35 @@ export function zeichneZeitung(sz) {
   const l = ausgaben(sz.stand), n = sz.seite.zeitung = Math.max(0, Math.min(sz.seite.zeitung ?? 0, l.length - 1)), a = l[n], g = sz.rein(sz.add.graphics());
   const strich = (x1, y1, x2, y2, d = 1.5, alpha = 0.8) => g.lineStyle(d, 0x1d1a14, alpha).lineBetween(x1, y1, x2, y2);
   // Zeitungskopf
-  satz(sz, X + B / 2, Y + 42, ZEITUNG, 56, { fontStyle: 'bold' }).setOrigin(0.5);
-  strich(X + 24, Y + 84, R - 24, Y + 84, 4); strich(X + 24, Y + 90, R - 24, Y + 90, 1);
-  if (!a) { satz(sz, X + B / 2, Y + 280, `Die erste Ausgabe erscheint\nnach dem ersten Spieltag.`, 36, { align: 'center', color: GRAU }).setOrigin(0.5); return; }
-  satz(sz, X + 24, Y + 42, `${a.spieltag}. Spieltag ${a.saison}`, 24, { color: GRAU }).setOrigin(0, 0.5);
+  satz(sz, X + B / 2, Y + 34, ZEITUNG, 44, { fontStyle: 'bold' }).setOrigin(0.5);
+  strich(X + 24, Y + 66, R - 24, Y + 66, 3); strich(X + 24, Y + 71, R - 24, Y + 71, 1);
+  if (!a) { satz(sz, X + B / 2, Y + 280, `Die erste Ausgabe erscheint\nnach dem ersten Spieltag.`, 26, { align: 'center', color: GRAU }).setOrigin(0.5); return; }
+  satz(sz, X + 24, Y + 34, `${a.spieltag}. Spieltag ${a.saison}`, 17, { color: GRAU }).setOrigin(0, 0.5);
   const blatt = d => () => { sz.seite.zeitung = n + d; sz.neu(); };
-  sz.rein(knopf(sz, R - 174, Y + 42, 72, 64, '◀', blatt(1), { farbe: K.flaeche }).setAktiv(n < l.length - 1), knopf(sz, R - 56, Y + 42, 72, 64, '▶', blatt(-1), { farbe: K.flaeche }).setAktiv(n > 0));
+  sz.rein(knopf(sz, R - 92, Y + 34, 40, 36, '◀', blatt(1), { farbe: K.flaeche }).setAktiv(n < l.length - 1), knopf(sz, R - 44, Y + 34, 40, 36, '▶', blatt(-1), { farbe: K.flaeche }).setAktiv(n > 0));
   // Aufmacher
-  const art = artikel(sz.stand, a), x = X + 24, lb = 790, rx = x + lb + 44, rb = R - 24 - rx;
-  const titel = satz(sz, x, Y + 102, a.titel[0], 42, { fontStyle: 'bold', wordWrap: { width: lb }, lineSpacing: -4 }), oben = titel.y + titel.height + 12, fb = 400, fh = U - 52 - oben;
+  const art = artikel(sz.stand, a), x = X + 24, lb = 820, rx = x + lb + 40, rb = R - 24 - rx;
+  const titel = satz(sz, x, Y + 84, a.titel[0], 34, { fontStyle: 'bold', wordWrap: { width: lb }, lineSpacing: -4 }), oben = titel.y + titel.height + 12, fb = 400, fh = U - 44 - oben;
   const stadion = foto(sz, fb, fh, art.art, a.spieltag);
   sz.rein(sz.add.image(x, oben, 'zeitungsfoto').setOrigin(0).setDisplaySize(fb, fh)); g.lineStyle(1.5, 0x1d1a14, 0.9).strokeRect(x, oben, fb, fh);
-  passend(satz(sz, x, U - 44, stadion ? `Das Stadion: ${vereinsDaten(sz.stand.eigen).name}` : { kantersieg: 'Beste Laune in der Kabine', sieg: 'Zufriedene Gesichter in der Kabine', remis: 'Gemischte Gefühle in der Kabine' }[art.art] ?? 'Lange Gesichter in der Kabine', 24, { fontStyle: 'italic', color: GRAU }), fb);
-  const tb = lb - fb - 24, saetze = [...art.satz], tx = satz(sz, x + fb + 24, oben - 4, saetze.join(' '), 24, { wordWrap: { width: tb }, lineSpacing: 5 });
+  passend(satz(sz, x, U - 36, stadion ? `Das Stadion: ${vereinsDaten(sz.stand.eigen).name}` : { kantersieg: 'Beste Laune in der Kabine', sieg: 'Zufriedene Gesichter in der Kabine', remis: 'Gemischte Gefühle in der Kabine' }[art.art] ?? 'Lange Gesichter in der Kabine', 17, { fontStyle: 'italic', color: GRAU }), fb);
+  const tb = lb - fb - 24, saetze = [...art.satz], tx = satz(sz, x + fb + 24, oben - 4, saetze.join(' '), 18, { wordWrap: { width: tb }, lineSpacing: 5 });
   while (tx.height > U - 12 - oben && saetze.length > 1) { saetze.pop(); tx.setText(saetze.join(' ')); }
   // Rechte Spalte: weitere Meldungen, Tabelle, Anzeige
-  strich(rx - 22, Y + 106, rx - 22, U - 16, 1, 0.5);
-  let y = Y + 104;
-  a.titel.slice(1, 3).forEach(t => { const m = satz(sz, rx, y, t, 26, { fontStyle: 'bold', wordWrap: { width: rb }, lineSpacing: -2 }); y += m.height + 10; strich(rx, y, rx + rb, y, 1, 0.5); y += 10; });
-  const st = sz.stand, sponsor = st.verein.sponsoren?.haupt?.name, anzeige = sponsor ? 92 : 0;
+  strich(rx - 20, Y + 86, rx - 20, U - 16, 1, 0.5);
+  let y = Y + 84;
+  a.titel.slice(1, 3).forEach(t => { const m = satz(sz, rx, y, t, 20, { fontStyle: 'bold', wordWrap: { width: rb }, lineSpacing: -2 }); y += m.height + 10; strich(rx, y, rx + rb, y, 1, 0.5); y += 10; });
+  const st = sz.stand, sponsor = st.verein.sponsoren?.haupt?.name, anzeige = sponsor ? 72 : 0;
   if (art.tabelle.length) {
-    const platzFuer = Math.floor((U - 16 - anzeige - y - 40) / 33), zeilen = Math.min(art.tabelle.length, platzFuer), ab = Math.max(0, Math.min(art.tabelle.length - zeilen, art.platz - 1 - Math.floor(zeilen / 2)));
+    const platzFuer = Math.floor((U - 16 - anzeige - y - 32) / 26), zeilen = Math.min(art.tabelle.length, platzFuer), ab = Math.max(0, Math.min(art.tabelle.length - zeilen, art.platz - 1 - Math.floor(zeilen / 2)));
     if (zeilen >= 3) {
-      satz(sz, rx, y, 'Die Tabelle', 26, { fontStyle: 'bold' }); y += 38;
+      satz(sz, rx, y, 'Die Tabelle', 20, { fontStyle: 'bold' }); y += 30;
       art.tabelle.slice(ab, ab + zeilen).forEach((z, i) => {
         const ich = z.id === st.eigen, fs = { fontStyle: ich ? 'bold' : 'normal' };
-        if (ich) g.fillStyle(0x1d1a14, 0.1).fillRect(rx - 6, y - 1, rb + 12, 32);
-        satz(sz, rx + 30, y, `${ab + i + 1}.`, 24, fs).setOrigin(1, 0); passend(satz(sz, rx + 42, y, vereinsDaten(z.id).name, 24, fs), rb - 100); satz(sz, rx + rb, y, String(z.pkt), 24, fs).setOrigin(1, 0); y += 33;
+        if (ich) g.fillStyle(0x1d1a14, 0.1).fillRect(rx - 6, y - 2, rb + 12, 25);
+        satz(sz, rx + 26, y, `${ab + i + 1}.`, 17, fs).setOrigin(1, 0); passend(satz(sz, rx + 36, y, vereinsDaten(z.id).name, 17, fs), rb - 80); satz(sz, rx + rb, y, String(z.pkt), 17, fs).setOrigin(1, 0); y += 26;
       });
     }
   }
-  if (anzeige && y < U - anzeige) { g.lineStyle(2, 0x1d1a14, 0.85).strokeRect(rx, U - 92, rb, 78); passend(satz(sz, rx + rb / 2, U - 68, sponsor, 28, { fontStyle: 'bold' }).setOrigin(0.5), rb - 24); satz(sz, rx + rb / 2, U - 35, 'Ihr Partner am Spielfeldrand', 24, { fontStyle: 'italic', color: GRAU }).setOrigin(0.5); }
+  if (anzeige && y < U - anzeige) { g.lineStyle(2, 0x1d1a14, 0.85).strokeRect(rx, U - 72, rb, 60); passend(satz(sz, rx + rb / 2, U - 52, sponsor, 22, { fontStyle: 'bold' }).setOrigin(0.5), rb - 24); satz(sz, rx + rb / 2, U - 27, 'Ihr Partner am Spielfeldrand', 17, { fontStyle: 'italic', color: GRAU }).setOrigin(0.5); }
 }

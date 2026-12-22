@@ -2,7 +2,7 @@ import { lagerPreis } from '../kern/geld.js';
 import { BREITE, HOEHE } from '../daten.js';
 import {
   text, fett, zahl, knopf, hauptknopf, auswahlKnopf, auswahlBlatt, wappen, tafel, stummKnopf, hintergrund, ton, hd, zeile, position, blaettern, balken, frische,
-  umschalter, marke, zeichen, passend, runde1, INHALT, T, F, K
+  umschalter, marke, zeichen, passend, runde1, INHALT, KNOPF_H, T, F, K
 } from '../ui.js';
 import { LAUTSTAERKEN, lautstaerke, setzeLautstaerke } from '../ui/klang.js';
 import { zeichneFeld } from '../ui/feld.js';
@@ -60,21 +60,22 @@ function symbol(g, name, f) {
   else if (name === 'Verein') { linie([[-14, 12], [-14, -3], [-9, -8], [0, -10], [9, -8], [14, -3], [14, 12], [-14, 12]]); linie([[-14, 2], [14, 2]]); linie([[-6, 12], [-6, 7], [6, 7], [6, 12]]); }
   else { linie([[-14, -7], [0, -7]]); linie([[9, -7], [14, -7]]); g.strokeCircle(4.5, -7, 4.5); linie([[-14, 7], [-9, 7]]); linie([[0, 7], [14, 7]]); g.strokeCircle(-4.5, 7, 4.5); }
 }
-// Eintrag der Bereichsleiste: Symbol, Name, gelbe Marke für offene Aufgaben
-function bereichsKnopf(s, x, y, b, name, aktion) {
-  const c = s.add.container(x, y), g = s.add.graphics(), t = fett(s, 0, 0, name, 28, T.leise).setOrigin(0, 0.5);
-  const links = -(32 + 14 + t.width) / 2;
-  g.setX(links + 16); t.setX(links + 46);
-  c.add([g, t]); c.setSize(b, 88).setInteractive({ useHandCursor: true });
+// Eintrag der Bereichsleiste oben: Symbol, Name, gelbe Marke für offene Aufgaben. x = linker Rand.
+function bereichsKnopf(s, x, y, name, aktion) {
+  const c = s.add.container(0, y), g = s.add.graphics().setScale(0.7), t = fett(s, 0, 0, name, 28, T.leise).setOrigin(0, 0.5);
+  const b = 22 + 10 + t.width + 40, links = -b / 2 + 12;
+  g.setX(links + 11); t.setX(links + 32);
+  c.add([g, t]); c.setX(x + b / 2).setSize(b, 56).setInteractive({ useHandCursor: true });
+  c.breite = b;
   let m = null;
   c.name = name;
   c.waehle = an => { t.setColor(an ? T.akzent : T.leise); symbol(g, name, an ? F.akzent : F.leise); return c; };
-  c.zaehler = n => { m?.destroy(); m = n ? marke(s, t.x + t.width + 28, 0, n) : null; if (m) c.add(m); c.anzahl = n; return c; };
+  c.zaehler = n => { m?.destroy(); m = n ? marke(s, t.x + t.width + 16, 0, n) : null; if (m) c.add(m); c.anzahl = n; return c; };
   c.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => { ton(s, 'klick', 0.5); aktion(); });
   return c.waehle(false);
 }
 
-// Das Trainerbüro: Kopfleiste mit Reitern, fünf Bereiche unten, Inhalt dazwischen.
+// Das Trainerbüro: oben die fünf Bereiche, darunter die Reiter des Bereichs, dann der Inhalt.
 export class Buero extends Phaser.Scene {
   constructor() { super('Buero'); }
   create({ stand, nr, bereich = 'Zentrale' }) {
@@ -88,13 +89,15 @@ export class Buero extends Phaser.Scene {
     this.vereinAnsicht = 'finanzen'; this.trainingAnsicht = 'plan'; this.jugendFrage = 0; this.pateFuer = 0; this.tabellenAnsicht = 'liga'; this.wechselFrage = ''; this.antragFrage = '';
     const b = BREITE;
     hintergrund(this);
-    this.add.rectangle(0, 0, b, 88, F.nacht, 0.92).setOrigin(0);
-    this.add.rectangle(0, 632, b, 88, F.nacht, 0.95).setOrigin(0);
-    wappen(this, 48, 44, vereinsDaten(stand.eigen), 60);
-    this.bereiche = HAUPT.map(([name], i) => bereichsKnopf(this, 128 + i * 256, 676, 256, name, () => this.haupt(name)));
+    this.add.rectangle(0, 0, b, 56, F.nacht, 0.95).setOrigin(0);
+    this.add.rectangle(0, 56, b, 40, F.nacht, 0.55).setOrigin(0);
+    this.add.rectangle(0, 56, b, 1, 0xffffff, 0.06).setOrigin(0);
+    wappen(this, 36, 28, vereinsDaten(stand.eigen), 40);
+    let bx = 68;
+    this.bereiche = HAUPT.map(([name]) => { const c = bereichsKnopf(this, bx, 28, name, () => this.haupt(name)); bx += c.breite; return c; });
     this.inhalt = this.add.container(0, 0);
     this.kopf = this.add.container(0, 0);
-    this.spielKnopf = hauptknopf(this, R - 94, 44, 188, 72, '', () => this.zumSpiel());
+    this.spielKnopf = hauptknopf(this, R - 80, 28, 160, 40, '', () => this.zumSpiel());
     this.wischen();
     this.zeige(bereich);
     meldeBereit(this);
@@ -128,34 +131,34 @@ export class Buero extends Phaser.Scene {
     const s = this.stand, k = this.kopf; k.removeAll(true);
     if (this.kasseAlt !== undefined && this.kasseAlt !== s.kasse) ton(this, 'kasse', 0.6); // jede Buchung klingelt
     this.kasseAlt = s.kasse;
-    const mitKnopf = this.bereich !== 'Zentrale', rechts = mitKnopf ? R - 188 : R + 24;
+    const mitKnopf = this.bereich !== 'Zentrale', rechts = mitKnopf ? R - 176 : R + 16;
     this.spielKnopf.setVisible(mitKnopf).setAktiv(!karriere(s).entlassen).beschrifte(this.spielName());
-    let x = 88;
+    let x = 16;
     const haupt = this.hauptVon(), reiter = HAUPT.find(([n]) => n === haupt)?.[1] ?? [];
     this.reiter = reiter.map(r => {
       const an = r.bereich === this.bereich && r.ansicht === this.ansichtVon(r.bereich);
-      const t = zahl(this, x + 16, 44, r.name, 28, an ? T.text : T.leise).setOrigin(0, 0.5), b = t.width + 32;
-      const f = this.add.rectangle(x, 0, b, 88, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true });
+      const t = zahl(this, x + 12, 76, r.name, 28, an ? T.text : T.leise).setOrigin(0, 0.5), b = t.width + 24;
+      const f = this.add.rectangle(x, 56, b, 40, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true });
       f.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => { ton(this, 'klick', 0.5); this.gehe(r.bereich, r.ansicht); });
       f.reiter = r;
       k.add([f, t]);
-      if (an) k.add(this.add.rectangle(x + 4, 83, b - 8, 5, F.weiss).setOrigin(0));
+      if (an) k.add(this.add.rectangle(x + 6, 93, b - 12, 3, F.weiss).setOrigin(0));
       x += b;
       const n = r.ansicht === 'briefe' ? ungelesen(s) : r.ansicht === 'angebote' ? s.markt.angebote.length : 0;
-      if (n) { k.add(marke(this, x + 12, 44, n, r.ansicht === 'briefe' && !offeneEntscheidungen(s) ? F.leise : F.gelb)); x += 40; }
+      if (n) { k.add(marke(this, x + 6, 76, n, r.ansicht === 'briefe' && !offeneEntscheidungen(s) ? F.leise : F.gelb)); x += 28; }
       return f;
     });
-    if (this.bereich === 'Menü') k.add(zahl(this, x + 16, 44, 'Einstellungen', 28).setOrigin(0, 0.5));
+    if (this.bereich === 'Menü') k.add(zahl(this, x + 12, 76, 'Einstellungen', 28).setOrigin(0, 0.5));
     // Einstellungen und Kasse
-    const mx = rechts - 40, m = this.add.graphics({ x: mx, y: 44 }), feld = this.add.rectangle(mx, 44, 72, 88, 0xffffff, 0.001).setInteractive({ useHandCursor: true });
+    const mx = rechts - 24, m = this.add.graphics({ x: mx, y: 28 }).setScale(0.7), feld = this.add.rectangle(mx, 28, 40, 48, 0xffffff, 0.001).setInteractive({ useHandCursor: true });
     symbol(m, 'Menü', this.bereich === 'Menü' ? F.akzent : 0xc9d6ea);
     feld.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => { ton(this, 'klick', 0.5); this.gehe('Menü'); });
     this.menueFeld = feld;
-    const geld = zahl(this, mx - 48, 44, euro(s.kasse), 36, s.kasse < 0 ? T.schlecht : T.text).setOrigin(1, 0.5);
+    const geld = zahl(this, mx - 32, 28, euro(s.kasse), 36, s.kasse < 0 ? T.schlecht : T.text).setOrigin(1, 0.5);
     k.add([m, feld, geld]);
     const hinweis = this.bereich === 'Transfers' ? fensterHinweis(s) : this.bereich === 'Zentrale' ? kopfZeile(s) : '';
-    const luft = geld.x - geld.width - 28 - (x + 20);
-    if (hinweis && luft > 160) k.add(passend(text(this, geld.x - geld.width - 28, 44, hinweis, 24, T.text2).setOrigin(1, 0.5), luft));
+    const luft = R - (x + 24);
+    if (hinweis && luft > 160) k.add(passend(text(this, R, 76, hinweis, 24, T.text2).setOrigin(1, 0.5), luft));
     // Bereichsleiste
     const offen = aufgaben(s).filter(a => a.art === 'achtung').length;
     this.bereiche.forEach(c => c.waehle(c.name === haupt).zaehler(c.name === 'Zentrale' && this.bereich !== 'Zentrale' ? offen : 0));
@@ -193,9 +196,9 @@ export class Buero extends Phaser.Scene {
   zeigeMeldung() {
     const m = this.meldung; if (!m) return;
     this.meldung = ''; this.letzteMeldung = m; this.streifen?.destroy();
-    const t = fett(this, 0, 0, m, 24, T.akzentText, { align: 'center', wordWrap: { width: 1000 } }).setOrigin(0.5);
-    const r = this.add.rectangle(0, 0, t.width + 56, t.height + 32, 0xeef3ff).setRounded(16);
-    this.streifen = this.add.container(BREITE / 2, 612 - (t.height + 32) / 2, [r, t]).setDepth(50);
+    const t = fett(this, 0, 0, m, 24, T.akzentText, { align: 'center', wordWrap: { width: 800 } }).setOrigin(0.5);
+    const r = this.add.rectangle(0, 0, t.width + 40, t.height + 20, 0xeef3ff).setRounded(10);
+    this.streifen = this.add.container(BREITE / 2, 700 - (t.height + 20) / 2, [r, t]).setDepth(50);
     this.tweens.add({ targets: this.streifen, alpha: 0, delay: 2600 + m.length * 30, duration: 400, onComplete: (_, z) => z[0].destroy() });
   }
   // Listen mit mehreren Seiten: Pfeile rechts bei (x, y), Wischen nach oben oder unten blättert auch. Liefert den Ausschnitt.
@@ -220,29 +223,33 @@ export class Buero extends Phaser.Scene {
       const sp = spielerVon(v, v.aufstellung[i]);
       return { x: sl.x, y: sl.y, pos: sl.pos, name: sp ? sp.name : 'leer', gewaehlt: this.auswahl.platz === i, ...(sp ? { wert: wertAuf(sp, sl.pos), frische: sp.frische, fremd: sp.pos !== sl.pos, rot: !verfuegbar(sp) } : {}) };
     });
-    this.rein(zeichneFeld(this, X, Y, 600, H, leute, i => this.tippePlatz(i)));
+    this.rein(zeichneFeld(this, X, Y, 560, H, leute, i => this.tippePlatz(i)));
 
-    // Rechts: Formation, Ausrichtung, beste Elf und die Spieler
-    const x = 640, b = R - x, t = TAKTIKEN.find(z => z.id === v.taktik) ?? TAKTIKEN[1];
+    // Rechts: Formation, Ausrichtung, beste Elf, Lage der Elf, darunter der ganze Kader
+    const x = X + 576, b = R - x, t = TAKTIKEN.find(z => z.id === v.taktik) ?? TAKTIKEN[1];
     const prozent = w => `${w > 1 ? '+' : '−'}${Math.round(Math.abs(w - 1) * 100)} %`;
-    this.rein(auswahlKnopf(this, x, Y, 186, 'Formation', v.formation, () => this.waehleAus('Formation', Object.keys(FORMATIONEN).map(f => ({ id: f, name: f })), v.formation, f => { setzeFormation(v, f); this.auswahl.platz = -1; this.sichern(); this.neu(); })));
-    this.rein(auswahlKnopf(this, x + 194, Y, 230, 'Ausrichtung', t.name, () => this.waehleAus('Ausrichtung', TAKTIKEN.map(z => ({ id: z.id, name: z.name, info: z.angriff === 1 ? 'Angriff und Abwehr gleich stark' : `Angriff ${prozent(z.angriff)}, Abwehr ${prozent(z.abwehr)}` })), v.taktik, id => { v.taktik = id; this.sichern(); this.neu(); })));
-    this.rein(knopf(this, x + 432 + (b - 432) / 2, Y + 36, b - 432, 72, 'Beste Elf', () => { besteElf(v); this.auswahl.platz = -1; this.sichern(); this.neu(); }, { farbe: K.flaeche }));
+    this.rein(auswahlKnopf(this, x, Y, 150, 'Formation', v.formation, () => this.waehleAus('Formation', Object.keys(FORMATIONEN).map(f => ({ id: f, name: f })), v.formation, f => { setzeFormation(v, f); this.auswahl.platz = -1; this.sichern(); this.neu(); })));
+    this.rein(auswahlKnopf(this, x + 158, Y, 190, 'Ausrichtung', t.name, () => this.waehleAus('Ausrichtung', TAKTIKEN.map(z => ({ id: z.id, name: z.name, info: z.angriff === 1 ? 'Angriff und Abwehr gleich stark' : `Angriff ${prozent(z.angriff)}, Abwehr ${prozent(z.abwehr)}` })), v.taktik, id => { v.taktik = id; this.sichern(); this.neu(); })));
+    this.rein(knopf(this, x + 356 + 60, Y + 24, 120, 48, 'Beste Elf', () => { besteElf(v); this.auswahl.platz = -1; this.sichern(); this.neu(); }, { farbe: K.flaeche }));
 
     const p = pruefeAufstellung(v), sl = slots[this.auswahl.platz], gew = this.auswahl.spieler && spielerVon(v, this.auswahl.spieler);
     const muede = v.aufstellung.map(id => spielerVon(v, id)).filter(s => s && s.frische < 60).length;
     const [status, farbe] = !p.ok ? [p.grund, T.schlecht] : p.warnung ? [p.grund.replace('Elf steht · ', ''), T.gelb] : muede >= 3 ? [`${muede} Spieler sind müde`, T.gelb] : ['Elf ist bereit', T.gut];
-    this.rein(passend(fett(this, x + 4, Y + 100, sl ? `${POSITIONEN[sl.pos].name}: wer spielt?` : gew ? `${gew.name}: auf welchen Platz?` : 'Spieler wechseln', 28).setOrigin(0, 0.5), b - 250));
-    this.rein(passend(text(this, x + 4, Y + 136, sl || gew ? 'Stärke mit heutiger Frische' : status, 24, sl || gew ? T.text2 : farbe).setOrigin(0, 0.5), b - 250));
-    this.blaettern('liste', this.sortierteListe(v, sl?.pos), 5, R, Y + 118).forEach((sp, i) => {
-      const y = Y + 164 + i * 70, imTeam = v.aufstellung.includes(sp.id), m = y + 32;
-      this.rein(zeile(this, x, y, b, 64, { gewaehlt: this.auswahl.spieler === sp.id, hell: imTeam, aktion: () => this.tippeSpieler(sp.id) })).spieler = sp.id;
-      this.rein(position(this, x + 18, m, sp.pos));
-      const n = this.rein(passend(fett(this, x + 74, m, sp.name, 28).setOrigin(0, 0.5), 190));
-      this.rein(zeichen(this, x + 74 + n.width + 18, m, { ...sp, gelb: 0 }));
-      if (imTeam) this.rein(text(this, x + 330, m, 'Elf', 24, T.text2).setOrigin(0.5));
-      this.rein(frische(this, x + 372, m, 100, sp.frische));
-      this.rein(zahl(this, x + b - 18, m, runde1(wertAuf(sp, sl?.pos ?? sp.pos)), 36).setOrigin(1, 0.5));
+    this.rein(passend(fett(this, x + 496, Y + 13, sl ? `${POSITIONEN[sl.pos].name}: wer spielt?` : gew ? `${gew.name}: wohin?` : 'Spieler wechseln', 28).setOrigin(0, 0.5), b - 496));
+    this.rein(passend(text(this, x + 496, Y + 36, sl || gew ? 'Stärke mit heutiger Frische' : status, 24, sl || gew ? T.text2 : farbe).setOrigin(0, 0.5), b - 496));
+    const liste = this.sortierteListe(v, sl?.pos), ty = Y + 60, rh = Math.min(28, Math.floor((H - 60 - 40) / Math.max(1, liste.length)));
+    this.rein(tafel(this, x, ty, b, H - 60));
+    this.rein(text(this, x + 16, ty + 18, 'Pos', 24, T.leise).setOrigin(0, 0.5), text(this, x + 52, ty + 18, 'Spieler', 24, T.leise).setOrigin(0, 0.5), text(this, x + 380, ty + 18, 'Frische', 24, T.leise).setOrigin(0, 0.5),
+      text(this, x + b - 16, ty + 18, sl ? `Stärke als ${sl.pos}` : 'Stärke', 24, T.leise).setOrigin(1, 0.5));
+    liste.forEach((sp, i) => {
+      const y = ty + 34 + i * rh, imTeam = v.aufstellung.includes(sp.id), m = y + rh / 2;
+      this.rein(zeile(this, x + 8, y, b - 16, rh, { gewaehlt: this.auswahl.spieler === sp.id, hell: imTeam, blank: !imTeam, aktion: () => this.tippeSpieler(sp.id) })).spieler = sp.id;
+      this.rein(position(this, x + 16, m, sp.pos));
+      const n = this.rein(passend(fett(this, x + 52, m, `${sp.vorname} ${sp.name}`, 24).setOrigin(0, 0.5), 220));
+      this.rein(zeichen(this, x + 52 + n.width + 14, m, { ...sp, gelb: 0 }));
+      if (imTeam) this.rein(text(this, x + 340, m, 'Elf', 24, T.akzent).setOrigin(0.5));
+      this.rein(frische(this, x + 380, m, 80, sp.frische));
+      this.rein(zahl(this, x + b - 16, m, runde1(wertAuf(sp, sl?.pos ?? sp.pos)), 28).setOrigin(1, 0.5));
     });
   }
 
@@ -269,70 +276,90 @@ export class Buero extends Phaser.Scene {
     this.neu();
   }
 
-  // ---------- Kader: Liste links, der gewählte Spieler rechts ----------
+  // ---------- Kader: der ganze Kader als Tabelle links, der gewählte Spieler rechts ----------
+  // Spaltenköpfe sortieren die Tabelle (nochmal antippen dreht die Reihenfolge um).
   zeichneKader() {
-    const st = this.stand, v = eigenerVerein(st), liste = this.sortierteListe(v), lb = 748, art = this.kaderAnsicht;
+    const st = this.stand, v = eigenerVerein(st), lb = 880, sort = this.kaderSort ??= { nach: 'pos', ab: true };
+    const stat = sp => st.statistik[sp.id] ?? [0, 0];
+    // Spalten: [Schlüssel, Überschrift, rechter Rand, Inhalt(sp), Sortierwert(sp), Farbe(sp)]
+    const wert = (k, r) => [k, WERTNAMEN[k].slice(0, 3), r, sp => String(sp.werte[k]), sp => sp.werte[k], sp => (sp.werte[k] >= 14 ? T.gut : T.text)];
+    const spalten = [
+      ['alter', 'Alter', 282, sp => String(sp.alter), sp => -sp.alter],
+      wert('tec', 326), wert('tmp', 364), wert('kra', 402), wert('ueb', 440), wert('tor', 478),
+      ['frische', 'Frische', 566, () => '', sp => sp.frische],
+      ['spiele', 'Sp.', 614, sp => String(stat(sp)[0]), sp => stat(sp)[0]],
+      ['tore', 'Tore', 654, sp => String(stat(sp)[1]), sp => stat(sp)[1]],
+      ['marktwert', 'Marktwert', 754, sp => euro(sp.marktwert), sp => sp.marktwert],
+      ['bis', 'bis', 806, sp => String(sp.vertrag.bis), sp => -sp.vertrag.bis, sp => (sp.vertrag.bis <= st.saison ? T.gelb : T.text)],
+      ['staerke', 'Stärke', lb - 16, sp => runde1(staerke(sp)), sp => staerke(sp)]
+    ];
+    const liste = this.sortierteListe(v);
+    const s = spalten.find(z => z[0] === sort.nach);
+    if (s) liste.sort((a, b) => s[4](b) - s[4](a));
+    else if (sort.nach === 'name') liste.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    if (!sort.ab) liste.reverse();
     if (!spielerVon(v, this.kaderWahl)) this.kaderWahl = liste[0]?.id ?? 0;
     this.rein(tafel(this, X, Y, lb, H));
-    this.rein(umschalter(this, X + 12, Y + 12, 460, 72, [['vertrag', 'Vertrag'], ['werte', 'Werte'], ['form', 'Form']], art, id => { this.kaderAnsicht = id; this.neu(); }));
-    // Spalten: [Überschrift, rechter Rand, Inhalt(sp), Farbe(sp)]
-    const w = k => [WERTNAMEN[k].slice(0, 3), 0, sp => String(sp.werte[k]), sp => (sp.werte[k] >= 14 ? T.gut : T.text)];
-    const spalten = {
-      vertrag: [['Alter', 400, sp => String(sp.alter)], ['Marktwert', 548, sp => euro(sp.marktwert)], ['bis', 640, sp => String(sp.vertrag.bis), sp => (sp.vertrag.bis <= st.saison ? T.gelb : T.text)]],
-      werte: ['tec', 'tmp', 'kra', 'ueb', 'tor'].map((k, i) => w(k).map((z, j) => (j === 1 ? 372 + i * 68 : z))),
-      form: [['Spiele', 420, sp => String(st.statistik[sp.id]?.[0] ?? 0)], ['Tore', 492, sp => String(st.statistik[sp.id]?.[1] ?? 0)]]
-    }[art];
-    const ky = Y + 104;
-    this.rein(text(this, X + 80, ky, 'Spieler', 24, T.leise).setOrigin(0, 0.5), text(this, X + lb - 24, ky, 'Stärke', 24, T.leise).setOrigin(1, 0.5));
-    if (art === 'form') this.rein(text(this, X + 520, ky, 'Frische', 24, T.leise).setOrigin(0, 0.5));
-    spalten.forEach(([n, r]) => this.rein(text(this, X + r, ky, n, 24, T.leise).setOrigin(1, 0.5)));
-    this.blaettern('kader', liste, 6, X + lb - 12, Y + 48).forEach((sp, i) => {
-      const y = Y + 122 + i * 64, m = y + 31;
-      this.rein(zeile(this, X + 12, y, lb - 24, 62, { gewaehlt: sp.id === this.kaderWahl, blank: true, aktion: () => { this.kaderWahl = sp.id; this.neu(); } })).spieler = sp.id;
-      this.rein(position(this, X + 28, m, sp.pos));
-      const da = sp.verletzt > 0 || sp.sperre > 0 || (art === 'form' && sp.gelb > 0);
-      const n = this.rein(passend(fett(this, X + 80, m, art === 'werte' || art === 'form' ? sp.name : `${sp.vorname} ${sp.name}`, 28).setOrigin(0, 0.5), da ? 200 : 250));
-      this.rein(zeichen(this, X + 80 + n.width + 18, m, { ...sp, gelb: art === 'form' ? sp.gelb : 0 }));
-      spalten.forEach(([, r, inhalt, farbe]) => this.rein(text(this, X + r, m, inhalt(sp), 28, farbe?.(sp) ?? T.text).setOrigin(1, 0.5)));
-      if (art === 'form') this.rein(frische(this, X + 520, m, 72, sp.frische));
-      this.rein(zahl(this, X + lb - 24, m, runde1(staerke(sp)), 36).setOrigin(1, 0.5));
+    const ky = Y + 22, rh = Math.min(26, Math.floor((H - 48) / Math.max(1, liste.length)));
+    const kopf = (schluessel, name, x, origin) => {
+      const an = sort.nach === schluessel, t = this.rein(text(this, x, ky, name + (an ? (sort.ab ? '▾' : '▴') : ''), 24, an ? T.text : T.leise).setOrigin(origin, 0.5));
+      t.setInteractive({ useHandCursor: true }).on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => { this.kaderSort = { nach: schluessel, ab: an ? !sort.ab : true }; ton(this, 'klick', 0.5); this.neu(); });
+    };
+    kopf('pos', 'Pos', X + 18, 0); kopf('name', 'Spieler', X + 60, 0);
+    spalten.forEach(([k, n, r]) => kopf(k, n, X + r, 1));
+    liste.forEach((sp, i) => {
+      const y = Y + 40 + i * rh, m = y + rh / 2;
+      this.rein(zeile(this, X + 8, y, lb - 16, rh, { gewaehlt: sp.id === this.kaderWahl, blank: i % 2 === 1, aktion: () => { this.kaderWahl = sp.id; this.neu(); } })).spieler = sp.id;
+      this.rein(position(this, X + 18, m, sp.pos));
+      const da = sp.verletzt > 0 || sp.sperre > 0 || sp.gelb > 0;
+      const n = this.rein(passend(fett(this, X + 60, m, `${sp.vorname} ${sp.name}`, 28).setOrigin(0, 0.5), da ? 146 : 182));
+      this.rein(zeichen(this, X + 60 + n.width + 14, m, sp));
+      spalten.forEach(([k, , r, inhalt, , farbe]) => { if (k !== 'frische' && k !== 'staerke') this.rein(text(this, X + r, m, inhalt(sp), 24, farbe?.(sp) ?? T.text).setOrigin(1, 0.5)); });
+      this.rein(frische(this, X + 500, m, 36, sp.frische));
+      this.rein(zahl(this, X + lb - 16, m, runde1(staerke(sp)), 28).setOrigin(1, 0.5));
     });
-    this.zeichneSpieler(spielerVon(v, this.kaderWahl), X + lb + 16);
+    this.zeichneSpieler(spielerVon(v, this.kaderWahl), X + lb + 12);
   }
   zeichneSpieler(sp, x) {
     if (!sp) return;
-    const st = this.stand, b = R - x, l = aufListe(st, sp);
+    const st = this.stand, b = R - x, l = aufListe(st, sp), stat = st.statistik[sp.id] ?? [0, 0];
     this.rein(tafel(this, x, Y, b, H));
-    this.rein(zahl(this, x + b - 24, Y + 52, runde1(staerke(sp)), 84).setOrigin(1, 0.5));
-    this.rein(text(this, x + 24, Y + 30, sp.vorname, 24, T.text2).setOrigin(0, 0.5), passend(fett(this, x + 24, Y + 64, sp.name, 36).setOrigin(0, 0.5), b - 190));
+    this.rein(zahl(this, x + b - 20, Y + 40, runde1(staerke(sp)), 84).setOrigin(1, 0.5));
+    this.rein(text(this, x + 20, Y + 24, sp.vorname, 24, T.text2).setOrigin(0, 0.5), passend(fett(this, x + 20, Y + 48, sp.name, 36).setOrigin(0, 0.5), b - 130));
     const lage = sp.verletzt > 0 ? `, verletzt (${sp.verletzt} Sp.)` : sp.sperre > 0 ? `, gesperrt (${sp.sperre} Sp.)` : sp.gelb > 0 ? `, ${sp.gelb} Gelbe` : '';
-    this.rein(text(this, x + 24, Y + 104, `${POSITIONEN[sp.pos].name}, ${sp.alter} Jahre${lage}`, 24, sp.verletzt > 0 || sp.sperre > 0 ? T.schlecht : T.text2).setOrigin(0, 0.5));
+    this.rein(text(this, x + 20, Y + 80, `${POSITIONEN[sp.pos].name}, ${sp.alter} Jahre${lage}`, 24, sp.verletzt > 0 || sp.sperre > 0 ? T.schlecht : T.text2).setOrigin(0, 0.5));
     const werte = [...Object.keys(POSITIONEN[sp.pos].gewichte)].sort((a, c) => POSITIONEN[sp.pos].gewichte[c] - POSITIONEN[sp.pos].gewichte[a]);
-    werte.forEach((k, i) => { const y = Y + 146 + i * 35; this.rein(text(this, x + 24, y, WERTNAMEN[k], 24, T.text2).setOrigin(0, 0.5), balken(this, x + 146, y, b - 222, 12, sp.werte[k] / 20), fett(this, x + b - 24, y, String(sp.werte[k]), 24).setOrigin(1, 0.5)); });
-    const endet = sp.vertrag.bis <= st.saison;
-    this.rein(text(this, x + 24, Y + 292, `Vertrag bis ${sp.vertrag.bis}, ${euro(sp.vertrag.gehalt)} pro Woche`, 24, endet ? T.gelb : T.text2).setOrigin(0, 0.5));
-    this.rein(text(this, x + 24, Y + 324, l ? `Zum Verkauf für ${euro(l.preis)}` : `Marktwert ${euro(sp.marktwert)}`, 24, l ? T.gelb : T.text2).setOrigin(0, 0.5));
-    const h = (b - 60) / 2;
-    this.rein(knopf(this, x + b / 2, Y + 384, b - 48, 72, 'Vertrag verlängern', () => oeffneProfil(this, sp.id, 'vertrag'), { farbe: K.flaeche }));
-    this.rein(knopf(this, x + 24 + h / 2, Y + 464, h, 72, l ? 'Verkauf' : 'Verkaufen', () => oeffneProfil(this, sp.id, 'verkauf'), { farbe: K.flaeche }), knopf(this, x + b - 24 - h / 2, Y + 464, h, 72, 'Laufbahn', () => oeffneAkte(this, sp.id), { farbe: K.flaeche }));
+    werte.forEach((k, i) => { const y = Y + 118 + i * 28; this.rein(text(this, x + 20, y, WERTNAMEN[k], 24, T.text2).setOrigin(0, 0.5), balken(this, x + 116, y, b - 168, 8, sp.werte[k] / 20), fett(this, x + b - 20, y, String(sp.werte[k]), 24).setOrigin(1, 0.5)); });
+    let y = Y + 118 + werte.length * 28 + 12;
+    const info = (links, rechts, farbe = T.text) => { this.rein(text(this, x + 20, y, links, 24, T.text2).setOrigin(0, 0.5), passend(fett(this, x + b - 20, y, rechts, 24, farbe).setOrigin(1, 0.5), b - 150)); y += 26; };
+    this.rein(this.add.rectangle(x + 20, y - 8, b - 40, 1, 0xffffff, 0.08).setOrigin(0));
+    y += 8;
+    info('Frische', `${Math.round(sp.frische)} %`, sp.frische >= 60 ? T.gut : T.schlecht);
+    info('Saison', `${stat[0]} Spiele, ${stat[1]} Tore`);
+    info('Vertrag', `bis ${sp.vertrag.bis}`, sp.vertrag.bis <= st.saison ? T.gelb : T.text);
+    info('Gehalt', `${euro(sp.vertrag.gehalt)} pro Woche`);
+    info(l ? 'Auf der Liste' : 'Marktwert', euro(l ? l.preis : sp.marktwert), l ? T.gelb : T.text);
+    const h = (b - 48) / 2, ky = Y + H - 72;
+    this.rein(knopf(this, x + b / 2, ky, b - 40, KNOPF_H, 'Vertrag verlängern', () => oeffneProfil(this, sp.id, 'vertrag'), { farbe: K.flaeche }));
+    this.rein(knopf(this, x + 20 + h / 2, ky + 48, h, KNOPF_H, l ? 'Verkauf' : 'Verkaufen', () => oeffneProfil(this, sp.id, 'verkauf'), { farbe: K.flaeche }), knopf(this, x + b - 20 - h / 2, ky + 48, h, KNOPF_H, 'Laufbahn', () => oeffneAkte(this, sp.id), { farbe: K.flaeche }));
   }
 
   // ---------- Einstellungen ----------
   zeichneMenue() {
-    const b = 608, r = X + b + 16;
-    this.rein(tafel(this, X, Y, b, H), tafel(this, r, Y, b, H));
-    this.rein(fett(this, X + 28, Y + 44, `Spielstand ${this.nr}`, 36).setOrigin(0, 0.5), text(this, X + 28, Y + 82, 'Speichert nach jeder Änderung von selbst.', 24, T.text2).setOrigin(0, 0.5));
-    this.rein(knopf(this, X + b / 2, Y + 156, b - 56, 72, 'Als Datei sichern', () => this.exportieren(), { farbe: K.flaeche }));
+    const b = 480, r = X + b + 16;
+    this.rein(tafel(this, X, Y, b, 300), tafel(this, r, Y, b, 300));
+    this.rein(fett(this, X + 24, Y + 32, `Spielstand ${this.nr}`, 36).setOrigin(0, 0.5), text(this, X + 24, Y + 60, 'Speichert nach jeder Änderung von selbst.', 28, T.text2).setOrigin(0, 0.5));
+    this.rein(knopf(this, X + b / 2, Y + 112, b - 48, KNOPF_H, 'Als Datei sichern', () => this.exportieren(), { farbe: K.flaeche }));
     const wirklich = this.menueWunsch === 'import';
-    this.rein(knopf(this, X + b / 2, Y + 240, b - 56, 72, wirklich ? 'Wirklich ersetzen? Datei wählen' : 'Aus Datei laden', () => this.importieren(), { farbe: wirklich ? K.gefahr : K.flaeche }));
-    this.rein(text(this, X + b / 2, Y + 300, this.meldungText, 24, T.gelb, { align: 'center', wordWrap: { width: b - 56 } }).setOrigin(0.5, 0));
-    this.rein(fett(this, r + 28, Y + 44, 'Spiel', 36).setOrigin(0, 0.5));
-    this.rein(text(this, r + 28, Y + 124, 'Alle Töne', 28).setOrigin(0, 0.5), stummKnopf(this, r + b - 64, Y + 124));
+    this.rein(knopf(this, X + b / 2, Y + 160, b - 48, KNOPF_H, wirklich ? 'Wirklich ersetzen? Datei wählen' : 'Aus Datei laden', () => this.importieren(), { farbe: wirklich ? K.gefahr : K.flaeche }));
+    this.rein(text(this, X + b / 2, Y + 196, this.meldungText, 24, T.gelb, { align: 'center', wordWrap: { width: b - 48 } }).setOrigin(0.5, 0));
+    this.rein(fett(this, r + 24, Y + 32, 'Spiel', 36).setOrigin(0, 0.5));
+    this.rein(text(this, r + 24, Y + 84, 'Alle Töne', 28).setOrigin(0, 0.5), stummKnopf(this, r + b - 44, Y + 84));
     [['stadion', 'Stadion', 'applaus_klein'], ['effekte', 'Effekte', 'wechsel']].forEach(([art, name, probe], i) => {
-      const y = Y + 176 + i * 88;
-      this.rein(text(this, r + 28, y + 36, name, 28).setOrigin(0, 0.5), umschalter(this, r + 156, y, b - 184, 72, LAUTSTAERKEN, lautstaerke(art), w => { setzeLautstaerke(art, w); ton(this, probe, 0.7); this.neu(); }));
+      const y = Y + 112 + i * 52;
+      this.rein(text(this, r + 24, y + 20, name, 28).setOrigin(0, 0.5), umschalter(this, r + 120, y, b - 144, KNOPF_H, LAUTSTAERKEN, lautstaerke(art), w => { setzeLautstaerke(art, w); ton(this, probe, 0.7); this.neu(); }));
     });
-    this.rein(knopf(this, r + b / 2, Y + 464, b - 56, 72, 'Zum Titelbild', () => { this.sichern(); this.scene.start('Titel'); }, { farbe: K.flaeche }));
+    this.rein(knopf(this, r + b / 2, Y + 252, b - 48, KNOPF_H, 'Zum Titelbild', () => { this.sichern(); this.scene.start('Titel'); }, { farbe: K.flaeche }));
   }
   exportieren() {
     const ok = dateiSpeichern(exportText(this.stand), `tabellenfuehrer-saison-${this.stand.saison}-spieltag-${this.stand.spieltag}.json`);

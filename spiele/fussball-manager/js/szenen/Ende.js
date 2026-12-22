@@ -1,5 +1,5 @@
 import { BREITE, HOEHE } from '../daten.js';
-import { text, fett, zahl, hauptknopf, umschalter, blaettern, tafel, ton, wappen, passend, hintergrund, hd, T, F } from '../ui.js';
+import { text, fett, zahl, hauptknopf, umschalter, tafel, ton, wappen, passend, hintergrund, hd, KNOPF_H, T, F } from '../ui.js';
 import { zeichneLigatabelle } from './ligen.js';
 import { LIGEN } from '../daten/inhalte.js';
 import { vereinsDaten, platz, naechsteSaison, euro, stufeVon, abschlussSatz, tabelleSortiert } from '../kern/liga.js';
@@ -17,7 +17,7 @@ export class Ende extends Phaser.Scene {
     // Links: Ergebnis der Saison. Rechts: Tabelle oder Rückblick.
     tafel(this, 24, 24, 440, h - 48);
     const auf = a.bewegung === 'auf', ab = a.bewegung === 'ab', m = 244;
-    wappen(this, m, 134, vereinsDaten(stand.eigen), 130);
+    wappen(this, m, 140, vereinsDaten(stand.eigen), 104);
     zahl(this, m, 268, p === 1 ? 'Meister!' : `Platz ${p}`, 84, p === 1 ? T.gelb : T.text).setOrigin(0.5);
     if (auf || ab) fett(this, m, 330, auf ? 'Aufstieg!' : 'Abstieg', 36, auf ? T.gut : T.schlecht).setOrigin(0.5);
     text(this, m, 366, abschlussSatz(p, stand.plan.length / 2 + 1, a.bewegung), 28, T.text2, { align: 'center', wordWrap: { width: 392 } }).setOrigin(0.5, 0);
@@ -26,7 +26,7 @@ export class Ende extends Phaser.Scene {
     tafel(this, 480, 24, 776, h - 48);
     this.seite = this.add.container(0, 0);
     if (p === 1) { ton(this, 'meister', 0.9); this.cameras.main.flash(300, 242, 194, 48); }
-    hauptknopf(this, m, 632, 392, 80, `Saison ${stand.saison + 1} starten`, () => {
+    hauptknopf(this, m, 644, 392, 56, `Saison ${stand.saison + 1} starten`, () => {
       naechsteSaison(this.stand); speichern(this.stand, this.nr);
       this.scene.start('Buero', { stand: this.stand, nr: this.nr, bereich: 'Post' });
     });
@@ -37,11 +37,10 @@ export class Ende extends Phaser.Scene {
   zeige(ansicht) {
     this.ansicht = ansicht; this.seite.removeAll(true);
     const rein = (...o) => this.seite.add(o.flat()), stand = this.stand, x = 504, r = 1232, b = r - x;
-    rein(umschalter(this, x, 40, b, 72, [['tabelle', 'Tabelle'], ['rueckblick', 'Rückblick']], ansicht, id => this.zeige(id)));
+    rein(umschalter(this, x, 44, b, KNOPF_H, [['tabelle', 'Tabelle'], ['rueckblick', 'Rückblick']], ansicht, id => this.zeige(id)));
     if (ansicht === 'tabelle') {
-      const tab = tabelleSortiert(stand), seiten = Math.ceil(tab.length / 9), seite = Math.min(seiten - 1, this.tabSeite ?? Math.floor(tab.findIndex(z => z.id === stand.eigen) / 9));
-      rein(blaettern(this, r, 652, seite, seiten, z => { this.tabSeite = z; this.zeige('tabelle'); }));
-      rein(zeichneLigatabelle(this, stand, stufeVon(stand), 480, 142, 776, [['S', 506, z => z.s], ['U', 552, z => z.u], ['N', 598, z => z.n], ['Tore', 704, z => `${z.tf}:${z.tg}`], ['Pkt', 752, z => z.pkt]], { zh: 48, namen: 340, von: seite * 9, bis: seite * 9 + 9 }));
+      const n = tabelleSortiert(stand).length; // ganze Tabelle auf einer Seite
+      rein(zeichneLigatabelle(this, stand, stufeVon(stand), 480, 112, 776, [['Sp', 470, z => z.s + z.u + z.n], ['S', 516, z => z.s], ['U', 562, z => z.u], ['N', 608, z => z.n], ['Tore', 704, z => `${z.tf}:${z.tg}`], ['Pkt', 752, z => z.pkt]], { zh: Math.min(30, Math.floor(548 / n)), namen: 340 }));
       return;
     }
     const a = stand.abschluss ?? {};

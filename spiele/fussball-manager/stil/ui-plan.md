@@ -4,13 +4,16 @@ Titel (3 Spielstände) → Zentrale ⇄ Spieltag → Zentrale … → Saisonende
 „Zum Spiel“ ist von jedem Bereich einen Tipper entfernt (oben rechts, in der Zentrale groß in der Spielkarte).
 
 ## Raster (1280 × 720)
-- Kopfzeile y 0–88: Wappen, Reiter des Bereichs, Kasse, Menü, „Zum Spiel“
-- Inhalt x 24–1256, y 104–616 auf Karten mit 16 px Abstand
-- Hauptleiste y 632–720: Zentrale, Team, Transfers, Liga, Verein
+Großer Bildschirm ist führend (seit 22.12.2026), das Handy bleibt bedienbar, aber klein.
+- Kopfzeile y 0–56: Wappen, Bereiche (Zentrale, Team, Transfers, Liga, Verein), Kasse, Menü, „Zum Spiel“
+- Unterleiste y 56–96: Unterbereiche des Bereichs, rechts ein Hinweis
+- Inhalt x 16–1264, y 108–704 auf Karten mit 8–16 px Abstand
+- Schrift in vier Stufen: 16 (klein), 18 (Text), 24 (Titel), 56 (Anzeige); Knöpfe 40 hoch, Hauptknöpfe 48, Tabellenzeilen 26–30
+- Stufen und Maße stehen zentral in js/ui/thema.js (SCHRIFT_STUFEN, KNOPF_H, ZEILE_H) und lassen sich dort zurückdrehen
 
 ## Bereiche
 - Zentrale: Übersicht (nächstes Spiel, Stärkevergleich, Form, Aufgaben mit Knopf, Tabellenausschnitt), Post, Zeitung (Titelseite je Spieltag, blättern durch die Ausgaben)
-- Team: Aufstellung, Kader (Liste links, Details rechts), Training, Einzeltraining, Jugend
+- Team: Aufstellung (Feld links, ganzer Kader rechts), Kader (alle Spieler mit allen Werten, sortierbar, Details rechts), Training, Einzeltraining, Jugend
 - Transfers: Markt, Angebote (links Angebote oder Verkaufsliste, rechts Werte, Vertrag, Bilanz, Rolle, Ersatz und Vergleich mit dem Marktwert), Verlauf
 - Liga: Meine Liga, Andere Ligen, Pokal, Rekorde, Erfolge
 - Verein: Finanzen, Sponsoren, Stadion, Fans, Personal, Vorstand
@@ -18,7 +21,7 @@ Titel (3 Spielstände) → Zentrale ⇄ Spieltag → Zentrale … → Saisonende
 
 ## Spieltag
 - Anzeigetafel mit Torgefahr-Welle (oben wir, unten der Gegner, Minuten darunter, Fußbälle für Tore), Ticker links, Vergleichswerte und Konferenz rechts
-- Unten: Pause, Tempo, Ton, Wechseln, Taktik
+- Unten: Pause, Tempo, Ton, Wechseln, Taktik; rechts alle anderen Plätze untereinander
 - Wechseln im ganzen Bildschirm: Feld links, passende Ersatzspieler rechts
 - Halbzeit: „Kabine“ (Bild und Ansprache) und „Spielplan“ als zwei Reiter
 
@@ -40,3 +43,4 @@ Titel (3 Spielstände) → Zentrale ⇄ Spieltag → Zentrale … → Saisonende
 - 2026-12-22 · Neue Karriere fragt nach Liga und Verein (ein Bildschirm, Kreisliga vorgewählt) · Leertaste startet weiterhin direkt
 - 2026-12-22 · Tabellen mit 16 oder 18 Vereinen auf zwei Seiten, die Seite mit dem eigenen Verein zuerst · Schrift bleibt groß genug fürs Handy
 - 2026-12-22 · Beträge ab einer Million als „1,2 Mio. €“ · lange Zahlen passen nicht in die Spalten
+- 2026-12-22 · Großer Bildschirm statt Handy führend: Schrift 16/18/24/56 statt 24/28/36/84, Knöpfe 40 statt 72, Bereiche oben statt unten, Kader, Aufstellung und Tabellen ohne Blättern · mehr Inhalt auf einmal; ersetzt die Handy-Regeln vom selben Tag, auf Probe
