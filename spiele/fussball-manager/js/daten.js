@@ -20,8 +20,9 @@ export const TRANSFER = {
 export const WERTE = {
   sekundenProMinute: 0.5,   // 90 Spielminuten dauern so 45 Sekunden
   vorspulFaktor: 8,         // Antippen im Spiel spult so viel schneller
-  frischeVerlust: 12,       // pro Einsatz
-  frischeErholung: 30,      // pro Spieltag ohne Einsatz
+  frischeVerlust: 12,       // je 90 Einsatzminuten, mal Belastbarkeit (0,7 bei Tempo/Kraft 20 bis 1,3 bei 1)
+  erholung: 0.35,           // je Spieltag holt jeder diesen Anteil der fehlenden Frische zurück (Co-Trainer: +0,03 je Stufe über 1)
+  bankErholung: 10,         // ohne Einsatz zusätzlich
   frischeMin: 40,
   pokalMuedigkeit: 1,       // Pokalspiel unter der Woche kostet so viel Frische wie ein Ligaspiel (je Einsatzminute)
   toreSchnitt: 1.22,        // erwartete Tore bei gleich starken Teams (1,3 vor der Taktik-Reaktion der Computer-Trainer; Schnitt je Spiel bleibt gleich)
@@ -60,7 +61,7 @@ export const VEREIN = {
   sponsorAutoNach: 2,                   // so viele Spieltage ohne Sponsor, dann unterschreibt der Assistent
   aktionAbstand: 3,                     // Spieltage zwischen zwei gleichen Aktionen
   personalGehalt: [0, 25, 55, 105],     // Kreisliga, je Spieltag, Stufe 0–3 (höhere Ligen: LIGEN.preis)
-  coErholung: 5, physio: 0.25, twTrainer: 0.03, heizung: 0.02, jugend: 0.6,
+  coErholung: 0.03, physio: 0.25, twTrainer: 0.03, heizung: 0.02, jugend: 0.6,
   scoutKosten: [60, 45, 30, 15], scoutFehler: [1.5, 1.2, 0.9, 0.6],
   verlaufMax: 14,
   heimspieleMax: 7                      // so viele Heimspiele merkt sich die Auslastung

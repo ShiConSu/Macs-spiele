@@ -6,7 +6,7 @@ import { TRAINING, TRANSFER } from '../daten.js';
 import { eigenerVerein, euro, spielerVon } from '../kern/liga.js';
 import { staerke } from '../kern/spieler.js';
 import { personal } from '../kern/verein.js';
-import { training, setzeTraining, trainingslager, lagerMoeglich, lagerKosten, fortschritt, veraenderung, einzel, einzelWerte, setzeEinzel, entferneEinzel } from '../kern/training.js';
+import { training, stammIntensitaet, setzeTraining, trainingslager, lagerMoeglich, lagerKosten, fortschritt, veraenderung, einzel, einzelWerte, setzeEinzel, entferneEinzel } from '../kern/training.js';
 import { jugend, hochziehen, entlassen, talentSchaetzung, mentorKandidaten, setzeMentor, sichtung, sichtungMoeglich, sichtungsKosten, waehleKandidat } from '../kern/jugend.js';
 import { zufall } from '../kern/zufall.js';
 
@@ -39,26 +39,35 @@ export function lagerBuchen(sz) {
 }
 
 function plan(sz) {
-  const s = sz.stand, t = training(s), int = TRAINING.intensitaeten[t.intensitaet];
+  const s = sz.stand, t = training(s);
   sz.rein(tafel(sz, X, Y, LINKS, H));
   sz.rein(fett(sz, X + 24, Y + 30, 'Schwerpunkt der Woche', 36).setOrigin(0, 0.5));
   const b = (LINKS - 48 - 16) / 3;
   Object.keys(SCHWERPUNKT_TEXT).forEach((id, i) => {
     sz.rein(knopf(sz, X + 24 + b / 2 + (i % 3) * (b + 8), Y + 82 + Math.floor(i / 3) * 48, b, KNOPF_H, SCHWERPUNKT_TEXT[id][0], () => waehleTraining(sz, { schwerpunkt: id }), { farbe: t.schwerpunkt === id ? K.wahl : K.flaeche }));
   });
-  sz.rein(text(sz, X + 24, Y + 158, SCHWERPUNKT_TEXT[t.schwerpunkt][1], 28, T.text2).setOrigin(0, 0.5));
+  sz.rein(text(sz, X + 24, Y + 166, SCHWERPUNKT_TEXT[t.schwerpunkt][1], 28, T.text2).setOrigin(0, 0.5));
+  // Belastungssteuerung: wer gespielt hat, kann locker trainieren, während die anderen Gas geben
   sz.rein(fett(sz, X + 24, Y + 206, 'Intensität', 36).setOrigin(0, 0.5));
-  sz.rein(umschalter(sz, X + 24, Y + 232, LINKS - 48, KNOPF_H, Object.entries(INTENSITAET_TEXT), t.intensitaet, id => waehleTraining(sz, { intensitaet: id })));
-  const risiko = int.risiko === 0 ? 'keine Verletzungen' : int.risiko < 0.01 ? 'selten Verletzungen' : 'öfter Verletzungen';
-  const fr = int.frische ? `Frische ${int.frische > 0 ? '+' : '−'}${Math.abs(int.frische)}` : 'Frische bleibt';
-  sz.rein(text(sz, X + 24, Y + 292, `Tempo ${Math.round(int.fortschritt * 100)} %, ${fr}, ${risiko}`, 28, T.text2).setOrigin(0, 0.5));
+  const beschreibe = id => {
+    const int = TRAINING.intensitaeten[id], risiko = int.risiko === 0 ? 'kein Risiko' : int.risiko < 0.01 ? 'selten verletzt' : 'öfter verletzt';
+    return `Lerntempo ${Math.round(int.fortschritt * 100)} %, ${int.frische ? `Frische ${int.frische > 0 ? '+' : '−'}${Math.abs(int.frische)}` : 'Frische ±0'}, ${risiko}`;
+  };
+  [['Stammspieler', 'ab 45 Min. gespielt', stammIntensitaet(t), 'stamm'], ['Übrige Spieler', 'Bank und Tribüne', t.intensitaet, 'intensitaet']].forEach(([name, info, aktiv, feld], i) => {
+    const y = Y + 236 + i * 76;
+    sz.rein(fett(sz, X + 24, y, name, 28).setOrigin(0, 0.5), text(sz, X + 24, y + 22, info, 24, T.leise).setOrigin(0, 0.5));
+    sz.rein(umschalter(sz, X + 200, y - 10, LINKS - 224, KNOPF_H, Object.entries(INTENSITAET_TEXT), aktiv, id => waehleTraining(sz, { [feld]: id })));
+    sz.rein(text(sz, X + 200, y + 44, beschreibe(aktiv), 24, T.text2).setOrigin(0, 0.5));
+  });
+  sz.rein(text(sz, X + 24, Y + 398, 'Nach jedem Spieltag holt jeder ein gutes Drittel der fehlenden Frische zurück.', 24, T.leise).setOrigin(0, 0.5));
+  sz.rein(text(sz, X + 24, Y + 420, 'Spieler mit viel Tempo und Kraft ermüden langsamer.', 24, T.leise).setOrigin(0, 0.5));
   // Trainingslager
   const m = lagerMoeglich(s);
-  sz.rein(sz.add.rectangle(X + 24, Y + 324, LINKS - 48, 1, 0xffffff, 0.1).setOrigin(0));
-  sz.rein(fett(sz, X + 24, Y + 356, 'Trainingslager', 36).setOrigin(0, 0.5));
-  sz.rein(text(sz, X + 24, Y + 384, t.teamgeist > 0 ? `Teamgeist noch ${t.teamgeist} ${t.teamgeist > 1 ? 'Spieltage' : 'Spieltag'}` : 'Vor Spieltag 1 und im Winter', 28, t.teamgeist > 0 ? T.gut : T.text2).setOrigin(0, 0.5));
-  sz.rein(text(sz, X + 24, Y + 410, 'Alle Spieler frisch, Teamgeist für 3 Spieltage.', 24, T.leise).setOrigin(0, 0.5));
-  sz.rein(knopf(sz, X + LINKS - 24 - 90, Y + 370, 180, KNOPF_H, euro(lagerKosten(sz.stand)), () => lagerBuchen(sz), { farbe: K.flaeche }).setAktiv(m.ok));
+  sz.rein(sz.add.rectangle(X + 24, Y + 448, LINKS - 48, 1, 0xffffff, 0.1).setOrigin(0));
+  sz.rein(fett(sz, X + 24, Y + 480, 'Trainingslager', 36).setOrigin(0, 0.5));
+  sz.rein(text(sz, X + 24, Y + 508, t.teamgeist > 0 ? `Teamgeist noch ${t.teamgeist} ${t.teamgeist > 1 ? 'Spieltage' : 'Spieltag'}` : 'Vor Spieltag 1 und im Winter', 28, t.teamgeist > 0 ? T.gut : T.text2).setOrigin(0, 0.5));
+  sz.rein(text(sz, X + 24, Y + 534, 'Alle Spieler frisch, Teamgeist für 3 Spieltage.', 24, T.leise).setOrigin(0, 0.5));
+  sz.rein(knopf(sz, X + LINKS - 24 - 90, Y + 494, 180, KNOPF_H, euro(lagerKosten(sz.stand)), () => lagerBuchen(sz), { farbe: K.flaeche }).setAktiv(m.ok));
 
   // Rechts: Entwicklung seit Saisonbeginn
   const v = eigenerVerein(s), liste = [...v.kader].sort((a, c) => veraenderung(s, c) - veraenderung(s, a) || staerke(c) - staerke(a));

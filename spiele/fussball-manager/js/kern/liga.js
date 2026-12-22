@@ -96,6 +96,12 @@ export function neuesSpiel(seed = Math.floor(Math.random() * 1e9), eigen = VEREI
 
 // ---------- Aufstellung ----------
 export const plaetze = v => FORMATIONEN[v.formation];
+// Belastbarkeit: Tempo und Kraft entscheiden, wie viel Frische ein Spiel kostet (0,7 bis 1,3, kleiner = robuster).
+export const belastung = s => 1.3 - 0.6 * (((s.werte.tmp + s.werte.kra) / 2) - 1) / 19;
+export const belastbarkeit = s => (belastung(s) <= 0.9 ? 'hoch' : belastung(s) <= 1.1 ? 'mittel' : 'gering');
+// Frische nach einem Einsatz (minuten) und Erholung über die Woche (quote = Anteil der fehlenden Frische, extra = ohne Einsatz)
+export function nachEinsatz(s, minuten, faktor = 1) { s.frische = Math.max(WERTE.frischeMin, Math.round(s.frische - WERTE.frischeVerlust * belastung(s) * faktor * minuten / 90)); }
+export function erholen(s, quote = WERTE.erholung, extra = 0) { s.frische = Math.min(100, Math.round(s.frische + (100 - s.frische) * quote + extra)); }
 export const wertAuf = (s, pos, frische = s.frische) => positionsStaerke(s, pos) * (0.75 + 0.25 * frische / 100);
 export const verfuegbar = s => !(s.verletzt > 0) && !(s.sperre > 0);
 export const ausfallGrund = s => (s.verletzt > 0 ? `verletzt (${s.verletzt} Sp.)` : s.sperre > 0 ? `gesperrt (${s.sperre} Sp.)` : '');

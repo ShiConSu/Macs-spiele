@@ -23,7 +23,8 @@ Großer Bildschirm ist führend (seit 22.12.2026), das Handy bleibt bedienbar, a
 - Anzeigetafel mit Torgefahr-Welle (oben wir, unten der Gegner, Minuten darunter, Fußbälle für Tore), Ticker links, Vergleichswerte und Konferenz rechts
 - Unten: Pause, Tempo, Ton, Wechseln, Taktik; rechts alle anderen Plätze untereinander
 - Wechseln im ganzen Bildschirm: Feld links, passende Ersatzspieler rechts
-- Halbzeit: „Kabine“ (Bild und Ansprache) und „Spielplan“ als zwei Reiter
+- Halbzeit: „Kabine“ (Bild und Ansprache) und „Analyse“ (Gegner-Rätsel mit Notizen des Co-Trainers, Fokus-Spieler, Joker, Siegprämie) als zwei Reiter
+- Taktik: Ausrichtung, Pressing, Härte, Schlussphase
 
 ## Saisonende
 - Platz groß links mit Hauptknopf, rechts Tabelle oder Rückblick
@@ -44,3 +45,5 @@ Großer Bildschirm ist führend (seit 22.12.2026), das Handy bleibt bedienbar, a
 - 2026-12-22 · Tabellen mit 16 oder 18 Vereinen auf zwei Seiten, die Seite mit dem eigenen Verein zuerst · Schrift bleibt groß genug fürs Handy
 - 2026-12-22 · Beträge ab einer Million als „1,2 Mio. €“ · lange Zahlen passen nicht in die Spalten
 - 2026-12-22 · Großer Bildschirm statt Handy führend: Schrift 16/18/24/56 statt 24/28/36/84, Knöpfe 40 statt 72, Bereiche oben statt unten, Kader, Aufstellung und Tabellen ohne Blättern · mehr Inhalt auf einmal; ersetzt die Handy-Regeln vom selben Tag, auf Probe
+- 2026-12-22 · Trikot-Symbol statt „Elf“ für Spieler der Startelf · Symbol ist schneller erfasst als ein Wort
+- 2026-12-22 · Halbzeit-Reiter heißt „Analyse“, Kräfte entfallen, Schlussoffensive ist Teil der Taktik · Begriff passte nicht, Kräfte doppelten die Taktik

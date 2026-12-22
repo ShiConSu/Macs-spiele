@@ -61,6 +61,12 @@ function pfeife(c, px) {
   c.fillStyle = verlauf(c, 2, 20, FARBEN.gelb); c.beginPath(); c.arc(-8, 13, 6.5, 0, 7); c.fill();
 }
 
+// Trikot: Zeichen für „steht in der Startelf“
+function trikot(c, px) {
+  const p = new Path2D('M-16-40L-44-28L-54 0L-35 7L-32 42H32L35 7L54 0L44-28L16-40Q0-24-16-40Z');
+  koerper(c, px, p, FARBEN.gruen, 4);
+  c.lineWidth = 5; c.strokeStyle = 'rgba(10,40,20,.55)'; c.beginPath(); c.moveTo(-16, -40); c.quadraticCurveTo(0, -24, 16, -40); c.stroke(); // Kragen
+}
 function zeichne(c, art, px) {
   c.lineJoin = 'round';
   if (art === 'ball') ball(c, px);
@@ -68,9 +74,10 @@ function zeichne(c, art, px) {
   else if (art === 'gelbrot') { spielkarte(c, px, FARBEN.gelb, -14, -8); spielkarte(c, px, FARBEN.rot, 14, 10); }
   else if (art === 'wechsel') { pfeil(c, px, -22, true, FARBEN.gruen); pfeil(c, px, 22, false, FARBEN.rot); }
   else if (art === 'pfiff') pfeife(c, px);
+  else if (art === 'trikot') trikot(c, px);
   else { const p = new Path2D(), m = new DOMMatrix().scale(0.42).translate(-128, -128); p.addPath(new Path2D(SYMBOLPFADE[art]), m); koerper(c, px, p, FARBEN[FARBE_VON[art]], 4, 2); }
 }
-export const SYMBOLE = ['ball', 'gelb', 'rot', 'gelbrot', 'wechsel', 'pfiff', ...Object.keys(SYMBOLPFADE)];
+export const SYMBOLE = ['ball', 'gelb', 'rot', 'gelbrot', 'wechsel', 'pfiff', 'trikot', ...Object.keys(SYMBOLPFADE)];
 
 // Bild eines Symbols, g = Höhe in Spielpixeln
 export function spielsymbol(s, x, y, art, g = 32) {
