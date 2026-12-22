@@ -1,4 +1,5 @@
 // Selbsttest der Spielregeln. Läuft im Browser über window.__spiel.selbsttest und in Node (node kern/tests.js).
+import { zentraleTests } from './tests-zentrale.js';
 import { VEREINE, FORMATIONEN, SPERRE, GELD } from '../daten/inhalte.js';
 import { zufall } from './zufall.js';
 import { erzeugeSpieler, positionsStaerke, staerke, gehalt, marktwert } from './spieler.js';
@@ -1073,6 +1074,7 @@ export function regelTests() {
   const isv2 = importText(exportText(SV2));
   ok('Speichern: Halbzeit-Spielplan übersteht Export und Import, mit unbekannten Werten wird das laufende Spiel verworfen', isv.ok && JSON.stringify(meineSeite(isv.stand).hz) === JSON.stringify(meineSeite(SV).hz) && isv2.ok && !isv2.stand.lauf);
   }
+  zentraleTests(ok);
   return t;
 }
 

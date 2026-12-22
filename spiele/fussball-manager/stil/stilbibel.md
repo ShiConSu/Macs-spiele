@@ -4,7 +4,7 @@ Gefühl in einem Satz: Abendspiel unter Flutlicht – ruhige Konzentration im Tr
 ## Look
 - Medium: flache Vektorgrafik, im Spiel selbst gezeichnet (Phaser-Formen), keine Bilddateien nötig
 - Licht: dunkles Stadionblau, ein weicher Lichtkegel von oben rechts (Hintergrund „flutlicht“, entsteht beim Laden)
-- Formen: runde Ecken überall (Karten 14 px, Knöpfe halbrund bis 30 px), keine harten Kästen
+- Formen: runde Ecken überall (Karten 20 px, Knöpfe und Listenzeilen 16 px), keine harten Kästen
 - Linien: dünne, helle Ränder mit wenig Deckkraft; Spielfeldlinien weiß mit halber Deckkraft
 - Tiefe: Karten liegen mit leichtem Schatten über dem Hintergrund; nur der wichtigste Knopf leuchtet
 - Detailgrad: Hintergrund ruhig und dunkel, Inhalt hell, Akzent nur für Aktion und Auswahl
@@ -12,20 +12,22 @@ Gefühl in einem Satz: Abendspiel unter Flutlicht – ruhige Konzentration im Tr
 ## Palette (Hex-Werte in palette.json)
 - Welt: Nacht #070c15, Stadionblau #0a1220, Flutlicht #1f3b5c, Karte #14223a, Rasen #1d6b3f
 - Akzent Limette #c8f03c: wichtigste Aktion (gefüllt) und Auswahl (Umriss mit Tönung)
-- Zweitakzent Himmelblau #3ec5ff: Fortschrittsbalken und Gegner-Anteile
-- Bedeutung: Grün #7ce39a gut, Gelb #ffcf4a eigener Verein und Warnung, Rot #ff7a6b schlecht
+- Himmelblau #3ec5ff: eigener Verein in Vergleichen, Balken · Violett #8d74b8: Gegner in Vergleichen
+- Bedeutung: Grün #7ce39a gut, Gelb #ffcf4a „hier hinschauen“ (offene Aufgabe, eigene Tabellenzeile), Rot #ff7a6b schlecht
 - Nie: Limette als Fläche hinter weißer Schrift; mehr als ein leuchtender Knopf pro Bildschirm
 
 ## Welt
-- Orte: Trainerbüro (Karten auf Stadionblau), Spieltag (Anzeigetafel oben, Ticker links, Konferenz rechts), Saisonende (Tafel in der Mitte)
-- Positionen behalten ihre Farben: TW gelb, AB blau, MF grün, ST rot
+- Orte: Zentrale (Spielkarte unter Flutlicht), Vereinsbereiche (Karten auf Stadionblau), Spieltag (Anzeigetafel mit Verlaufsleiste, Ticker links, Zahlen rechts), Saisonende
+- Positionen stehen als Kürzel (TW, AB, MF, ST) in ruhigem Grau, ohne eigene Farbe
+- Frische: Ring um den Spieler auf dem Feld, Balken in Listen (grün, gelb, rot)
 - Vereinswappen werden aus den Vereinsfarben gezeichnet (Schild mit Schrägstreifen)
 - Zeitung ist bewusst anders: Papierton und Serifenschrift, wie ein Blatt auf dem Schreibtisch
 
 ## Oberfläche (Vorgaben für ui-design)
 - Schrift: Barlow (Text, Knöpfe), Barlow Condensed (Zahlen, Überschriften, Anzeigetafel), beide SIL OFL, Dateien in assets/schrift/
-- Knopfarten: haupt (Limette gefüllt), zweit (Fläche mit Limetten-Umriss, für Aktionen in Listen), wahl (ausgewählt), flaeche (normal), gefahr (Rot)
-- Reiterleiste unten mit gezeichneten Symbolen, Zähler als Kreis oben rechts am Symbol
+- Vier Schriftgrößen im ganzen Spiel: 24 klein, 28 Text, 36 Titel, 84 Anzeige (rasten in thema.js automatisch ein)
+- Knopfarten: haupt (Limette gefüllt, höchstens eine je Bildschirm), flaeche (alle anderen Aktionen), wahl (Limetten-Umriss), gefahr (Rot)
+- Hauptleiste unten mit fünf Bereichen und gezeichneten Symbolen, Zähler als gelber Kreis; Unterbereiche als Reiter in der Kopfzeile
 
 ## Prompt-Baustein (falls später Bilder entstehen)
 "flat vector illustration, night football stadium under floodlights, deep navy blue palette with lime green accents, soft light cone from top right, clean shapes, no text, no logos"
@@ -38,3 +40,4 @@ Gefühl in einem Satz: Abendspiel unter Flutlicht – ruhige Konzentration im Tr
 - 2026-12-20 · Rot für Gefahr-Knöpfe auf #d13f45 abgedunkelt · weiße Schrift erreicht so Kontrast 4,7
 - 2026-12-20 · Comic-Bilder (KI, Gemini) für besondere Momente, zuerst Kabine zur Halbzeit in drei Ligastufen und drei Stimmungen · erste Fassung mit hellem Rahmen (am 21.12. ersetzt)
 - 2026-12-21 · Comic-Bilder ohne Rahmen, Farben ins Stadionblau gezogen (Schatten nach #0a1220, leichter Blauschleier, weniger Sättigung), Ränder weich in die Kartenfarbe #14223a ausgeblendet · heller Comic-Rahmen und warme Farben wirkten aufgeklebt. Prompt-Zusatz für neue Bilder: "No frame, no border, full bleed. Night-time floodlight mood, cool dark navy blue shadows (#0a1220), muted colours, a single lime green accent (#c8f03c)."
+- 2026-12-22 · Einheitliches Design für alle Bildschirme: vier Schriftgrößen statt 17, jede Farbe hat genau eine Bedeutung, alle Bildschirme aus demselben Baukasten (js/ui.js) · vorher wirkten Bereiche verschieden, Gelb und Blau waren mehrdeutig

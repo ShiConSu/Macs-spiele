@@ -1,20 +1,13 @@
-import { T, F, K } from '../ui/thema.js';
-// Oberfläche für den Reiter „Post“: Briefe (mit Entscheidungen zu Ereignissen und Pressefragen) und die Lokalzeitung.
-import { text, knopf, tafel, tippflaeche, kuerze } from '../ui.js';
+// Oberfläche für Post und Zeitung (Bereich „Zentrale“): Briefe mit Entscheidungen zu Ereignissen und Pressefragen, Lokalzeitung.
+import { text, fett, tafel, zeile, passend, INHALT, T, F } from '../ui.js';
 import { ZEITUNG, PRESSE_ANTWORTEN } from '../daten/medien.js';
 import { medien, ereignisDaten, entscheide, antworte, wirkungText, PRESSE_ARTEN } from '../kern/medien.js';
 
-const OBEN = 92, UNTEN = 632, GRAU = K.flaeche, GRUEN = K.wahl;
-export const POST_ANSICHTEN = [['briefe', 'Briefe'], ['zeitung', 'Zeitung']];
+const { x: X, y: Y, b: B, h: H, r: R, u: U } = INHALT;
+export const POST_ANSICHTEN = [['briefe', 'Post'], ['zeitung', 'Zeitung']];
 const PAPIER = '"Georgia", "Times New Roman", serif';
 
-export function zeichnePost(sz) {
-  const y0 = OBEN + 8;
-  POST_ANSICHTEN.forEach(([id, name], i) => sz.rein(knopf(sz, 124 + i * 208, y0 + 34, 200, 56, name, () => { sz.postAnsicht = id; sz.neu(); }, { farbe: sz.postAnsicht === id ? GRUEN : GRAU, groesse: 22 })));
-  const offen = offeneEntscheidungen(sz.stand);
-  if (offen) sz.rein(text(sz, 448, y0 + 34, offen === 1 ? '1 Entscheidung offen' : `${offen} Entscheidungen offen`, 22, T.gelb, { fontStyle: 'bold' }).setOrigin(0, 0.5));
-  (sz.postAnsicht === 'zeitung' ? zeitung : briefe)(sz, y0 + 72);
-}
+export function zeichnePost(sz) { (sz.postAnsicht === 'zeitung' ? zeitung : briefe)(sz); }
 
 export function offeneEntscheidungen(stand) {
   const m = medien(stand);
@@ -29,36 +22,31 @@ export function entscheidungZu(stand, nr) {
 }
 
 // ---------- Briefe ----------
-function briefe(sz, y) {
-  const post = sz.stand.post, proSeite = 6, seiten = Math.max(1, Math.ceil(post.length / proSeite)), h = UNTEN - y;
-  if (sz.seite.post >= seiten) sz.seite.post = 0;
-  sz.rein(tafel(sz, 16, y, 500, h), tafel(sz, 532, y, 732, h));
-  post.slice(sz.seite.post * proSeite, (sz.seite.post + 1) * proSeite).forEach((p, i) => {
-    const yy = y + 10 + i * 66, offen = p.nr === sz.postOffen, frage = entscheidungZu(sz.stand, p.nr);
-    sz.rein(tippflaeche(sz, 26, yy, 480, 60, () => { sz.postOffen = p.nr; p.gelesen = true; sz.sichern(); sz.neu(); }, { farbe: offen ? GRUEN : 0xffffff, alpha: offen ? 0.12 : 0.04, rand: offen ? 0.9 : 0.08, randFarbe: offen ? F.akzent : F.karteRand }));
-    if (frage) sz.rein(sz.add.circle(44, yy + 30, 12, F.gelb), text(sz, 44, yy + 30, '!', 22, T.akzentText, { fontStyle: 'bold' }).setOrigin(0.5));
-    else if (!p.gelesen) sz.rein(sz.add.circle(44, yy + 30, 8, F.gelb));
-    sz.rein(text(sz, 62, yy + 6, kuerze(p.titel, 30), 24, T.text, { fontStyle: p.gelesen ? 'normal' : 'bold' }));
-    sz.rein(text(sz, 62, yy + 34, `${p.von} · Saison ${p.saison}`, 20, T.leise));
+function briefe(sz) {
+  const post = sz.stand.post, lb = 460, x = X + lb + 16, b = R - x;
+  sz.rein(tafel(sz, X, Y, lb, H), tafel(sz, x, Y, b, H));
+  const pro = post.length > 6 ? 5 : 6;
+  sz.blaettern('post', post, pro, X + lb / 2 + 118, U - 46).forEach((p, i) => {
+    const yy = Y + 12 + i * (pro === 5 ? 82 : 81), frage = entscheidungZu(sz.stand, p.nr), art = p.gelesen ? text : fett;
+    sz.rein(zeile(sz, X + 12, yy, lb - 24, 76, { gewaehlt: p.nr === sz.postOffen, blank: true, aktion: () => { sz.postOffen = p.nr; p.gelesen = true; sz.sichern(); sz.neu(); } })).brief = p.nr;
+    if (frage) sz.rein(sz.add.circle(X + 38, yy + 38, 15, F.gelb), fett(sz, X + 38, yy + 38, '!', 24, T.akzentText).setOrigin(0.5));
+    else if (!p.gelesen) sz.rein(sz.add.circle(X + 38, yy + 38, 8, F.blau));
+    sz.rein(passend(art(sz, X + 64, yy + 23, p.titel, 28).setOrigin(0, 0.5), lb - 92), text(sz, X + 64, yy + 55, frage ? `${p.von}, braucht Antwort` : p.von, 24, frage ? T.gelb : T.leise).setOrigin(0, 0.5));
   });
-  if (seiten > 1) {
-    sz.rein(knopf(sz, 380, UNTEN - 30, 64, 52, '◀', () => { sz.seite.post = (sz.seite.post + seiten - 1) % seiten; sz.neu(); }, { farbe: GRAU, groesse: 24 }));
-    sz.rein(knopf(sz, 456, UNTEN - 30, 64, 52, '▶', () => { sz.seite.post = (sz.seite.post + 1) % seiten; sz.neu(); }, { farbe: GRAU, groesse: 24 }));
-  }
-  const p = post.find(x => x.nr === sz.postOffen);
-  if (!p) { sz.rein(text(sz, 898, y + h / 2, 'Keine Nachricht ausgewählt', 26, T.leise).setOrigin(0.5)); return; }
+  const p = post.find(z => z.nr === sz.postOffen);
+  if (!p) { sz.rein(text(sz, x + b / 2, Y + H / 2, 'Links eine Nachricht antippen', 28, T.leise).setOrigin(0.5)); return; }
   if (!p.gelesen) { p.gelesen = true; sz.sichern(); }
-  const frage = entscheidungZu(sz.stand, p.nr), wahl = frage ? optionen(sz.stand, frage) : [];
-  sz.rein(text(sz, 556, y + 14, `Von: ${p.von}`, 22, T.leise));
-  const titel = sz.rein(text(sz, 556, y + 44, p.titel, 28, T.text, { fontStyle: 'bold', wordWrap: { width: 690 } }));
-  sz.rein(text(sz, 556, y + 56 + titel.height, p.text, frage ? 22 : 26, T.text2, { wordWrap: { width: 690 }, lineSpacing: frage ? 5 : 8 }));
+  const frage = entscheidungZu(sz.stand, p.nr), wahl = frage ? optionen(sz.stand, frage) : [], hz = 80, platz = H - 24 - wahl.length * (hz + 8);
+  const von = text(sz, x + 28, Y + 34, `${p.von}, Saison ${p.saison}`, 24, T.leise).setOrigin(0, 0.5);
+  const titel = fett(sz, x + 28, Y + 58, p.titel, 36, T.text, { wordWrap: { width: b - 56 } });
+  const brief = text(sz, x + 28, Y + 72 + titel.height, p.text, 28, T.text2, { wordWrap: { width: b - 56 }, lineSpacing: 8 });
+  if (72 + titel.height + brief.height > platz) brief.setFontSize(24).setLineSpacing(4);
+  if (72 + titel.height + brief.height > platz) { titel.setFontSize(28); brief.setY(Y + 64 + titel.height); }
+  sz.rein(von, titel, brief);
   wahl.forEach((w, i) => {
-    const yy = UNTEN - 10 - (wahl.length - i) * 66;
-    sz.rein(tippflaeche(sz, 548, yy, 700, 60, () => waehle(sz, frage, w.id), { farbe: GRUEN, alpha: 0.1, rand: 0.9, randFarbe: F.akzent }));
-    const n = text(sz, 564, yy + 30, w.name, 24, T.text, { fontStyle: 'bold' }).setOrigin(0, 0.5), info = text(sz, 1236, yy + 30, w.info, 22, T.akzent).setOrigin(1, 0.5);
-    // Lange Wirkung (z. B. mit Wagnis): Name oben, Wirkung darunter
-    if (n.width + info.width > 650) { n.setFontSize(21).setY(yy + 17); info.setOrigin(0, 0.5).setPosition(564, yy + 44).setFontSize(20); }
-    sz.rein(n, info);
+    const yy = U - 12 - (wahl.length - i) * (hz + 8) + 8;
+    sz.rein(zeile(sz, x + 16, yy, b - 32, hz, { hell: true, aktion: () => waehle(sz, frage, w.id) })).wahl = w.id;
+    sz.rein(passend(fett(sz, x + 36, yy + 25, w.name, 28).setOrigin(0, 0.5), b - 72), passend(text(sz, x + 36, yy + 56, w.info, 24, T.akzent).setOrigin(0, 0.5), b - 72));
   });
 }
 // Knöpfe für die offene Entscheidung: Name und Wirkung.
@@ -77,20 +65,15 @@ export function waehle(sz, frage, id) {
 }
 
 // ---------- Zeitung ----------
-function zeitung(sz, y) {
-  const z = medien(sz.stand).zeitung, proSeite = 7, seiten = Math.max(1, Math.ceil(z.length / proSeite)), h = UNTEN - y;
-  if (sz.seite.zeitung >= seiten) sz.seite.zeitung = 0;
-  sz.rein(sz.add.rectangle(16, y, 1248, h, 0xf3ecd8).setOrigin(0).setStrokeStyle(2, 0x000000, 0.2));
-  sz.rein(text(sz, 640, y + 14, ZEITUNG, 40, '#1d1a14', { fontFamily: PAPIER, fontStyle: 'bold' }).setOrigin(0.5, 0));
-  const g = sz.rein(sz.add.graphics()); g.lineStyle(2, 0x1d1a14, 0.8).lineBetween(40, y + 66, 1240, y + 66).lineBetween(40, y + 70, 1240, y + 70);
-  if (!z.length) { sz.rein(text(sz, 640, y + h / 2, `Noch keine Schlagzeilen. Nach dem ersten Spieltag schreibt der ${ZEITUNG} über euch.`, 26, '#5a5246', { fontFamily: PAPIER, align: 'center', wordWrap: { width: 1000 } }).setOrigin(0.5)); return; }
-  z.slice(sz.seite.zeitung * proSeite, (sz.seite.zeitung + 1) * proSeite).forEach((e, i) => {
-    const yy = y + 84 + i * 46;
-    sz.rein(text(sz, 40, yy + 4, `${e.saison} · ${e.spieltag}. Sp.`, 20, '#6b6253', { fontFamily: PAPIER }));
-    sz.rein(text(sz, 210, yy, kuerze(e.titel, 78), 26, '#1d1a14', { fontFamily: PAPIER, fontStyle: i === 0 && sz.seite.zeitung === 0 ? 'bold' : 'normal' }));
+function zeitung(sz) {
+  const z = medien(sz.stand).zeitung, m = X + B / 2;
+  sz.rein(sz.add.rectangle(X, Y, B, H, 0xf3ecd8).setOrigin(0).setRounded(8));
+  sz.rein(text(sz, m, Y + 44, ZEITUNG, 36, '#1d1a14', { fontFamily: PAPIER, fontStyle: 'bold' }).setOrigin(0.5));
+  const g = sz.rein(sz.add.graphics()); g.lineStyle(2, 0x1d1a14, 0.8).lineBetween(X + 24, Y + 88, R - 24, Y + 88).lineBetween(X + 24, Y + 92, R - 24, Y + 92);
+  if (!z.length) { sz.rein(text(sz, m, Y + 270, `Noch keine Schlagzeilen. Nach dem ersten Spieltag\nschreibt der ${ZEITUNG} über euch.`, 28, '#5a5246', { fontFamily: PAPIER, align: 'center' }).setOrigin(0.5)); return; }
+  sz.blaettern('zeitung', z, 8, R - 8, Y + 44).forEach((e, i) => {
+    const y = Y + 124 + i * 49;
+    sz.rein(text(sz, X + 24, y, `${e.spieltag}. Spieltag ${e.saison}`, 24, '#6b6253', { fontFamily: PAPIER }).setOrigin(0, 0.5));
+    sz.rein(passend(text(sz, X + 270, y, e.titel, 28, '#1d1a14', { fontFamily: PAPIER, fontStyle: i === 0 && sz.seite.zeitung === 0 ? 'bold' : 'normal' }).setOrigin(0, 0.5), B - 300));
   });
-  if (seiten > 1) {
-    sz.rein(knopf(sz, 1124, UNTEN - 30, 64, 52, '◀', () => { sz.seite.zeitung = (sz.seite.zeitung + seiten - 1) % seiten; sz.neu(); }, { farbe: GRAU, groesse: 24 }));
-    sz.rein(knopf(sz, 1200, UNTEN - 30, 64, 52, '▶', () => { sz.seite.zeitung = (sz.seite.zeitung + 1) % seiten; sz.neu(); }, { farbe: GRAU, groesse: 24 }));
-  }
 }

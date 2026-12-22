@@ -1,26 +1,36 @@
-// Bausteine für die Oberfläche im Stil „Flutlicht“: Text, Knopf, Tafel, Wappen, Ton, Balken.
+// Bausteine für die Oberfläche im Stil „Flutlicht“: Text, Knopf, Karte, Listenzeile, Umschalter, Auswahlblatt, Balken, Wappen, Ton.
 // Farben und Schriften kommen aus ui/thema.js (Quelle: stil/palette.json).
-import { T, F, K, SCHRIFT, SCHRIFT_ZAHL, RADIUS, SCHAERFE, SCHRIFT_FAKTOR, SCHRIFT_MIN, farbeVon } from './ui/thema.js';
+import { T, F, K, SCHRIFT, SCHRIFT_ZAHL, RADIUS, KNOPF_RADIUS, SCHAERFE, schriftGroesse } from './ui/thema.js';
 import { BREITE, HOEHE } from './daten.js';
-export { T, F, K, SCHRIFT, SCHRIFT_ZAHL } from './ui/thema.js';
+export { T, F, K, SCHRIFT, SCHRIFT_ZAHL, schriftGroesse } from './ui/thema.js';
 
-export const schriftGroesse = g => Math.max(Math.min(g, SCHRIFT_MIN), Math.round(g * SCHRIFT_FAKTOR));
-export const text = (s, x, y, inhalt, groesse = 26, farbe = T.text, extra = {}) =>
+// Raster aller Bildschirme: Kopfleiste bis OBEN, Bereichsleiste ab UNTEN, dazwischen der Inhalt mit Rand.
+export const KOPF = 88, FUSS = 632, RAND = 24, INHALT = { x: 24, y: 104, b: 1232, h: 512, r: 1256, u: 616 };
+
+export const text = (s, x, y, inhalt, groesse = 28, farbe = T.text, extra = {}) =>
   s.add.text(x, y, inhalt, { fontFamily: SCHRIFT, fontSize: schriftGroesse(groesse) + 'px', color: farbe, resolution: SCHAERFE, ...extra });
+export const fett = (s, x, y, inhalt, groesse = 28, farbe = T.text, extra = {}) => text(s, x, y, inhalt, groesse, farbe, { fontStyle: 'bold', ...extra });
+// Zahlen und Überschriften: schmale, kräftige Schrift (Barlow Condensed).
+export const zahl = (s, x, y, inhalt, groesse = 28, farbe = T.text, extra = {}) =>
+  text(s, x, y, inhalt, groesse, farbe, { fontFamily: SCHRIFT_ZAHL, fontStyle: 'bold', ...extra });
+export const runde1 = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',');
+
+// Text kürzen: nach Zeichen (kuerze) oder nach Pixelbreite (passend).
+export const kuerze = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '.' : s);
+export function passend(t, breite) {
+  let inhalt = t.text;
+  while (t.width > breite && inhalt.length > 3) { inhalt = inhalt.slice(0, -1).trimEnd(); t.setText(inhalt + '…'); }
+  return t;
+}
 
 // Jede Szene rechnet weiter in 1280 × 720; die Kamera vergrößert auf die interne Auflösung.
 export function hd(s) {
   s.cameras.main.setZoom(SCHAERFE).centerOn(BREITE / 2, HOEHE / 2);
 }
 
-// Zahlen und Überschriften: schmale, kräftige Schrift (Barlow Condensed).
-export const zahl = (s, x, y, inhalt, groesse = 28, farbe = T.text, extra = {}) =>
-  text(s, x, y, inhalt, groesse, farbe, { fontFamily: SCHRIFT_ZAHL, fontStyle: 'bold', ...extra });
-
 // Hintergrund: dunkles Stadionblau mit Lichtkegel von oben (Textur entsteht einmal in Laden.js).
 export function hintergrund(s) {
-  const b = BREITE, h = HOEHE;
-  return s.add.image(b / 2, h / 2, 'flutlicht');
+  return s.add.image(BREITE / 2, HOEHE / 2, 'flutlicht');
 }
 export function erzeugeHintergrund(s) {
   const b = BREITE, h = HOEHE;
@@ -39,63 +49,143 @@ export function erzeugeHintergrund(s) {
   t.refresh();
 }
 
-// Karte mit runden Ecken, leichtem Rand und Schatten.
-export function tafel(s, x, y, b, h, alpha = 0.86) {
-  const c = s.add.container(0, 0);
-  const schatten = s.add.rectangle(x, y + 6, b, h, 0x000000, 0.22).setOrigin(0).setRounded(RADIUS + 2);
-  const karte = s.add.rectangle(x, y, b, h, F.karte, alpha).setOrigin(0).setRounded(RADIUS).setStrokeStyle(1.5, F.karteRand, 0.16);
-  c.add([schatten, karte]);
-  return c;
+// Karte: ruhige Fläche mit runden Ecken, ohne Umriss.
+export const tafel = (s, x, y, b, h, alpha = 1) => s.add.rectangle(x, y, b, h, F.karte, alpha).setOrigin(0).setRounded(RADIUS);
+
+// Antippen: Rückmeldung beim Berühren, Auslösen beim Loslassen. Wer vom Knopf rutscht, bricht ab.
+function tippbar(s, o, aktion, { ziel = o, an = () => true, druck = () => {} } = {}) {
+  let gedrueckt = false;
+  const E = Phaser.Input.Events;
+  o.on(E.GAMEOBJECT_POINTER_DOWN, () => { if (!an()) return; gedrueckt = true; druck(true); });
+  o.on(E.GAMEOBJECT_POINTER_UP, () => { const war = gedrueckt; gedrueckt = false; if (!ziel.active) return; druck(false); if (war && an()) { ton(s, 'klick', 0.5); aktion(); } });
+  o.on(E.GAMEOBJECT_POINTER_OUT, () => { if (gedrueckt) { gedrueckt = false; druck(false); } });
 }
 
-const hell = f => { const r = (f >> 16) & 255, g = (f >> 8) & 255, b = f & 255; return 0.299 * r + 0.587 * g + 0.114 * b > 150; };
-
-// Knopf mit Tippfläche, sofortiger Rückmeldung beim Berühren und Klick-Ton.
-// farbe: Knopfart (K.haupt, K.wahl, K.flaeche, K.gefahr) oder eine Farbzahl.
-export function knopf(s, x, y, b, h, beschriftung, aktion, { farbe = K.haupt, groesse = 26, schrift = '', glanz: mitGlanz = false } = {}) {
+// Knopf. farbe: Knopfart (K.haupt, K.flaeche, K.wahl, K.gefahr). Passt die Beschriftung nicht, wird sie eine Stufe kleiner.
+export function knopf(s, x, y, b, h, beschriftung, aktion, { farbe = K.haupt, groesse = 28, schrift = '', glanz = false } = {}) {
   const c = s.add.container(x, y);
-  const rad = Math.min(h / 2, 30);
-  const glanz = s.add.rectangle(0, 0, b + 12, h + 12, F.akzent, 0.18).setRounded(rad + 6).setVisible(false);
-  const r = s.add.rectangle(0, 0, b, h, F.flaeche).setRounded(rad);
-  const t = text(s, 0, 0, beschriftung, groesse, T.text, { fontStyle: 'bold', align: 'center', fontFamily: schrift === 'zahl' ? SCHRIFT_ZAHL : SCHRIFT }).setOrigin(0.5);
-  c.add([glanz, r, t]); c.setSize(b, h).setInteractive({ useHandCursor: true });
+  const r = s.add.rectangle(0, 0, b, h, F.flaecheHoch).setRounded(Math.min(h / 2, KNOPF_RADIUS));
+  const t = text(s, 0, 0, '', groesse, T.text, { fontStyle: 'bold', align: 'center', fontFamily: schrift === 'zahl' || glanz ? SCHRIFT_ZAHL : SCHRIFT }).setOrigin(0.5);
+  c.add([r, t]); c.setSize(b, h).setInteractive({ useHandCursor: true });
   c.aktiv = true; c.t = t; c.farbe = farbe;
   const zeichne = () => {
     const f = c.farbe;
-    glanz.setVisible(mitGlanz && c.aktiv && f === K.haupt);
-    t.setAlpha(c.aktiv ? 1 : 0.5);
-    if (!c.aktiv) { r.setFillStyle(F.gesperrt, 1).setStrokeStyle(); t.setColor(T.leise); return; }
-    if (f === K.haupt) { r.setFillStyle(F.akzent, 1).setStrokeStyle(); t.setColor(T.akzentText); }
-    else if (f === K.wahl) { r.setFillStyle(F.akzent, 0.16).setStrokeStyle(2, F.akzent, 0.95); t.setColor(T.akzent); }
-    else if (f === K.zweit) { r.setFillStyle(F.flaeche, 1).setStrokeStyle(2, F.akzent, 0.45); t.setColor(T.akzent); }
-    else if (f === K.gefahr) { r.setFillStyle(F.gefahr, 1).setStrokeStyle(); t.setColor('#ffffff'); }
-    else if (f === K.flaeche) { r.setFillStyle(F.flaeche, 1).setStrokeStyle(1.5, F.karteRand, 0.14); t.setColor(T.text); }
-    else { r.setFillStyle(farbeVon(f), 1).setStrokeStyle(); t.setColor(hell(farbeVon(f)) ? T.akzentText : '#ffffff'); }
+    r.setStrokeStyle();
+    if (!c.aktiv) { r.setFillStyle(F.gesperrt, 1); t.setColor(T.leise).setAlpha(0.6); return; }
+    t.setAlpha(1);
+    if (f === K.haupt) { r.setFillStyle(F.akzent, 1); t.setColor(T.akzentText); }
+    else if (f === K.wahl) { r.setFillStyle(F.flaecheHoch, 1).setStrokeStyle(3, F.akzent, 1); t.setColor(T.text); }
+    else if (f === K.gefahr) { r.setFillStyle(F.gefahr, 1); t.setColor('#ffffff'); }
+    else { r.setFillStyle(F.flaecheHoch, 1); t.setColor(T.text); }
   };
-  c.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => {
-    if (!c.aktiv) return;
-    ton(s, 'klick', 0.5);
-    s.tweens.add({ targets: c, scale: 0.95, duration: 60, yoyo: true });
-    aktion();
-  });
-  c.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OVER, () => { if (c.aktiv) r.setAlpha(0.88); });
-  c.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, () => r.setAlpha(1));
+  tippbar(s, c, aktion, { an: () => c.aktiv, druck: an => { c.setScale(an ? 0.96 : 1); r.setAlpha(an ? 0.8 : 1); } });
   c.setAktiv = a => { c.aktiv = a; zeichne(); return c; };
   c.setFarbe = f => { c.farbe = f; zeichne(); return c; };
-  zeichne();
+  c.beschrifte = inhalt => {
+    t.setFontSize(schriftGroesse(groesse)).setText(inhalt);
+    if (t.width > b - 20) t.setFontSize(24);
+    if (!String(inhalt).includes('\n')) passend(t, b - 12);
+    return c;
+  };
+  c.beschrifte(beschriftung); zeichne();
   return c;
 }
+// Die eine Hauptaktion eines Bildschirms: Limette, schmale Titelschrift.
+export const hauptknopf = (s, x, y, b, h, name, aktion) => knopf(s, x, y, b, h, name, aktion, { groesse: 36, glanz: true });
 
-// Wappen aus den Vereinsfarben: Schild, Schrägstreifen, Kürzel. Keine Bilddatei nötig.
+// Umschalter: mehrere Möglichkeiten in einer Leiste, die aktive liegt hell darunter. optionen = [[id, Name], …], x/y = links oben.
+export function umschalter(s, x, y, b, h, optionen, aktiv, wahl, { groesse = 28, umriss = false } = {}) {
+  const w = b / optionen.length, o = [s.add.rectangle(x, y, b, h, F.flaeche).setOrigin(0).setRounded(KNOPF_RADIUS)];
+  optionen.forEach(([id, name], i) => {
+    const an = id === aktiv, cx = x + w * (i + 0.5);
+    const r = s.add.rectangle(cx, y + h / 2, w - 6, h - 6, F.spur, an ? 1 : 0.001).setRounded(KNOPF_RADIUS - 3);
+    if (an && umriss) r.setStrokeStyle(3, F.akzent, 1);
+    r.setInteractive({ useHandCursor: true });
+    const t = fett(s, cx, y + h / 2, name, groesse, an ? T.text : T.leise, { align: 'center' }).setOrigin(0.5);
+    if (t.width > w - 14) t.setFontSize(24);
+    if (!name.includes('\n')) passend(t, w - 8);
+    r.wert = id; r.t = t;
+    tippbar(s, r, () => wahl(id), { druck: d => t.setAlpha(d ? 0.6 : 1) });
+    o.push(r, t);
+  });
+  return o;
+}
+
+// Auswahlknopf: kleine Beschriftung oben, Wert darunter, Pfeil rechts. Öffnet ein Auswahlblatt.
+export function auswahlKnopf(s, x, y, b, name, wert, aktion, h = 72) {
+  const k = knopf(s, x + b / 2, y + h / 2, b, h, '', aktion, { farbe: K.flaeche });
+  const g = s.add.graphics().lineStyle(3, F.leise, 1);
+  g.beginPath(); g.moveTo(b / 2 - 34, -4); g.lineTo(b / 2 - 25, 5); g.lineTo(b / 2 - 16, -4); g.strokePath();
+  k.add([text(s, -b / 2 + 18, -17, name, 24, T.leise).setOrigin(0, 0.5), passend(fett(s, -b / 2 + 18, 14, wert, 28).setOrigin(0, 0.5), b - 62), g]);
+  return k;
+}
+// Auswahlblatt über dem Bildschirm: Titel, je Möglichkeit eine Zeile mit Erklärung. optionen = [{ id, name, info }].
+export function auswahlBlatt(s, titel, optionen, aktiv, wahl, zu) {
+  const zh = Math.min(88, 470 / optionen.length), h = 104 + optionen.length * (zh + 8) + 12, y = (HOEHE - h) / 2, x = 290, b = 700;
+  const o = [abdunkeln(s, zu), tafel(s, x, y, b, h).setInteractive(), zahl(s, x + 28, y + 52, titel, 36).setOrigin(0, 0.5), schliessKnopf(s, x + b - 52, y + 52, zu)];
+  optionen.forEach((e, i) => {
+    const yy = y + 100 + i * (zh + 8);
+    const r = zeile(s, x + 16, yy, b - 32, zh, { gewaehlt: e.id === aktiv, aktion: () => wahl(e.id) });
+    r.wert = e.id;
+    o.push(r);
+    if (e.info) o.push(fett(s, x + 40, yy + zh / 2 - 17, e.name, 28).setOrigin(0, 0.5), passend(text(s, x + 40, yy + zh / 2 + 17, e.info, 24, T.text2).setOrigin(0, 0.5), b - 80));
+    else o.push(fett(s, x + 40, yy + zh / 2, e.name, 28).setOrigin(0, 0.5));
+  });
+  return o;
+}
+
+// Dunkler Schleier hinter Fenstern. Antippen daneben schließt, wenn zu angegeben ist.
+export function abdunkeln(s, zu = null, alpha = 0.72) {
+  const r = s.add.rectangle(0, 0, BREITE, HOEHE, F.nacht, alpha).setOrigin(0).setInteractive();
+  if (zu) tippbar(s, r, zu);
+  return r;
+}
+export function schliessKnopf(s, x, y, zu) {
+  const k = knopf(s, x, y, 72, 72, '', zu, { farbe: K.flaeche });
+  k.add(s.add.graphics().lineStyle(4, 0xeef3ff, 1).lineBetween(-11, -11, 11, 11).lineBetween(11, -11, -11, 11));
+  k.zweck = 'schliessen';
+  return k;
+}
+// Fensterrahmen: Schleier, Karte, Titel, Schließen oben rechts. Liefert die Objekte als Liste.
+export const FENSTER = { x: 120, y: 56, b: 1040, h: 608, r: 1160, u: 664 };
+export function fensterRahmen(s, titel, zu, { x, y, b, h } = FENSTER) {
+  return [abdunkeln(s), tafel(s, x, y, b, h).setInteractive(), passend(zahl(s, x + 32, y + 52, titel, 36).setOrigin(0, 0.5), b - 140), schliessKnopf(s, x + b - 52, y + 52, zu)];
+}
+
+// Listenzeile: eine Form für alle Listen. Ohne aktion nur Fläche. Ausgewählt = heller mit Limetten-Umriss.
+export function zeile(s, x, y, b, h, { gewaehlt = false, hell = false, aktion = null, blank = false } = {}) {
+  const grund = gewaehlt || hell ? F.flaecheHoch : blank ? F.karte : F.flaeche;
+  const r = s.add.rectangle(x + b / 2, y + h / 2, b, h, grund, 1).setRounded(14);
+  if (gewaehlt) r.setStrokeStyle(3, F.akzent, 1);
+  if (aktion) { r.setInteractive({ useHandCursor: true }); tippbar(s, r, aktion, { druck: an => r.setAlpha(an ? 0.6 : 1) }); }
+  return r;
+}
+// Positionskürzel: ruhige schmale Schrift statt bunter Kreise.
+export const position = (s, x, y, pos) => zahl(s, x, y, pos, 28, T.leise).setOrigin(0, 0.5);
+
+// Blättern: ◀ 1/3 ▶ rechtsbündig bei x. Bei nur einer Seite erscheint nichts.
+export function blaettern(s, x, y, seite, seiten, geh, h = 72) {
+  if (seiten < 2) return [];
+  const pfeil = (px, d) => {
+    const k = knopf(s, px, y, 72, h, '', () => geh((seite + d + seiten) % seiten), { farbe: K.flaeche });
+    k.add(s.add.graphics().fillStyle(0xeef3ff, 1).fillTriangle(d * -7, -11, d * -7, 11, d * 10, 0));
+    k.zweck = d > 0 ? 'weiter' : 'zurueck';
+    return k;
+  };
+  return [pfeil(x - 200, -1), text(s, x - 118, y, `${seite + 1}/${seiten}`, 24, T.text2).setOrigin(0.5), pfeil(x - 36, 1)];
+}
+export const BLAETTERN_B = 236;
+
+// Wappen aus den Vereinsfarben: Schild, Schrägstreifen, Kürzel. Keine Bilddatei nötig. v = null zeichnet ein leeres Schild.
 export function wappen(s, x, y, v, g = 64) {
   const c = s.add.container(x, y), gr = s.add.graphics();
   const w = g * 0.8, h = g;
   const schild = [{ x: -w / 2, y: -h / 2 }, { x: w / 2, y: -h / 2 }, { x: w / 2, y: h * 0.1 }, { x: 0, y: h / 2 }, { x: -w / 2, y: h * 0.1 }];
   gr.fillStyle(0x000000, 0.3).fillPoints(schild.map(p => ({ x: p.x, y: p.y + g / 18 })), true);
-  gr.fillStyle(v.farbe1).fillPoints(schild, true);
-  gr.fillStyle(v.farbe2).fillPoints([{ x: -w / 2, y: -h * 0.05 }, { x: w / 2, y: -h * 0.35 }, { x: w / 2, y: -h * 0.15 }, { x: -w / 2, y: h * 0.15 }], true);
+  gr.fillStyle(v ? v.farbe1 : F.spur).fillPoints(schild, true);
+  if (v) gr.fillStyle(v.farbe2).fillPoints([{ x: -w / 2, y: -h * 0.05 }, { x: w / 2, y: -h * 0.35 }, { x: w / 2, y: -h * 0.15 }, { x: -w / 2, y: h * 0.15 }], true);
   gr.lineStyle(Math.max(2, g / 24), 0xffffff, 0.9).strokePoints(schild, true);
-  const t = text(s, 0, h * 0.1, v.kurz[0], Math.round(g * 0.46), '#ffffff', { fontFamily: SCHRIFT_ZAHL, fontStyle: 'bold', stroke: '#000000', strokeThickness: Math.max(2, g / 16) }).setOrigin(0.5);
+  const t = s.add.text(0, h * 0.1 - h * 0.08, v ? v.kurz[0] : '?', { fontFamily: SCHRIFT_ZAHL, fontStyle: 'bold', fontSize: Math.round(g * 0.44) + 'px', color: '#ffffff', stroke: '#0a1220', strokeThickness: Math.max(2, g / 14), resolution: SCHAERFE }).setOrigin(0.5);
   c.add([gr, t]);
   return c;
 }
@@ -113,51 +203,63 @@ function lautsprecher(s, an) {
   else { g.lineBetween(10, -7, 22, 7); g.lineBetween(10, 7, 22, -7); }
   return g;
 }
-
-// Stummschalter, Zustand gilt für das ganze Spiel. Zum Testen liest .t den Zustand als Text.
+// Stummschalter, Zustand gilt für das ganze Spiel. Zum Testen liest .zustand den Zustand als Text.
 export function stummKnopf(s, x, y) {
-  const k = knopf(s, x, y, 76, 68, '', () => { s.sound.mute = !s.sound.mute; zeichne(); }, { farbe: K.flaeche });
+  const k = knopf(s, x, y, 72, 72, '', () => { s.sound.mute = !s.sound.mute; zeichne(); }, { farbe: K.flaeche });
   let symbol = null;
-  const zeichne = () => { symbol?.destroy(); symbol = lautsprecher(s, !s.sound.mute); k.add(symbol); k.t.setText(''); k.zustand = s.sound.mute ? 'Ton aus' : 'Ton an'; };
+  const zeichne = () => { symbol?.destroy(); symbol = lautsprecher(s, !s.sound.mute); k.add(symbol); k.zustand = s.sound.mute ? 'Ton aus' : 'Ton an'; };
   zeichne();
   return k;
 }
 
-// Text kürzen, damit er in eine Spalte passt.
-export const kuerze = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '.' : s);
-
-// Fortschrittsbalken (z. B. Frische) mit runden Enden. Farbe wechselt von Grün über Gelb nach Rot.
-export function balken(s, x, y, b, h, anteil) {
+// Balken mit runden Enden. Standard ist Himmelblau (neutraler Messwert). y = Mitte.
+export function balken(s, x, y, b, h, anteil, farbe = F.blau) {
   const a = Math.max(0, Math.min(1, anteil));
-  const rahmen = s.add.rectangle(x, y, b, h, 0xffffff, 0.1).setOrigin(0, 0.5).setRounded(h / 2);
-  const farbe = a >= 0.75 ? F.gut : a >= 0.55 ? F.gelb : F.schlecht;
-  const fuell = s.add.rectangle(x, y, Math.max(h, b * a), h, farbe).setOrigin(0, 0.5).setRounded(h / 2);
-  return [rahmen, fuell];
+  return [s.add.rectangle(x, y, b, h, 0xffffff, 0.12).setOrigin(0, 0.5).setRounded(h / 2),
+    s.add.rectangle(x, y, Math.max(h, b * a), h, farbe).setOrigin(0, 0.5).setRounded(h / 2).setVisible(a > 0)];
 }
-
-// Kleine Spielkarte (gelb oder rot), leicht schräg wie im Stadion, optional mit Zahl daneben. Liefert die Objekte als Liste.
-export function karte(s, x, y, art = 'gelb', zahl = '') {
-  const r = s.add.rectangle(x, y, 14, 19, art === 'rot' ? F.gefahr : F.gelb).setRounded(2.5).setAngle(8).setStrokeStyle(1, 0x000000, 0.35);
-  const o = [r];
-  if (zahl !== '') o.push(text(s, x + 12, y, String(zahl), 20, T.text2, { fontStyle: 'bold' }).setOrigin(0, 0.5));
+// Frische: ab 60 grün, darunter rot, dazu immer die Zahl.
+export const frischeFarbe = f => (f >= 60 ? F.gut : F.schlecht);
+export const frische = (s, x, y, b, f) => [...balken(s, x, y, b, 12, f / 100, frischeFarbe(f)), text(s, x + b + 10, y, String(Math.round(f)), 24, T.text2).setOrigin(0, 0.5)];
+// Vergleich zweier Werte: Zahlen außen, Name in der Mitte, darunter ein geteilter Balken (farben: links, rechts; wir blau, Gegner lila).
+export function vergleich(s, x, y, b, name, a, g, na = parseFloat(a) || 0, ng = parseFloat(g) || 0, farben = [F.blau, F.gegner]) {
+  const teil = na + ng > 0 ? na / (na + ng) : 0.5, w = (b - 4) * Math.max(0.03, Math.min(0.97, teil));
+  return [fett(s, x, y, String(a), 24), text(s, x + b / 2, y, name, 24, T.text2).setOrigin(0.5, 0), fett(s, x + b, y, String(g), 24).setOrigin(1, 0),
+    s.add.rectangle(x, y + 36, w, 8, farben[0]).setOrigin(0, 0.5).setRounded(4), s.add.rectangle(x + w + 4, y + 36, b - 4 - w, 8, farben[1]).setOrigin(0, 0.5).setRounded(4)];
+}
+// Form der letzten Spiele als Quadrate mit S, U, N. x = Mitte.
+export function formZeile(s, x, y, form, g = 34) {
+  const farben = { S: F.gut, U: F.leise, N: F.schlecht }, o = [], x0 = x - (form.length * (g + 6) - 6) / 2;
+  form.forEach((e, i) => o.push(s.add.rectangle(x0 + i * (g + 6) + g / 2, y, g, g, farben[e]).setRounded(8), fett(s, x0 + i * (g + 6) + g / 2, y, e, 24, T.akzentText).setOrigin(0.5)));
   return o;
 }
 
-// Antippbare Fläche ohne Beschriftung (für Tabellenzeilen und Spielerplätze).
-export function tippflaeche(s, x, y, b, h, aktion, { farbe = 0xffffff, alpha = 0.05, rand = 0.1, randFarbe = F.karteRand } = {}) {
-  const r = s.add.rectangle(x, y, b, h, farbeVon(farbe), alpha).setOrigin(0).setRounded(Math.min(12, h / 4)).setStrokeStyle(rand ? 1.5 : undefined, randFarbe, rand);
-  r.setInteractive({ useHandCursor: true });
-  r.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => { ton(s, 'klick', 0.4); aktion(); });
-  return r;
+// Kleine Spielkarte (gelb oder rot), leicht schräg wie im Stadion, optional mit Zahl daneben. Liefert die Objekte als Liste.
+export function karte(s, x, y, art = 'gelb', zahlDaneben = '') {
+  const o = [s.add.rectangle(x, y, 16, 22, art === 'rot' ? F.gefahr : F.gelb).setRounded(3).setAngle(8)];
+  if (zahlDaneben !== '') o.push(fett(s, x + 14, y, String(zahlDaneben), 24, T.text2).setOrigin(0, 0.5));
+  return o;
+}
+// Verletzungskreuz mit Zahl der Spieltage
+export const verletzt = (s, x, y, n) => [s.add.rectangle(x, y, 20, 7, F.schlecht), s.add.rectangle(x, y, 7, 20, F.schlecht), fett(s, x + 16, y, String(n), 24, T.schlecht).setOrigin(0, 0.5)];
+// Zeichen hinter einem Namen: verletzt, gesperrt, Gelbe Karten.
+export function zeichen(s, x, y, sp) {
+  const o = []; let nx = x;
+  if (sp.verletzt > 0) { o.push(...verletzt(s, nx, y, sp.verletzt)); nx += 46; }
+  if (sp.sperre > 0) { o.push(...karte(s, nx, y, 'rot', sp.sperre)); nx += 44; }
+  if (sp.gelb > 0 && nx === x) o.push(...karte(s, nx, y, 'gelb', sp.gelb));
+  return o;
+}
+// Zählmarke, z. B. offene Aufgaben (Gelb = Achtung)
+export function marke(s, x, y, inhalt, farbe = F.gelb, g = 32) {
+  const t = fett(s, 0, 0, String(inhalt), 24, T.akzentText).setOrigin(0.5);
+  const r = s.add.rectangle(0, 0, Math.max(g, t.width + 18), g, farbe).setRounded(g / 2);
+  return s.add.container(x, y, [r, t]);
 }
 
-// Kleines Etikett mit runden Ecken (z. B. „Ziel Platz 3“).
-export function chip(s, x, y, inhalt, { farbe = F.akzent, textFarbe = T.akzent, groesse = 22, alpha = 0.16 } = {}) {
-  const t = text(s, 0, 0, inhalt, groesse, textFarbe, { fontStyle: 'bold' }).setOrigin(0, 0.5);
-  const r = s.add.rectangle(0, 0, t.width + 24, groesse + 14, farbe, alpha).setOrigin(0, 0.5).setRounded((groesse + 14) / 2);
-  t.setX(12);
-  const c = s.add.container(x, y, [r, t]);
-  c.setInhalt = neu => { t.setText(neu); r.width = t.width + 24; r.setRounded((groesse + 14) / 2); return c; };
-  c.breite = () => r.width;
-  return c;
+// Antippbare Fläche ohne Beschriftung (z. B. Spielerplätze).
+export function tippflaeche(s, x, y, b, h, aktion) {
+  const r = s.add.rectangle(x, y, b, h, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true });
+  tippbar(s, r, aktion);
+  return r;
 }

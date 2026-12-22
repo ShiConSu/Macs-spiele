@@ -1,28 +1,32 @@
 # UI-Plan: Tabellenführer
 ## Wege
-Titel (3 Spielstände) → Büro ⇄ Spieltag → Büro … → Saisonende → Büro (neue Saison)
-Von jedem Büro-Bereich ist „Zum Spiel“ ein Tipper entfernt (oben rechts).
+Titel (3 Spielstände) → Zentrale ⇄ Spieltag → Zentrale … → Saisonende → Zentrale (neue Saison)
+„Zum Spiel“ ist von jedem Bereich einen Tipper entfernt (oben rechts, in der Zentrale groß in der Spielkarte).
 
-## Bildschirme
-### Titel
-- Zweck: Spielstand wählen · Wichtigste Information: welche Karriere wo steht
-- Drei Karten (380 × 260), leere Karte zeigt „+ Neue Karriere starten“, Löschen braucht zweites Tippen
+## Raster (1280 × 720)
+- Kopfzeile y 0–88: Wappen, Reiter des Bereichs, Kasse, Menü, „Zum Spiel“
+- Inhalt x 24–1256, y 104–616 auf Karten mit 16 px Abstand
+- Hauptleiste y 632–720: Zentrale, Team, Transfers, Liga, Verein
 
-### Büro
-- Kopfleiste (84 px): Wappen, Vereinsname (Barlow Condensed 36), Saison/Liga/Spieltag, Etikett „Ziel Platz x“, Kasse (Condensed 38), Ton (76 × 68), „ZUM SPIEL ▶“ (268 × 64, leuchtet)
-- Reiterleiste (80 px) mit 8 Bereichen: Symbol + Name (24 px), Auswahl als getönte Fläche, Zähler für Post und Angebote („!“ in Gelb = Entscheidung offen)
-- Inhalt dazwischen (y 92–632) auf runden Karten; Unterbereiche als Knopfreihe oben (200 × 56)
+## Bereiche
+- Zentrale: Übersicht (nächstes Spiel, Stärkevergleich, Form, Aufgaben mit Knopf, Tabellenausschnitt), Post, Zeitung
+- Team: Aufstellung, Kader (Liste links, Details rechts), Training, Einzeltraining, Jugend
+- Transfers: Markt, Angebote, Verlauf
+- Liga: Meine Liga, Andere Ligen, Pokal, Rekorde, Erfolge
+- Verein: Finanzen, Sponsoren, Stadion, Fans, Personal, Vorstand
+- Jeder Bereich merkt sich die zuletzt offene Ansicht. Ton, Speichern und Titel liegen im Menü.
 
-### Spieltag
-- Anzeigetafel oben: Wappen, Namen, Ergebnis (Condensed 68) in eigener Box, Minute in Limette
-- Ticker links, Konferenz und Statistik rechts; Steuerleiste unten (Pause, Tempo, Wechsel, Taktik)
-- Halbzeitfenster: drei Ansprachen als gleichwertige Knöpfe, gewählte bleibt markiert; „2. Halbzeit“ leuchtet
+## Spieltag
+- Anzeigetafel mit Verlaufsleiste (Druck je 5 Minuten, Tore und Platzverweise), Ticker links, Vergleichswerte und Konferenz rechts
+- Unten: Pause, Tempo, Ton, Wechseln, Taktik
+- Wechseln im ganzen Bildschirm: Feld links, passende Ersatzspieler rechts
+- Halbzeit: „Kabine“ (Bild und Ansprache) und „Spielplan“ als zwei Reiter
 
-### Saisonende
-- Platz groß in Condensed, Tabelle oder Rückblick, „Weiter in die Saison …“ als Hauptknopf
+## Saisonende
+- Platz groß links mit Hauptknopf, rechts Tabelle oder Rückblick
 
 ## Erster Eindruck
-- Der leuchtende Knopf „ZUM SPIEL“ zeigt immer den nächsten Schritt; Aufstellung erklärt sich mit „Erst Platz, dann Spieler antippen“
+- Die Zentrale nennt offene Aufgaben mit dem Knopf, der sie löst; der gefüllte Limetten-Knopf ist immer der nächste Schritt
 
 ## Entscheidungen
 - 2026-12-20 · Reiter mit gezeichneten Symbolen statt Schriftzeichen · Schriftzeichen fehlten in manchen Schriften
@@ -30,3 +34,6 @@ Von jedem Büro-Bereich ist „Zum Spiel“ ein Tipper entfernt (oben rechts).
 - 2026-12-20 · Knopflage unverändert gelassen · alle Tippziele bleiben, Tests und Gewohnheit brechen nicht
 - 2026-12-20 · Auf scharfen Bildschirmen (Retina, Handy) wird intern in doppelter Auflösung gezeichnet, Schrift 10 % kleiner (mindestens 20 px) · Schrift war unscharf und wirkte zu groß
 - 2026-12-20 · Halbzeitfenster: Kabinenbild links, Ansprache rechts untereinander · Bild braucht Platz, Knöpfe bleiben 64 px hoch
+- 2026-12-22 · Fünf Bereiche unten statt acht Reiter und eine zweite Knopfreihe · Wege kürzer, Unterbereiche immer sichtbar
+- 2026-12-22 · Zentrale als Startbildschirm · vorher fehlten nächster Gegner und offene Aufgaben auf einen Blick
+- 2026-12-22 · Schrift mindestens 24 px (ersetzt 20 px vom 20.12.) · auf dem iPhone quer war Kleines schwer lesbar

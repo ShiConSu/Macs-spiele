@@ -1,80 +1,83 @@
-import { T, F, K } from '../ui/thema.js';
-// Ansicht „Vorstand“ im Reiter Verein: Vertrauen, Ruf, Laufbahn und Angebote anderer Vereine.
-import { text, knopf, tafel, balken, chip } from '../ui.js';
+// Ansicht „Vorstand“ im Bereich Verein: Vertrauen, Ruf, Laufbahn und Angebote anderer Vereine.
+import { text, fett, zahl, knopf, tafel, zeile, balken, umschalter, passend, INHALT, T, K } from '../ui.js';
 import { LIGEN } from '../daten/inhalte.js';
 import { KARRIERE, VORSTAND } from '../daten.js';
 import { vereinsDaten, stufeVon, platz, euro } from '../kern/liga.js';
 import { karriere, pleiteGrenze, wechsleVerein, angebotAblehnen } from '../kern/karriere.js';
 import { ZIEL_ARTEN, zielArt, zielWaehlbar, zielFuer, waehleZiel, wunschText, wunschKurz, antragChance, antragMoeglich, antragBetrag, antragGestellt, antragStellen } from '../kern/vorstand.js';
 
-const UNTEN = 632, GRAU = K.flaeche;
+const { x: X, y: Y, h: H } = INHALT, HB = 608, X2 = X + HB + 16;
 
 const ZIEL_TEXT = {
   vorsichtig: 'Leichter zu schaffen, bringt aber nur wenig Vertrauen.',
-  normal: 'Der Vorstand rechnet mit diesem Platz nach Kaderstärke.',
-  ehrgeizig: 'Sofort Geld und Prämie bei Erfolg. Verfehlen kostet viel Vertrauen.'
+  normal: 'Mit diesem Platz rechnet der Vorstand.',
+  ehrgeizig: 'Sofort Geld, Prämie bei Erfolg. Verfehlen kostet viel Vertrauen.'
 };
 
-export function zeichneVorstand(sz, y) {
-  const s = sz.stand, k = karriere(s), h = UNTEN - y - 34, st = stufeVon(s);
-  sz.rein(tafel(sz, 16, y, 616, h), tafel(sz, 648, y, 616, h));
+export function zeichneVorstand(sz) {
+  const s = sz.stand, k = karriere(s), st = stufeVon(s), b = HB - 48, x = X + 24;
+  sz.rein(tafel(sz, X, Y, HB, H), tafel(sz, X2, Y, HB, H));
+  const linie = (lx, y) => sz.rein(sz.add.rectangle(lx, y, b, 2, 0xffffff, 0.12).setOrigin(0));
   // Links: Vertrauen, Saisonziel, Ruf
-  sz.rein(text(sz, 36, y + 12, 'Vertrauen des Vorstands', 24, T.text, { fontStyle: 'bold' }));
-  const vf = k.vertrauen < 55 ? T.schlecht : k.vertrauen < 75 ? T.gelb : T.gut; // wie die Balkenfarbe
-  sz.rein(balken(sz, 36, y + 58, 440, 22, k.vertrauen / 100), text(sz, 612, y + 58, `${k.vertrauen} / 100`, 24, vf, { fontStyle: 'bold' }).setOrigin(1, 0.5));
-  sz.rein(text(sz, 36, y + 82, `Unter ${euro(pleiteGrenze(s))} Kasse ist der Verein pleite.`, 18, T.leise));
+  const wert = (y, name, w, farbe, info) => {
+    sz.rein(fett(sz, x, y, name, 28).setOrigin(0, 0.5), zahl(sz, x + b, y, String(w), 36, farbe).setOrigin(1, 0.5), balken(sz, x, y + 34, b, 12, w / 100));
+    sz.rein(text(sz, x, y + 64, info, 24, T.text2).setOrigin(0, 0.5));
+  };
+  wert(Y + 34, 'Vertrauen des Vorstands', k.vertrauen, k.vertrauen < 55 ? T.schlecht : k.vertrauen < 75 ? T.gelb : T.gut, `Unter ${euro(pleiteGrenze(s))} ist der Verein pleite.`);
+  linie(x, Y + 124);
   const art = zielArt(s), z = VORSTAND.ziele[art];
-  sz.rein(text(sz, 36, y + 118, 'Saisonziel', 24, T.text, { fontStyle: 'bold' }));
   if (zielWaehlbar(s)) {
-    sz.rein(text(sz, 612, y + 122, 'Vor Spieltag 1 verhandeln', 20, T.gelb).setOrigin(1, 0));
-    ZIEL_ARTEN.forEach((a, i) => sz.rein(knopf(sz, 128 + i * 192, y + 180, 184, 64, `${VORSTAND.ziele[a].name}\nPlatz ${zielFuer(s, a)}`, () => zielWahl(sz, a), { farbe: a === 'normal' ? K.wahl : GRAU, groesse: 19 })));
-    sz.rein(text(sz, 36, y + 222, 'Tippen zum Festlegen. ' + ZIEL_TEXT.ehrgeizig + ` (${euro(VORSTAND.ziele.ehrgeizig.zuschuss[st])} sofort, ${euro(VORSTAND.ziele.ehrgeizig.praemie[st])} Prämie)`, 18, T.text2, { wordWrap: { width: 576 } }));
+    sz.rein(fett(sz, x, Y + 156, 'Saisonziel festlegen', 28).setOrigin(0, 0.5), text(sz, x + b, Y + 156, 'bis zum 1. Spieltag', 24, T.gelb).setOrigin(1, 0.5));
+    sz.rein(umschalter(sz, x, Y + 184, b, 84, ZIEL_ARTEN.map(a => [a, `${VORSTAND.ziele[a].name}\nPlatz ${zielFuer(s, a)}`]), art, a => zielWahl(sz, a), { groesse: 24 }));
+    const text2 = art === 'ehrgeizig' ? `${euro(VORSTAND.ziele.ehrgeizig.zuschuss[st])} sofort, ${euro(VORSTAND.ziele.ehrgeizig.praemie[st])} bei Erfolg. Verfehlen kostet viel Vertrauen.` : ZIEL_TEXT[art];
+    sz.rein(text(sz, x, Y + 282, text2, 24, T.text2, { wordWrap: { width: b } }));
   } else {
-    sz.rein(text(sz, 36, y + 154, `${z.name}: Platz ${s.ziel} in der ${LIGEN[st].kurz}` + (s.spieltag ? ` · jetzt Platz ${platz(s)}` : ''), 22, s.spieltag && platz(s) > s.ziel ? T.gelb : T.text2));
-    sz.rein(text(sz, 36, y + 186, ZIEL_TEXT[art] + ` Geschafft: +${z.erreicht} Vertrauen` + (z.praemie ? ` und ${euro(z.praemie[st])}` : '') + `, sonst −${z.verfehlt} je Platz.`, 18, T.leise, { wordWrap: { width: 576 } }));
+    const p = platz(s);
+    sz.rein(fett(sz, x, Y + 156, `Saisonziel: Platz ${s.ziel}`, 28).setOrigin(0, 0.5));
+    if (s.spieltag) sz.rein(fett(sz, x + b, Y + 156, `jetzt Platz ${p}`, 28, p > s.ziel ? T.gelb : T.gut).setOrigin(1, 0.5));
+    sz.rein(text(sz, x, Y + 186, `${z.name}. Geschafft: +${z.erreicht} Vertrauen` + (z.praemie ? ` und ${euro(z.praemie[st])}` : '') + `.\nVerfehlt: −${z.verfehlt} Vertrauen je Platz.`, 24, T.text2, { wordWrap: { width: b }, lineSpacing: 6 }));
   }
-  sz.rein(text(sz, 36, y + 272, 'Ruf als Trainer', 24, T.text, { fontStyle: 'bold' }));
-  sz.rein(balken(sz, 36, y + 318, 440, 22, k.ruf / 100), text(sz, 612, y + 318, `${k.ruf} / 100`, 24, T.text, { fontStyle: 'bold' }).setOrigin(1, 0.5));
-  sz.rein(text(sz, 36, y + 344, `Ab ${KARRIERE.rufFuerAngebot} fragen größere Vereine an, wenn eine Saison besser läuft als erwartet.`, 18, T.leise, { wordWrap: { width: 576 } }));
+  linie(x, Y + 356);
+  wert(Y + 392, 'Dein Ruf als Trainer', k.ruf, T.text, `Ab ${KARRIERE.rufFuerAngebot} fragen größere Vereine an.`);
   // Rechts: Angebote (wenn es welche gibt), sonst Wunsch und Anträge; darunter Laufbahn
-  if (k.entlassen || k.angebote.length) return angebote(sz, y, k);
-  sz.rein(text(sz, 668, y + 12, 'Wunsch des Vorstands', 24, T.text, { fontStyle: 'bold' }));
-  const w = k.wunsch;
+  if (k.entlassen || k.angebote.length) return angebote(sz, k);
+  const x2 = X2 + 24, w = k.wunsch;
+  sz.rein(fett(sz, x2, Y + 34, w ? `Wunsch: ${wunschKurz(w)}` : 'Kein Wunsch des Vorstands', 28).setOrigin(0, 0.5));
   if (w) {
-    sz.rein(chip(sz, 1244 - 24 - 12 * wunschKurz(w).length, y + 26, wunschKurz(w), { groesse: 18 }));
-    sz.rein(text(sz, 668, y + 50, wunschText(w), 20, T.text, { wordWrap: { width: 576 } }));
-    const stand = w.art === 'tore' ? `Bisher ${w.zaehler} von ${w.ziel} Toren. ` : w.art === 'kasse' ? `Kasse jetzt ${euro(s.kasse)}. ` : '';
-    sz.rein(text(sz, 668, y + 108, `${stand}Lohn: ${euro(VORSTAND.wunschGeld[st])} und +${VORSTAND.wunschVertrauen} Vertrauen.`, 18, T.text2, { wordWrap: { width: 576 } }));
-  } else sz.rein(text(sz, 668, y + 48, 'Gerade keiner. Während der Saison meldet sich der Vorstand ab und zu mit einem Wunsch, der Geld und Vertrauen bringt.', 20, T.leise, { wordWrap: { width: 576 } }));
-  const yA = y + 168, ch = Math.round(antragChance(s) * 100);
-  sz.rein(text(sz, 668, yA, 'Anträge', 24, T.text, { fontStyle: 'bold' }), text(sz, 1244, yA + 4, `Chance ${ch} %`, 20, ch >= 50 ? T.gut : T.gelb).setOrigin(1, 0));
-  [['stadion', 'Stadionzuschuss', s.verein?.bau ? `${euro(antragBetrag(s, 'stadion'))} für den laufenden Ausbau` : 'Erst einen Ausbau beginnen'], ['zuschuss', 'Geld für Neuzugänge', `${euro(antragBetrag(s, 'zuschuss'))} für Transfers`]].forEach(([id, name, info], i) => {
-    const yy = yA + 40 + i * 62, m = antragMoeglich(s, id);
-    sz.rein(text(sz, 668, yy + 4, name, 21, T.text, { fontStyle: 'bold' }), text(sz, 668, yy + 32, antragGestellt(s, id) ? 'Diese Saison schon gestellt' : info, 18, T.text2));
-    sz.rein(knopf(sz, 1168, yy + 26, 152, 52, sz.antragFrage === id ? 'Sicher?' : 'Beantragen', () => antrag(sz, id), { farbe: sz.antragFrage === id ? K.gefahr : K.zweit, groesse: 20 }).setAktiv(m.ok));
+    const stand = w.art === 'tore' ? `Bisher ${w.zaehler} von ${w.ziel}. ` : w.art === 'kasse' ? `Jetzt ${euro(s.kasse)}. ` : '';
+    sz.rein(text(sz, x2, Y + 60, wunschText(w), 24, T.text2, { wordWrap: { width: b } }));
+    sz.rein(text(sz, x2, Y + 146, `${stand}Lohn: ${euro(VORSTAND.wunschGeld[st])}, +${VORSTAND.wunschVertrauen} Vertrauen`, 24, T.gut).setOrigin(0, 0.5));
+  } else sz.rein(text(sz, x2, Y + 60, 'Ab und zu meldet er sich mit einem Wunsch, der Geld und Vertrauen bringt.', 24, T.text2, { wordWrap: { width: b } }));
+  linie(x2, Y + 176);
+  const ch = Math.round(antragChance(s) * 100);
+  sz.rein(fett(sz, x2, Y + 208, 'Um Geld bitten', 28).setOrigin(0, 0.5), text(sz, x2 + b, Y + 208, `Chance ${ch} %`, 24, ch >= 50 ? T.gut : T.gelb).setOrigin(1, 0.5));
+  [['stadion', 'Für den Stadionbau', s.verein?.bau ? euro(antragBetrag(s, 'stadion')) : 'Erst einen Ausbau beginnen'], ['zuschuss', 'Für neue Spieler', euro(antragBetrag(s, 'zuschuss'))]].forEach(([id, name, info], i) => {
+    const m = Y + 276 + i * 84, frage = sz.antragFrage === id;
+    sz.rein(fett(sz, x2, m - 16, name, 28).setOrigin(0, 0.5), text(sz, x2, m + 18, antragGestellt(s, id) ? 'Diese Saison schon gestellt' : info, 24, T.text2).setOrigin(0, 0.5));
+    sz.rein(knopf(sz, x2 + b - 95, m, 190, 72, frage ? 'Sicher?' : 'Bitten', () => antrag(sz, id), { farbe: frage ? K.gefahr : K.flaeche }).setAktiv(antragMoeglich(s, id).ok));
   });
-  sz.rein(text(sz, 668, yA + 168, `Je Saison einmal. Ein Nein kostet ${VORSTAND.antragNein} Vertrauen.`, 18, T.leise));
-  laufbahn(sz, k, y + 362, 1);
+  sz.rein(text(sz, x2, Y + 420, `Einmal je Saison. Ein Nein kostet ${VORSTAND.antragNein} Vertrauen.`, 24, T.leise).setOrigin(0, 0.5));
+  laufbahn(sz, k, Y + 474, 1);
 }
 
-function angebote(sz, y, k) {
-  const s = sz.stand;
-  sz.rein(text(sz, 668, y + 12, k.entlassen ? 'Sie sind entlassen' : 'Angebote anderer Vereine', 24, k.entlassen ? T.schlecht : T.text, { fontStyle: 'bold' }));
-  if (k.entlassen) sz.rein(text(sz, 668, y + 46, `${k.grund} Wählen Sie Ihren neuen Verein:`, 20, T.gelb, { wordWrap: { width: 576 } }));
-  const yA = y + (k.entlassen ? 96 : 50);
-  k.angebote.forEach((id, i) => {
-    const vd = vereinsDaten(id), yy = yA + i * 64, frage = sz.wechselFrage === id;
-    sz.rein(text(sz, 668, yy + 4, vd.name, 22, T.text, { fontStyle: 'bold' }), text(sz, 668, yy + 32, `${LIGEN[stufeVon(s, id)].kurz} · Kasse ${euro(KARRIERE.startKasse[stufeVon(s, id)])}`, 20, T.text2));
-    sz.rein(knopf(sz, k.entlassen ? 1180 : 1066, yy + 28, k.entlassen ? 156 : 140, 54, frage ? 'Sicher?' : 'Annehmen', () => annehmen(sz, id), { farbe: frage ? K.gefahr : K.zweit, groesse: 20 }));
-    if (!k.entlassen) sz.rein(knopf(sz, 1200, yy + 28, 112, 54, 'Nein', () => ablehnen(sz, id), { farbe: K.flaeche, groesse: 20 }));
+function angebote(sz, k) {
+  const s = sz.stand, x = X2 + 24, b = HB - 48;
+  sz.rein(fett(sz, x, Y + 34, k.entlassen ? 'Du bist entlassen' : 'Andere Vereine wollen dich', 28, k.entlassen ? T.schlecht : T.text).setOrigin(0, 0.5));
+  if (k.entlassen) sz.rein(text(sz, x, Y + 56, `${k.grund} Such dir einen neuen Verein aus.`, 24, T.text2, { wordWrap: { width: b } }));
+  const yA = Y + (k.entlassen ? 124 : 66);
+  k.angebote.slice(0, 3).forEach((id, i) => {
+    const vd = vereinsDaten(id), yy = yA + i * 88, frage = sz.wechselFrage === id, m = yy + 40;
+    sz.rein(zeile(sz, X2 + 12, yy, HB - 24, 80));
+    sz.rein(passend(fett(sz, x + 4, m - 16, vd.name, 28).setOrigin(0, 0.5), 300), passend(text(sz, x + 4, m + 17, `${LIGEN[stufeVon(s, id)].kurz}, ${euro(KARRIERE.startKasse[stufeVon(s, id)])}`, 24, T.text2).setOrigin(0, 0.5), 300));
+    sz.rein(knopf(sz, x + b - (k.entlassen ? 84 : 182), m, 168, 68, frage ? 'Sicher?' : 'Annehmen', () => annehmen(sz, id), { farbe: frage ? K.gefahr : K.flaeche }));
+    if (!k.entlassen) sz.rein(knopf(sz, x + b - 43, m, 90, 68, 'Nein', () => ablehnen(sz, id), { farbe: K.flaeche }));
   });
-  laufbahn(sz, k, Math.max(y + 250, yA + k.angebote.length * 64 + 16), 4);
+  laufbahn(sz, k, Y + 420, 2);
 }
-function laufbahn(sz, k, yL, n) {
-  const st = k.stationen.slice(-n).reverse(), f = x => `${x.von}${x.bis ? (x.bis > x.von ? '–' + x.bis : '') : ' bis heute'}: ${vereinsDaten(x.verein).name}`;
-  if (n === 1) { sz.rein(text(sz, 668, yL, `Laufbahn: ${f(st[0])}` + (k.stationen.length > 1 ? ` (${k.stationen.length} Stationen)` : ''), 18, T.leise)); return; }
-  sz.rein(text(sz, 668, yL, 'Laufbahn', 24, T.text, { fontStyle: 'bold' }));
-  st.forEach((x, i) => sz.rein(text(sz, 668, yL + 36 + i * 30, f(x), 20, x.bis ? T.text2 : T.gelb)));
+function laufbahn(sz, k, y, n) {
+  const st = k.stationen.slice(-n).reverse(), f = x => `${x.von}${x.bis ? (x.bis > x.von ? ' bis ' + x.bis : '') : ' bis heute'}: ${vereinsDaten(x.verein).name}`;
+  if (n > 1) sz.rein(fett(sz, X2 + 24, y, 'Deine Stationen', 28).setOrigin(0, 0.5));
+  st.forEach((x, i) => sz.rein(passend(text(sz, X2 + 24, y + (n > 1 ? 36 + i * 32 : 0), (n > 1 ? '' : 'Hier seit ') + (n > 1 ? f(x) : x.von + (k.stationen.length > 1 ? `, ${k.stationen.length}. Station` : '')), 24, T.text2).setOrigin(0, 0.5), HB - 48)));
 }
 
 export function zielWahl(sz, art) {
@@ -85,7 +88,7 @@ export function zielWahl(sz, art) {
 }
 // Antrag braucht zweites Tippen (ein Nein kostet Vertrauen)
 export function antrag(sz, art) {
-  if (sz.antragFrage !== art) { sz.antragFrage = art; sz.meldung = `Chance ${Math.round(antragChance(sz.stand) * 100)} %. Zum Beantragen noch einmal tippen.`; sz.neu(); return { frage: true }; }
+  if (sz.antragFrage !== art) { sz.antragFrage = art; sz.meldung = `Chance ${Math.round(antragChance(sz.stand) * 100)} %. Zum Bitten noch einmal tippen.`; sz.neu(); return { frage: true }; }
   sz.antragFrage = '';
   const e = antragStellen(sz.stand, art);
   sz.meldung = e.grund;
@@ -95,7 +98,7 @@ export function antrag(sz, art) {
 
 // Annehmen braucht zweites Tippen. Danach beginnt das Büro beim neuen Verein (Kopfleiste und Wappen neu).
 export function annehmen(sz, id) {
-  if (sz.wechselFrage !== id) { sz.wechselFrage = id; sz.meldung = 'Wirklich wechseln? Kader, Kasse und Stadion des neuen Vereins übernehmen. Nochmal tippen.'; sz.neu(); return { frage: true }; }
+  if (sz.wechselFrage !== id) { sz.wechselFrage = id; sz.meldung = 'Du übernimmst Kader, Kasse und Stadion des neuen Vereins. Zum Wechseln noch einmal tippen.'; sz.neu(); return { frage: true }; }
   sz.wechselFrage = '';
   const e = wechsleVerein(sz.stand, id);
   if (!e.ok) { sz.meldung = e.grund; sz.neu(); return e; }

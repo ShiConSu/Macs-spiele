@@ -1,22 +1,19 @@
-import { T, F, K } from '../ui/thema.js';
-// Oberfläche für den Reiter „Tabelle“: eigene Liga, die anderen beiden Ligen und der Verbandspokal.
+// Oberfläche für den Bereich „Liga“: eigene Liga, die anderen beiden Ligen und der Verbandspokal (Rekorde, Erfolge in ruhmeshalle.js).
 // Alle Funktionen bekommen die Büro-Szene (sz) und zeichnen in deren Inhaltsbereich.
-import { text, knopf, tafel, wappen } from '../ui.js';
+import { text, fett, tafel, wappen, passend, INHALT, T, F } from '../ui.js';
 import { LIGEN, AUFSTEIGER } from '../daten/inhalte.js';
 import { POKAL } from '../daten.js';
 import { vereinsDaten, tabelleSortiert, stufeVon, ligaIds } from '../kern/liga.js';
 import { imPokal, rundenName } from '../kern/pokal.js';
 import { zeichneRekorde, zeichneErfolge } from './ruhmeshalle.js';
 
-const OBEN = 92, UNTEN = 632, GRAU = K.flaeche, GRUEN = K.wahl;
+const { x: X, y: Y, b: B, h: H } = INHALT, HB = 608, X2 = X + HB + 16;
 export const TABELLEN_ANSICHTEN = [['liga', 'Meine Liga'], ['andere', 'Andere Ligen'], ['pokal', 'Pokal'], ['rekorde', 'Rekorde'], ['erfolge', 'Erfolge']];
-const kurz = id => vereinsDaten(id).kurz;
+// Kurzer Name: der Ort, z. B. „Kieselbach“
+export const ort = id => vereinsDaten(id).name.split(' ').at(-1);
 
 export function zeichneTabelle(sz) {
-  const y0 = OBEN + 8;
-  TABELLEN_ANSICHTEN.forEach(([id, name], i) => sz.rein(knopf(sz, 124 + i * 208, y0 + 34, 200, 56, name, () => { sz.tabellenAnsicht = id; sz.neu(); }, { farbe: sz.tabellenAnsicht === id ? GRUEN : GRAU, groesse: 22 })));
-  const f = { liga, andere, pokal, rekorde: zeichneRekorde, erfolge: zeichneErfolge }[sz.tabellenAnsicht] ?? liga;
-  f(sz, y0 + 72);
+  ({ andere, pokal, rekorde: zeichneRekorde, erfolge: zeichneErfolge }[sz.tabellenAnsicht] ?? liga)(sz);
 }
 
 // Markierung links am Rand: grün = Aufstiegsplatz, rot = Abstiegsplatz.
@@ -25,55 +22,55 @@ function zone(stufe, i, n) {
   if (i >= n - AUFSTEIGER && stufe > 0) return F.schlecht;
   return null;
 }
+// Tabelle einer Liga. spalten = [[Überschrift, rechter Rand, Inhalt(z)], …]
+export function zeichneLigatabelle(sz, stand, st, x, y, b, spalten, { zh = 50, namen = 330 } = {}) {
+  const o = [text(sz, x + 24, y, 'Verein', 24, T.leise).setOrigin(0, 0.5), ...spalten.map(([n, r]) => text(sz, x + r, y, n, 24, T.leise).setOrigin(1, 0.5))];
+  tabelleSortiert(stand, st).forEach((z, i, tab) => {
+    const m = y + 44 + i * zh, ich = z.id === stand.eigen, f = ich ? T.gelb : T.text, zf = zone(st, i, tab.length), vd = vereinsDaten(z.id);
+    if (ich) o.push(sz.add.rectangle(x + 12, m, b - 24, zh - 4, F.flaecheHoch).setOrigin(0, 0.5).setRounded(12));
+    if (zf !== null) o.push(sz.add.rectangle(x + 4, m, 6, zh - 12, zf).setOrigin(0, 0.5).setRounded(3));
+    o.push(text(sz, x + 56, m, `${i + 1}.`, 28, f).setOrigin(1, 0.5), wappen(sz, x + 86, m, vd, 34), passend((ich ? fett : text)(sz, x + 114, m, vd.name, 28, f).setOrigin(0, 0.5), namen));
+    spalten.forEach(([, r, inhalt], k) => o.push((k === spalten.length - 1 ? fett : text)(sz, x + r, m, String(inhalt(z)), 28, ich ? f : k === spalten.length - 1 ? T.text : T.text2).setOrigin(1, 0.5)));
+  });
+  return o;
+}
+const legende = (sz, x, y, st) => {
+  let nx = x;
+  for (const [an, farbe, name] of [[st < LIGEN.length - 1, F.gut, 'Aufstieg'], [st > 0, F.schlecht, 'Abstieg']]) if (an) {
+    const t = text(sz, nx + 16, y, name, 24, T.leise).setOrigin(0, 0.5);
+    sz.rein(sz.add.rectangle(nx, y, 6, 22, farbe).setOrigin(0, 0.5).setRounded(3), t); nx += t.width + 44;
+  }
+};
+// Eine Partie in einer Karte: Heim links, Ergebnis Mitte, Gast rechts
+function partie(sz, x, y, b, heim, gast, mitte, farbe) {
+  const m = x + b / 2, w = b / 2 - 52;
+  sz.rein(passend(text(sz, m - 50, y, ort(heim), 24, farbe).setOrigin(1, 0.5), w), fett(sz, m, y, mitte, 24, farbe).setOrigin(0.5), passend(text(sz, m + 50, y, ort(gast), 24, farbe).setOrigin(0, 0.5), w));
+}
 
 // ---------- Eigene Liga ----------
-function liga(sz, y) {
-  const s = sz.stand, st = stufeVon(s), h = UNTEN - y;
-  sz.rein(tafel(sz, 16, y, 760, h), tafel(sz, 792, y, 472, h));
-  sz.rein(text(sz, 32, y + 10, LIGEN[st].name, 26, T.text, { fontStyle: 'bold' }));
-  const kopf = [['Pl', 32], ['Verein', 120], ['Sp', 450], ['S', 505], ['U', 550], ['N', 595], ['Tore', 640], ['Pkt', 760]];
-  kopf.forEach(([n, x], i) => sz.rein(text(sz, x, y + 46, n, 22, T.leise).setOrigin(i === kopf.length - 1 ? 1 : 0, 0)));
-  const tab = tabelleSortiert(s);
-  tab.forEach((z, i) => {
-    const yy = y + 74 + i * 44, f = z.id === s.eigen ? T.gelb : T.text, vd = vereinsDaten(z.id), zf = zone(st, i, tab.length);
-    if (z.id === s.eigen) sz.rein(sz.add.rectangle(24, yy, 744, 42, F.gelb, 0.12).setOrigin(0));
-    if (zf !== null) sz.rein(sz.add.rectangle(18, yy + 2, 6, 38, zf).setOrigin(0));
-    sz.rein(text(sz, 32, yy + 21, `${i + 1}.`, 24, f).setOrigin(0, 0.5), wappen(sz, 92, yy + 21, vd, 32));
-    sz.rein(text(sz, 120, yy + 21, vd.name, 24, f).setOrigin(0, 0.5));
-    [[z.sp, 450], [z.s, 505], [z.u, 550], [z.n, 595], [`${z.tf}:${z.tg}`, 640]].forEach(([w, x]) => sz.rein(text(sz, x, yy + 21, String(w), 24, f).setOrigin(0, 0.5)));
-    sz.rein(text(sz, 760, yy + 21, String(z.pkt), 24, f, { fontStyle: 'bold' }).setOrigin(1, 0.5));
-  });
-  const legende = [st < LIGEN.length - 1 ? 'Grün: Aufstieg' : '', st > 0 ? 'Rot: Abstieg' : ''].filter(Boolean).join(' · ');
-  sz.rein(text(sz, 32, UNTEN - 12, legende, 20, T.leise).setOrigin(0, 1));
+function liga(sz) {
+  const s = sz.stand, st = stufeVon(s), x = X + 776, b = B - 776;
+  sz.rein(tafel(sz, X, Y, 760, H), tafel(sz, x, Y, b, 248), tafel(sz, x, Y + 264, b, 248));
+  sz.rein(zeichneLigatabelle(sz, s, st, X, Y + 32, 760, [['Sp', 480, z => z.sp], ['S', 526, z => z.s], ['U', 572, z => z.u], ['N', 618, z => z.n], ['Tore', 690, z => `${z.tf}:${z.tg}`], ['Pkt', 740, z => z.pkt]], { zh: 52, namen: 320 }));
+  legende(sz, X + 24, Y + H - 28, st);
   // Rechts: nächster und letzter Spieltag der eigenen Liga
-  const ids = ligaIds(s), naechster = s.plan[s.spieltag], letzter = (s.ergebnisse[s.ergebnisse.length - 1] ?? []).filter(e => ids.includes(e.heim));
-  sz.rein(text(sz, 812, y + 10, naechster ? `${s.spieltag + 1}. Spieltag` : 'Saison beendet', 24, T.text, { fontStyle: 'bold' }));
-  (naechster ?? []).forEach(([hm, g], i) => sz.rein(text(sz, 812, y + 46 + i * 34, `${kurz(hm)} – ${kurz(g)}`, 24, hm === s.eigen || g === s.eigen ? T.gelb : T.text2)));
-  if (letzter.length) {
-    sz.rein(text(sz, 812, y + 196, `${s.ergebnisse.length}. Spieltag (Ergebnisse)`, 24, T.text, { fontStyle: 'bold' }));
-    letzter.forEach((e, i) => sz.rein(text(sz, 812, y + 232 + i * 34, `${kurz(e.heim)} ${e.th}:${e.tg} ${kurz(e.gast)}`, 24, e.heim === s.eigen || e.gast === s.eigen ? T.gelb : T.text2)));
-  }
-  sz.rein(text(sz, 812, UNTEN - 12, 'Kürzel: erste Buchstaben des Ortes', 20, T.leise).setOrigin(0, 1));
+  const ids = ligaIds(s), naechster = s.plan[s.spieltag], letzter = (s.ergebnisse.at(-1) ?? []).filter(e => ids.includes(e.heim)), f = (h, g) => (h === s.eigen || g === s.eigen ? T.gelb : T.text);
+  sz.rein(fett(sz, x + 24, Y + 36, naechster ? `${s.spieltag + 1}. Spieltag` : 'Saison beendet', 28).setOrigin(0, 0.5));
+  (naechster ?? []).forEach(([hm, g], i) => partie(sz, x + 16, Y + 86 + i * 42, b - 32, hm, g, 'gegen', f(hm, g)));
+  sz.rein(fett(sz, x + 24, Y + 300, letzter.length ? `${s.ergebnisse.length}. Spieltag` : 'Ergebnisse', 28).setOrigin(0, 0.5));
+  letzter.forEach((e, i) => partie(sz, x + 16, Y + 350 + i * 42, b - 32, e.heim, e.gast, `${e.th}:${e.tg}`, f(e.heim, e.gast)));
+  if (!letzter.length) sz.rein(text(sz, x + b / 2, Y + 400, 'Noch kein Spiel gespielt.', 24, T.text2).setOrigin(0.5));
 }
 
 // ---------- Die anderen beiden Ligen ----------
-function andere(sz, y) {
-  const s = sz.stand, eigene = stufeVon(s), h = UNTEN - y;
+function andere(sz) {
+  const s = sz.stand, eigene = stufeVon(s);
   LIGEN.map((_, st) => st).filter(st => st !== eigene).forEach((st, k) => {
-    const x = 16 + k * 632;
-    sz.rein(tafel(sz, x, y, 616, h));
-    sz.rein(text(sz, x + 16, y + 10, LIGEN[st].name, 24, T.text, { fontStyle: 'bold' }));
-    sz.rein(text(sz, x + 16, y + 46, 'Pl  Verein', 20, T.leise), text(sz, x + 470, y + 46, 'Tore', 20, T.leise), text(sz, x + 596, y + 46, 'Pkt', 20, T.leise).setOrigin(1, 0));
-    const tab = tabelleSortiert(s, st);
-    tab.forEach((z, i) => {
-      const yy = y + 72 + i * 42, vd = vereinsDaten(z.id), zf = zone(st, i, tab.length);
-      if (zf !== null) sz.rein(sz.add.rectangle(x + 2, yy + 2, 6, 36, zf).setOrigin(0));
-      sz.rein(text(sz, x + 16, yy + 20, `${i + 1}.`, 22, T.text).setOrigin(0, 0.5), wappen(sz, x + 70, yy + 20, vd, 30));
-      sz.rein(text(sz, x + 94, yy + 20, vd.name, 22, T.text).setOrigin(0, 0.5));
-      sz.rein(text(sz, x + 470, yy + 20, `${z.tf}:${z.tg}`, 22, T.text2).setOrigin(0, 0.5), text(sz, x + 596, yy + 20, String(z.pkt), 22, T.text, { fontStyle: 'bold' }).setOrigin(1, 0.5));
-    });
+    const x = k ? X2 : X;
+    sz.rein(tafel(sz, x, Y, HB, H), passend(fett(sz, x + 24, Y + 34, LIGEN[st].name, 28).setOrigin(0, 0.5), HB - 48));
+    sz.rein(zeichneLigatabelle(sz, s, st, x, Y + 74, HB, [['Tore', 514, z => `${z.tf}:${z.tg}`], ['Pkt', 584, z => z.pkt]], { zh: 47, namen: 310 }));
+    legende(sz, x + 24, Y + H - 22, st);
   });
-  sz.rein(text(sz, 640, UNTEN - 12, 'Am Saisonende tauschen die zwei Besten jeder Liga mit den zwei Letzten der Liga darüber.', 20, T.leise).setOrigin(0.5, 1));
 }
 
 // ---------- Verbandspokal ----------
@@ -88,22 +85,23 @@ export function pokalStatus(stand) {
   return `Für uns ist der Pokal vorbei. Nächste Runde: ${naechste}.`;
 }
 
-function pokal(sz, y) {
-  const s = sz.stand, p = s.pokal, h = UNTEN - y;
-  sz.rein(tafel(sz, 16, y, 616, h), tafel(sz, 648, y, 616, h));
-  sz.rein(text(sz, 36, y + 10, 'Verbandspokal', 26, T.text, { fontStyle: 'bold' }));
-  sz.rein(text(sz, 36, y + 48, pokalStatus(s), 22, imPokal(s) || p?.sieger === s.eigen ? T.gut : T.gelb, { wordWrap: { width: 576 } }));
-  sz.rein(text(sz, 36, y + 124, 'Unser Weg', 24, T.text, { fontStyle: 'bold' }));
+function pokal(sz) {
+  const s = sz.stand, p = s.pokal, b = HB - 48, dabei = imPokal(s) || p?.sieger === s.eigen;
+  sz.rein(tafel(sz, X, Y, HB, H), tafel(sz, X2, Y, HB, H));
+  sz.rein(fett(sz, X + 24, Y + 36, 'Verbandspokal', 28).setOrigin(0, 0.5), text(sz, X + 24, Y + 62, pokalStatus(s), 24, dabei ? T.gut : T.text2, { wordWrap: { width: b } }));
+  sz.rein(fett(sz, X + 24, Y + 178, 'Unser Weg', 28).setOrigin(0, 0.5));
   const meine = (p?.spiele ?? []).map((runde, i) => [i, runde.find(x => x.heim === s.eigen || x.gast === s.eigen)]).filter(([, x]) => x);
-  if (!meine.length) sz.rein(text(sz, 36, y + 160, 'Noch kein Pokalspiel.', 22, T.leise));
+  if (!meine.length) sz.rein(text(sz, X + 24, Y + 220, 'Noch kein Pokalspiel.', 24, T.text2).setOrigin(0, 0.5));
   meine.forEach(([i, x], k) => {
-    const ich = x.heim === s.eigen ? 0 : 1, sieg = x.elf ? x.elf[ich] > x.elf[1 - ich] : (ich ? x.tg > x.th : x.th > x.tg);
-    sz.rein(text(sz, 36, y + 160 + k * 36, rundenName(i), 22, T.text2), text(sz, 230, y + 160 + k * 36, ergebnis(x), 22, sieg ? T.gut : T.schlecht));
+    const ich = x.heim === s.eigen ? 0 : 1, sieg = x.elf ? x.elf[ich] > x.elf[1 - ich] : (ich ? x.tg > x.th : x.th > x.tg), y = Y + 224 + k * 40;
+    sz.rein(text(sz, X + 24, y, rundenName(i), 24, T.text2).setOrigin(0, 0.5), passend(text(sz, X + 210, y, `gegen ${ort(ich ? x.heim : x.gast)}`, 24).setOrigin(0, 0.5), 220));
+    sz.rein(fett(sz, X + HB - 24, y, `${ich ? x.tg : x.th}:${ich ? x.th : x.tg}` + (x.elf ? ` (${x.elf[ich]}:${x.elf[1 - ich]} i. E.)` : ''), 24, sieg ? T.gut : T.schlecht).setOrigin(1, 0.5));
   });
-  sz.rein(text(sz, 36, UNTEN - 12, `Prämie je gewonnener Runde: ${POKAL.praemie.map(x => x / 1000).join(' / ')} Tausend €. Der Klassentiefere hat Heimrecht.`, 20, T.leise, { wordWrap: { width: 576 } }).setOrigin(0, 1));
+  sz.rein(text(sz, X + 24, Y + H - 86, `Siegprämien: ${POKAL.praemie.map(x => x / 1000).join(', ')} Tausend €.\nDer Verein aus der tieferen Liga hat Heimrecht.`, 24, T.leise, { lineSpacing: 6 }));
   // Rechts: letzte gespielte Runde
-  const letzte = p?.spiele.length ? p.spiele[p.spiele.length - 1] : null;
-  sz.rein(text(sz, 668, y + 10, letzte ? rundenName(p.spiele.length - 1) : 'Noch keine Runde gespielt', 26, T.text, { fontStyle: 'bold' }));
-  (letzte ?? []).forEach((x, i) => sz.rein(text(sz, 668, y + 52 + i * 40, ergebnis(x), 22, x.heim === s.eigen || x.gast === s.eigen ? T.gelb : T.text2)));
+  const letzte = p?.spiele.length ? p.spiele.at(-1) : null;
+  sz.rein(fett(sz, X2 + 24, Y + 36, letzte ? rundenName(p.spiele.length - 1) : 'Ergebnisse', 28).setOrigin(0, 0.5));
+  if (!letzte) sz.rein(text(sz, X2 + HB / 2, Y + 250, 'Noch keine Runde gespielt.', 24, T.text2).setOrigin(0.5));
+  (letzte ?? []).forEach((x, i) => partie(sz, X2 + 16, Y + 92 + i * 50, HB - 32, x.heim, x.gast, `${x.th}:${x.tg}` + (x.elf ? '*' : ''), x.heim === s.eigen || x.gast === s.eigen ? T.gelb : T.text));
+  if (letzte?.some(x => x.elf)) sz.rein(text(sz, X2 + 24, Y + H - 28, '* nach Elfmeterschießen', 24, T.leise).setOrigin(0, 0.5));
 }
-const ergebnis = x => `${kurz(x.heim)} ${x.th}:${x.tg} ${kurz(x.gast)}` + (x.elf ? ` (i. E. ${x.elf[0]}:${x.elf[1]})` : '');
