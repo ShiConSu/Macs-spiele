@@ -3,6 +3,9 @@
 import { T, F, K, SCHRIFT, SCHRIFT_ZAHL, RADIUS, KNOPF_RADIUS, SCHAERFE, schriftGroesse } from './ui/thema.js';
 import { BREITE, HOEHE } from './daten.js';
 export { T, F, K, SCHRIFT, SCHRIFT_ZAHL, schriftGroesse } from './ui/thema.js';
+import { ton, istStumm, setzeStumm } from './ui/klang.js';
+export { ton } from './ui/klang.js';
+export { wappen } from './ui/wappen.js';
 
 // Raster aller Bildschirme: Kopfleiste bis OBEN, Bereichsleiste ab UNTEN, dazwischen der Inhalt mit Rand.
 export const KOPF = 88, FUSS = 632, RAND = 24, INHALT = { x: 24, y: 104, b: 1232, h: 512, r: 1256, u: 616 };
@@ -176,24 +179,6 @@ export function blaettern(s, x, y, seite, seiten, geh, h = 72) {
 }
 export const BLAETTERN_B = 236;
 
-// Wappen aus den Vereinsfarben: Schild, Schrägstreifen, Kürzel. Keine Bilddatei nötig. v = null zeichnet ein leeres Schild.
-export function wappen(s, x, y, v, g = 64) {
-  const c = s.add.container(x, y), gr = s.add.graphics();
-  const w = g * 0.8, h = g;
-  const schild = [{ x: -w / 2, y: -h / 2 }, { x: w / 2, y: -h / 2 }, { x: w / 2, y: h * 0.1 }, { x: 0, y: h / 2 }, { x: -w / 2, y: h * 0.1 }];
-  gr.fillStyle(0x000000, 0.3).fillPoints(schild.map(p => ({ x: p.x, y: p.y + g / 18 })), true);
-  gr.fillStyle(v ? v.farbe1 : F.spur).fillPoints(schild, true);
-  if (v) gr.fillStyle(v.farbe2).fillPoints([{ x: -w / 2, y: -h * 0.05 }, { x: w / 2, y: -h * 0.35 }, { x: w / 2, y: -h * 0.15 }, { x: -w / 2, y: h * 0.15 }], true);
-  gr.lineStyle(Math.max(2, g / 24), 0xffffff, 0.9).strokePoints(schild, true);
-  const t = s.add.text(0, h * 0.1 - h * 0.08, v ? v.kurz[0] : '?', { fontFamily: SCHRIFT_ZAHL, fontStyle: 'bold', fontSize: Math.round(g * 0.44) + 'px', color: '#ffffff', stroke: '#0a1220', strokeThickness: Math.max(2, g / 14), resolution: SCHAERFE }).setOrigin(0.5);
-  c.add([gr, t]);
-  return c;
-}
-
-export function ton(s, key, volume = 0.6) {
-  if (s.cache.audio.exists(key)) s.sound.play(key, { volume });
-}
-
 // Lautsprecher-Symbol (mit Schallwellen oder Kreuz), gezeichnet statt Schriftzeichen.
 function lautsprecher(s, an) {
   const g = s.add.graphics();
@@ -205,9 +190,9 @@ function lautsprecher(s, an) {
 }
 // Stummschalter, Zustand gilt für das ganze Spiel. Zum Testen liest .zustand den Zustand als Text.
 export function stummKnopf(s, x, y) {
-  const k = knopf(s, x, y, 72, 72, '', () => { s.sound.mute = !s.sound.mute; zeichne(); }, { farbe: K.flaeche });
+  const k = knopf(s, x, y, 72, 72, '', () => { setzeStumm(s, !istStumm()); zeichne(); }, { farbe: K.flaeche });
   let symbol = null;
-  const zeichne = () => { symbol?.destroy(); symbol = lautsprecher(s, !s.sound.mute); k.add(symbol); k.zustand = s.sound.mute ? 'Ton aus' : 'Ton an'; };
+  const zeichne = () => { symbol?.destroy(); symbol = lautsprecher(s, !istStumm()); k.add(symbol); k.zustand = istStumm() ? 'Ton aus' : 'Ton an'; };
   zeichne();
   return k;
 }

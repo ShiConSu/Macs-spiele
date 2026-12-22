@@ -52,32 +52,6 @@ export const TAKTIKEN = [
 
 export const KADER_AUFBAU = { TW: 2, AB: 6, MF: 6, ST: 4 }; // 18 Spieler je Verein
 
-// Tickertexte mit Platzhaltern {spieler}, {verein}, {gegner}, {tore}.
-export const TICKER = {
-  anpfiff: ['Anpfiff! {verein} gegen {gegner}, die Kreide ist frisch.', 'Los geht’s! Der Schiri pfeift, die Bratwurst brutzelt.'],
-  tor: ['TOR! {spieler} trifft für {verein}!', 'TOR! {spieler} schiebt eiskalt ein!', 'TOR! Abstauber von {spieler}, egal, zählt!', 'TOR! {spieler} zirkelt den Ball ins Eck!'],
-  chance: ['{spieler} zieht ab – knapp vorbei.', 'Kopfball {spieler} – knapp drüber. Die Bratwurstbude hält den Atem an.', '{spieler} trifft nur den Pfosten!', 'Schuss von {spieler}, aber der Keeper ist da.'],
-  parade: ['Glanzparade! {spieler} lenkt den Ball über die Latte.', '{spieler} fliegt und hält!'],
-  foul: ['Foul an {spieler}. Freistoß für {verein}.', 'Der Schiri pfeift – {spieler} hat zu spät gegrätscht.'],
-  // ruhe: jeder Satz höchstens einmal je Spiel; selten: höchstens einer je Spiel und nur manchmal (siehe Spiel.js)
-  ruhe: ['Viel Mittelfeld, wenig Strafraum.', '{verein} lässt den Ball laufen.', 'Einwurf, Einwurf, Einwurf.', 'Langer Ball ins Nichts. Der Linienrichter schaut ihm traurig nach.',
-    '{gegner} steht tief und wartet ab.', 'Querpass, Rückpass, Querpass. Die Zuschauer holen sich ein Getränk.', 'Der Trainer von {gegner} gestikuliert wild an der Seitenlinie.',
-    '{verein} sucht die Lücke, findet sie aber nicht.', 'Kurze Behandlungspause, dann geht es weiter.', 'Der Ball landet auf dem Vereinsheimdach. Ersatzball!',
-    'Zweikampf im Mittelfeld, beide stehen wieder auf.', 'Abstoß. Der Torwart lässt sich Zeit.', 'Die Fans von {verein} singen sich warm.', 'Ein Pressschlag, und der Ball springt ins Aus.'],
-  selten: ['Ein Hund läuft aufs Feld und wird freundlich verabschiedet.', 'Ein Flitzer in Badehose dreht eine Ehrenrunde. Applaus von den Rängen.',
-    'Eine Taube setzt sich auf die Latte und schaut dem Spiel zu.', 'Der Stadionsprecher verliest eine Durchsage: Der blaue Kombi blockiert die Einfahrt.',
-    'Ein Fußball von der Nachbarwiese rollt aufs Feld. Kurze Verwirrung, welcher der richtige ist.'],
-  gelb: ['Gelbe Karte für {spieler}. Das war zu ungestüm.', 'Gelb für {spieler}, der Schiri greift zur Brusttasche.'],
-  gelbrot: ['Gelb-Rot für {spieler}! Zweite Verwarnung, ab unter die Dusche.'],
-  rot: ['ROT für {spieler}! Grobes Foul, der Schiri zögert keine Sekunde.'],
-  verletzung: ['{spieler} bleibt liegen und humpelt vom Platz. Das sieht nicht gut aus.', '{spieler} greift sich an den Oberschenkel – es geht nicht weiter.'],
-  wechsel: ['Wechsel bei {verein}: {spieler} kommt für {raus}.'],
-  ecke: ['Ecke für {verein}. Gefährlich, aber geklärt.', 'Ecke von {spieler} – Kopfball, knapp drüber.'],
-  konferenz: ['Konferenz: Tor in {spiel}! Jetzt {stand}.'],
-  halbzeit: ['Halbzeit. Tee in der Kabine, Taktiktafel raus.'],
-  abpfiff: ['Abpfiff! Endstand {tore}.']
-};
-
 // Abschlusssatz des Vorstands: // Platz 1 bis 3, dann oberes Drittel, Mitte, unteres Mittelfeld, knapp gerettet, abgestiegen.
 export const ABSCHLUSS = [
   'MEISTER! Der Vorstand spendiert Freibier und eine neue Eckfahne.',

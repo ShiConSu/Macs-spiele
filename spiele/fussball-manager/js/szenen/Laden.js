@@ -1,5 +1,6 @@
 import { BREITE, HOEHE } from '../daten.js';
 import { F } from '../ui/thema.js';
+import { TONLISTE, istStumm } from '../ui/klang.js';
 import { erzeugeHintergrund, hintergrund, hd } from '../ui.js';
 
 export class Laden extends Phaser.Scene {
@@ -18,7 +19,7 @@ export class Laden extends Phaser.Scene {
     for (const st of ['kreis', 'profi', 'bundes']) for (const g of ['gut', 'mittel', 'schlecht']) {
       this.load.image(`kabine_${st}_${g}`, `assets/bilder/kabine/${st}_${g}.jpg`);
     }
-    for (const t of ['anpfiff', 'abpfiff', 'jubel', 'gegentor', 'klick', 'meister']) {
+    for (const t of TONLISTE) {
       this.load.audio(t, [`assets/ton/${t}.ogg`, `assets/ton/${t}.mp3`]);
     }
   }
@@ -27,6 +28,7 @@ export class Laden extends Phaser.Scene {
       const g = this.add.graphics().fillStyle(0xffffff).fillCircle(32, 32, 30);
       g.generateTexture('ball', 64, 64); g.destroy();
     }
+    this.sound.mute = istStumm();
     this.scene.start('Titel');
   }
 }

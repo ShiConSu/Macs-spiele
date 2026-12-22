@@ -74,7 +74,7 @@ Was wir aus Tests der Vorbilder lernen: Spieler lieben die Breite (Sport und Wir
 - Mehrere Spielstände im Browser. Export und Import als Datei, damit nichts verloren geht. Kein Server, keine Konten.
 
 ## Spielgefühl
-- Tor: großes „TOR!“, Jubel, Kamera wackelt. Gegentor: dumpfer Ton, Anzeige rot.
+- Tor: großes „TOR!“, Jubel, Kamera wackelt. Gegentor: Stöhnen auf den Rängen, Anzeige rot.
 - Jede Entscheidung zeigt sofort ihre Wirkung (Pfeil hoch oder runter bei Moral, Kasse, Fans).
 - Saisonende mit Rückblick: Tabelle, Torschützen, Finanzen, Schlagzeile.
 - Schwierigkeit über Ligen: Unten zählt Geld knapp halten, oben Taktik und Kader. Drei Schwierigkeitsstufen (Geldpolster, Vorstandsgeduld).
@@ -132,5 +132,7 @@ Was wir aus Tests der Vorbilder lernen: Spieler lieben die Breite (Sport und Wir
 - Realistisches Zahlenmodell: acht Ligen bis zur 1. Liga, 16 oder 18 Vereine je Liga, 30 oder 34 Spieltage. Löhne, Ablösen, Eintritt, Sponsoren, Baukosten und Prämien wachsen mit jeder Liga (js/daten/ligen.js, js/kern/geld.js; Quellen in stil/zahlen.md). Fernsehgeld ab der 3. Liga. Neue Karrieren können in jeder Liga beginnen.
 - Damit Spielstände klein und Spieltage schnell bleiben, haben nur die eigene Liga und die Nachbarligen volle Kader (js/kern/welt.js). Alle anderen Ligen spielen im Hintergrund nach Stärke. Beim Auf- oder Abstieg wandert das Fenster mit.
 - Alte Spielstände (drei Ligen zu je acht Vereinen) spielen ihre Saison zu Ende, Geld und Löhne werden beim Laden einmal umgerechnet, zum Saisonwechsel wachsen die Ligen.
+- Ticker mit rund 390 Sätzen (js/daten/ticker.js), passend zu Spielstand, Minute, Ligagröße und Pokal. Der Spielstand merkt sich Gesagtes (stand.gesagt), ein Satz kommt erst wieder, wenn die anderen dran waren. Von anderen Plätzen kommen vor allem Tore, die die eigene Tabellenlage betreffen (js/kern/ticker.js, tests-ticker.js).
+- Eigene Wappen für alle 138 Vereine (js/ui/wappen.js, js/daten/wappen.js) und 36 neue Töne (js/ui/klang.js): Stadionkulisse in drei Größen, die auf Heim, Auswärts, Spielstand und Schlussphase reagiert.
 - Offen: Schwierigkeitsstufen, Moral und Form je Spieler, Kredit, Wirtschaft der Computer-Vereine, Leihen, Prämien, Ausstiegsklauseln, Spielweise und Härte, Draufsicht und Noten, mehr Ereignisse und Pressefragen, Übergänge und kleine Animationen
 - Nächster Schritt: Spielerfahrung sammeln und daraus die wichtigsten Wünsche für eine zweite Ausbaurunde wählen

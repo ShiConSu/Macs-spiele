@@ -4,6 +4,7 @@ import {
   text, fett, zahl, knopf, hauptknopf, auswahlKnopf, auswahlBlatt, wappen, tafel, stummKnopf, hintergrund, ton, hd, zeile, position, blaettern, balken, frische,
   umschalter, marke, zeichen, passend, runde1, INHALT, T, F, K
 } from '../ui.js';
+import { LAUTSTAERKEN, lautstaerke, setzeLautstaerke } from '../ui/klang.js';
 import { zeichneFeld } from '../ui/feld.js';
 import { SCHAERFE } from '../ui/thema.js';
 import { POSITIONEN, TAKTIKEN, FORMATIONEN, WERTNAMEN } from '../daten/inhalte.js';
@@ -82,7 +83,7 @@ export class Buero extends Phaser.Scene {
     if (stand.lauf) { this.scene.start('Spiel', { stand, nr }); return; } // laufender Spieltag geht vor
     this.auswahl = { platz: -1, spieler: 0 }; this.seite = { liste: 0, kader: 0, post: 0, zeitung: 0, markt: 0 }; this.zuletzt = {};
     this.postAnsicht = 'briefe'; this.postOffen = stand.post[0]?.nr ?? 0; this.kaderAnsicht = 'vertrag'; this.kaderWahl = 0;
-    this.menueWunsch = ''; this.meldungText = ''; this.meldung = ''; this.fenster = null;
+    this.menueWunsch = ''; this.meldungText = ''; this.meldung = ''; this.fenster = null; this.kasseAlt = undefined;
     this.transfer = { ansicht: 'markt', pos: '', alter: '', sortierung: 'staerke', nurListe: false };
     this.vereinAnsicht = 'finanzen'; this.trainingAnsicht = 'plan'; this.jugendFrage = 0; this.pateFuer = 0; this.tabellenAnsicht = 'liga'; this.wechselFrage = ''; this.antragFrage = '';
     const b = BREITE;
@@ -105,6 +106,7 @@ export class Buero extends Phaser.Scene {
   // Zu einem Bildschirm springen, z. B. gehe('Verein', 'stadion')
   gehe(bereich, ansicht) {
     this.fenster = null; this.jugendFrage = 0; this.pateFuer = 0; this.wechselFrage = ''; this.antragFrage = ''; this.menueWunsch = ''; this.meldungText = '';
+    if (bereich === 'Post') ton(this, 'papier', 0.6);
     if (bereich === 'Transfers') this.transfer.ansicht = ansicht;
     else if (bereich === 'Kader' && ansicht) this.kaderAnsicht = ansicht;
     else if (ANSICHT_IN[bereich]) this[ANSICHT_IN[bereich]] = ansicht;
@@ -124,6 +126,8 @@ export class Buero extends Phaser.Scene {
   }
   zeichneKopf() {
     const s = this.stand, k = this.kopf; k.removeAll(true);
+    if (this.kasseAlt !== undefined && this.kasseAlt !== s.kasse) ton(this, 'kasse', 0.6); // jede Buchung klingelt
+    this.kasseAlt = s.kasse;
     const mitKnopf = this.bereich !== 'Zentrale', rechts = mitKnopf ? R - 188 : R + 24;
     this.spielKnopf.setVisible(mitKnopf).setAktiv(!karriere(s).entlassen).beschrifte(this.spielName());
     let x = 88;
@@ -323,8 +327,12 @@ export class Buero extends Phaser.Scene {
     this.rein(knopf(this, X + b / 2, Y + 240, b - 56, 72, wirklich ? 'Wirklich ersetzen? Datei wählen' : 'Aus Datei laden', () => this.importieren(), { farbe: wirklich ? K.gefahr : K.flaeche }));
     this.rein(text(this, X + b / 2, Y + 300, this.meldungText, 24, T.gelb, { align: 'center', wordWrap: { width: b - 56 } }).setOrigin(0.5, 0));
     this.rein(fett(this, r + 28, Y + 44, 'Spiel', 36).setOrigin(0, 0.5));
-    this.rein(text(this, r + 28, Y + 156, 'Töne', 28).setOrigin(0, 0.5), stummKnopf(this, r + b - 64, Y + 156));
-    this.rein(knopf(this, r + b / 2, Y + 240, b - 56, 72, 'Zum Titelbild', () => { this.sichern(); this.scene.start('Titel'); }, { farbe: K.flaeche }));
+    this.rein(text(this, r + 28, Y + 124, 'Alle Töne', 28).setOrigin(0, 0.5), stummKnopf(this, r + b - 64, Y + 124));
+    [['stadion', 'Stadion', 'applaus_klein'], ['effekte', 'Effekte', 'wechsel']].forEach(([art, name, probe], i) => {
+      const y = Y + 176 + i * 88;
+      this.rein(text(this, r + 28, y + 36, name, 28).setOrigin(0, 0.5), umschalter(this, r + 156, y, b - 184, 72, LAUTSTAERKEN, lautstaerke(art), w => { setzeLautstaerke(art, w); ton(this, probe, 0.7); this.neu(); }));
+    });
+    this.rein(knopf(this, r + b / 2, Y + 464, b - 56, 72, 'Zum Titelbild', () => { this.sichern(); this.scene.start('Titel'); }, { farbe: K.flaeche }));
   }
   exportieren() {
     const ok = dateiSpeichern(exportText(this.stand), `tabellenfuehrer-saison-${this.stand.saison}-spieltag-${this.stand.spieltag}.json`);
