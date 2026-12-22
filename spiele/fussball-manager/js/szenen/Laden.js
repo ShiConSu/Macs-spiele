@@ -1,19 +1,72 @@
 import { BREITE, HOEHE } from '../daten.js';
-import { F } from '../ui/thema.js';
+import { LADETEILE, BLITZE, BALL, FLUTLICHTER, TRIBUENEN } from '../daten/ladebild.js';
 import { TONLISTE, istStumm } from '../ui/klang.js';
-import { erzeugeHintergrund, hintergrund, hd } from '../ui.js';
+import { erzeugeHintergrund, hintergrund, hd, zahl, T, F } from '../ui.js';
 
+const MINDESTENS = 3500; // so lange ist das Bild mindestens zu sehen (ms), Antippen kürzt ab
+const ruhig = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+// Ladebildschirm: erst kommt nur das Ladebild (klein), dann läuft es, während der Rest lädt.
 export class Laden extends Phaser.Scene {
   constructor() { super('Laden'); }
   preload() {
     hd(this);
-    const b = BREITE, h = HOEHE;
     erzeugeHintergrund(this); hintergrund(this);
-    const breite = b * 0.4;
-    this.add.rectangle(b / 2, h / 2, breite, 12, 0xffffff, 0.1).setRounded(6);
-    const balken = this.add.rectangle(b / 2 - breite / 2, h / 2, 12, 12, F.akzent).setOrigin(0, 0.5).setRounded(6);
-    this.load.on(Phaser.Loader.Events.PROGRESS, p => { balken.width = Math.max(12, breite * p); balken.setRounded(6); });
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, f => console.error('Datei fehlt: ' + f.src));
+    this.load.image('ladebild', 'assets/bilder/laden/hintergrund.webp');
+    this.load.atlas('ladeteile', 'assets/bilder/laden/teile.webp', 'assets/bilder/laden/teile.json');
+  }
+
+  create() {
+    this.zeit = 0; this.beginn = performance.now(); this.anteil = 0; this.fertig = false; this.eilig = false; this.geht = false;
+    if (this.textures.exists('ladebild') && this.textures.exists('ladeteile')) this.baueBild();
+    else this.eilig = true; // ohne Bild gibt es nichts zu zeigen
+    this.baueBalken();
+    this.input.once('pointerdown', () => { this.eilig = true; });
+    this.ladeRest();
+  }
+
+  baueBild() {
+    const mx = BREITE / 2, my = HOEHE / 2;
+    this.bild = this.add.container(mx, my).setScale(1.02);
+    this.bild.add(this.add.image(0, 0, 'ladebild').setDisplaySize(BREITE, HOEHE));
+    this.erzeugeSchein();
+    const leuchten = (x, y, groesse) => {
+      const l = this.add.image(x - mx, y - my, 'schein').setDisplaySize(groesse, groesse).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+      this.bild.add(l); return l;
+    };
+    this.lichter = FLUTLICHTER.map(([x, y]) => leuchten(x, y, 300));
+    this.fotoblitz = leuchten(0, 0, 16); this.fotoZeit = 900;
+    const mass = BREITE / this.textures.get('ladebild').getSourceImage().width; // Teile sind so fein wie das Bild
+    const teil = (name, x, y) => { const t = this.add.image(x - mx, y - my, 'ladeteile', name).setScale(mass); this.bild.add(t); return t; };
+    this.blitze = teil('blitze', ...BLITZE);
+    this.teile = LADETEILE.map(([name, x, y, tiefe, weg, drehung], i) => {
+      const weit = Math.hypot(x - BALL[0], y - BALL[1]);
+      return { o: teil(name, x, y), x: x - mx, y: y - my, rx: (x - BALL[0]) / weit, ry: (y - BALL[1]) / weit, tiefe, weg, drehung, phase: i * 2.4 };
+    });
+    this.bewege(0);
+    this.cameras.main.fadeIn(350, 10, 18, 32);
+  }
+
+  // Weicher runder Lichtfleck für Flutlicht und Fotoblitze
+  erzeugeSchein() {
+    if (this.textures.exists('schein')) return;
+    const t = this.textures.createCanvas('schein', 128, 128), c = t.getContext(), g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(235,244,255,1)'); g.addColorStop(0.25, 'rgba(215,232,255,0.45)'); g.addColorStop(1, 'rgba(200,225,255,0)');
+    c.fillStyle = g; c.fillRect(0, 0, 128, 128); t.refresh();
+  }
+
+  baueBalken() {
+    const m = BREITE / 2, y = 684;
+    this.balkenBreite = BREITE * 0.4;
+    zahl(this, m, 58, 'Tabellenführer', 84, T.text, { shadow: { offsetY: 4, color: '#000000', blur: 14, fill: true } }).setOrigin(0.5);
+    this.add.rectangle(m, y, this.balkenBreite + 8, 16, F.nacht, 0.75).setRounded(8);
+    this.balken = this.add.rectangle(m - this.balkenBreite / 2, y, 8, 8, F.akzent).setOrigin(0, 0.5).setRounded(4);
+  }
+
+  ladeRest() {
+    this.load.on(Phaser.Loader.Events.PROGRESS, p => { this.anteil = p; });
+    this.load.once(Phaser.Loader.Events.COMPLETE, () => { this.anteil = 1; this.fertig = true; });
     this.load.image('spielfeld', 'assets/bilder/spielfeld.jpg');
     this.load.image('ball', 'assets/bilder/ball.png');
     for (const st of ['kreis', 'profi', 'bundes']) for (const g of ['gut', 'mittel', 'schlecht']) {
@@ -22,13 +75,54 @@ export class Laden extends Phaser.Scene {
     for (const t of TONLISTE) {
       this.load.audio(t, [`assets/ton/${t}.ogg`, `assets/ton/${t}.mp3`]);
     }
+    this.load.start();
   }
-  create() {
+
+  // Zeitlupe: Papier schwebt vom Einschlag weg, die Kamera fährt langsam heran, nahe Teile etwas stärker.
+  bewege(ms) {
+    const s = ms / 1000, fahrt = 0.5 - 0.5 * Math.cos(Math.min(s, 12) / 12 * Math.PI);
+    const stoss = 1 - Math.pow(1 - Math.min(1, s / 1.6), 3); // Druckwelle am Anfang, läuft weich aus
+    this.bild.setScale(1.02 + 0.035 * fahrt);
+    for (const t of this.teile) {
+      const a = s * 1.15 + t.phase, raus = (stoss - 1) * 9 * t.tiefe + fahrt * 7 * t.tiefe;
+      t.o.setPosition(t.x + t.rx * raus + Math.sin(a * 0.8) * t.weg * 0.5, t.y + t.ry * raus + Math.sin(a) * t.weg);
+      t.o.setAngle(Math.sin(a * 0.9 + 1) * t.drehung);
+    }
+    this.lichter.forEach((l, i) => l.setAlpha(0.2 + 0.07 * Math.sin(s * 1.7 + i * 2) + 0.03 * Math.sin(s * 7.3 + i)));
+    const takt = ms % 2400, klingelt = takt < 420 || (takt > 620 && takt < 1040); // ring-ring, Pause
+    this.blitze.setAlpha(klingelt ? 1 : 0).setAngle(klingelt ? Math.sin(ms / 28) * 1.5 : 0);
+    const f = ms - this.fotoZeit;
+    if (f > 180) {
+      const [x, y, b, h] = Phaser.Utils.Array.GetRandom(TRIBUENEN);
+      this.fotoblitz.setPosition(x + Math.random() * b - BREITE / 2, y + Math.random() * h - HOEHE / 2);
+      this.fotoZeit = ms + 250 + Math.random() * 900;
+    }
+    this.fotoblitz.setAlpha(f > 0 && f < 180 ? Math.sin(f / 180 * Math.PI) * 0.85 : 0);
+  }
+
+  update(_, delta) {
+    if (!this.balken) return;
+    this.zeit += Math.min(delta, 100); // Bewegung ohne Sprünge; der Balken zählt echte Zeit, damit langsame Geräte nicht länger warten
+    if (this.bild && !ruhig()) this.bewege(this.zeit);
+    const p = this.eilig ? this.anteil : Math.min(this.anteil, (performance.now() - this.beginn) / MINDESTENS);
+    this.balken.width = Math.max(8, this.balkenBreite * p); this.balken.setRounded(4);
+    if (this.fertig && p >= 1 && !this.geht) { this.geht = true; this.weiter(); }
+  }
+
+  weiter() {
     if (!this.textures.exists('ball')) { // Platzhalter, falls das Bild fehlt
       const g = this.add.graphics().fillStyle(0xffffff).fillCircle(32, 32, 30);
       g.generateTexture('ball', 64, 64); g.destroy();
     }
     this.sound.mute = istStumm();
-    this.scene.start('Titel');
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      // Bilder erst freigeben, wenn die Szene wirklich beendet ist und nichts mehr gezeichnet wird
+      const texturen = this.textures;
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.once(Phaser.Core.Events.POST_STEP, () => {
+        for (const t of ['ladebild', 'ladeteile']) if (texturen.exists(t)) texturen.remove(t);
+      }));
+      this.scene.start('Titel');
+    });
+    this.cameras.main.fadeOut(250, 10, 18, 32);
   }
 }
