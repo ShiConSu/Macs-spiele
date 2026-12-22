@@ -21,7 +21,8 @@ Gefühl in einem Satz: Abendspiel unter Flutlicht – ruhige Konzentration im Tr
 - Positionen stehen als Kürzel (TW, AB, MF, ST) in ruhigem Grau, ohne eigene Farbe
 - Frische: Ring um den Spieler auf dem Feld, Balken in Listen (grün, gelb, rot)
 - Vereinswappen werden aus den Vereinsfarben gezeichnet (Schild mit Schrägstreifen)
-- Zeitung ist bewusst anders: Papierton und Serifenschrift, wie ein Blatt auf dem Schreibtisch
+- Zeitung ist bewusst anders: Titelseite auf Papier mit Serifenschrift (Kopf 56, Aufmacher 42, Meldungen 26, Text 24), Fotos einfarbig im Druckraster, dazu Tabelle und Anzeige des Sponsors
+- Stadionbilder kommen alle aus js/ui/arena.js: räumlich gezeichnet, Ausbau, Zuschauer und Vereinsfarben wie im Spielstand. Mit Flutlicht Nacht und Lichtkegel, ohne Flutlicht Abendrot
 
 ## Oberfläche (Vorgaben für ui-design)
 - Schrift: Barlow (Text, Knöpfe), Barlow Condensed (Zahlen, Überschriften, Anzeigetafel), beide SIL OFL, Dateien in assets/schrift/
@@ -41,3 +42,4 @@ Gefühl in einem Satz: Abendspiel unter Flutlicht – ruhige Konzentration im Tr
 - 2026-12-20 · Comic-Bilder (KI, Gemini) für besondere Momente, zuerst Kabine zur Halbzeit in drei Ligastufen und drei Stimmungen · erste Fassung mit hellem Rahmen (am 21.12. ersetzt)
 - 2026-12-21 · Comic-Bilder ohne Rahmen, Farben ins Stadionblau gezogen (Schatten nach #0a1220, leichter Blauschleier, weniger Sättigung), Ränder weich in die Kartenfarbe #14223a ausgeblendet · heller Comic-Rahmen und warme Farben wirkten aufgeklebt. Prompt-Zusatz für neue Bilder: "No frame, no border, full bleed. Night-time floodlight mood, cool dark navy blue shadows (#0a1220), muted colours, a single lime green accent (#c8f03c)."
 - 2026-12-22 · Einheitliches Design für alle Bildschirme: vier Schriftgrößen statt 17, jede Farbe hat genau eine Bedeutung, alle Bildschirme aus demselben Baukasten (js/ui.js) · vorher wirkten Bereiche verschieden, Gelb und Blau waren mehrdeutig
+- 2026-12-22 · Stadion räumlich statt flach, dieselbe Zeichnung für Zentrale, Verein und Zeitung · flache Formen wirkten billig, und eine Quelle hält alle Bilder gleich

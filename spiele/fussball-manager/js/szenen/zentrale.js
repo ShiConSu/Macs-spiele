@@ -1,7 +1,8 @@
 // Zentrale: der Startbildschirm im Büro. Links das nächste Spiel, rechts was vorher zu tun ist und die Tabelle.
 // Alle Funktionen bekommen die Büro-Szene (sz) und zeichnen in deren Inhaltsbereich.
 import { text, fett, zahl, knopf, hauptknopf, tafel, wappen, formZeile, passend, INHALT, runde1, T, F, K } from '../ui.js';
-import { SCHAERFE } from '../ui/thema.js';
+import { arenaTextur } from '../ui/arena.js';
+import { auslastung } from '../kern/verein.js';
 import { LIGEN, ABSCHLUSS } from '../daten/inhalte.js';
 import { vereinsDaten, eigenerVerein, tabelleSortiert, platz, naechstesSpiel, saisonVorbei, stufeVon } from '../kern/liga.js';
 import { pokalFaellig, imPokal, rundenName } from '../kern/pokal.js';
@@ -9,26 +10,22 @@ import { aufgaben, formVon, mannschaftsteile, rotiere } from '../kern/zentrale.j
 
 const { x: X, y: Y, h: H } = INHALT, LB = 696;
 
-// Karte mit Abendhimmel, zwei Masten und Lichtkegeln. Entsteht einmal als Textur.
-export function erzeugeHeldenkarte(s) {
-  if (s.textures.exists('heldenkarte')) return;
-  const q = SCHAERFE, t = s.textures.createCanvas('heldenkarte', LB * q, H * q), c = t.getContext();
-  c.scale(q, q);
-  c.beginPath(); c.roundRect(0, 0, LB, H, 20); c.clip();
-  const g = c.createLinearGradient(0, 0, 0, H * 0.75); g.addColorStop(0, '#234a72'); g.addColorStop(1, '#14223a');
-  c.fillStyle = g; c.fillRect(0, 0, LB, H);
-  for (const m of [0, 1]) {
-    c.save(); if (m) { c.translate(LB, 0); c.scale(-1, 1); }
-    c.fillStyle = 'rgba(255,255,255,0.06)'; c.beginPath(); c.moveTo(60, 40); c.lineTo(-60, H); c.lineTo(330, H); c.fill();
-    c.fillStyle = '#0a1220'; c.fillRect(50, 60, 8, 170); c.fillRect(20, 28, 76, 34);
-    c.fillStyle = '#fff6d0'; for (let i = 0; i < 6; i++) c.fillRect(26 + (i % 3) * 23, 34 + Math.floor(i / 3) * 14, 18, 10);
-    c.restore();
-  }
-  t.refresh();
+// Stadionbild hinter dem nächsten Spiel: zu Hause das eigene Stadion mit allen Ausbauten, auswärts das des Gegners.
+// Mit Flutlicht ist es Abend, ohne geht gerade die Sonne unter.
+function bild(sz) {
+  const st = sz.stand, n = pokalFaellig(st) ? null : naechstesSpiel(st), fremd = n && !n.zuhause ? n.heim : null, vd = vereinsDaten(fremd ?? st.eigen);
+  const au = auslastung(st), stufe = fremd ? stufeVon(st, fremd) : 0;
+  const ausbau = fremd ? { steh: Math.min(3, stufe + 1), tribuene: Math.min(2, stufe), dach: stufe > 1 ? 1 : 0, flutlicht: stufe > 0 ? 1 : 0, heim: 1, shop: stufe > 1 ? 1 : 0 } : st.verein.stadion;
+  const voll = fremd || !au ? { steh: 0.55, sitz: 0.55 } : { steh: au.steh / 100, sitz: au.sitz / 100 };
+  arenaTextur(sz, 'heldenkarte', LB, H, { kamera: 'held', ausbau, bau: fremd ? undefined : st.verein.bau?.id, farbe1: vd.farbe1, farbe2: vd.farbe2, voll }, { radius: 20, danach: c => {
+    // Abdunkeln, wo Text steht
+    let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(8,16,30,0.55)'); g.addColorStop(0.16, 'rgba(8,16,30,0.08)'); g.addColorStop(0.52, 'rgba(8,16,30,0.1)'); g.addColorStop(0.75, 'rgba(8,16,30,0.5)'); g.addColorStop(1, 'rgba(8,16,30,0.94)');
+    c.fillStyle = g; c.fillRect(0, 0, LB, H);
+  } });
 }
 
 export function zeichneZentrale(sz) {
-  erzeugeHeldenkarte(sz);
+  bild(sz);
   sz.rein(sz.add.image(X, Y, 'heldenkarte').setOrigin(0).setDisplaySize(LB, H));
   held(sz);
   vorDemSpiel(sz);
@@ -62,8 +59,9 @@ function held(sz) {
 // Vergleich Abwehr, Mittelfeld, Sturm: wir blau, Gegner lila (wie im Spiel)
 function staerken(sz, heim, gast) {
   const a = mannschaftsteile(sz.stand, heim), b = mannschaftsteile(sz.stand, gast), mx = X + LB / 2, max = 20;
+  sz.rein(sz.add.rectangle(X + 24, Y + 264, LB - 48, 126, F.grund, 0.62).setOrigin(0).setRounded(16));
   [['abwehr', 'Abwehr'], ['mittelfeld', 'Mittelfeld'], ['sturm', 'Sturm']].forEach(([k, name], i) => {
-    const y = Y + 280 + i * 44, w = 158;
+    const y = Y + 287 + i * 40, w = 158;
     sz.rein(text(sz, mx, y, name, 24, T.text2).setOrigin(0.5));
     [[a[k], heim, -1], [b[k], gast, 1]].forEach(([wert, id, d]) => {
       const innen = mx + d * 78, l = Math.max(12, w * Math.min(1, wert / max));

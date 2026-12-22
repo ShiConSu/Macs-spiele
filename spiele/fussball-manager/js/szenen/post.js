@@ -1,13 +1,13 @@
 // Oberfläche für Post und Zeitung (Bereich „Zentrale“): Briefe mit Entscheidungen zu Ereignissen und Pressefragen, Lokalzeitung.
 import { text, fett, tafel, zeile, passend, INHALT, T, F } from '../ui.js';
-import { ZEITUNG, PRESSE_ANTWORTEN } from '../daten/medien.js';
+import { zeichneZeitung } from './zeitung.js';
+import { PRESSE_ANTWORTEN } from '../daten/medien.js';
 import { medien, ereignisDaten, entscheide, antworte, wirkungText, PRESSE_ARTEN } from '../kern/medien.js';
 
 const { x: X, y: Y, b: B, h: H, r: R, u: U } = INHALT;
 export const POST_ANSICHTEN = [['briefe', 'Post'], ['zeitung', 'Zeitung']];
-const PAPIER = '"Georgia", "Times New Roman", serif';
 
-export function zeichnePost(sz) { (sz.postAnsicht === 'zeitung' ? zeitung : briefe)(sz); }
+export function zeichnePost(sz) { (sz.postAnsicht === 'zeitung' ? zeichneZeitung : briefe)(sz); }
 
 export function offeneEntscheidungen(stand) {
   const m = medien(stand);
@@ -62,18 +62,4 @@ export function waehle(sz, frage, id) {
   if (e.ok) sz.sichern();
   sz.neu();
   return e;
-}
-
-// ---------- Zeitung ----------
-function zeitung(sz) {
-  const z = medien(sz.stand).zeitung, m = X + B / 2;
-  sz.rein(sz.add.rectangle(X, Y, B, H, 0xf3ecd8).setOrigin(0).setRounded(8));
-  sz.rein(text(sz, m, Y + 44, ZEITUNG, 36, '#1d1a14', { fontFamily: PAPIER, fontStyle: 'bold' }).setOrigin(0.5));
-  const g = sz.rein(sz.add.graphics()); g.lineStyle(2, 0x1d1a14, 0.8).lineBetween(X + 24, Y + 88, R - 24, Y + 88).lineBetween(X + 24, Y + 92, R - 24, Y + 92);
-  if (!z.length) { sz.rein(text(sz, m, Y + 270, `Noch keine Schlagzeilen. Nach dem ersten Spieltag\nschreibt der ${ZEITUNG} über euch.`, 28, '#5a5246', { fontFamily: PAPIER, align: 'center' }).setOrigin(0.5)); return; }
-  sz.blaettern('zeitung', z, 8, R - 8, Y + 44).forEach((e, i) => {
-    const y = Y + 124 + i * 49;
-    sz.rein(text(sz, X + 24, y, `${e.spieltag}. Spieltag ${e.saison}`, 24, '#6b6253', { fontFamily: PAPIER }).setOrigin(0, 0.5));
-    sz.rein(passend(text(sz, X + 270, y, e.titel, 28, '#1d1a14', { fontFamily: PAPIER, fontStyle: i === 0 && sz.seite.zeitung === 0 ? 'bold' : 'normal' }).setOrigin(0, 0.5), B - 300));
-  });
 }

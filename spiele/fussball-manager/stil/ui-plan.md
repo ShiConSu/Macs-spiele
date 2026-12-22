@@ -9,9 +9,9 @@ Titel (3 Spielstände) → Zentrale ⇄ Spieltag → Zentrale … → Saisonende
 - Hauptleiste y 632–720: Zentrale, Team, Transfers, Liga, Verein
 
 ## Bereiche
-- Zentrale: Übersicht (nächstes Spiel, Stärkevergleich, Form, Aufgaben mit Knopf, Tabellenausschnitt), Post, Zeitung
+- Zentrale: Übersicht (nächstes Spiel, Stärkevergleich, Form, Aufgaben mit Knopf, Tabellenausschnitt), Post, Zeitung (Titelseite je Spieltag, blättern durch die Ausgaben)
 - Team: Aufstellung, Kader (Liste links, Details rechts), Training, Einzeltraining, Jugend
-- Transfers: Markt, Angebote, Verlauf
+- Transfers: Markt, Angebote (links Angebote oder Verkaufsliste, rechts Werte, Vertrag, Bilanz, Rolle, Ersatz und Vergleich mit dem Marktwert), Verlauf
 - Liga: Meine Liga, Andere Ligen, Pokal, Rekorde, Erfolge
 - Verein: Finanzen, Sponsoren, Stadion, Fans, Personal, Vorstand
 - Jeder Bereich merkt sich die zuletzt offene Ansicht. Ton, Speichern und Titel liegen im Menü.

@@ -1,6 +1,6 @@
 // Transfermarkt und Verträge: Fenster, Markt, Scout, Verhandlung, Verkauf, Vertragsverlängerung, Computer-Transfers.
 // Ohne Phaser, damit Selbsttest und Node alles direkt prüfen können.
-import { VEREINE, KADER_AUFBAU } from '../daten/inhalte.js';
+import { VEREINE, KADER_AUFBAU, POSITIONEN } from '../daten/inhalte.js';
 import { besterAus, hochziehen } from './jugend.js';
 import { TRANSFER } from '../daten.js';
 import { zufall } from './zufall.js';
@@ -212,6 +212,12 @@ export function setzeAufListe(stand, s, preis) {
   else stand.markt.angebote = stand.markt.angebote.filter(a => a.spieler !== s.id);
   return true;
 }
+// Bedeutung eines eigenen Spielers für die Mannschaft: steht er in der Elf, wievielter ist er auf seiner Position, wer rückt nach?
+export function rolle(stand, s) {
+  const v = eigenerVerein(stand), gleiche = v.kader.filter(x => x.pos === s.pos).sort((a, b) => staerke(b) - staerke(a));
+  const ersatz = gleiche.find(x => x !== s && !v.aufstellung.includes(x.id)) ?? null;
+  return { stamm: v.aufstellung.includes(s.id), rang: gleiche.indexOf(s) + 1, von: gleiche.length, ersatz };
+}
 // Angebote der Computer-Vereine für eigene Spieler (nach jedem Spieltag im offenen Fenster).
 export function angeboteErzeugen(stand) {
   if (!fenster(stand)) return [];
@@ -229,7 +235,10 @@ export function angeboteErzeugen(stand) {
   }
   stand.zufall = r.s;
   m.angebote.push(...neu.filter(a => a.von));
-  for (const a of neu) if (a.von) schreibePost(stand, 'angebot', { verein: vereinsDaten(a.von).name, spieler: spielerVon(eigen, a.spieler).name, betrag: euro(a.betrag) });
+  for (const a of neu) if (a.von) {
+    const s = spielerVon(eigen, a.spieler);
+    schreibePost(stand, 'angebot', { verein: vereinsDaten(a.von).name, spieler: s.name, betrag: euro(a.betrag), daten: `${POSITIONEN[s.pos].name}, ${s.alter} Jahre, Stärke ${staerke(s).toFixed(1).replace('.', ',')}, Marktwert ${euro(s.marktwert)}` });
+  }
   return neu;
 }
 export function angebotAnnehmen(stand, nr) {

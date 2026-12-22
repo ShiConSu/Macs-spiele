@@ -1,14 +1,14 @@
 // Oberfläche für Transfermarkt und Verträge: Bereich „Transfers“, Verhandlungsfenster, Vertrag und Verkauf eigener Spieler.
 // Alle Funktionen bekommen die Büro-Szene (sz) und zeichnen in deren Inhaltsbereich.
-import { text, fett, zahl, knopf, hauptknopf, auswahlKnopf, tafel, zeile, position, umschalter, passend, fensterRahmen, runde1, FENSTER, INHALT, T, F, K } from '../ui.js';
-import { POSITIONEN } from '../daten/inhalte.js';
+import { text, fett, zahl, knopf, hauptknopf, auswahlKnopf, tafel, zeile, position, umschalter, passend, balken, fensterRahmen, runde1, FENSTER, INHALT, T, F, K } from '../ui.js';
+import { POSITIONEN, WERTNAMEN } from '../daten/inhalte.js';
 import { TRANSFER } from '../daten.js';
 import { vereinsDaten, eigenerVerein, spielerVon, euro } from '../kern/liga.js';
 import { staerke } from '../kern/spieler.js';
 import { scoutKosten } from '../kern/verein.js';
 import {
   fenster, fensterHinweis, marktListe, schaetzung, scoute, istGescoutet, besitzer, ablose, gehaltsWunsch, wunschLaufzeit,
-  bieten, verlaengern, aufListe, setzeAufListe, angebotAnnehmen, angebotAblehnen, absageGrund, unverkaeuflich
+  bieten, verlaengern, aufListe, setzeAufListe, angebotAnnehmen, angebotAblehnen, rolle, absageGrund, unverkaeuflich
 } from '../kern/transfer.js';
 import { oeffneAkte } from './akte.js';
 
@@ -56,27 +56,50 @@ function zeichneMarkt(sz) {
 }
 export const ort = id => vereinsDaten(id).name.split(' ').at(-1);
 
+// Links Angebote oder die eigene Verkaufsliste, rechts alles über den gewählten Spieler.
 function zeichneAngebote(sz) {
-  const st = sz.stand, m = st.markt, eigen = eigenerVerein(st), offen = !!fenster(st), lb = 800;
-  const angebote = m.angebote.map(a => ({ a, s: spielerVon(eigen, a.spieler) })).filter(x => x.s);
+  const st = sz.stand, m = st.markt, eigen = eigenerVerein(st), offen = !!fenster(st), lb = 640, seite = sz.angebotSeite === 'verkauf' ? 'verkauf' : 'angebote';
+  const angebote = m.angebote.map(a => ({ a, s: spielerVon(eigen, a.spieler) })).filter(x => x.s), liste = m.eigeneListe.map(l => ({ l, s: spielerVon(eigen, l.id) })).filter(z => z.s);
+  const zeilen = seite === 'angebote' ? angebote : liste, schluessel = z => (z.a ? 'a' + z.a.nr : 'l' + z.s.id);
   sz.rein(tafel(sz, X, Y, lb, H));
-  sz.rein(fett(sz, X + 24, Y + 48, 'Angebote für deine Spieler', 28).setOrigin(0, 0.5));
-  sz.blaettern('angebote', angebote, 4, X + lb - 12, Y + 48).forEach(({ a, s }, i) => {
-    const y = Y + 100 + i * 101, my = y + 47;
-    sz.rein(zeile(sz, X + 12, y, lb - 24, 94));
-    sz.rein(passend(fett(sz, X + 32, my - 17, `${euro(a.betrag)} für ${s.name}`, 28).setOrigin(0, 0.5), 430), passend(text(sz, X + 32, my + 18, `${vereinsDaten(a.von).name}, Marktwert ${euro(s.marktwert)}`, 24, a.betrag >= s.marktwert ? T.gut : T.text2).setOrigin(0, 0.5), 430));
-    sz.rein(knopf(sz, X + lb - 246, my, 168, 72, 'Annehmen', () => { sz.meldung = angebotAnnehmen(st, a.nr).grund; sz.sichern(); sz.neu(); }, { farbe: K.flaeche }).setAktiv(offen));
-    sz.rein(knopf(sz, X + lb - 88, my, 128, 72, 'Nein', () => { angebotAblehnen(st, a.nr); sz.meldung = 'Angebot abgelehnt.'; sz.sichern(); sz.neu(); }, { farbe: K.flaeche }));
+  sz.rein(umschalter(sz, X + 12, Y + 12, zeilen.length > 4 ? 380 : lb - 24, 72, [['angebote', `Angebote ${angebote.length || ''}`.trim()], ['verkauf', `Zum Verkauf ${liste.length || ''}`.trim()]], seite, id => { sz.angebotSeite = id; sz.neu(); }, { groesse: zeilen.length > 4 ? 24 : 28 }));
+  if (!zeilen.some(z => schluessel(z) === sz.angebotWahl)) sz.angebotWahl = zeilen.length ? schluessel(zeilen[0]) : '';
+  const seiteInhalt = zeilen.length > 4 ? sz.blaettern('angebote', zeilen, 4, X + lb - 12, Y + 48) : zeilen;
+  seiteInhalt.forEach((z, i) => {
+    const { a, l, s } = z, y = Y + 98 + i * 101, my = y + 47;
+    const o = sz.rein(zeile(sz, X + 12, y, lb - 24, 94, { gewaehlt: schluessel(z) === sz.angebotWahl, aktion: () => { sz.angebotWahl = schluessel(z); sz.neu(); } })); o.angebot = a?.nr;
+    sz.rein(position(sz, X + 30, my - 18, s.pos), passend(fett(sz, X + 82, my - 18, `${s.vorname} ${s.name}`, 28).setOrigin(0, 0.5), 290), text(sz, X + 82, my + 20, `${s.alter} Jahre, ${sterne(s.talent)}`, 24, T.text2).setOrigin(0, 0.5));
+    sz.rein(fett(sz, X + lb - 122, my - 18, euro(a ? a.betrag : l.preis), 28, a && a.betrag >= s.marktwert ? T.gut : T.text).setOrigin(1, 0.5), passend(text(sz, X + lb - 122, my + 20, a ? ort(a.von) : 'dein Preis', 24, T.text2).setOrigin(1, 0.5), 200));
+    sz.rein(zahl(sz, X + lb - 32, my, runde1(staerke(s)), 36).setOrigin(1, 0.5));
   });
-  if (!angebote.length) sz.rein(text(sz, X + lb / 2, Y + 280, offen ? 'Noch keine Angebote. Sie kommen\nnach den Spieltagen im offenen Fenster.' : 'Angebote gibt es nur, solange\ndas Transferfenster offen ist.', 28, T.text2, { align: 'center' }).setOrigin(0.5));
-  // Rechts: eigene Transferliste
-  const x = X + lb + 16, b = R - x, liste = m.eigeneListe.map(l => ({ l, s: spielerVon(eigen, l.id) })).filter(z => z.s);
-  sz.rein(tafel(sz, x, Y, b, H), fett(sz, x + 24, Y + 48, 'Zum Verkauf', 28).setOrigin(0, 0.5));
-  liste.slice(0, 5).forEach(({ l, s }, i) => {
-    const y = Y + 100 + i * 80;
-    sz.rein(zeile(sz, x + 12, y, b - 24, 74, { aktion: () => oeffneProfil(sz, s.id, 'verkauf') }), position(sz, x + 28, y + 37, s.pos), passend(fett(sz, x + 76, y + 37, s.name, 28).setOrigin(0, 0.5), 170), text(sz, x + b - 28, y + 37, euro(l.preis), 28, T.text2).setOrigin(1, 0.5));
-  });
-  if (!liste.length) sz.rein(text(sz, x + b / 2, Y + 280, 'Niemand. Im Kader einen\nSpieler wählen, dann\n„Verkaufen“ antippen.', 28, T.text2, { align: 'center' }).setOrigin(0.5));
+  if (!zeilen.length) sz.rein(text(sz, X + lb / 2, Y + 290, seite === 'verkauf' ? 'Niemand steht zum Verkauf.\nIm Kader einen Spieler wählen,\ndann „Verkaufen“ antippen.' : offen ? 'Noch keine Angebote. Sie kommen\nnach den Spieltagen im offenen Fenster.' : 'Angebote gibt es nur, solange\ndas Transferfenster offen ist.', 28, T.text2, { align: 'center' }).setOrigin(0.5));
+  zeichneAngebotDetail(sz, zeilen.find(z => schluessel(z) === sz.angebotWahl), X + lb + 16, offen);
+}
+function zeichneAngebotDetail(sz, z, x, offen) {
+  const st = sz.stand, b = R - x;
+  sz.rein(tafel(sz, x, Y, b, H));
+  if (!z) { sz.rein(text(sz, x + b / 2, Y + 256, 'Hier steht alles über den\nSpieler, für den geboten wird.', 28, T.leise, { align: 'center' }).setOrigin(0.5)); return; }
+  const { a, l, s } = z, stat = st.statistik[s.id] ?? [0, 0], ro = rolle(st, s);
+  sz.rein(zahl(sz, x + b - 24, Y + 52, runde1(staerke(s)), 84).setOrigin(1, 0.5));
+  sz.rein(text(sz, x + 24, Y + 30, s.vorname, 24, T.text2).setOrigin(0, 0.5), passend(fett(sz, x + 24, Y + 64, s.name, 36).setOrigin(0, 0.5), b - 210));
+  sz.rein(text(sz, x + 24, Y + 104, `${POSITIONEN[s.pos].name}, ${s.alter} Jahre, Talent ${sterne(s.talent)}`, 24, T.text2).setOrigin(0, 0.5));
+  // Werte links, Lage rechts
+  const gew = POSITIONEN[s.pos].gewichte, sp = 272;
+  Object.keys(gew).sort((p, q) => gew[q] - gew[p]).forEach((k, i) => { const y = Y + 150 + i * 36; sz.rein(text(sz, x + 24, y, WERTNAMEN[k], 24, T.text2).setOrigin(0, 0.5), balken(sz, x + 132, y, 84, 12, s.werte[k] / 20), fett(sz, x + sp - 14, y, String(s.werte[k]), 24).setOrigin(1, 0.5)); });
+  const fakten = [['Spiele, Tore', `${stat[0]}, ${stat[1]}`], ['Vertrag bis', String(s.vertrag.bis), s.vertrag.bis <= st.saison ? T.gelb : T.text], ['Pro Woche', euro(s.vertrag.gehalt)], ['Marktwert', euro(s.marktwert)]];
+  fakten.forEach(([n, w, f = T.text], i) => { const y = Y + 150 + i * 36; sz.rein(text(sz, x + sp + 18, y, n, 24, T.text2).setOrigin(0, 0.5), fett(sz, x + b - 24, y, w, 24, f).setOrigin(1, 0.5)); });
+  sz.rein(sz.add.rectangle(x + 24, Y + 284, b - 48, 2, 0xffffff, 0.12).setOrigin(0));
+  sz.rein(fett(sz, x + 24, Y + 308, ro.stamm ? 'Steht in deiner Elf' : `Nummer ${ro.rang} von ${ro.von} auf seiner Position`, 24, ro.stamm ? T.gelb : T.text).setOrigin(0, 0.5));
+  sz.rein(passend(text(sz, x + 24, Y + 338, ro.ersatz ? `Ersatz wäre ${ro.ersatz.name}, Stärke ${runde1(staerke(ro.ersatz))}` : 'Auf seiner Position rückt niemand nach', 24, ro.ersatz ? T.text2 : T.schlecht).setOrigin(0, 0.5), b - 48));
+  const kn = (b - 64) / 2;
+  if (a) {
+    const p = Math.round((a.betrag / Math.max(1, s.marktwert) - 1) * 100);
+    sz.rein(passend(fett(sz, x + 24, Y + 380, `${vereinsDaten(a.von).name} bietet ${euro(a.betrag)}`, 28).setOrigin(0, 0.5), b - 48), text(sz, x + 24, Y + 412, Math.abs(p) < 2 ? 'So viel wie sein Marktwert' : `${Math.abs(p)} % ${p > 0 ? 'über' : 'unter'} seinem Marktwert`, 24, p >= 0 ? T.gut : T.schlecht).setOrigin(0, 0.5));
+    sz.rein(knopf(sz, x + 24 + kn / 2, Y + 466, kn, 72, 'Ablehnen', () => { angebotAblehnen(st, a.nr); sz.meldung = 'Angebot abgelehnt.'; sz.sichern(); sz.neu(); }, { farbe: K.flaeche }), knopf(sz, x + b - 24 - kn / 2, Y + 466, kn, 72, 'Annehmen', () => { sz.meldung = angebotAnnehmen(st, a.nr).grund; sz.sichern(); sz.neu(); }, { farbe: K.flaeche }).setAktiv(offen));
+  } else {
+    sz.rein(fett(sz, x + 24, Y + 394, `Du verlangst ${euro(l.preis)}`, 28).setOrigin(0, 0.5));
+    sz.rein(knopf(sz, x + b / 2, Y + 466, b - 48, 72, 'Preis ändern', () => oeffneProfil(sz, s.id, 'verkauf'), { farbe: K.flaeche }));
+  }
 }
 
 function zeichneVerlauf(sz) {
