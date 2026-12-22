@@ -13,11 +13,17 @@ export const KAMERAS = {
   luft: { von: [0, -150, 112], nach: [0, 7, 0], brenn: 1.16 },
   foto: { von: [-62, -58, 11], nach: [14, 14, 4], brenn: 1.0 }
 };
+// Große Stadien (ab 5.000 Plätzen) haben Ränge auf allen vier Seiten, ab 25.000 einen zweiten Rang: Kamera weiter weg oder im Innenraum
+const KAMERAS_GROSS = {
+  held: { von: [0, -78, 17], nach: [0, 12, 9], brenn: 0.72 },
+  luft: { von: [0, -196, 150], nach: [0, 4, 0], brenn: 1.14 },
+  foto: { von: [-46, -52, 12], nach: [16, 14, 7], brenn: 0.8 }
+};
 
 // o: { kamera, ausbau: {steh 0–3, tribuene 0–2, dach, flutlicht, heim, shop, internat, heizung}, bau: id, farbe1, farbe2, voll: {steh, sitz} 0–1, umrisse }
 // Liefert projizierte Punkte für Beschriftungen: ort(x, y, z) → [px, py] in der Bildgröße.
 export function maleArena(c, B, H, o) {
-  const cam = KAMERAS[o.kamera], a = o.ausbau, nacht = !!a.flutlicht;
+  const gross = o.ausbau.gross ?? 0, cam = (gross ? KAMERAS_GROSS : KAMERAS)[o.kamera], a = o.ausbau, nacht = !!a.flutlicht;
   // ---------- Kamera ----------
   const sub = (p, q) => p.map((w, i) => w - q[i]), kreuz = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
   const norm = p => { const l = Math.hypot(...p); return p.map(w => w / l); }, punkt = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
@@ -178,20 +184,32 @@ export function maleArena(c, B, H, o) {
   bande((u, z) => [u, Q + 5, z], -L - 4, L + 4, 0, Q + 5); bande((u, z) => [-L - 5, u, z], -Q - 4, Q + 4, -L - 5, 0); bande((u, z) => [L + 5, u, z], -Q - 4, Q + 4, L + 5, 0);
   if (cam.von[2] > 40) bande((u, z) => [u, -Q - 5, z], -L - 4, L + 4, 0, -Q - 5);
   const voll = o.voll ?? { steh: 0.4, sitz: 0.4 };
-  rein(0, Q + 6.4, 0, () => { for (let i = 0; i < 150; i++) if (zz(i + 7000) < voll.steh * 0.75 + 0.1) { const x = -L + i * 0.7; if ((a.tribuene && Math.abs(x) < 34) || (!a.tribuene && Math.abs(x) < 15)) continue; mensch(x + zz(i + 7300) * 0.4, Q + 6 + zz(i + 7600) * 1.2, 0); } });
+  rein(0, Q + 6.4, 0, () => { for (let i = 0; i < 150; i++) if (zz(i + 7000) < voll.steh * 0.75 + 0.1) { const x = -L + i * 0.7; if (gross || (a.tribuene && Math.abs(x) < 34) || (!a.tribuene && Math.abs(x) < 15)) continue; mensch(x + zz(i + 7300) * 0.4, Q + 6 + zz(i + 7600) * 1.2, 0); } });
+  // Großes Stadion: Stehplätze hinter den Toren, sonst Sitze. Die Seite vor der Kamera fehlt außer im Blick von oben.
+  function grosseRaenge() {
+    const sitz = misch(f1, 0x2a4a80, f1 > 0xd0d0d0 || f1 < 0x202020 ? 0.8 : 0.15), oben = cam.von[2] > 40;
+    for (const [s, l, d0] of [['N', 54, 42], ['W', 40, 60.5], ['O', 40, 60.5], ...(oben ? [['S', 54, 42]] : [])]) {
+      const kurve = s === 'W' || s === 'O', unten = 16, breit = gross > 1 ? l + 4 : l;
+      rang(s, -l, l, d0, unten, 0.85, 0.46, { sitz: kurve ? null : sitz, voll: kurve ? voll.steh : voll.sitz, z0: 1, dicht: 0.95, dach: gross === 1 && a.dach && !(oben && s === 'S') ? 5 : 0 });
+      if (gross > 1) rang(s, -breit, breit, d0 + unten * 0.85 - 2, 13, 0.9, 0.62, { sitz, voll: voll.sitz, z0: 10.5, dicht: 1.05, dach: oben ? 0 : 6 });
+    }
+    if (o.bau === 'tribuene') umriss(-50, 72, 50, 80, true);
+    if (o.bau === 'steh') { umriss(-92, -36, -84, 36, true); umriss(84, -36, 92, 36, true); }
+  }
   // Stehränge hinter den Toren (Stufe 1 und 2) und auf der Gegengeraden (Stufe 3)
   const steh = a.steh ?? 0, trib = a.tribuene ?? 0;
-  for (const s of ['W', 'O']) {
+  if (gross) grosseRaenge();
+  else for (const s of ['W', 'O']) {
     if (steh > 0) rang(s, -26, 26, 60.5, steh > 1 ? 14 : 7, 0.8, 0.42, { voll: voll.steh });
     else umriss(...(s === 'W' ? [-67, -26, -60, 26] : [60, -26, 67, 26]), o.bau === 'steh');
     if (steh === 1) umriss(...(s === 'W' ? [-74, -26, -67, 26] : [67, -26, 74, 26]), o.bau === 'steh');
   }
-  if (steh > 2) rang('S', -40, 40, 41, 6, 0.8, 0.36, { voll: voll.steh }); else if (cam.von[2] > 40) umriss(-40, -47, 40, -41, steh === 2 && o.bau === 'steh');
+  if (gross) { /* siehe grosseRaenge */ } else if (steh > 2) rang('S', -40, 40, 41, 6, 0.8, 0.36, { voll: voll.steh }); else if (cam.von[2] > 40) umriss(-40, -47, 40, -41, steh === 2 && o.bau === 'steh');
   // Sitztribüne auf der Nordseite; ohne Ausbau stehen dort ein paar Bankreihen
   const sitzfarbe = misch(f1, 0x2a4a80, f1 > 0xd0d0d0 || f1 < 0x202020 ? 0.8 : 0.15);
-  if (trib) rang('N', trib > 1 ? -44 : -33, trib > 1 ? 44 : 33, 42, trib > 1 ? 17 : 10, 0.85, 0.5, { sitz: sitzfarbe, voll: voll.sitz, z0: 1, dach: a.dach ? 4.5 : 0 });
+  if (gross) { /* siehe grosseRaenge */ } else if (trib) rang('N', trib > 1 ? -44 : -33, trib > 1 ? 44 : 33, 42, trib > 1 ? 17 : 10, 0.85, 0.5, { sitz: sitzfarbe, voll: voll.sitz, z0: 1, dach: a.dach ? 4.5 : 0 });
   else { rang('N', -14, 14, 42, 3, 0.9, 0.4, { sitz: sitzfarbe, voll: voll.sitz, dach: a.dach ? 3 : 0 }); if (o.bau === 'tribuene') { umriss(-33, 46, -15, 51, true); umriss(15, 46, 33, 51, true); } }
-  if (trib === 1 && o.bau === 'tribuene') { umriss(-45, 42, -34, 53, true); umriss(34, 42, 45, 53, true); }
+  if (!gross && trib === 1 && o.bau === 'tribuene') { umriss(-45, 42, -34, 53, true); umriss(34, 42, 45, 53, true); }
   if (o.bau === 'dach') rein(0, 52, 0, () => { for (let u = -30; u <= 30; u += 10) linie([[u, 52, 0], [u, 52, 11]], 'rgba(255,207,74,0.9)', 0.3); linie([[-30, 52, 11], [30, 52, 11]], 'rgba(255,207,74,0.9)', 0.3); });
   // Tore mit Netz
   for (const s of [-1, 1]) rein(s * L, 0, 0, () => {
@@ -225,10 +243,10 @@ export function maleArena(c, B, H, o) {
       c.save(); c.globalCompositeOperation = 'lighter'; const [sx, sy, m] = pr(mx, y1 - 2, 0.8); schein(sx, sy, (x2 - x1) * 0.6 * m, 0xffb860, 0.16); c.restore();
     });
   };
-  const xs = o.kamera === 'luft' ? 0 : 6;
+  const xs = gross ? 12 : o.kamera === 'luft' ? 0 : 6;
   haus('heim', -76 - xs, 60, -52 - xs, 70, 4, 0xe8d8bc, 0x9a4632, () => { for (let i = 0; i < 4; i++) { const sx = -74 - xs + i * 6, [px, py, m] = pr(sx, 56.5, 2.4); c.fillStyle = css(misch(0x0c1524, i % 2 ? f1 : f2, 0.85)); c.beginPath(); c.moveTo(px - 1.7 * m, py); c.quadraticCurveTo(px, py - 1.8 * m, px + 1.7 * m, py); c.fill(); linie([[sx, 56.5, 0], [sx, 56.5, 2.5]], '#c8d2e0', 0.1); } });
   haus('shop', 52 + xs, 60, 74 + xs, 69, 3.6, 0xd9dfea, 0x3a4660, () => { const n = 11; for (let i = 0; i < n; i++) { const p = 52 + xs + i * 2, q = p + 2; flaeche([[p, 60, 3.3], [q, 60, 3.3], [q, 57.6, 2.5], [p, 57.6, 2.5]], css(misch(0x0c1524, i % 2 ? f1 : f2, 0.9))); } });
-  haus('internat', -18, 66, 18, 76, 6.6, 0xcfd9cf, 0x4b5a4a);
+  haus('internat', ...(gross ? [-122, 58, -90, 68] : [-18, 66, 18, 76]), 6.6, 0xcfd9cf, 0x4b5a4a);
   // Bäume: Stamm, drei Kronenlagen, Licht von der Feldseite
   const baum = (x, y, g, i) => { if (tiefe(x, y) < 26) return; rein(x, y, 0, () => {
     const [px, py, m] = pr(x, y, 0), r = g * 0.42 * m, laub = nacht ? 0x1f4a3c : 0x3c6440, dunkel = nacht ? 0x0e2a28 : 0x24443a;
@@ -240,7 +258,7 @@ export function maleArena(c, B, H, o) {
   for (let i = 0; i < 46; i++) { const x = -150 + i * 6.6 + zz(i + 800) * 4, y = 84 + zz(i + 830) * 22; baum(x, y, 8 + zz(i + 860) * 6, i); }
   for (let i = 0; i < 12; i++) for (const s of [-1, 1]) baum(s * (88 + zz(i + 900 + s) * 26), -46 + i * 11 + zz(i + 930) * 4, 7 + zz(i + 960 + s) * 5, i + 100 * (s + 2));
   // Parkplatz
-  if (o.kamera === 'luft') for (let i = 0; i < 9; i++) { const x = 79 + (i % 2) * 5.5, y = -34 + Math.floor(i / 2) * 5; if (zz(i + 60) > 0.75) continue; rein(x, y, 0, () => { const fb = [0xc8312f, 0xd8dde6, 0x2b5fb3, 0x2b3140, 0x8a8f99][Math.floor(zz(i + 70) * 5)]; flaeche([[x, y, 0.4], [x + 4.2, y, 0.4], [x + 4.2, y + 1.9, 0.4], [x, y + 1.9, 0.4]], css(misch(0x0c1524, fb, 0.75))); flaeche([[x, y, 0], [x + 4.2, y, 0], [x + 4.2, y, 0.9], [x, y, 0.9]], css(misch(0x0c1524, fb, 0.55))); flaeche([[x + 0.9, y + 0.1, 1.3], [x + 3.3, y + 0.1, 1.3], [x + 3.3, y + 1.8, 1.3], [x + 0.9, y + 1.8, 1.3]], css(misch(0x0c1524, 0x9fc2e8, 0.5))); }); }
+  if (o.kamera === 'luft' && !gross) for (let i = 0; i < 9; i++) { const x = 79 + (i % 2) * 5.5, y = -34 + Math.floor(i / 2) * 5; if (zz(i + 60) > 0.75) continue; rein(x, y, 0, () => { const fb = [0xc8312f, 0xd8dde6, 0x2b5fb3, 0x2b3140, 0x8a8f99][Math.floor(zz(i + 70) * 5)]; flaeche([[x, y, 0.4], [x + 4.2, y, 0.4], [x + 4.2, y + 1.9, 0.4], [x, y + 1.9, 0.4]], css(misch(0x0c1524, fb, 0.75))); flaeche([[x, y, 0], [x + 4.2, y, 0], [x + 4.2, y, 0.9], [x, y, 0.9]], css(misch(0x0c1524, fb, 0.55))); flaeche([[x + 0.9, y + 0.1, 1.3], [x + 3.3, y + 0.1, 1.3], [x + 3.3, y + 1.8, 1.3], [x + 0.9, y + 1.8, 1.3]], css(misch(0x0c1524, 0x9fc2e8, 0.5))); }); }
   // Flutlichtmasten: Gittermast, geneigter Lampenträger, Schein
   const lampen = [];
   const mast = (x, y, h) => {
@@ -255,14 +273,14 @@ export function maleArena(c, B, H, o) {
       for (let r = 0; r < 3; r++) for (let k = 0; k < 5; k++) { const [px, py, m] = pr(x - 2.4 + k * 1.2, y - neig * r / 3, h + 0.3 + r * 1.2); if (y > 0 || cam.von[2] > 40) lampen.push([px, py, m]); c.fillStyle = '#fffdf0'; c.beginPath(); c.arc(px, py, Math.max(1, 0.46 * m), 0, 7); c.fill(); }
     });
   };
-  const mh = o.kamera === 'held' ? 38 : 24, my = o.kamera === 'held' ? 44 : 58; // im Startbild höher und näher, damit die Lampen über den Wappen stehen
-  for (const x of [-62, 62]) for (const y of [-47, my]) mast(x, y, mh);
+  const mh = gross ? 34 + gross * 6 : o.kamera === 'held' ? 38 : 24, my = gross ? 60 : o.kamera === 'held' ? 44 : 58, mx = gross ? 70 : 62; // im Startbild höher und näher, damit die Lampen über den Wappen stehen
+  for (const x of [-mx, mx]) for (const y of [gross ? -60 : -47, my]) mast(x, y, mh);
   dinge.sort((p, q) => q[0] - p[0]).forEach(([, mal]) => mal());
 
   // ---------- Licht über allem ----------
   if (nacht) {
     c.save(); c.globalCompositeOperation = 'lighter';
-    for (const x of [-62, 62]) for (const y of cam.von[2] > 40 ? [-47, my] : [my]) {
+    for (const x of [-mx, mx]) for (const y of cam.von[2] > 40 ? [gross ? -60 : -47, my] : [my]) {
       const [px, py, m] = pr(x, y, mh + 1.5), weit = cam.von[2] > 40;
       schein(px, py, (weit ? 17 : 34) * m, 0xcfe2ff, 0.34); schein(px, py, (weit ? 6 : 11) * m, 0xfff4cf, 0.7);
       // Lichtkegel zum Rasen, weich auslaufend

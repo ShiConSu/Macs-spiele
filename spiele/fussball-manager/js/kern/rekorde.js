@@ -7,15 +7,18 @@ import { vereinsDaten, stufeVon, platz, schreibePost, euro } from './liga.js';
 import { karriere } from './karriere.js';
 import { staerke } from './spieler.js';
 import { belohne } from './medien.js';
+import { betragNach } from './geld.js';
 
 export const AKTE_MAX = 20;       // so viele Saisons merkt sich die Spielerakte
+export const AKTE_FREMD = 5;      // bei Spielern anderer Vereine (hält den Spielstand klein)
 export const BESTENLISTE_MAX = 300; // so viele Spieler merkt sich die Bestenliste
 const kurzName = s => `${s.vorname[0]}. ${s.name}`;
 const wo = wett => (wett === 'Pokal' ? ' (Pokal)' : '');
 const ganz = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
 const zahl = (x, a, b) => typeof x === 'number' && Number.isFinite(x) && x >= a && x <= b;
 const textOk = (x, max) => typeof x === 'string' && x.length <= max;
-const vids = () => VEREINE.map(v => v.id);
+const vids = () => VEREIN_IDS;
+const VEREIN_IDS = VEREINE.map(v => v.id);
 // Nur für den Regeltest „Buchführung verändert nichts“: Mit an = false wird nichts gezählt.
 export const BUCHFUEHRUNG = { an: true };
 // Belohnungen der Erfolge (nur für Regeltests abschaltbar).
@@ -137,7 +140,7 @@ export function rekordeSaison(stand) {
 
 // Erfolge, die man jederzeit erreichen kann (Kasse, Liga, Vereinswechsel)
 function staendig(stand) {
-  if (stand.kasse >= W.kasse) erfolg(stand, 'schatzmeister');
+  if (stand.kasse >= betragNach(stufeVon(stand), W.kasse)) erfolg(stand, 'schatzmeister');
   if (stufeVon(stand) === LIGEN.length - 1) erfolg(stand, 'ganz_oben');
   if (karriere(stand).stationen.length >= 2) erfolg(stand, 'neuanfang');
 }
@@ -187,7 +190,8 @@ export function akteSchreiben(stand) {
     const st = stand.statistik?.[s.id] ?? [0, 0];
     const a = (s.akte ??= []).filter(z => z[0] !== stand.saison);
     a.push([stand.saison, v.id, st[0], st[1], Math.round(staerke(s) * 10)]);
-    if (a.length > AKTE_MAX) a.splice(0, a.length - AKTE_MAX);
+    const max = v.id === stand.eigen ? AKTE_MAX : AKTE_FREMD;
+    if (a.length > max) a.splice(0, a.length - max);
     s.akte = a;
   }
 }
@@ -209,7 +213,7 @@ export function pruefeAkte(a) {
 }
 export function pruefeRekorde(r) {
   if (!r || typeof r !== 'object') return null;
-  const ids = vids(), eintrag = x => x === null || (x && zahl(x.wert, 0, 1e9) && textOk(x.info, 120) && ganz(x.saison, 2000, 2200) && ids.includes(x.verein));
+  const ids = vids(), eintrag = x => x === null || (x && zahl(x.wert, 0, 1e10) && textOk(x.info, 120) && ganz(x.saison, 2000, 2200) && ids.includes(x.verein));
   if (!r.liste || !REKORDE.every(([k]) => eintrag(r.liste[k]))) return null;
   const b = r.bilanz;
   if (!b || !['sp', 's', 'u', 'n', 'tf', 'tg'].every(k => ganz(b[k], 0, 1e6)) || b.s + b.u + b.n !== b.sp) return null;

@@ -5,6 +5,8 @@ import { SCHAERFE } from '../ui/thema.js';
 import { maleArena } from '../ui/arena.js';
 import { ZEITUNG } from '../daten/medien.js';
 import { ausgaben, artikel } from '../kern/zeitung.js';
+import { kabinenStufe } from '../kern/spieltag.js';
+import { stadionBild } from '../kern/verein.js';
 import { stufeVon, vereinsDaten } from '../kern/liga.js';
 
 const { x: X, y: Y, b: B, h: H, r: R, u: U } = INHALT, SERIF = '"Georgia", "Times New Roman", serif', TINTE = '#1d1a14', GRAU = '#574f42';
@@ -24,14 +26,14 @@ function papier(sz) {
 }
 // Zeitungsfoto im Druckraster: Kabine passend zum Ergebnis oder das eigene Stadion
 function foto(sz, b, h, art, nr) {
-  const st = sz.stand, stadion = art === 'archiv' || nr % 3 === 0, stufe = stufeVon(st), key = JSON.stringify([Math.round(h), art, stadion, stufe, st.eigen, st.verein.stadion]);
+  const st = sz.stand, stadion = art === 'archiv' || nr % 3 === 0, stufe = stufeVon(st), key = JSON.stringify([Math.round(h), art, stadion, stufe, st.eigen, stadionBild(st)]);
   const alt = sz.textures.exists('zeitungsfoto') ? sz.textures.get('zeitungsfoto') : null;
   if (alt?.fotoStand === key) return stadion;
   if (alt) sz.textures.remove('zeitungsfoto');
   const q = 2, w = Math.round(b * q), hh = Math.round(h * q), t = sz.textures.createCanvas('zeitungsfoto', w, hh), c = t.getContext(), vd = vereinsDaten(st.eigen);
-  if (stadion) maleArena(c, w, hh, { kamera: 'foto', ausbau: st.verein.stadion, farbe1: vd.farbe1, farbe2: vd.farbe2, voll: { steh: 0.8, sitz: 0.8 } });
+  if (stadion) maleArena(c, w, hh, { kamera: 'foto', ausbau: stadionBild(st), farbe1: vd.farbe1, farbe2: vd.farbe2, voll: { steh: 0.8, sitz: 0.8 } });
   else {
-    const bild = sz.textures.get(`kabine_${['kreis', 'profi', 'bundes'][Math.min(2, stufe)]}_${{ kantersieg: 'gut', sieg: 'gut', remis: 'mittel' }[art] ?? 'schlecht'}`).getSourceImage();
+    const bild = sz.textures.get(`kabine_${kabinenStufe(st)}_${{ kantersieg: 'gut', sieg: 'gut', remis: 'mittel' }[art] ?? 'schlecht'}`).getSourceImage();
     const iw = bild.width * 0.84, ih = bild.height * 0.8, m = Math.max(w / iw, hh / ih), aw = w / m, ah = hh / m;
     c.drawImage(bild, (bild.width - aw) / 2, (bild.height - ah) / 2, aw, ah, 0, 0, w, hh);
   }

@@ -1,10 +1,10 @@
 // Spieler: Namen, Werte (1–20), Alter, Talent, Vertrag, Marktwert, Stärke auf einer Position.
-import { VORNAMEN, NAMEN_ANFANG, NAMEN_ENDE, SPERRE, POSITIONEN, GELD, KADER_AUFBAU } from '../daten/inhalte.js';
+import { VORNAMEN, NAMEN_ANFANG, NAMEN_ENDE, SPERRE, POSITIONEN, KADER_AUFBAU } from '../daten/inhalte.js';
+import { lohnFuer, wertFuer, niveau } from './geld.js';
 import { WERTE, ENTWICKLUNG } from '../daten.js';
 
 export const WERTE_LISTE = ['tec', 'tmp', 'kra', 'ueb', 'tor'];
 const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
-const runde = (x, schritt) => Math.round(x / schritt) * schritt;
 
 // Stärke eines Spielers auf einer Position (1–20). Fremde Position kostet, Torwart/Feld tauschen kostet viel.
 export function positionsStaerke(s, pos) {
@@ -17,12 +17,9 @@ export function positionsStaerke(s, pos) {
 export const staerke = s => Math.round(positionsStaerke(s, s.pos) * 10) / 10;
 export const frischeFaktor = s => 0.75 + 0.25 * s.frische / 100;
 
-export function gehalt(st) { return runde(GELD.gehaltBasis + GELD.gehaltJePunkt * Math.pow(Math.max(0, st - 5), 1.6), 5); }
-export function marktwert(s) {
-  const alterF = s.alter <= 21 ? 1.5 : s.alter <= 24 ? 1.3 : s.alter <= 28 ? 1.1 : s.alter <= 31 ? 0.85 : 0.55;
-  const talentF = 1 + (s.talent - 3) * 0.08 * (s.alter <= 24 ? 1 : 0);
-  return runde(GELD.marktwertBasis * Math.pow(staerke(s), 2.3) * alterF * talentF, 100);
-}
+// Wochenlohn nach Stärke. niv = Ligaschnitt des Vereins (fehlt er, zählt nur die Stärke).
+export const gehalt = lohnFuer;
+export const marktwert = (s, niv) => wertFuer(staerke(s), niv, s.alter, s.talent);
 
 // Eindeutiger erfundener Name. vergeben = Set der schon benutzten Namen in der Liga.
 export function neuerName(r, vergeben) {
@@ -36,7 +33,7 @@ export function neuerName(r, vergeben) {
 }
 
 // Erzeugt einen Spieler mit Zielstärke ziel auf Position pos.
-export function erzeugeSpieler(r, { id, pos, ziel, saison, vergeben, alter }) {
+export function erzeugeSpieler(r, { id, pos, ziel, saison, vergeben, alter, niv }) {
   const g = POSITIONEN[pos].gewichte, werte = {};
   for (const k of WERTE_LISTE) {
     const gewicht = g[k] ?? 0;
@@ -51,20 +48,20 @@ export function erzeugeSpieler(r, { id, pos, ziel, saison, vergeben, alter }) {
     for (const k of Object.keys(g)) s.werte[k] = Math.round(begrenze(s.werte[k] + d, 1, 20));
   }
   const st = staerke(s);
-  s.vertrag = { gehalt: gehalt(st), bis: saison + r.ganz(0, 2) };
-  s.marktwert = marktwert(s);
+  s.vertrag = { gehalt: gehalt(st, niv), bis: saison + r.ganz(0, 2) };
+  s.marktwert = marktwert(s, niv);
   return s;
 }
 
 // Kader eines Vereins: 2 TW, 6 AB, 6 MF, 4 ST. Die ersten je Position sind Stammkräfte, der Rest Ergänzung.
-export function erzeugeKader(r, verein, saison, vergeben, naechsteId) {
+export function erzeugeKader(r, verein, saison, vergeben, naechsteId, niv = niveau(verein.stufe)) {
   const kader = [];
   for (const [pos, anzahl] of Object.entries(KADER_AUFBAU)) {
     const stamm = { TW: 1, AB: 4, MF: 4, ST: 2 }[pos];
     for (let i = 0; i < anzahl; i++) {
       const alter = r.ganz(18, 34);
       const ziel = (i < stamm ? verein.staerke + 0.6 + r.normal(0, 0.8) : verein.staerke - 1.2 + r.normal(0, 0.9)) + alterVersatz(alter);
-      kader.push(erzeugeSpieler(r, { id: naechsteId(), pos, ziel: begrenze(ziel, 2, 19), saison, vergeben, alter }));
+      kader.push(erzeugeSpieler(r, { id: naechsteId(), pos, ziel: begrenze(ziel, 2, 19), saison, vergeben, alter, niv }));
     }
   }
   return kader;

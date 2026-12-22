@@ -15,8 +15,9 @@ import { oeffneAkte } from './akte.js';
 const { x: X, y: Y, b: B, h: H, r: R } = INHALT, W = FENSTER;
 export const TRANSFER_ANSICHTEN = [['markt', 'Markt'], ['angebote', 'Angebote'], ['verlauf', 'Verlauf']];
 const sterne = n => '★'.repeat(n) + '☆'.repeat(5 - n);
-export const schritt = x => (x < 10000 ? 500 : x < 50000 ? 1000 : 5000);
-const lohnSchritt = x => (x < 500 ? 10 : 50);
+// Schrittweite der Plus- und Minusknöpfe: etwa ein Zwanzigstel, immer ein glatter Betrag
+export const schritt = x => { const z = 10 ** Math.floor(Math.log10(Math.max(20, x))); return Math.max(1, x / z < 2 ? z / 10 : x / z < 5 ? z / 5 : z / 2); };
+const mehr = x => Math.round(x + schritt(x)), weniger = x => Math.max(0, Math.round(x - schritt(x * 0.99)));
 export const POS_FILTER = [['', 'Alle'], ['TW', 'Tor'], ['AB', 'Abwehr'], ['MF', 'Mittelfeld'], ['ST', 'Sturm']];
 export const ALTER_FILTER = [['', 'Alle'], ['jung', 'Bis 23'], ['mitte', '24 bis 29'], ['alt', 'Ab 30']];
 const SORTIERUNG = [['staerke', 'Stärke'], ['preis', 'Preis']];
@@ -40,7 +41,7 @@ function zeichneMarkt(sz) {
   sz.rein(text(sz, X + 866, Y + 36, `Kader\n${kader} von ${TRANSFER.kaderMax}`, 24, kader >= TRANSFER.kaderMax ? T.gelb : T.text2).setOrigin(0, 0.5));
 
   const liste = marktListe(st, { pos: t.pos, alter: t.alter, nurListe: t.nurListe, sortierung: t.sortierung }), ky = Y + 98;
-  [['Spieler', 72, 0], ['Alter', 400, 1], ['Verein', 430, 0], ['Talent', 660, 0], ['Ablöse', 970, 1], ['Gehalt', 1088, 1], ['Stärke', 1214, 1]].forEach(([n, x, o]) => sz.rein(text(sz, X + x, ky, n, 24, T.leise).setOrigin(o, 0.5)));
+  [['Spieler', 72, 0], ['Alter', 400, 1], ['Verein', 430, 0], ['Talent', 660, 0], ['Ablöse', 940, 1], ['Gehalt', 1088, 1], ['Stärke', 1214, 1]].forEach(([n, x, o]) => sz.rein(text(sz, X + x, ky, n, 24, T.leise).setOrigin(o, 0.5)));
   sz.blaettern('markt', liste, 6, R, Y + 36).forEach((e, i) => {
     const s = e.s, y = Y + 116 + i * 67, m = y + 31, g = schaetzung(st, s);
     sz.rein(zeile(sz, X, y, B, 62, { aktion: () => oeffneVerhandlung(sz, s.id) })).spieler = s.id;
@@ -48,7 +49,7 @@ function zeichneMarkt(sz) {
     sz.rein(text(sz, X + 400, m, String(s.alter), 28, T.text2).setOrigin(1, 0.5));
     sz.rein(passend(text(sz, X + 430, m, e.verein ? ort(e.verein) : 'vereinslos', 28, e.verein ? T.text2 : T.gut).setOrigin(0, 0.5), 215));
     sz.rein(text(sz, X + 660, m, sterne(g.talent), 24, T.text).setOrigin(0, 0.5));
-    sz.rein(text(sz, X + 970, m, e.verein ? euro(e.preis) : 'frei', 28, !e.verein || e.gelistet ? T.gut : T.text).setOrigin(1, 0.5));
+    sz.rein(text(sz, X + 940, m, e.verein ? euro(e.preis) : 'frei', 28, !e.verein || e.gelistet ? T.gut : T.text).setOrigin(1, 0.5));
     sz.rein(text(sz, X + 1088, m, euro(gehaltsWunsch(st, s, true)), 28, T.text2).setOrigin(1, 0.5));
     sz.rein(zahl(sz, X + 1214, m, staerkeText(st, s), 36, g.genau ? T.text : T.text2).setOrigin(1, 0.5));
   });
@@ -153,10 +154,10 @@ export function zeichneVerhandlung(sz) {
   if (!istGescoutet(st, s)) sz.rein(knopf(sz, W.r - 340, W.y + 156, 200, 72, `Scout ${euro(scoutKosten(st))}`, () => { const e = scoute(st, s); f.meldung = e.ok ? 'Der Scout hat ihn genau angeschaut.' : e.grund; f.farbe = e.ok ? T.gut : T.schlecht; sz.sichern(); sz.neu(); }, { farbe: K.flaeche }));
   sz.rein(knopf(sz, W.r - 126, W.y + 156, 204, 72, 'Laufbahn', () => oeffneAkte(sz, s.id), { farbe: K.flaeche }));
   let y = W.y + 250;
-  if (v) regler(sz, y, 'Ablöse', euro(f.betrag), () => { f.betrag = Math.max(0, f.betrag - schritt(f.betrag)); sz.neu(); }, () => { f.betrag += schritt(f.betrag); sz.neu(); }, `Forderung ${euro(ablose(st, s))}`);
+  if (v) regler(sz, y, 'Ablöse', euro(f.betrag), () => { f.betrag = weniger(f.betrag); sz.neu(); }, () => { f.betrag = mehr(f.betrag); sz.neu(); }, `Forderung ${euro(ablose(st, s))}`);
   else sz.rein(text(sz, W.x + 32, y, 'Keine Ablöse, nur Gehalt und Laufzeit.', 28, T.gut).setOrigin(0, 0.5));
   y += 82;
-  regler(sz, y, 'Gehalt je Woche', euro(f.gehalt), () => { f.gehalt = Math.max(10, f.gehalt - lohnSchritt(f.gehalt)); sz.neu(); }, () => { f.gehalt += lohnSchritt(f.gehalt); sz.neu(); }, `Wunsch ${euro(gehaltsWunsch(st, s, true, f.laufzeit))}`);
+  regler(sz, y, 'Gehalt je Woche', euro(f.gehalt), () => { f.gehalt = Math.max(5, weniger(f.gehalt)); sz.neu(); }, () => { f.gehalt = mehr(f.gehalt); sz.neu(); }, `Wunsch ${euro(gehaltsWunsch(st, s, true, f.laufzeit))}`);
   y += 82;
   laufzeit(sz, y, f, st.saison - 1, l => { f.laufzeit = l; f.gehalt = gehaltsWunsch(st, s, true, l); sz.neu(); }, `Wunsch ${st.saison - 1 + wunschLaufzeit(s)}, Kasse ${euro(st.kasse)}`);
   const sperre = !offen ? fensterHinweis(st) : absageGrund(st, s) || unverkaeuflich(st, s);
@@ -180,7 +181,7 @@ export function oeffneProfil(sz, id, teil = 'vertrag') {
   const s = spielerVon(eigenerVerein(sz.stand), id);
   if (!s) return;
   const lz = wunschLaufzeit(s), l = aufListe(sz.stand, s);
-  sz.fenster = { art: 'profil', teil, id, laufzeit: lz, gehalt: gehaltsWunsch(sz.stand, s, false, lz), preis: l ? l.preis : Math.max(500, Math.round(s.marktwert / 500) * 500), meldung: '', farbe: T.gelb };
+  sz.fenster = { art: 'profil', teil, id, laufzeit: lz, gehalt: gehaltsWunsch(sz.stand, s, false, lz), preis: l ? l.preis : Math.max(20, s.marktwert), meldung: '', farbe: T.gelb };
   sz.neu();
 }
 export function zeichneProfil(sz) {
@@ -192,14 +193,14 @@ export function zeichneProfil(sz) {
   sz.rein(umschalter(sz, W.x + 32, W.y + 138, W.b - 64, 72, [['vertrag', 'Vertrag'], ['verkauf', 'Verkauf']], f.teil, id => { f.teil = id; f.meldung = ''; sz.neu(); }));
   if (f.teil === 'verkauf') {
     sz.rein(text(sz, W.x + 32, W.y + 254, l ? `Steht für ${euro(l.preis)} auf der Transferliste.` : 'Steht nicht zum Verkauf.', 28, l ? T.gelb : T.text).setOrigin(0, 0.5));
-    regler(sz, W.y + 336, 'Preis', euro(f.preis), () => { f.preis = Math.max(500, f.preis - schritt(f.preis)); sz.neu(); }, () => { f.preis += schritt(f.preis); sz.neu(); }, `Marktwert ${euro(s.marktwert)}`);
+    regler(sz, W.y + 336, 'Preis', euro(f.preis), () => { f.preis = Math.max(20, weniger(f.preis)); sz.neu(); }, () => { f.preis = mehr(f.preis); sz.neu(); }, `Marktwert ${euro(s.marktwert)}`);
     if (l) sz.rein(knopf(sz, m, W.y + 424, 420, 72, 'Von der Liste nehmen', () => { setzeAufListe(st, s, 0); f.meldung = 'Von der Liste genommen.'; f.farbe = T.gut; sz.sichern(); sz.neu(); }, { farbe: K.gefahr }));
     else sz.rein(text(sz, W.x + 32, W.y + 410, 'Vereine bieten nur im offenen Transferfenster.', 24, T.text2).setOrigin(0, 0.5));
     sz.rein(hauptknopf(sz, m, W.u - 56, 420, 80, l ? 'Preis ändern' : 'Zum Verkauf anbieten', () => { setzeAufListe(st, s, f.preis); f.meldung = `${s.name} steht für ${euro(f.preis)} auf der Liste.`; f.farbe = T.gut; sz.sichern(); sz.neu(); }));
   } else {
     const endet = s.vertrag.bis <= st.saison;
     sz.rein(text(sz, W.x + 32, W.y + 254, `Jetzt: bis ${s.vertrag.bis}, ${euro(s.vertrag.gehalt)} pro Woche` + (endet ? '. Sonst geht er ablösefrei.' : ''), 28, endet ? T.gelb : T.text).setOrigin(0, 0.5));
-    regler(sz, W.y + 336, 'Gehalt je Woche', euro(f.gehalt), () => { f.gehalt = Math.max(10, f.gehalt - lohnSchritt(f.gehalt)); sz.neu(); }, () => { f.gehalt += lohnSchritt(f.gehalt); sz.neu(); }, `Wunsch ${euro(gehaltsWunsch(st, s, false, f.laufzeit))}`);
+    regler(sz, W.y + 336, 'Gehalt je Woche', euro(f.gehalt), () => { f.gehalt = Math.max(5, weniger(f.gehalt)); sz.neu(); }, () => { f.gehalt = mehr(f.gehalt); sz.neu(); }, `Wunsch ${euro(gehaltsWunsch(st, s, false, f.laufzeit))}`);
     laufzeit(sz, W.y + 422, f, st.saison, z => { f.laufzeit = z; f.gehalt = gehaltsWunsch(st, s, false, z); sz.neu(); }, `Wunsch ${st.saison + wunschLaufzeit(s)}`);
     sz.rein(hauptknopf(sz, m, W.u - 56, 420, 80, 'Vertrag anbieten', () => verlaengernKlick(sz)));
   }

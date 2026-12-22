@@ -2,9 +2,9 @@
 // Alle Funktionen bekommen die Büro-Szene (sz) und zeichnen in deren Inhaltsbereich.
 import { text, fett, zahl, knopf, hauptknopf, tafel, wappen, formZeile, passend, INHALT, runde1, T, F, K } from '../ui.js';
 import { arenaTextur } from '../ui/arena.js';
-import { auslastung } from '../kern/verein.js';
-import { LIGEN, ABSCHLUSS } from '../daten/inhalte.js';
-import { vereinsDaten, eigenerVerein, tabelleSortiert, platz, naechstesSpiel, saisonVorbei, stufeVon } from '../kern/liga.js';
+import { auslastung, stadionBild, fremdesStadion } from '../kern/verein.js';
+import { LIGEN } from '../daten/inhalte.js';
+import { vereinsDaten, eigenerVerein, tabelleSortiert, platz, naechstesSpiel, saisonVorbei, stufeVon, abschlussSatz } from '../kern/liga.js';
 import { pokalFaellig, imPokal, rundenName } from '../kern/pokal.js';
 import { aufgaben, formVon, mannschaftsteile, rotiere } from '../kern/zentrale.js';
 
@@ -14,8 +14,8 @@ const { x: X, y: Y, h: H } = INHALT, LB = 696;
 // Mit Flutlicht ist es Abend, ohne geht gerade die Sonne unter.
 function bild(sz) {
   const st = sz.stand, n = pokalFaellig(st) ? null : naechstesSpiel(st), fremd = n && !n.zuhause ? n.heim : null, vd = vereinsDaten(fremd ?? st.eigen);
-  const au = auslastung(st), stufe = fremd ? stufeVon(st, fremd) : 0;
-  const ausbau = fremd ? { steh: Math.min(3, stufe + 1), tribuene: Math.min(2, stufe), dach: stufe > 1 ? 1 : 0, flutlicht: stufe > 0 ? 1 : 0, heim: 1, shop: stufe > 1 ? 1 : 0 } : st.verein.stadion;
+  const au = auslastung(st);
+  const ausbau = fremd ? fremdesStadion(st, fremd) : stadionBild(st);
   const voll = fremd || !au ? { steh: 0.55, sitz: 0.55 } : { steh: au.steh / 100, sitz: au.sitz / 100 };
   arenaTextur(sz, 'heldenkarte', LB, H, { kamera: 'held', ausbau, bau: fremd ? undefined : st.verein.bau?.id, farbe1: vd.farbe1, farbe2: vd.farbe2, voll }, { radius: 20, danach: c => {
     // Abdunkeln, wo Text steht
@@ -41,7 +41,7 @@ function held(sz) {
   if (vorbei) {
     const p = platz(st);
     sz.rein(wappen(sz, mx, Y + 150, vereinsDaten(st.eigen), 130), zahl(sz, mx, Y + 268, p === 1 ? 'Meister!' : `Platz ${p}`, 84).setOrigin(0.5));
-    sz.rein(text(sz, mx, Y + 346, ABSCHLUSS[p - 1], 28, T.text2, { align: 'center', wordWrap: { width: 560 } }).setOrigin(0.5));
+    sz.rein(text(sz, mx, Y + 346, abschlussSatz(p, st.plan.length / 2 + 1, st.abschluss?.bewegung), 28, T.text2, { align: 'center', wordWrap: { width: 560 } }).setOrigin(0.5));
   } else {
     const heim = pokal ? st.eigen : n.heim, gast = pokal ? null : n.gast;
     [[heim, X + 186], [gast, X + LB - 186]].forEach(([id, cx]) => {

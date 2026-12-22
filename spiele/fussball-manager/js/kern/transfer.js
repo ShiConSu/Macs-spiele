@@ -7,10 +7,12 @@ import { zufall } from './zufall.js';
 import { erzeugeSpieler, staerke, gehalt, marktwert, WERTE_LISTE } from './spieler.js';
 import { scoutKosten, scoutFehler, personal } from './verein.js';
 import { VEREIN } from '../daten.js';
-import { vereinsDaten, eigenerVerein, spielerVon, besteElf, plaetze, schnittStaerke, buche, schreibePost, euro, verfuegbar, ligaIds, basisStaerke } from './liga.js';
+import { vereinsDaten, eigenerVerein, spielerVon, besteElf, plaetze, schnittStaerke, buche, schreibePost, euro, verfuegbar, ligaIds, basisStaerke, stufeVon } from './liga.js';
 import { rekordeTransfer } from './rekorde.js';
+import { niveau, rundeGeld } from './geld.js';
 
-const runde = (x, s) => Math.round(x / s) * s;
+const niv = (stand, id = stand.eigen) => niveau(stufeVon(stand, id));
+export const fensterTage = stand => (stand.plan.length <= 14 ? 2 : TRANSFER.fensterSpieltage);
 const MIN_POS = { TW: 2, AB: 5, MF: 5, ST: 3 };
 
 export function leererMarkt() {
@@ -18,18 +20,18 @@ export function leererMarkt() {
 }
 
 // ---------- Fenster ----------
-// Sommer: vor dem 1. und 2. Spieltag. Winter: vor dem 8. und 9. Spieltag (nach der Hinrunde).
+// Sommer: vor den ersten Spieltagen. Winter: direkt nach der Hinrunde.
 export function fenster(stand) {
   if (stand.lauf || stand.spieltag >= stand.plan.length) return null;
   const halb = stand.plan.length / 2;
-  if (stand.spieltag < TRANSFER.fensterSpieltage) return 'sommer';
-  if (stand.spieltag >= halb && stand.spieltag < halb + TRANSFER.fensterSpieltage) return 'winter';
+  if (stand.spieltag < fensterTage(stand)) return 'sommer';
+  if (stand.spieltag >= halb && stand.spieltag < halb + fensterTage(stand)) return 'winter';
   return null;
 }
 export const fensterName = f => (f === 'sommer' ? 'Sommer' : 'Winter');
 export function fensterHinweis(stand) {
   const f = fenster(stand), halb = stand.plan.length / 2;
-  if (f) return `Fenster offen bis vor Spieltag ${(f === 'sommer' ? 0 : halb) + TRANSFER.fensterSpieltage + 1}`;
+  if (f) return `Fenster offen bis vor Spieltag ${(f === 'sommer' ? 0 : halb) + fensterTage(stand) + 1}`;
   return stand.spieltag < halb ? `Transferfenster zu bis Spieltag ${halb + 1}` : 'Transferfenster zu bis zum Sommer';
 }
 
@@ -43,7 +45,7 @@ export function fensterPruefen(stand) {
   m.fensterId = key; m.versuche = {}; m.angebote = [];
   const r = zufall(stand.zufall);
   fuellePool(stand, r);
-  const ticker = kiTransfers(stand, r);
+  const ticker = kiTransfers(stand, r).sort((x, y) => y.nah - x.nah).slice(0, 6).map(x => x.text); // eigene Liga zuerst
   kiListen(stand, r);
   stand.zufall = r.s;
   schreibePost(stand, 'fensterAuf', { fenster: fensterName(f), ticker: ticker.length ? ticker.join(' ') : 'Noch ruhig bei der Konkurrenz.' });
@@ -63,7 +65,7 @@ function fuellePool(stand, r) {
   const m = stand.markt, liga = ligaIds(stand), schnitt = liga.reduce((a, id) => a + basisStaerke(stand, id), 0) / liga.length, vergeben = alleNamen(stand);
   const positionen = Object.entries(KADER_AUFBAU).flatMap(([p, n]) => Array(n).fill(p));
   while (m.vereinslos.length < TRANSFER.poolGroesse) {
-    const s = erzeugeSpieler(r, { id: ++stand.naechsteId, pos: r.wahl(positionen), ziel: Math.max(3, Math.min(17, schnitt - 0.5 + r.normal(0, 1.8))), saison: stand.saison, vergeben });
+    const s = erzeugeSpieler(r, { id: ++stand.naechsteId, pos: r.wahl(positionen), ziel: Math.max(3, Math.min(18, schnitt - 0.5 + r.normal(0, 1.5))), saison: stand.saison, vergeben, niv: niv(stand) });
     s.vertrag.bis = stand.saison; // ohne Verein: Vertrag wird beim Wechsel neu verhandelt
     m.vereinslos.push(s);
   }
@@ -100,14 +102,11 @@ export function besitzer(stand, s) {
   return null;
 }
 // Ablöseforderung eines Computer-Vereins. Auf der Transferliste günstiger, Stammspieler teurer.
-export function ablose(stand, s) {
-  const v = besitzer(stand, s);
+export function ablose(stand, s, v = besitzer(stand, s), gelistet = stand.markt.liste.some(l => l.id === s.id)) {
   if (!v) return 0;
-  const gelistet = stand.markt.liste.some(l => l.id === s.id);
-  return runde(marktwert(s) * (gelistet ? TRANSFER.listenFaktor : stamm(v, s) ? TRANSFER.stammFaktor : TRANSFER.ergaenzungFaktor), 500);
+  return rundeGeld(marktwert(s, niv(stand, v.id)) * (gelistet ? TRANSFER.listenFaktor : stamm(v, s) ? TRANSFER.stammFaktor : TRANSFER.ergaenzungFaktor));
 }
-export function unverkaeuflich(stand, s) {
-  const v = besitzer(stand, s);
+export function unverkaeuflich(stand, s, v = besitzer(stand, s)) {
   if (!v || v.id === stand.eigen) return '';
   if (v.kader.filter(x => x.pos === s.pos).length <= MIN_POS[s.pos]) return 'Der Verein hat auf dieser Position zu wenige Spieler';
   if (v.kader.length <= TRANSFER.kaderMin) return 'Der Kader des Vereins ist zu klein';
@@ -116,15 +115,16 @@ export function unverkaeuflich(stand, s) {
 
 // Alle Spieler, die man kaufen kann: vereinslose und die der Computer-Vereine. Filter: pos, alter ('jung','mitte','alt'), nurListe.
 export function marktListe(stand, { pos = '', alter = '', nurListe = false, sortierung = 'staerke' } = {}) {
-  const l = [];
+  const l = [], gelistet = new Set(stand.markt.liste.map(x => x.id));
   for (const s of stand.markt.vereinslos) l.push({ s, verein: null, preis: 0, gelistet: false });
   for (const v of Object.values(stand.vereine)) {
     if (v.id === stand.eigen) continue;
-    for (const s of v.kader) l.push({ s, verein: v.id, preis: ablose(stand, s), gelistet: stand.markt.liste.some(x => x.id === s.id) });
+    for (const s of v.kader) l.push({ s, verein: v.id, preis: ablose(stand, s, v, gelistet.has(s.id)), gelistet: gelistet.has(s.id) });
   }
   const altOk = s => !alter || (alter === 'jung' ? s.alter <= 23 : alter === 'mitte' ? s.alter >= 24 && s.alter <= 29 : s.alter >= 30);
   const f = l.filter(e => (!pos || e.s.pos === pos) && altOk(e.s) && (!nurListe || e.gelistet || !e.verein));
-  const mitte = e => { const g = schaetzung(stand, e.s); return (g.von + g.bis) / 2; };
+  for (const e of f) { const g = schaetzung(stand, e.s); e.mitte = (g.von + g.bis) / 2; }
+  const mitte = e => e.mitte;
   return f.sort(sortierung === 'preis' ? (a, b) => a.preis - b.preis || mitte(b) - mitte(a) : (a, b) => mitte(b) - mitte(a) || a.preis - b.preis);
 }
 
@@ -132,10 +132,12 @@ export function marktListe(stand, { pos = '', alter = '', nurListe = false, sort
 // Gehaltswunsch: nach Stärke, Wechsel kostet einen Aufschlag, Ältere sind günstiger, Laufzeitwunsch zählt.
 export function wunschLaufzeit(s) { return s.alter >= 30 ? 3 : s.alter <= 23 ? 1 : 2; }
 export function gehaltsWunsch(stand, s, neu, laufzeit = wunschLaufzeit(s)) {
-  let w = gehalt(staerke(s)) * (neu ? TRANSFER.wechselAufschlag : TRANSFER.verlaengerungAufschlag);
+  // Wer aus einer höheren Liga kommt, verzichtet nicht auf das ganze Geld: Mitte zwischen beiden Ligen
+  const st = stufeVon(stand), dort = besitzer(stand, s), hoch = dort && dort.id !== stand.eigen && stufeVon(stand, dort.id) > st ? gehalt(staerke(s), niv(stand, dort.id)) : 0, hier = gehalt(staerke(s), niv(stand));
+  let w = (hoch ? Math.sqrt(hier * hoch) : hier) * (neu ? TRANSFER.wechselAufschlag : TRANSFER.verlaengerungAufschlag);
   if (s.alter >= 31) w *= 0.9;
   if (laufzeit !== wunschLaufzeit(s)) w *= 1.1;
-  return runde(w, 5);
+  return rundeGeld(w);
 }
 export const versuche = (stand, s) => stand.markt.versuche[s.id] || 0;
 
@@ -208,7 +210,7 @@ export const aufListe = (stand, s) => stand.markt.eigeneListe.find(l => l.id ===
 export function setzeAufListe(stand, s, preis) {
   if (!eigenerVerein(stand).kader.includes(s)) return false;
   stand.markt.eigeneListe = stand.markt.eigeneListe.filter(l => l.id !== s.id);
-  if (preis > 0) stand.markt.eigeneListe.push({ id: s.id, preis: runde(preis, 500) });
+  if (preis > 0) stand.markt.eigeneListe.push({ id: s.id, preis: rundeGeld(preis) });
   else stand.markt.angebote = stand.markt.angebote.filter(a => a.spieler !== s.id);
   return true;
 }
@@ -226,12 +228,12 @@ export function angeboteErzeugen(stand) {
   for (const l of m.eigeneListe) {
     const s = spielerVon(eigen, l.id);
     if (!s || m.angebote.some(a => a.spieler === s.id) || r.zahl() > TRANSFER.angebotChance) continue;
-    neu.push({ nr: ++m.angebotNr, spieler: s.id, von: kaeufer(), betrag: runde(l.preis * (0.75 + r.zahl() * 0.35), 500) });
+    neu.push({ nr: ++m.angebotNr, spieler: s.id, von: kaeufer(), betrag: rundeGeld(l.preis * (0.75 + r.zahl() * 0.35)) });
   }
   // Ungefragtes Angebot für einen starken Spieler
   if (r.zahl() < TRANSFER.ungefragtChance) {
     const s = [...eigen.kader].sort((a, b) => staerke(b) - staerke(a))[r.ganz(0, 2)];
-    if (s && !m.angebote.some(a => a.spieler === s.id)) neu.push({ nr: ++m.angebotNr, spieler: s.id, von: kaeufer(), betrag: runde(marktwert(s) * (1.1 + r.zahl() * 0.3), 500) });
+    if (s && !m.angebote.some(a => a.spieler === s.id)) neu.push({ nr: ++m.angebotNr, spieler: s.id, von: kaeufer(), betrag: rundeGeld(marktwert(s, niv(stand)) * (1.1 + r.zahl() * 0.3)) });
   }
   stand.zufall = r.s;
   m.angebote.push(...neu.filter(a => a.von));
@@ -250,7 +252,7 @@ export function angebotAnnehmen(stand, nr) {
   if (eigen.kader.length <= TRANSFER.kaderMin) return { ok: false, grund: `Dein Kader darf nicht unter ${TRANSFER.kaderMin} Spieler fallen` };
   const ziel = stand.vereine[a.von];
   eigen.kader = eigen.kader.filter(x => x.id !== s.id); entferneAusElf(eigen, s.id);
-  s.vertrag = { gehalt: gehalt(staerke(s)), bis: stand.saison + 2 };
+  s.vertrag = { gehalt: gehalt(staerke(s), niv(stand, a.von)), bis: stand.saison + 2 };
   ziel.kader.push(s); besteElf(ziel);
   buche(stand, 'transfers', a.betrag);
   m.angebote = m.angebote.filter(x => x.spieler !== s.id);
@@ -282,12 +284,13 @@ function kiTransfers(stand, r) {
   const ticker = [], m = stand.markt;
   for (const v of Object.values(stand.vereine)) {
     if (v.id === stand.eigen) continue;
+    const nah = stufeVon(stand, v.id) === stufeVon(stand) ? 1 : 0;
     // Lücken: Position unter Mindestzahl oder Kader zu klein → bester passender Vereinsloser
     const hole = kand => {
       m.vereinslos = m.vereinslos.filter(s => s !== kand);
-      kand.vertrag = { gehalt: gehalt(staerke(kand)), bis: stand.saison + r.ganz(1, 2) };
+      kand.vertrag = { gehalt: gehalt(staerke(kand), niv(stand, v.id)), bis: stand.saison + r.ganz(1, 2) };
       v.kader.push(kand); merke(stand, kand, '', v.id, 0);
-      ticker.push(`${vereinsDaten(v.id).kurz} holt ${kand.name} (ablösefrei).`);
+      ticker.push({ nah, text: `${vereinsDaten(v.id).kurz} holt ${kand.name} (ablösefrei).` });
     };
     for (const [pos, min] of Object.entries(MIN_POS)) {
       while (v.kader.filter(s => s.pos === pos).length < min) {
@@ -300,14 +303,14 @@ function kiTransfers(stand, r) {
     // Gelegentlich: Verstärkung bei einem anderen Computer-Verein
     if (r.zahl() < TRANSFER.kiKaufChance && v.kader.length < TRANSFER.kaderMax) {
       const schwach = Object.keys(MIN_POS).sort((a, b) => posStaerke(v, a) - posStaerke(v, b))[0];
-      const kand = Object.values(stand.vereine).filter(x => x.id !== v.id && x.id !== stand.eigen).flatMap(x => x.kader.map(s => ({ s, x })))
-        .filter(({ s, x }) => s.pos === schwach && staerke(s) > posStaerke(v, schwach) && !unverkaeuflich(stand, s) && x.kader.length > 17)
+      const bisher = posStaerke(v, schwach), kand = Object.values(stand.vereine).filter(x => x.id !== v.id && x.id !== stand.eigen).flatMap(x => x.kader.map(s => ({ s, x })))
+        .filter(({ s, x }) => s.pos === schwach && staerke(s) > bisher && !unverkaeuflich(stand, s, x) && x.kader.length > 17)
         .sort((a, b) => staerke(a.s) - staerke(b.s))[0];
       if (kand) {
-        const preis = runde(marktwert(kand.s) * TRANSFER.ergaenzungFaktor, 500);
+        const preis = rundeGeld(marktwert(kand.s, niv(stand, kand.x.id)) * TRANSFER.ergaenzungFaktor);
         kand.x.kader = kand.x.kader.filter(s => s !== kand.s); entferneAusElf(kand.x, kand.s.id);
         v.kader.push(kand.s); merke(stand, kand.s, kand.x.id, v.id, preis);
-        ticker.push(`${vereinsDaten(v.id).kurz} kauft ${kand.s.name} von ${vereinsDaten(kand.x.id).kurz} (${euro(preis)}).`);
+        ticker.push({ nah, text: `${vereinsDaten(v.id).kurz} kauft ${kand.s.name} von ${vereinsDaten(kand.x.id).kurz} (${euro(preis)}).` });
       }
     }
     besteElf(v);
@@ -332,6 +335,7 @@ export function vertraegeZumSaisonende(stand, r, alteSaison) {
   if (!stand.markt) stand.markt = leererMarkt();
   const eigeneAbgaenge = [], eigeneJugend = [], m = stand.markt;
   m.vereinslos = m.vereinslos.filter(s => s.alter < TRANSFER.karriereEndeFrei);
+  const vergeben = alleNamen(stand);
   for (const v of Object.values(stand.vereine)) {
     const meins = v.id === stand.eigen;
     for (const s of [...v.kader].sort((a, b) => staerke(a) - staerke(b))) {
@@ -343,13 +347,13 @@ export function vertraegeZumSaisonende(stand, r, alteSaison) {
       }
       if (s.vertrag.bis > alteSaison) continue;
       const bleibt = meins ? v.kader.length <= TRANSFER.kaderMin : (r.zahl() < TRANSFER.kiVerlaengert || v.kader.length <= TRANSFER.kaderMin || v.kader.filter(x => x.pos === s.pos).length <= MIN_POS[s.pos]);
-      if (bleibt) { s.vertrag = { gehalt: gehalt(staerke(s)), bis: alteSaison + 2 }; continue; }
+      if (bleibt) { s.vertrag = { gehalt: gehalt(staerke(s), niv(stand, v.id)), bis: alteSaison + 2 }; continue; }
       v.kader = v.kader.filter(x => x !== s);
       s.vertrag = { gehalt: s.vertrag.gehalt, bis: alteSaison + 1 };
       m.vereinslos.push(s);
       if (meins) eigeneAbgaenge.push(s.name);
     }
-    const jugend = nachwuchs(stand, v, r);
+    const jugend = nachwuchs(stand, v, r, vergeben);
     if (meins) eigeneJugend.push(...jugend.map(s => `${s.name} (${s.pos})`));
     besteElf(v);
   }
@@ -358,12 +362,12 @@ export function vertraegeZumSaisonende(stand, r, alteSaison) {
 }
 // Computer-Vereine holen jedes Jahr Talente aus der eigenen Jugend (hält ihre Stärke langfristig stabil)
 // und füllen Positionen auf, die durch Karriereenden unter die Mindestzahl gefallen sind.
-function nachwuchs(stand, v, r) {
+function nachwuchs(stand, v, r, vergeben) {
   const eigen = v.id === stand.eigen, bonus = eigen ? personal(stand, 'jugend') * VEREIN.jugend + (stand.verein?.stadion.internat ? 1 : 0) : 0;
-  const basis = basisStaerke(stand, v.id) + bonus, vergeben = alleNamen(stand);
+  const basis = basisStaerke(stand, v.id) + bonus;
   const neu = pos => {
-    const s = erzeugeSpieler(r, { id: ++stand.naechsteId, pos, ziel: Math.max(2, basis - TRANSFER.jugendAbstand + r.normal(0, 0.8)), saison: stand.saison, vergeben });
-    s.alter = r.ganz(18, 19); s.vertrag = { gehalt: gehalt(staerke(s)), bis: stand.saison + 3 }; s.marktwert = marktwert(s);
+    const s = erzeugeSpieler(r, { id: ++stand.naechsteId, pos, ziel: Math.max(2, basis - TRANSFER.jugendAbstand + r.normal(0, 0.8)), saison: stand.saison, vergeben, niv: niv(stand, v.id) });
+    s.alter = r.ganz(18, 19); s.vertrag = { gehalt: gehalt(staerke(s), niv(stand, v.id)), bis: stand.saison + 3 }; s.marktwert = marktwert(s, niv(stand, v.id));
     v.kader.push(s);
     return s;
   };

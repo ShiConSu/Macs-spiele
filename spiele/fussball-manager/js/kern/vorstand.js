@@ -5,6 +5,7 @@ import { zufall } from './zufall.js';
 import { karriere, vertrauen } from './karriere.js';
 import { vorstandsZiel, ligaIds, stufeVon, eigenerVerein, buche, schreibePost, euro } from './liga.js';
 import { ausbauDef } from './verein.js';
+import { vorstandGeld, zielGeld, rundeGeld } from './geld.js';
 
 const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
 export const ZIEL_ARTEN = Object.keys(VORSTAND.ziele);
@@ -25,7 +26,7 @@ export function waehleZiel(stand, art) {
   stand.ziel = zielFuer(stand, art);
   k.zielwahl = { saison: stand.saison, art };
   let text = `Platz ${stand.ziel} ist das Ziel.`;
-  if (z.zuschuss) { buche(stand, 'sonstiges', z.zuschuss[st]); text += ` Für den Angriff gibt es sofort ${euro(z.zuschuss[st])} und bei Erfolg ${euro(z.praemie[st])} Prämie. Verfehlen wird teuer.`; }
+  if (z.zuschuss) { buche(stand, 'sonstiges', zielGeld(st, art, 'zuschuss')); text += ` Für den Angriff gibt es sofort ${euro(zielGeld(st, art, 'zuschuss'))} und bei Erfolg ${euro(zielGeld(st, art, 'praemie'))} Prämie. Verfehlen wird teuer.`; }
   else if (art === 'vorsichtig') text += ' Das ist machbar, bringt aber auch weniger Vertrauen.';
   schreibePost(stand, 'vorstandZiel', { ziel: stand.ziel, text });
   return { ok: true, ziel: stand.ziel };
@@ -64,9 +65,9 @@ export function neuerWunsch(stand, art) {
   if (art === 'heimsieg') w.bis = naechstesHeimspiel(stand);
   if (art === 'serie' || art === 'jugend') w.bis = s + 3;
   if (art === 'tore') { w.bis = s + 2; w.ziel = 4; }
-  if (art === 'kasse') { w.bis = s + 4; w.ziel = Math.max(stand.kasse, 0) + VORSTAND.kassePlus[st]; }
+  if (art === 'kasse') { w.bis = s + 4; w.ziel = Math.max(stand.kasse, 0) + vorstandGeld(st, 'kassePlus'); }
   karriere(stand).wunsch = w;
-  schreibePost(stand, 'vorstandWunsch', { kurz: wunschKurz(w), text: wunschText(w), geld: euro(VORSTAND.wunschGeld[st]) });
+  schreibePost(stand, 'vorstandWunsch', { kurz: wunschKurz(w), text: wunschText(w), geld: euro(vorstandGeld(st, 'wunschGeld')) });
   return w;
 }
 
@@ -74,7 +75,7 @@ function abschliessen(stand, w, ok) {
   const k = karriere(stand), st = stufeVon(stand);
   k.wunsch = null;
   if (ok) {
-    const g = VORSTAND.wunschGeld[st];
+    const g = vorstandGeld(st, 'wunschGeld');
     vertrauen(stand, VORSTAND.wunschVertrauen); buche(stand, 'praemie', g);
     schreibePost(stand, 'wunschErfuellt', { kurz: wunschKurz(w), text: wunschText(w), geld: euro(g) });
   } else {
@@ -121,11 +122,10 @@ export const antragChance = stand => begrenze((karriere(stand).vertrauen - VORST
 const antraege = stand => { const k = karriere(stand); if (!k.antraege || k.antraege.saison !== stand.saison) k.antraege = { saison: stand.saison, stadion: false, zuschuss: false }; return k.antraege; };
 export const antragGestellt = (stand, art) => { const a = karriere(stand).antraege; return !!(a && a.saison === stand.saison && a[art]); };
 export function antragBetrag(stand, art) {
-  if (art === 'zuschuss') return VORSTAND.antragZuschuss[stufeVon(stand)];
+  if (art === 'zuschuss') return vorstandGeld(stufeVon(stand), 'antragZuschuss');
   const b = stand.verein?.bau;
   if (!b) return 0;
-  const d = ausbauDef(b.id);
-  return Math.round(d.kosten[stand.verein.stadion[b.id]] * VORSTAND.antragStadion / 100) * 100;
+  return rundeGeld(b.kosten * VORSTAND.antragStadion);
 }
 export function antragMoeglich(stand, art) {
   if (!ANTRAG_ARTEN.includes(art)) return { ok: false, grund: 'Unbekannter Antrag' };

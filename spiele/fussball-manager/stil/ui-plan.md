@@ -37,3 +37,6 @@ Titel (3 Spielstände) → Zentrale ⇄ Spieltag → Zentrale … → Saisonende
 - 2026-12-22 · Fünf Bereiche unten statt acht Reiter und eine zweite Knopfreihe · Wege kürzer, Unterbereiche immer sichtbar
 - 2026-12-22 · Zentrale als Startbildschirm · vorher fehlten nächster Gegner und offene Aufgaben auf einen Blick
 - 2026-12-22 · Schrift mindestens 24 px (ersetzt 20 px vom 20.12.) · auf dem iPhone quer war Kleines schwer lesbar
+- 2026-12-22 · Neue Karriere fragt nach Liga und Verein (ein Bildschirm, Kreisliga vorgewählt) · Leertaste startet weiterhin direkt
+- 2026-12-22 · Tabellen mit 16 oder 18 Vereinen auf zwei Seiten, die Seite mit dem eigenen Verein zuerst · Schrift bleibt groß genug fürs Handy
+- 2026-12-22 · Beträge ab einer Million als „1,2 Mio. €“ · lange Zahlen passen nicht in die Spalten

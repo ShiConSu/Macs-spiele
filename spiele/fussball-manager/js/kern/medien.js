@@ -3,11 +3,11 @@
 // Ereignis und Presse wirkt aufs Spiel → nach dem Spiel löst sich die Presse nach dem Ergebnis auf, die Zeitung
 // schreibt Schlagzeilen, eventuell kommen ein neues Ereignis und eine Pressefrage fürs nächste Spiel.
 import { EREIGNISSE, PRESSE_FRAGEN, PRESSE_ANTWORTEN, PRESSE_MEDIEN, ZEITUNG, ZEITUNG_SPIEL, ZEITUNG_LIGA } from '../daten/medien.js';
-import { LIGEN } from '../daten/inhalte.js';
+import { gebuehr, rundeGeld } from './geld.js';
 import { MEDIEN, WERTE } from '../daten.js';
 import { vereinsDaten, eigenerVerein, platz, tabelleSortiert, naechstesSpiel, buche, euro, stufeVon, schnittStaerke, saisonVorbei, ligaIds } from './liga.js';
 import { staerke } from './spieler.js';
-import { ausbauDef } from './verein.js';
+import { ausbauDef, naechsteStufe, ausbauFertig } from './verein.js';
 import { karriere } from './karriere.js';
 import { zufall } from './zufall.js';
 import { jugend } from './jugend.js';
@@ -20,8 +20,8 @@ export function neueMedien() { return { ereignis: null, presse: null, moral: 1, 
 export const medien = stand => (stand.medien ??= neueMedien());
 export const ereignisDaten = id => EREIGNISSE.find(e => e.id === id);
 
-// Geldbeträge wachsen mit der Liga (wie die Sponsoren), gerundet auf 50 €.
-export const geldWert = (stand, betrag) => Math.round(betrag * LIGEN[stufeVon(stand)].sponsor / 50) * 50;
+// Geldbeträge stehen in daten/medien.js für die Kreisliga und wachsen mit der Liga.
+export const geldWert = (stand, betrag) => gebuehr(stufeVon(stand), betrag * MEDIEN.geld);
 
 function spielerName(stand, id) { const s = eigenerVerein(stand).kader.find(x => x.id === id); return s ? s.name : 'ein Spieler'; }
 function werteFuer(stand, e, spielerId) {
@@ -52,18 +52,18 @@ export function wirkungText(stand, w, wagnis) {
 // Geschenk: eine Ausbau-Stufe, der Verein zahlt nur einen Anteil (0 = gratis). Schon voll ausgebaut → nichts.
 function geschenkText(stand, g) {
   const a = ausbauDef(g.id), v = stand.verein;
-  if (!a || !v || v.stadion[g.id] >= a.max) return `${a?.name ?? 'Ausbau'} schon fertig`;
-  return `${a.name} ${g.anteil ? `für ${euro(Math.round(a.kosten[v.stadion[g.id]] * g.anteil))}` : 'gratis'}`;
+  if (!a || !v || !naechsteStufe(stand, g.id)) return `${a?.name ?? 'Ausbau'} schon fertig`;
+  return `${a.name} ${g.anteil ? `für ${euro(rundeGeld(naechsteStufe(stand, g.id).kosten * g.anteil))}` : 'gratis'}`;
 }
 function verschenke(stand, g) {
   const a = ausbauDef(g.id), v = stand.verein;
-  if (!a || !v || v.stadion[g.id] >= a.max) return false;
-  const kosten = a.kosten[v.stadion[g.id]], anteil = Math.round(kosten * g.anteil);
+  if (!a || !v || !naechsteStufe(stand, g.id)) return false;
+  const n = naechsteStufe(stand, g.id), laeuft = v.bau?.id === g.id, kosten = laeuft ? 0 : n.kosten, anteil = rundeGeld(n.kosten * g.anteil), plus = laeuft ? v.bau.plus : n.plus;
   if (anteil) buche(stand, 'stadion', -anteil);
   v.investiert += kosten; // Unterhalt fällt für den ganzen Ausbau an
   // Läuft dieser Ausbau gerade, ist er sofort fertig; sonst wird die Stufe sofort gebaut
   if (v.bau?.id === g.id) v.bau = null;
-  v.stadion[g.id]++;
+  ausbauFertig(stand, g.id, plus);
   return true;
 }
 

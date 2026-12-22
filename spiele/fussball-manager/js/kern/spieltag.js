@@ -1,7 +1,7 @@
 // Spieltag 2.0: alle Partien eines Spieltags laufen Minute für Minute gleichzeitig (Konferenz).
 // Der Trainer kann wechseln, die Taktik ändern und in der Halbzeit eine Ansprache halten.
 // Der laufende Spieltag steht in stand.lauf und wird mitgespeichert, damit Neuladen nichts zurückdreht.
-import { FORMATIONEN, TAKTIKEN, PRESSING, HAERTE, GELD, FAZIT, ANSPRACHE, LIGEN, HALBZEIT } from '../daten/inhalte.js';
+import { FORMATIONEN, TAKTIKEN, PRESSING, HAERTE, FAZIT, ANSPRACHE, LIGEN, HALBZEIT } from '../daten/inhalte.js';
 import { WERTE, VEREIN, TRAINING, POKAL } from '../daten.js';
 import { pokalRunde, pokalFaellig, imPokal, pokalAuslosung, pokalLiveAuswerten } from './pokal.js';
 import { karriere, vertrauenSpieltag } from './karriere.js';
@@ -14,6 +14,8 @@ import { fensterPruefen, angeboteErzeugen } from './transfer.js';
 import { positionsStaerke } from './spieler.js';
 import { vorDemSpiel, nachDemSpiel, neueMedienFragen } from './medien.js';
 import { rekordeSpieltag } from './rekorde.js';
+import { ferneLigen } from './welt.js';
+import { rundeGeld } from './geld.js';
 import {
   vereinsDaten, eigenerVerein, spielerVon, besteElf, pruefeAufstellung, ersetzeAusfaelle, werteAus, verfuegbar, wertAuf,
   leereTabelle, eintragen, tabelleSortiert, platz, saisonVorbei, naechstesSpiel, wochenGehaelter, buche, schreibePost, saisonAbschluss, euro,
@@ -82,12 +84,13 @@ export const maxWechselJetzt = l => WERTE.maxWechsel + (l?.verl === 1 ? 1 : 0);
 export const grundMoral = stand => Math.round((stand.training?.teamgeist > 0 ? TRAINING.teamgeist : 1) * (stand.medien?.moral ?? 1) * 1000) / 1000;
 export const meinSpiel = stand => stand.lauf?.spiele.find(sp => sp.heim === stand.eigen || sp.gast === stand.eigen);
 export const meineSeite = stand => { const sp = meinSpiel(stand); return sp ? sp.seiten[sp.heim === stand.eigen ? 0 : 1] : null; };
-// Kabinenbild zur Halbzeit: Ligastufe (Kreisliga, Bezirksliga, Landesliga) und Stimmung nach dem eigenen Spielstand.
+// Kabinenbild zur Halbzeit: Ligastufe (Amateure, ab Oberliga, ab 2. Liga) und Stimmung nach dem eigenen Spielstand.
 export const KABINE_STUFEN = ['kreis', 'profi', 'bundes'];
+export const kabinenStufe = stand => KABINE_STUFEN[stufeVon(stand) >= 6 ? 2 : stufeVon(stand) >= 3 ? 1 : 0];
 export function kabinenBild(stand) {
   const sp = meinSpiel(stand); if (!sp) return null;
   const i = sp.heim === stand.eigen ? 0 : 1, d = sp.tore[i] - sp.tore[1 - i];
-  const st = KABINE_STUFEN[Math.min(KABINE_STUFEN.length - 1, Math.max(0, stufeVon(stand)))];
+  const st = kabinenStufe(stand);
   return `kabine_${st}_${d > 0 ? 'gut' : d < 0 ? 'schlecht' : 'mittel'}`;
 }
 // Nachspielzeit: lauf.minute zählt die regulären Minuten (0–90), lauf.plus die Minute in der Nachspielzeit.
@@ -246,7 +249,7 @@ export function schwaecheTipp(stand) {
   const hz = meineSeite(stand)?.hz; if (!hz) return [];
   return personal(stand, 'scout') >= 2 ? [hz.schwaeche] : [...hz.tipp];
 }
-export const praemieBetrag = stand => Math.max(100, Math.round(wochenGehaelter(eigenerVerein(stand)) * HALBZEIT.praemie.anteil / 50) * 50);
+export const praemieBetrag = stand => Math.max(50, rundeGeld(wochenGehaelter(eigenerVerein(stand)) * HALBZEIT.praemie.anteil));
 // Eine Halbzeit-Entscheidung treffen. art: 'kraefte' | 'mittel' | 'fokus' | 'praemie' | 'schluss'. Nur in der Halbzeit.
 export function planSetzen(stand, art, wert) {
   const lauf = stand.lauf, seite = meineSeite(stand), hz = seite?.hz;
@@ -444,7 +447,7 @@ export function beendeSpieltag(stand) {
   if (!lauf) return null;
   for (let i = 0; i < 200 && !laufVorbei(stand); i++) naechsteMinute(stand);
   const r = zufall(lauf.zufall), naechstes = naechstesSpiel(stand), eigen = eigenerVerein(stand);
-  const alle = [...lauf.spiele, ...andereLigen(stand, r)]; // die anderen beiden Ligen spielen im Hintergrund
+  const alle = [...lauf.spiele, ...andereLigen(stand, r)]; // die Nachbarligen spielen im Hintergrund
   for (const sp of alle) eintragen(stand.tabelle, { heim: sp.heim, gast: sp.gast, th: sp.tore[0], tg: sp.tore[1] });
   // Alte Sperren und Verletzungen laufen einen Spieltag ab, dann kommen die neuen dazu
   for (const v of Object.values(stand.vereine)) for (const s of v.kader) { s.verletzt = Math.max(0, (s.verletzt || 0) - 1); s.sperre = Math.max(0, (s.sperre || 0) - 1); }
@@ -482,9 +485,8 @@ export function beendeSpieltag(stand) {
   const meinSp = lauf.spiele.find(x => x.heim === stand.eigen || x.gast === stand.eigen), mi = meinSp.heim === stand.eigen ? 0 : 1;
   const ergebnis = meinSp.tore[mi] > meinSp.tore[1 - mi] ? 'sieg' : meinSp.tore[mi] === meinSp.tore[1 - mi] ? 'remis' : 'niederlage';
   const geld = spieltagFinanzen(stand, naechstes, ergebnis, r), lohn = geld.lohn, zuschauer = geld.zuschauer;
-  const tv = LIGEN[stufeVon(stand)].fernsehen; // Fernsehgeld ab der Bezirksliga
-  if (tv) buche(stand, 'fernsehen', tv);
-  const einnahmen = geld.einnahmen + tv;
+  const einnahmen = geld.einnahmen;
+  ferneLigen(stand, stand.spieltag, r);
   stand.ergebnisse.push(alle.map(sp => ({ heim: sp.heim, gast: sp.gast, th: sp.tore[0], tg: sp.tore[1] })));
   stand.spieltag++;
   stand.zufall = (stand.zufall ^ r.s) >>> 0;
@@ -525,7 +527,7 @@ export function beendeSpieltag(stand) {
 export function andereLigen(stand, r) {
   const eigene = stufeVon(stand), spiele = [];
   stand.ligen.forEach((ids, st) => {
-    if (st === eigene) return;
+    if (st === eigene || !stand.vereine[ids[0]]) return; // ferne Ligen ohne Kader: welt.js
     for (const [h, g] of spielplan(ids)[stand.spieltag] ?? []) spiele.push(testSpiel(stand, h, g, r).sp);
   });
   return spiele;

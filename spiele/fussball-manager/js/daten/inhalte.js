@@ -1,42 +1,10 @@
 // Inhalte für Tabellenführer. Texte und Zahlen hier ändern, ohne die Technik anzufassen.
 // Alle Vereine, Orte und Personen sind erfunden.
 
-// staerke = Durchschnitt der Spielerwerte (1–20), aus dem der Kader erzeugt wird. eigen: true = dein Verein.
-// stufe: Liga zu Spielbeginn (0 = Kreisliga, 1 = Bezirksliga, 2 = Landesliga). Alle Vereine sind erfunden.
-export const VEREINE = [
-  { id: 'gru', name: 'SV Grünwiese', kurz: 'GRÜ', staerke: 9.0, farbe1: 0x2f9e5b, farbe2: 0xffffff, formation: '4-4-2', zuschauer: 420, stufe: 0, eigen: true },
-  { id: 'mue', name: 'FC Mühlbach', kurz: 'MÜH', staerke: 8.6, farbe1: 0x2b5fb3, farbe2: 0xffffff, formation: '4-4-2', zuschauer: 380, stufe: 0 },
-  { id: 'eic', name: 'TuS Eichenhain', kurz: 'EIC', staerke: 9.3, farbe1: 0x7a4a24, farbe2: 0xf2d16b, formation: '4-3-3', zuschauer: 450, stufe: 0 },
-  { id: 'kie', name: 'Rot-Weiß Kieselstadt', kurz: 'KIE', staerke: 9.6, farbe1: 0xc8312f, farbe2: 0xffffff, formation: '4-2-3-1', zuschauer: 520, stufe: 0 },
-  { id: 'ber', name: 'SC Bergfeld', kurz: 'BER', staerke: 7.9, farbe1: 0x5b5b5b, farbe2: 0xf28c28, formation: '5-3-2', zuschauer: 300, stufe: 0 },
-  { id: 'see', name: 'VfL Seeufer', kurz: 'SEE', staerke: 8.4, farbe1: 0x27a4c4, farbe2: 0x123a5c, formation: '4-4-2', zuschauer: 360, stufe: 0 },
-  { id: 'haf', name: 'Blau-Gelb Hafenau', kurz: 'HAF', staerke: 10.4, farbe1: 0x1f3f99, farbe2: 0xf5d020, formation: '4-3-3', zuschauer: 640, stufe: 0 },
-  { id: 'lin', name: 'Eintracht Lindenau', kurz: 'LIN', staerke: 7.6, farbe1: 0x6b2c91, farbe2: 0xffffff, formation: '3-5-2', zuschauer: 280, stufe: 0 },
-  { id: 'tan', name: 'SV Tannenbrück', kurz: 'TAN', staerke: 11.0, farbe1: 0x1d5e3a, farbe2: 0xd9c27a, formation: '4-4-2', zuschauer: 820, stufe: 1 },
-  { id: 'wei', name: 'FC Weidenau', kurz: 'WEI', staerke: 10.6, farbe1: 0xe3e3e3, farbe2: 0x2c6bd1, formation: '4-2-3-1', zuschauer: 760, stufe: 1 },
-  { id: 'roh', name: 'TSV Rohrbachtal', kurz: 'ROH', staerke: 11.4, farbe1: 0xa82424, farbe2: 0x222222, formation: '4-3-3', zuschauer: 900, stufe: 1 },
-  { id: 'fal', name: 'SpVgg Falkenried', kurz: 'FAL', staerke: 11.8, farbe1: 0x33335c, farbe2: 0xe8b23a, formation: '4-4-2', zuschauer: 980, stufe: 1 },
-  { id: 'mos', name: 'VfR Moosheim', kurz: 'MOS', staerke: 10.3, farbe1: 0x6f8f2f, farbe2: 0xffffff, formation: '5-3-2', zuschauer: 700, stufe: 1 },
-  { id: 'kle', name: 'Germania Kleefeld', kurz: 'KLE', staerke: 11.2, farbe1: 0x0f0f0f, farbe2: 0xffffff, formation: '4-4-2', zuschauer: 860, stufe: 1 },
-  { id: 'ste', name: 'SC Steinwalde', kurz: 'STE', staerke: 12.3, farbe1: 0x7d7d7d, farbe2: 0x2f9e5b, formation: '4-3-3', zuschauer: 1150, stufe: 1 },
-  { id: 'auw', name: 'Union Auwiesen', kurz: 'AUW', staerke: 10.9, farbe1: 0xd96a1e, farbe2: 0x1c2f5c, formation: '3-5-2', zuschauer: 780, stufe: 1 },
-  { id: 'hoh', name: 'FC Hohenfurt', kurz: 'HOH', staerke: 13.4, farbe1: 0x8c1f3c, farbe2: 0xffffff, formation: '4-2-3-1', zuschauer: 1900, stufe: 2 },
-  { id: 'bur', name: 'SV Burgwalden', kurz: 'BUR', staerke: 12.9, farbe1: 0x2a4a2a, farbe2: 0xc9a227, formation: '4-4-2', zuschauer: 1650, stufe: 2 },
-  { id: 'adl', name: 'TuS Adlershöhe', kurz: 'ADL', staerke: 13.8, farbe1: 0x2c6bd1, farbe2: 0xe3e3e3, formation: '4-3-3', zuschauer: 2100, stufe: 2 },
-  { id: 'nor', name: 'Viktoria Nordstrand', kurz: 'NOR', staerke: 14.4, farbe1: 0x13315c, farbe2: 0x7fd3f2, formation: '4-3-3', zuschauer: 2600, stufe: 2 },
-  { id: 'sil', name: 'SC Silberau', kurz: 'SIL', staerke: 12.6, farbe1: 0xb8b8b8, farbe2: 0x1d1d1d, formation: '5-3-2', zuschauer: 1500, stufe: 2 },
-  { id: 'esc', name: 'Sportfreunde Eschengrund', kurz: 'ESC', staerke: 13.1, farbe1: 0x3f7f4a, farbe2: 0xf2f2f2, formation: '4-4-2', zuschauer: 1750, stufe: 2 },
-  { id: 'kro', name: 'Borussia Kronental', kurz: 'KRO', staerke: 14.0, farbe1: 0xe8c21f, farbe2: 0x111111, formation: '4-2-3-1', zuschauer: 2400, stufe: 2 },
-  { id: 'ler', name: 'FV Lerchenstein', kurz: 'LER', staerke: 12.8, farbe1: 0x5a2a7a, farbe2: 0xf2c230, formation: '3-5-2', zuschauer: 1600, stufe: 2 }
-];
+import { VEREINE } from './vereine.js';
+export { VEREINE };
+export { LIGEN, NIVEAU, aufsteiger, absteiger } from './ligen.js';
 export const LIGA = { name: 'Kreisliga Grünland', saisonStart: 2027 };
-// Meilenstein 6: Ligapyramide. Faktoren gegenüber der Kreisliga; Fernsehgeld je Spieltag.
-export const LIGEN = [
-  { name: 'Kreisliga Grünland', kurz: 'Kreisliga', zuschauer: 1, sponsor: 1, praemie: 1, fernsehen: 0 },
-  { name: 'Bezirksliga Mittelland', kurz: 'Bezirksliga', zuschauer: 1, sponsor: 1.8, praemie: 1.4, fernsehen: 1200 },
-  { name: 'Landesliga Nord', kurz: 'Landesliga', zuschauer: 1, sponsor: 2.2, praemie: 1.8, fernsehen: 1200 }
-];
-export const AUFSTEIGER = 2; // je Liga steigen so viele auf und ab
 
 // Namensbausteine: Nachnamen entstehen aus Anfang + Ende. SPERRE verhindert Namen bekannter Personen.
 export const VORNAMEN = ['Lukas', 'Jonas', 'Finn', 'Leon', 'Paul', 'Ben', 'Elias', 'Noah', 'Felix', 'Max', 'Tim', 'Jan', 'Moritz', 'Emil', 'Ole', 'Theo', 'Henri', 'Luis', 'Anton', 'Jakob', 'Mats', 'Nils', 'Kai', 'Tom', 'Erik', 'Lars', 'Malte', 'Simon', 'David', 'Fabian', 'Jannik', 'Till', 'Bastian', 'Robin', 'Marco', 'Sven', 'Dennis', 'Kevin', 'Pascal', 'Yannick', 'Can', 'Deniz', 'Milan', 'Luca', 'Arda', 'Mika', 'Levin', 'Hannes', 'Karl', 'Oskar'];
@@ -82,16 +50,6 @@ export const TAKTIKEN = [
   { id: 'off', name: 'Offensiv', angriff: 1.15, abwehr: 0.9 }
 ];
 
-// Geld (Kreisliga: Aufwandsentschädigungen statt Profigehälter). Beträge in Euro.
-export const GELD = {
-  startKasse: 40000,
-  ticketpreis: 8,
-  gehaltBasis: 40,            // Wochengehalt = gehaltBasis + gehaltJePunkt * (Stärke - 5)^1.6
-  gehaltJePunkt: 22,
-  marktwertBasis: 25,         // Marktwert = marktwertBasis * Stärke^2.3 * Altersfaktor
-  praemieMeister: 20000,      // Saisonprämie des Verbands, je Platz 2000 weniger
-  praemieAbzug: 2000
-};
 export const KADER_AUFBAU = { TW: 2, AB: 6, MF: 6, ST: 4 }; // 18 Spieler je Verein
 
 // Tickertexte mit Platzhaltern {spieler}, {verein}, {gegner}, {tore}.
@@ -120,29 +78,30 @@ export const TICKER = {
   abpfiff: ['Abpfiff! Endstand {tore}.']
 };
 
-// Abschlusssatz des Vorstands je Tabellenplatz (Index 0 = Platz 1).
+// Abschlusssatz des Vorstands: // Platz 1 bis 3, dann oberes Drittel, Mitte, unteres Mittelfeld, knapp gerettet, abgestiegen.
 export const ABSCHLUSS = [
   'MEISTER! Der Vorstand spendiert Freibier und eine neue Eckfahne.',
   'Vizemeister! Ganz knapp. Nächstes Jahr hängt der Wimpel bei uns.',
   'Platz drei. Treppchen! Der Vorstand ist stolz.',
-  'Platz vier. Solide. Die Kabine bleibt trotzdem ungestrichen.',
-  'Platz fünf. Mittelmaß mit Luft nach oben.',
-  'Platz sechs. Der Vorstand räuspert sich vielsagend.',
-  'Platz sieben. Immerhin nicht Letzter.',
-  'Letzter. Der Vorstand bittet zum Gespräch – mit Kuchen, zum Glück.'
+  'Solide. Die Kabine bleibt trotzdem ungestrichen.',
+  'Mittelmaß mit Luft nach oben.',
+  'Der Vorstand räuspert sich vielsagend.',
+  'Immerhin nicht abgestiegen.',
+  'Der Vorstand bittet zum Gespräch, mit Kuchen, zum Glück.'
 ];
 
 // Nachrichten im Posteingang. {platz}, {ziel}, {kasse} usw. werden ersetzt.
 // Stadion: jede Ausbaustufe kostet Geld und dauert einige Spieltage. Nur eine Baustelle gleichzeitig.
+// kosten = Kreisliga-Grundwert × 2; je Liga gilt LIGEN.bau (kern/geld.js). Plätze und ihre Preise stehen je Liga in LIGEN.
 export const STADION = [
-  { id: 'steh', name: 'Stehplätze', max: 3, kosten: [9000, 16000, 26000], bau: [2, 3, 4], text: '+200 Stehplätze' },
-  { id: 'tribuene', name: 'Sitztribüne', max: 2, kosten: [22000, 40000], bau: [4, 5], text: '+150 Sitzplätze' },
-  { id: 'dach', name: 'Überdachung', max: 1, kosten: [14000], bau: [3], text: '8 % mehr Zuschauer bei jedem Wetter' },
-  { id: 'flutlicht', name: 'Flutlicht', max: 1, kosten: [18000], bau: [3], text: 'Bessere Sponsoren, 4 % mehr Zuschauer' },
-  { id: 'heizung', name: 'Rasenheizung', max: 1, kosten: [12000], bau: [2], text: 'Stärkerer Heimvorteil' },
-  { id: 'heim', name: 'Vereinsheim', max: 1, kosten: [16000], bau: [4], text: 'Imbiss: 1 € je Zuschauer, Fans zufriedener' },
-  { id: 'shop', name: 'Fanshop', max: 1, kosten: [10000], bau: [2], text: '50 % mehr Fanartikel verkauft' },
-  { id: 'internat', name: 'Jugendinternat', max: 1, kosten: [25000], bau: [6], text: 'Bessere Talente aus der eigenen Jugend' }
+  { id: 'steh', name: 'Stehplätze', max: 60, bau: 3, text: 'Mehr Stehplätze' },
+  { id: 'tribuene', name: 'Sitztribüne', max: 60, bau: 4, text: 'Mehr Sitzplätze' },
+  { id: 'dach', name: 'Überdachung', max: 1, kosten: 14000, bau: 4, text: '8 % mehr Zuschauer bei jedem Wetter' },
+  { id: 'flutlicht', name: 'Flutlicht', max: 1, kosten: 18000, bau: 4, text: 'Bessere Sponsoren, 4 % mehr Zuschauer' },
+  { id: 'heizung', name: 'Rasenheizung', max: 1, kosten: 16000, bau: 3, text: 'Stärkerer Heimvorteil' },
+  { id: 'heim', name: 'Vereinsheim', max: 1, kosten: 16000, bau: 5, text: 'Imbiss bei jedem Heimspiel, Fans zufriedener' },
+  { id: 'shop', name: 'Fanshop', max: 1, kosten: 10000, bau: 3, text: '50 % mehr Fanartikel verkauft' },
+  { id: 'internat', name: 'Jugendinternat', max: 1, kosten: 25000, bau: 8, text: 'Bessere Talente aus der eigenen Jugend' }
 ];
 export const PERSONAL = [
   { id: 'co', name: 'Co-Trainer', text: 'Spieler erholen sich schneller' },
@@ -153,11 +112,14 @@ export const PERSONAL = [
 ];
 export const STUFEN = ['keiner', 'Amateur', 'Erfahren', 'Profi'];
 export const AKTIONEN = [
-  { id: 'familientag', name: 'Familientag', kosten: 800, fans: 4, zuschauer: 1.15, shop: 1, text: '15 % mehr Zuschauer, Fans +4' },
-  { id: 'autogramm', name: 'Autogrammstunde', kosten: 300, fans: 2, zuschauer: 1, shop: 1.4, text: '40 % mehr Fanartikel, Fans +2' },
-  { id: 'freibier', name: 'Freibier', kosten: 1200, fans: 6, zuschauer: 1.05, shop: 1, text: 'Fans +6' }
+  { id: 'familientag', name: 'Familientag', kosten: 150, fans: 4, zuschauer: 1.15, shop: 1, text: '15 % mehr Zuschauer, Fans +4' },
+  { id: 'autogramm', name: 'Autogrammstunde', kosten: 50, fans: 2, zuschauer: 1, shop: 1.4, text: '40 % mehr Fanartikel, Fans +2' },
+  { id: 'freibier', name: 'Freibier', kosten: 200, fans: 6, zuschauer: 1.05, shop: 1, text: 'Fans +6' }
 ];
 // Sponsoren: erfundene Betriebe aus Branche + Nachnamen-Baustein (keine echten Firmen).
+// Werbepartner wachsen mit: bis zur Oberliga aus dem Ort, dann aus der Region, ab der 2. Liga aus dem ganzen Land
+export const BRANCHEN_REGION = ['Stadtwerke', 'Brauerei', 'Möbelhaus', 'Baumarkt', 'Spedition', 'Autohaus', 'Regionalbank', 'Molkerei', 'Druckerei', 'Klinikgruppe', 'Bauträger', 'Busreisen'];
+export const BRANCHEN_LAND = ['Versicherung', 'Energie', 'Mobilfunk', 'Logistik', 'Software', 'Bank', 'Fluglinie', 'Chemie', 'Kaufhaus', 'Autowerke', 'Medizintechnik', 'Großbrauerei'];
 export const BRANCHEN = ['Bäckerei', 'Autohaus', 'Getränke', 'Metzgerei', 'Fliesen', 'Elektro', 'Gärtnerei', 'Brauerei', 'Sanitär', 'Optik', 'Holzbau', 'Reisebüro', 'Malerbetrieb', 'Landhandel', 'Fahrschule', 'Hofladen'];
 export const SPONSOR_PLAETZE = [['haupt', 'Trikot (Hauptsponsor)'], ['bande1', 'Bande Nord'], ['bande2', 'Bande Süd']];
 
@@ -179,8 +141,10 @@ export const POST = {
   saisonende: { von: 'Vorstand', titel: 'Saison {saison} beendet: Platz {platz}', text: '{abschluss} Ziel war Platz {ziel}. Prämie vom Verband: {praemie}. Abgänge: {abgaenge}.{jugend}' },
   saisonstart: { von: 'Vorstand', titel: 'Auf in die Saison {saison}!', text: 'Neue Saison, neues Glück. Unser Ziel diesmal: mindestens Platz {ziel}. Die Spieler sind ein Jahr älter. Tipp: Vor dem ersten Spieltag lohnt sich ein Trainingslager (Bereich Training).' },
   vorbereitung: { von: 'Co-Trainer', titel: 'Wer hat nachgelassen?', text: 'Nach der Sommerpause merkt man das Alter: {aelter}. Unsere Jungen müssen jetzt im Training zulegen. Schwerpunkt und Intensität stellen Sie unter Training ein.' },
+  grosseWelt: { von: 'Verband', titel: 'Der Verband ordnet die Ligen neu', text: 'Ab dieser Saison gibt es acht Ligen von der Kreisliga bis zur 1. Liga. In der {liga} spielen jetzt {anzahl} Vereine, eine Saison hat {spieltage} Spieltage.' },
+  neueBetraege: { von: 'Kassenwart', titel: 'Neue Zahlen im ganzen Spiel', text: 'Alle Beträge sind jetzt näher an der Wirklichkeit: Gehälter, Ablösen, Eintritt und Baukosten sind im Amateurfußball viel kleiner und wachsen mit jeder Liga. Kasse, Stadion und Verträge habe ich passend umgerechnet. Zum Saisonwechsel wachsen auch die Ligen.' },
   aufstieg: { von: 'Vorstand', titel: 'Aufstieg in die {ligaKurz}!', text: 'Was für eine Saison! Ab sofort spielen wir in der {liga}. Die Gegner sind stärker, dafür gibt es mehr Zuschauer, bessere Sponsoren{fernsehen}.' },
-  abstieg: { von: 'Vorstand', titel: 'Abstieg in die {ligaKurz}', text: 'Es hat nicht gereicht. Wir spielen nächste Saison in der {liga}. Kopf hoch, Trainer, aber der Vorstand erwartet eine Reaktion.' },
+  abstieg: { von: 'Vorstand', titel: 'Abstieg in die {ligaKurz}', text: 'Es hat nicht gereicht. Wir spielen nächste Saison in der {liga}. Kopf hoch, Trainer, aber der Vorstand erwartet eine Reaktion.{klausel}' },
   pokal: { von: 'Co-Trainer', titel: 'Pokal: {heimKurz} {th}:{tg} {gastKurz}{nv}', text: '{runde} im Verbandspokal: {heim} gegen {gast} {th}:{tg}{elf}. {fazit}' },
   pokalSieg: { von: 'Vorstand', titel: 'Pokalsieger!', text: 'Der Verbandspokal gehört uns! {gegner} im Finale geschlagen. Prämie: {praemie}. Die Vitrine wird umgeräumt.' },
   erfolg: { von: 'Vereinschronist', titel: 'Erfolg: {name}', text: 'Neuer Eintrag in der Ruhmeshalle: {name} ({text}). Belohnung: {lohn}. Alle Erfolge und Rekorde finden Sie unter Tabelle → Erfolge und Rekorde.' },

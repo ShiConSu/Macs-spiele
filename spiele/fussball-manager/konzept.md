@@ -66,7 +66,7 @@ Was wir aus Tests der Vorbilder lernen: Spieler lieben die Breite (Sport und Wir
 - Ereignisse mit Humor (Platzwart streikt, Maskottchen verschwunden, Spieler im Fernsehen), oft mit kleiner Entscheidung.
 
 ### 10. Ligen, Pokal und Karriere
-- Erfundene Ligapyramide mit 8 Stufen von der Kreisliga bis zur höchsten Liga, je 12–18 Vereine, Auf- und Abstieg.
+- Erfundene Ligapyramide mit 8 Stufen von der Kreisliga bis zur höchsten Liga, je 16 oder 18 Vereine, Auf- und Abstieg.
 - Verbandspokal (K.-o.-Runden) mit Außenseiter-Chancen.
 - Unbegrenzte Saisons, Rekorde, Trainerruf, Wechsel zu anderen Vereinen. Spieler altern, beenden Karrieren, neue Talente entstehen.
 
@@ -109,7 +109,7 @@ Was wir aus Tests der Vorbilder lernen: Spieler lieben die Breite (Sport und Wir
 
 ## Annahmen
 - Karriere startet in der Kreisliga beim SV Grünwiese. Ein Vereinswechsel ist nur über Angebote möglich (nach starker Saison oder nach einer Entlassung).
-- Erfundene Ligapyramide statt echter Ligen (Rechte, Anonymität). Seit Meilenstein 6 mit 3 Stufen zu je 8 Vereinen (Kreisliga, Bezirksliga, Landesliga), damit alle Ligen im Browser flott mitlaufen; weitere Stufen später.
+- Erfundene Ligapyramide statt echter Ligen (Rechte, Anonymität). Seit Meilenstein 6 mit 3 Stufen zu je 8 Vereinen (Kreisliga, Bezirksliga, Landesliga), damit alle Ligen im Browser flott mitlaufen; seit 22.12.2026 mit acht Stufen und 138 Vereinen.
 - Spielwerte 1–20, weil sie auf dem Handy gut lesbar sind.
 - Kein Server: alles läuft und speichert im Browser, kostenlos auf GitHub Pages.
 - Reihenfolge der Meilensteine nach Spielspaß je Aufwand, jederzeit umsortierbar.
@@ -129,6 +129,8 @@ Was wir aus Tests der Vorbilder lernen: Spieler lieben die Breite (Sport und Wir
 - Halbzeit-Spielplan (zweiter Reiter im Halbzeitfenster): Kräfte einteilen (Sparen, Normal, Vollgas mit Frische danach), Gegner-Schwäche raten (Co-Trainer nennt zwei Möglichkeiten, Scout ab Stufe 2 die richtige; Treffer +12 % Angriff, daneben −3 %), Fokus-Spieler (trifft 3× so oft, sein Tor gibt Moral), Joker auf der Bank (nur zur Halbzeit eingewechselt: +5 % Angriff), Siegprämie (Moral +5 %, kostet nur bei Sieg), Schlussoffensive ab Minute 75. Gilt nur für den eigenen Verein; eigener fester Zufall, damit Spiele ohne Spielplan unverändert bleiben.
 - Neues Design für alle Bildschirme (Regeln und Spielstände unverändert): fünf Bereiche unten (Zentrale, Team, Transfers, Liga, Verein), Unterbereiche in der Kopfzeile, neue Zentrale mit nächstem Gegner, Stärkevergleich, Form und Aufgabenliste samt „Rotieren“, Frische als Ring um jeden Spieler, Kader mit Detailspalte, Verlaufsleiste im Spieltag, Wechseln mit Spielfeld, vier Schriftgrößen, jede Farbe mit einer Bedeutung. Logik der Zentrale in js/kern/zentrale.js mit eigenen Tests (tests-zentrale.js).
 - Mehr Qualität: Angebote zeigen Position, Stärke, Alter, Talent, Werte, Vertrag, Bilanz, Rolle in der Elf und den Ersatz; Zeitung als Titelseite je Spieltag mit Artikel, Rasterfoto, Tabelle und Anzeige (js/kern/zeitung.js, tests-zeitung.js); Stadion räumlich gezeichnet mit Masten, Lichtkegeln, Zuschauern und allen Ausbauten (js/ui/arena.js).
-- Als Nächstes: realistisches Zahlenmodell mit acht Ligen bis zur 1. Liga, 16 bis 18 Vereinen je Liga und Beträgen, die mit jeder Liga wachsen.
-- Offen: mehr Ligastufen, Schwierigkeitsstufen, Moral und Form je Spieler, Kredit, Wirtschaft der Computer-Vereine, Leihen, Prämien, Ausstiegsklauseln, Spielweise und Härte, Draufsicht und Noten, mehr Ereignisse und Pressefragen, Übergänge und kleine Animationen
+- Realistisches Zahlenmodell: acht Ligen bis zur 1. Liga, 16 oder 18 Vereine je Liga, 30 oder 34 Spieltage. Löhne, Ablösen, Eintritt, Sponsoren, Baukosten und Prämien wachsen mit jeder Liga (js/daten/ligen.js, js/kern/geld.js; Quellen in stil/zahlen.md). Fernsehgeld ab der 3. Liga. Neue Karrieren können in jeder Liga beginnen.
+- Damit Spielstände klein und Spieltage schnell bleiben, haben nur die eigene Liga und die Nachbarligen volle Kader (js/kern/welt.js). Alle anderen Ligen spielen im Hintergrund nach Stärke. Beim Auf- oder Abstieg wandert das Fenster mit.
+- Alte Spielstände (drei Ligen zu je acht Vereinen) spielen ihre Saison zu Ende, Geld und Löhne werden beim Laden einmal umgerechnet, zum Saisonwechsel wachsen die Ligen.
+- Offen: Schwierigkeitsstufen, Moral und Form je Spieler, Kredit, Wirtschaft der Computer-Vereine, Leihen, Prämien, Ausstiegsklauseln, Spielweise und Härte, Draufsicht und Noten, mehr Ereignisse und Pressefragen, Übergänge und kleine Animationen
 - Nächster Schritt: Spielerfahrung sammeln und daraus die wichtigsten Wünsche für eine zweite Ausbaurunde wählen

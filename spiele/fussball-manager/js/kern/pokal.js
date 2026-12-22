@@ -1,23 +1,32 @@
-// Meilenstein 6: Verbandspokal im K.-o.-System. Die 16 Vereine aus Kreis- und Bezirksliga starten in Runde 1,
-// die Landesligisten steigen im Achtelfinale ein. Der klassentiefere Verein hat Heimrecht.
+// Pokal im K.-o.-System mit 32 Vereinen: die eigene Liga und so viele aus den Nachbarligen, wie noch Platz ist. Der klassentiefere Verein hat Heimrecht.
 // Unentschieden nach 90 Minuten: Verlängerung, danach Elfmeterschießen.
 // Die Pokalrunde hat einen eigenen Termin unter der Woche nach den Spieltagen aus POKAL.nachSpieltag.
 // Ist der eigene Verein noch dabei, wird sie live gespielt (stand.lauf mit art 'pokal'), sonst im Hintergrund.
 import { POKAL, WERTE } from '../daten.js';
 import { zufall } from './zufall.js';
 import { testSpiel, verlaengerung } from './spieltag.js';
-import { vereinsDaten, eigenerVerein, stufeVon, buche, schreibePost, euro, ersetzeAusfaelle, besteElf, pruefeAufstellung, spielerVon } from './liga.js';
-import { FAZIT } from '../daten/inhalte.js';
+import { vereinsDaten, eigenerVerein, stufeVon, buche, schreibePost, euro, ersetzeAusfaelle, besteElf, pruefeAufstellung, spielerVon, ligaIds } from './liga.js';
+import { FAZIT, LIGEN } from '../daten/inhalte.js';
+import { pokalPraemie } from './geld.js';
 import { rekordePokal } from './rekorde.js';
 
 export function neuerPokal(stand) {
-  return (stand.pokal = { runde: 0, dabei: [...stand.ligen[0], ...stand.ligen[1]], spiele: [], sieger: '' });
+  const alt = stand.ligen.length < LIGEN.length; // Spielstand mit drei kleinen Ligen: 16 Vereine, die Landesliga kommt später dazu
+  let dabei = [...stand.ligen[0], ...stand.ligen[1]];
+  if (!alt) {
+    const r = zufall((stand.seed ^ (stand.saison * 6151) ^ 0x70ca) >>> 0), eigene = ligaIds(stand);
+    const andere = Object.keys(stand.vereine).filter(id => !eigene.includes(id)).map(id => [r.zahl(), id]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    dabei = [...eigene, ...andere].slice(0, POKAL.teilnehmer);
+  }
+  return (stand.pokal = { runde: 0, dabei, spiele: [], sieger: '' });
 }
-export const pokalRundeNach = stand => POKAL.nachSpieltag.indexOf(stand.spieltag);
+export const pokalTage = stand => POKAL.nachSpieltag[stand.plan.length] ?? POKAL.nachSpieltag[34];
+export const pokalName = stand => (stufeVon(stand) >= 5 ? 'Nationaler Pokal' : 'Verbandspokal');
+export const pokalRundeNach = stand => pokalTage(stand).indexOf(stand.spieltag);
 export const imPokal = stand => !!stand.pokal && stand.pokal.dabei.includes(stand.eigen) && !stand.pokal.sieger;
 export const rundenName = i => POKAL.runden[i] ?? '';
 // Steht eine Pokalrunde an? (So viele Runden, wie Pokaltermine bis zum aktuellen Spieltag vergangen sind.)
-export const pokalFaellig = stand => !!stand.pokal && !stand.pokal.sieger && stand.pokal.runde < Math.min(POKAL.runden.length, POKAL.nachSpieltag.filter(t => t <= stand.spieltag).length);
+export const pokalFaellig = stand => !!stand.pokal && !stand.pokal.sieger && stand.pokal.runde < Math.min(POKAL.runden.length, pokalTage(stand).filter(t => t <= stand.spieltag).length);
 
 // Elfmeterschießen: fünf Schützen je Seite, abwechselnd; vorzeitig vorbei, wenn es nicht mehr zu drehen ist; danach Sudden Death.
 // Liefert den Endstand und die Folge der Schüsse ([seite, getroffen]).
@@ -40,7 +49,7 @@ export function elfmeterSchiessen(r) {
 // Auslosung der nächsten Runde: Paarungen mit Heimrecht für den klassentieferen Verein.
 export function pokalAuslosung(stand, r) {
   const p = stand.pokal;
-  if (p.runde === 1) p.dabei.push(...stand.ligen[2].filter(id => !p.dabei.includes(id))); // Landesligisten steigen ein
+  if (p.runde === 1 && stand.ligen.length < LIGEN.length) p.dabei.push(...stand.ligen[2].filter(id => !p.dabei.includes(id))); // Landesligisten steigen ein
   const lose = [...p.dabei];
   for (let i = lose.length - 1; i > 0; i--) { const j = r.ganz(0, i); [lose[i], lose[j]] = [lose[j], lose[i]]; }
   const eigen = eigenerVerein(stand);
@@ -76,16 +85,17 @@ function pokalAuswerten(stand, spiele, partien) {
   if (p.runde >= POKAL.runden.length) p.sieger = weiter[0];
   const meins = spiele.find(s => s.heim === stand.eigen || s.gast === stand.eigen);
   let gewonnen = null;
+  const praemie = pokalPraemie(stufeVon(stand), runde);
   if (meins) {
     gewonnen = weiter.includes(stand.eigen);
-    if (gewonnen) buche(stand, 'praemie', POKAL.praemie[runde]);
+    if (gewonnen) buche(stand, 'praemie', praemie);
     const ich = meins.heim === stand.eigen ? 0 : 1, gegner = ich ? meins.heim : meins.gast;
     schreibePost(stand, 'pokal', {
       runde: rundenName(runde), heim: vereinsDaten(meins.heim).name, gast: vereinsDaten(meins.gast).name, heimKurz: vereinsDaten(meins.heim).kurz, gastKurz: vereinsDaten(meins.gast).kurz,
       th: meins.th, tg: meins.tg, nv: meins.elf ? ' i. E.' : meins.nv ? ' n. V.' : '', elf: (meins.nv ? ' nach Verlängerung' : '') + (meins.elf ? `, ${meins.elf[0]}:${meins.elf[1]} im Elfmeterschießen` : ''),
-      fazit: gewonnen ? (p.sieger ? 'Pokalsieg!' : `Wir sind eine Runde weiter, Prämie: ${euro(POKAL.praemie[runde])}.`) : `${FAZIT.niederlage} Für uns ist der Pokal vorbei.`
+      fazit: gewonnen ? (p.sieger ? 'Pokalsieg!' : `Wir sind eine Runde weiter, Prämie: ${euro(praemie)}.`) : `${FAZIT.niederlage} Für uns ist der Pokal vorbei.`
     });
-    if (gewonnen && p.sieger === stand.eigen) schreibePost(stand, 'pokalSieg', { gegner: vereinsDaten(gegner).name, praemie: euro(POKAL.praemie[runde]) });
+    if (gewonnen && p.sieger === stand.eigen) schreibePost(stand, 'pokalSieg', { gegner: vereinsDaten(gegner).name, praemie: euro(praemie) });
     rekordePokal(stand, meins, gewonnen);
   }
   return { runde, spiele, gewonnen };
