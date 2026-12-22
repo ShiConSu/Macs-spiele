@@ -108,7 +108,8 @@ export function ablose(stand, s, v = besitzer(stand, s), gelistet = stand.markt.
 }
 export function unverkaeuflich(stand, s, v = besitzer(stand, s)) {
   if (!v || v.id === stand.eigen) return '';
-  if (v.kader.filter(x => x.pos === s.pos).length <= MIN_POS[s.pos]) return 'Der Verein hat auf dieser Position zu wenige Spieler';
+  // Verkaufen darf der Verein auch auf knapp besetzten Positionen: Er holt sofort Ersatz (siehe ersatzHolen).
+  if (v.kader.filter(x => x.pos === s.pos).length < MIN_POS[s.pos]) return 'Der Verein hat auf dieser Position zu wenige Spieler';
   if (v.kader.length <= TRANSFER.kaderMin) return 'Der Kader des Vereins ist zu klein';
   return '';
 }
@@ -178,7 +179,7 @@ export function bieten(stand, s, { betrag = 0, gehalt: lohn, laufzeit }) {
     return { ok: false, grund: `${s.name} lacht nur. Das Gehalt ist viel zu niedrig.` };
   }
   // Einigung: Wechsel vollziehen
-  if (v) { v.kader = v.kader.filter(x => x.id !== s.id); entferneAusElf(v, s.id); stand.markt.liste = stand.markt.liste.filter(l => l.id !== s.id); }
+  if (v) { v.kader = v.kader.filter(x => x.id !== s.id); entferneAusElf(v, s.id); stand.markt.liste = stand.markt.liste.filter(l => l.id !== s.id); ersatzHolen(stand, v, s.pos); }
   else stand.markt.vereinslos = stand.markt.vereinslos.filter(x => x.id !== s.id);
   if (betrag) buche(stand, 'transfers', -betrag);
   s.vertrag = { gehalt: lohn, bis: stand.saison + laufzeit - 1 };
@@ -187,6 +188,25 @@ export function bieten(stand, s, { betrag = 0, gehalt: lohn, laufzeit }) {
   if (!stand.markt.gescoutet.includes(s.id)) stand.markt.gescoutet.push(s.id);
   merke(stand, s, v?.id ?? '', stand.eigen, betrag);
   return { ok: true, grund: `${s.vorname} ${s.name} unterschreibt bis ${s.vertrag.bis}!` };
+}
+
+// Nach einem Verkauf an den Spieler: Fällt der Verein unter die Mindestzahl, holt er sofort Ersatz,
+// zuerst den besten Vereinslosen dieser Position (ablösefrei), sonst ein Talent aus der eigenen Jugend.
+export function ersatzHolen(stand, v, pos) {
+  const geholt = [];
+  while (v.kader.filter(x => x.pos === pos).length < MIN_POS[pos]) {
+    const frei = stand.markt.vereinslos.filter(x => x.pos === pos).sort((a, b) => staerke(b) - staerke(a))[0];
+    let k = frei;
+    if (k) stand.markt.vereinslos = stand.markt.vereinslos.filter(x => x !== k);
+    else {
+      const r = zufall((stand.seed ^ (stand.naechsteId * 2654435761)) >>> 0);
+      k = erzeugeSpieler(r, { id: ++stand.naechsteId, pos, ziel: Math.max(2, basisStaerke(stand, v.id) - TRANSFER.jugendAbstand + r.normal(0, 0.8)), saison: stand.saison, vergeben: alleNamen(stand), niv: niv(stand, v.id) });
+      k.alter = r.ganz(18, 19);
+    }
+    k.vertrag = { gehalt: gehalt(staerke(k), niv(stand, v.id)), bis: stand.saison + 2 }; k.marktwert = marktwert(k, niv(stand, v.id));
+    v.kader.push(k); merke(stand, k, '', v.id, 0); geholt.push(k);
+  }
+  return geholt;
 }
 
 // Vertrag eines eigenen Spielers verlängern.
@@ -304,7 +324,7 @@ function kiTransfers(stand, r) {
     if (r.zahl() < TRANSFER.kiKaufChance && v.kader.length < TRANSFER.kaderMax) {
       const schwach = Object.keys(MIN_POS).sort((a, b) => posStaerke(v, a) - posStaerke(v, b))[0];
       const bisher = posStaerke(v, schwach), kand = Object.values(stand.vereine).filter(x => x.id !== v.id && x.id !== stand.eigen).flatMap(x => x.kader.map(s => ({ s, x })))
-        .filter(({ s, x }) => s.pos === schwach && staerke(s) > bisher && !unverkaeuflich(stand, s, x) && x.kader.length > 17)
+        .filter(({ s, x }) => s.pos === schwach && staerke(s) > bisher && x.kader.filter(y => y.pos === s.pos).length > MIN_POS[s.pos] && !unverkaeuflich(stand, s, x) && x.kader.length > 17)
         .sort((a, b) => staerke(a.s) - staerke(b.s))[0];
       if (kand) {
         const preis = rundeGeld(marktwert(kand.s, niv(stand, kand.x.id)) * TRANSFER.ergaenzungFaktor);
