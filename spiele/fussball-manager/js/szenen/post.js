@@ -46,11 +46,20 @@ function briefe(sz) {
   if (60 + titel.height + brief.height > platz) brief.setFontSize(schriftGroesse(24)).setLineSpacing(4);
   if (60 + titel.height + brief.height > platz) { titel.setFontSize(schriftGroesse(28)); brief.setY(Y + 54 + titel.height); }
   sz.rein(von, titel, brief);
+  if (frage === 'ereignis') plakat(sz, x + 16, brief.y + brief.height + 16, b - 32, U - 12 - wahl.length * (hz + 8) - 8);
   wahl.forEach((w, i) => {
     const yy = U - 12 - (wahl.length - i) * (hz + 8) + 8;
     sz.rein(zeile(sz, x + 16, yy, b - 32, hz, { hell: true, aktion: () => waehle(sz, frage, w.id) })).wahl = w.id;
     sz.rein(passend(fett(sz, x + 32, yy + 17, w.name, 28).setOrigin(0, 0.5), b - 64), passend(text(sz, x + 32, yy + 39, w.info, 24, T.akzent).setOrigin(0, 0.5), b - 64));
   });
+}
+// Filmplakat bei Krisen: füllt den Platz zwischen Text und Antworten, ein Klick startet das Mini-Game
+function plakat(sz, x, oben, breite, unten) {
+  const id = medien(sz.stand).ereignis.id, wahl = ereignisDaten(id).wahl.findIndex(w => w.spiel), bild = `plakat_${id}_${krisenOrt(stufeVon(sz.stand))}`;
+  if (wahl < 0 || !sz.textures.exists(bild) || unten - oben < 110) return;
+  const h = Math.min(unten - oben, breite * 0.314), i = sz.add.image(x + breite / 2, oben + (unten - oben) / 2, bild).setDisplaySize(h / 0.314, h).setInteractive({ useHandCursor: true }), s = i.scale;
+  i.on('pointerover', () => i.setScale(s * 1.012)).on('pointerout', () => i.setScale(s)).on('pointerup', () => waehle(sz, 'ereignis', wahl));
+  i.plakat = true; sz.rein(i);
 }
 // Knöpfe für die offene Entscheidung: Name und Wirkung.
 export function optionen(stand, frage) {
