@@ -1,8 +1,8 @@
 // Tests für die Mini-Games (Krisen): Regeln, Schwierigkeit mit Testspielern, Texte
 import { BRAND, neuerBrand, schritt as brandSchritt, deckelDrauf, gerettet, ergebnis as brandErgebnis, bilanz as brandBilanz } from './brand.js';
-import { neuesSpiel, saisonVorbei } from './liga.js';
+import { neuesSpiel, saisonVorbei, euro } from './liga.js';
 import { spieltagSpielen } from './spieltag.js';
-import { medien, neuesEreignis, entscheide, vorDemSpiel, krisenTermine, geldWert, wirkeAus, AUSGAENGE } from './medien.js';
+import { medien, neuesEreignis, entscheide, vorDemSpiel, krisenTermine, geldWert, geldVon, wirkeAus, AUSGAENGE } from './medien.js';
 import { speichern, laden } from './speicher.js';
 import { karriere } from './karriere.js';
 import { zufall } from './zufall.js';
@@ -83,6 +83,7 @@ export function minispielTests(ok) {
   ok('Krise: ohne Antwort gilt beim Anpfiff die sichere Wahl', (() => { const X = neuesSpiel(2003); medien(X).ereignis = null; const e = neuesEreignis(X, zufall(1), 'steuerpruefer'), k = X.kasse; vorDemSpiel(X); return X.kasse === k + geldWert(X, -700) && X.post.find(p => p.nr === e.nr).text.includes('Steuerberater schicken'); })());
   const T = neuesSpiel(2004), tage = krisenTermine(T), n = T.plan.length;
   ok('Krise: Prämien und Strafen sind in jeder Liga ähnlich viel wert, gemessen an der Startkasse', (() => { const teil = [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const X = neuesSpiel(77); if (i) [X.ligen[0], X.ligen[i]] = [X.ligen[i], X.ligen[0]]; const vor = X.kasse; wirkeAus(X, krisen[1].wahl[0].spiel.held.wirkung); return (X.kasse - vor) / startKasse(i); }); return teil.every(t => t > 0.02 && t < 0.1); })());
+  ok('Briefe: Geschäfte wachsen mit den Einnahmen der Liga, Alltag mit den Preisen, der Betrag im Text passt zum Knopf', (() => { const X = neuesSpiel(78), wert = w => geldVon(X, w); [X.ligen[0], X.ligen[7]] = [X.ligen[7], X.ligen[0]]; medien(X).ereignis = null; neuesEreignis(X, zufall(1), 'promis'); const b = X.post[0], w = EREIGNISSE.find(e => e.id === 'promis').wahl[0].wirkung; return wert({ umsatz: 1000 }) > 10 * wert({ kasse: 1000 }) && w.umsatz > 0 && b.text.includes(euro(wert(w))) && EREIGNISSE.every(e => e.wahl.every(x => !(x.wirkung.kasse && x.wirkung.umsatz))); })());
   ok('Krise: Termine sind fest, eine je Saisondrittel', JSON.stringify(tage) === JSON.stringify(krisenTermine(T)) && tage[0].tag >= 2 && tage.every((t, i) => t.tag >= Math.floor(n * i / 3) && t.tag <= n * (i + 1) / 3) && tage[2].tag < n - 2, tage);
   const folge = []; let doppelt = 0;
   for (const seed of [2005, 2006]) { const X = neuesSpiel(seed), da = []; while (!saisonVorbei(X)) { const e = medien(X).ereignis; if (e && krisen.some(k => k.id === e.id)) { da.push(e.id); entscheide(X, 0, false, 'glimpflich'); } spieltagSpielen(X); karriere(X).entlassen = false; } folge.push(da.length); if (new Set(da).size !== da.length) doppelt++; }

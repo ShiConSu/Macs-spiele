@@ -22,13 +22,13 @@ export const ereignisDaten = id => EREIGNISSE.find(e => e.id === id);
 
 // Geldbeträge stehen in daten/medien.js für die Kreisliga und wachsen mit der Liga.
 export const geldWert = (stand, betrag) => gebuehr(stufeVon(stand), betrag * MEDIEN.geld);
-// kasse wächst mit den Preisen der Liga, umsatz (Krisen) mit ihren Einnahmen: So ist ein Mini-Game in jeder Liga gleich viel wert.
-const geldVon = (stand, w) => (w.kasse ? geldWert(stand, w.kasse) : 0) + (w.umsatz ? betragNach(stufeVon(stand), w.umsatz * MEDIEN.geld) : 0);
+// kasse wächst mit den Preisen der Liga, umsatz (Geschäfte, Krisen, Erfolge) mit ihren Einnahmen: So sind sie in jeder Liga gleich viel wert.
+export const geldVon = (stand, w) => (w.kasse ? geldWert(stand, w.kasse) : 0) + (w.umsatz ? betragNach(stufeVon(stand), w.umsatz * MEDIEN.geld) : 0);
 
 function spielerName(stand, id) { const s = eigenerVerein(stand).kader.find(x => x.id === id); return s ? s.name : 'ein Spieler'; }
 function werteFuer(stand, e, spielerId) {
-  const n = naechstesSpiel(stand), erstesGeld = e.wahl.map(w => w.wirkung.kasse).find(x => x) ?? 0;
-  return { spieler: spielerName(stand, spielerId), verein: vereinsDaten(stand.eigen).name, gegner: n ? vereinsDaten(n.gegner).name : 'dem Gegner', geld: euro(Math.abs(geldWert(stand, erstesGeld))), sponsor: stand.verein?.sponsoren?.haupt?.name ?? 'Unser Hauptsponsor' };
+  const n = naechstesSpiel(stand), erstesGeld = e.wahl.map(w => geldVon(stand, w.wirkung)).find(x => x) ?? 0;
+  return { spieler: spielerName(stand, spielerId), verein: vereinsDaten(stand.eigen).name, gegner: n ? vereinsDaten(n.gegner).name : 'dem Gegner', geld: euro(Math.abs(erstesGeld)), sponsor: stand.verein?.sponsoren?.haupt?.name ?? 'Unser Hauptsponsor' };
 }
 
 // Wirkung als kurzer Text für die Knöpfe, z. B. „−400 €, Fans +1“.
