@@ -1,7 +1,8 @@
 // Oberfläche für den Bereich „Verein“: Finanzen, Sponsoren, Stadion, Fans, Personal (Vorstand in vorstand.js).
 // Alle Funktionen bekommen die Büro-Szene (sz) und zeichnen in deren Inhaltsbereich.
 import { arenaTextur } from '../ui/arena.js';
-import { dorfplatzTextur, dorfplatzGeladen } from '../ui/dorfplatz.js';
+import { comicTextur, maleDorfplatz, dorfplatzGeladen } from '../ui/dorfplatz.js';
+import { maleStadionort, ortGeladen } from '../ui/stadionort.js';
 import { BILD_B } from '../daten/stadionbild.js';
 import { text, fett, zahl, knopf, tafel, zeile, balken, umschalter, passend, INHALT, KNOPF_H, T, F, K } from '../ui.js';
 import { STADION, PERSONAL, AKTIONEN, STUFEN } from '../daten/inhalte.js';
@@ -12,7 +13,7 @@ import { leuteBild, buchhalterBild, spruch } from './leute.js';
 import { vereinsDaten, eigenerVerein, wochenGehaelter, saisonFinanzen, euro, stufeVon } from '../kern/liga.js';
 import {
   PLAETZE, platzName, kapazitaet, zuschauer, bauen, naechsteStufe, setzePreis, bestellen, aktionPlanen, aktionMoeglich,
-  buchhalterLage, sponsorAnnehmen, setzePersonal, personalKosten, ausbauDef, auslastung, ausbauNutzen, stadionBild, aktionKosten
+  buchhalterLage, sponsorAnnehmen, setzePersonal, personalKosten, ausbauDef, auslastung, ausbauNutzen, ausbauName, gesperrt, stadionBild, aktionKosten
 } from '../kern/verein.js';
 
 const { x: X, y: Y, b: B, h: H, r: R } = INHALT, HB = (B - 16) / 2, X2 = X + HB + 16;
@@ -113,32 +114,34 @@ function stadion(sz) {
       });
     }
   }
-  const rang = a => (naechsteStufe(s, a.id) ? (v.bau?.id === a.id ? 1e9 : ausbauNutzen(s, a.id).euro ?? 1) : -1);
+  const rang = a => (v.bau?.id === a.id ? 1e9 : naechsteStufe(s, a.id) ? (a.id === 'umzug' ? 1e8 : ausbauNutzen(s, a.id).euro ?? 1) : gesperrt(s, a.id) ? 0 : -1);
   const liste = [...STADION].sort((a, c) => rang(c) - rang(a));
   const titel = v.bau ? 'Baustelle' : 'Ausbauen';
   sz.rein(passend(fett(sz, x + 24, Y + 30, titel, 36, v.bau ? T.gelb : T.text).setOrigin(0, 0.5), b - 270), text(sz, x + 24, Y + 56, v.bau ? `Fertig in ${v.bau.rest} ${v.bau.rest === 1 ? 'Spieltag' : 'Spieltagen'}` : 'Antippen zeigt Details', 24, T.text2).setOrigin(0, 0.5));
   sz.blaettern('stadion', liste, 8, x + b - 12, Y + 36).forEach((a, i) => {
     const yy = Y + 80 + i * 64, n = naechsteStufe(s, a.id), nutzen = n ? ausbauNutzen(s, a.id) : null, imBau = v.bau?.id === a.id, breit = b - 24 - (n && !imBau ? 160 : 0);
     sz.rein(zeile(sz, x + 12, yy, b - 24, 60, { gewaehlt: sz.stadionInfo === a.id && !!n, aktion: n ? () => { sz.stadionInfo = sz.stadionInfo === a.id ? '' : a.id; sz.neu(); } : null }));
-    const [vorn, hinten] = (nutzen ? nutzen.kurz : a.text).split(' · ');
-    sz.rein(passend(fett(sz, x + 24, yy + 14, a.name + (n?.plus ? `: +${tausend(n.plus)}` : ''), 28).setOrigin(0, 0.5), breit - 24));
+    const zu = n ? '' : gesperrt(s, a.id), [vorn, hinten] = (nutzen ? nutzen.kurz : v.stadion[a.id] > 1 && a.text2 && !zu ? a.text2 : a.text).split(' · ');
+    sz.rein(passend(fett(sz, x + 24, yy + 14, ausbauName(s, a.id) + (n?.plus && a.id !== 'umzug' ? `: +${tausend(n.plus)}` : ''), 28).setOrigin(0, 0.5), breit - 24));
     sz.rein(passend(text(sz, x + 24, yy + 32, hinten ? hinten.replace('≈ ', 'ca. ') : vorn, 24, nutzen?.euro >= 10 ? T.gut : T.text2).setOrigin(0, 0.5), breit - 24));
     if (hinten) sz.rein(passend(text(sz, x + 24, yy + 49, vorn, 24, T.leise).setOrigin(0, 0.5), breit - 24));
     if (imBau) sz.rein(fett(sz, x + b - 28, yy + 16, 'im Bau', 24, T.gelb).setOrigin(1, 0.5));
     else if (n) sz.rein(knopf(sz, x + b - 20 - 72, yy + 30, 144, 48, `${euro(n.kosten)}\n${n.bau} Spieltage`, aktion(sz, () => bauen(s, a.id)), { farbe: K.flaeche, groesse: 24 }).setAktiv(!v.bau && s.kasse >= n.kosten));
+    else if (zu) sz.rein(text(sz, x + b - 28, yy + 16, zu, 24, T.text2).setOrigin(1, 0.5));
     else sz.rein(fett(sz, x + b - 28, yy + 16, 'fertig', 24, T.gut).setOrigin(1, 0.5));
   });
 }
 
 // Blick von oben ins Stadion: jeder Ausbau ist zu sehen, Baustellen sind gelb, noch nicht Gebautes ist blass umrandet.
 // Zuschauer sitzen und stehen so dicht wie zuletzt im Schnitt.
-// Bis 5.000 Plätze ist es der gezeichnete Dorfplatz, darüber das große Stadion aus ui/arena.js.
+// Vor dem Umzug ist es der gezeichnete Dorfplatz, danach das gezeichnete Stadion, ab 25.000 Plätzen die Arena aus ui/arena.js.
 const DORF_NAMEN = [['heim', 'Vereinsheim', 408, 282], ['internat', 'Internat', 948, 52], ['shop', 'Fanshop', 1106, 292]];
-function zeichneDorfplatz(sz, x, y, b, h, v, o) {
-  dorfplatzTextur(sz, 'stadionbild', b, h, o, { radius: 14 });
+const ORT_NAMEN = [['heim', 'Vereinsheim', 506, 402], ['internat', 'Internat', 912, 254], ['shop', 'Fanshop', 968, 402]];
+function zeichneComic(sz, x, y, b, h, v, o, male, namen) {
+  comicTextur(sz, 'stadionbild', b, h, o, { radius: 14, male });
   sz.rein(sz.add.image(x, y, 'stadionbild').setOrigin(0).setDisplaySize(b, h));
   const m = b / BILD_B;
-  for (const [id, name, px, py] of DORF_NAMEN) {
+  for (const [id, name, px, py] of namen) {
     const da = o.ausbau[id], t = (da ? fett : text)(sz, x + px * m, y + (da || id !== 'internat' ? py : 215) * m, name, 24, da ? T.text : id === v.bau?.id ? T.gelb : T.text2).setOrigin(0.5);
     sz.rein(sz.add.rectangle(t.x, t.y, t.width + 12, 22, F.grund, 0.62).setRounded(6), t);
     sz.inhalt.bringToTop(t);
@@ -147,7 +150,9 @@ function zeichneDorfplatz(sz, x, y, b, h, v, o) {
 export function zeichneStadion(sz, x, y, b, h, stand) {
   const v = stand.verein, st = stadionBild(stand), vd = vereinsDaten(stand.eigen), au = auslastung(stand);
   const voll = au ? { steh: au.steh / 100, sitz: au.sitz / 100 } : { steh: 0.35, sitz: 0.35 };
-  if (!st.gross && dorfplatzGeladen(sz)) return zeichneDorfplatz(sz, x, y, b, h, v, { ausbau: st, bau: v.bau?.id, farbe1: vd.farbe1, farbe2: vd.farbe2, voll });
+  const o = { ausbau: st, bau: v.bau?.id, farbe1: vd.farbe1, farbe2: vd.farbe2, voll };
+  if (!st.umzug && dorfplatzGeladen(sz)) return zeichneComic(sz, x, y, b, h, v, o, maleDorfplatz, DORF_NAMEN);
+  if (st.umzug && st.gross < 2 && ortGeladen(sz)) return zeichneComic(sz, x, y, b, h, v, o, maleStadionort, ORT_NAMEN.map(([id, name, ...p]) => [id, st[id] > 1 ? ausbauDef(id).name2 : name, ...p]));
   const pr = arenaTextur(sz, 'stadionbild', b, h, { kamera: 'luft', ausbau: st, bau: v.bau?.id, farbe1: vd.farbe1, farbe2: vd.farbe2, voll, umrisse: true }, { radius: 14 });
   sz.rein(sz.add.image(x, y, 'stadionbild').setOrigin(0).setDisplaySize(b, h));
   for (const [id, name, ort] of [['heim', 'Vereinsheim', [-64, 60, 0]], ['internat', 'Internat', [0, 71, 9]], ['shop', 'Fanshop', [63, 60, 0]]]) {
