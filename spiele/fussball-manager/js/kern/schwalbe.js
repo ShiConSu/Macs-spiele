@@ -5,18 +5,18 @@ import { zufall } from './zufall.js';
 
 export const SCHWALBE = {
   spruenge: 5,
-  lauf: [2.2, 2.0, 1.85, 1.7, 1.55], ziel: 0.86,  // Sekunden Anlauf je Sprung, Absprungpunkt (Anteil des Wegs)
+  lauf: [2.0, 1.75, 1.55, 1.35, 1.2], ziel: 0.86,  // Sekunden Anlauf je Sprung, Absprungpunkt (Anteil des Wegs)
   flug: 1.35, pose: [0.52, 0.72],                 // Sekunden in der Luft, wann der Ring passt (Anteil)
-  genau: 0.065, daneben: 0.38,                    // Sekunden: bis hier 10 Punkte, ab hier 0
-  schrei: 1.05, zone: [0.52, 0.84], breite: 0.09, rand: 0.36, // Sekunden bis voll aufgedreht, Mitte des grünen Bereichs, halbe Breite, Abfall bis 0
+  genau: 0.055, daneben: 0.33,                    // Sekunden: bis hier 10 Punkte, ab hier 0 (leicht verschärft nach der ersten Probe)
+  schrei: 1.05, zone: [0.52, 0.84], breite: 0.075, rand: 0.32, // Sekunden bis voll aufgedreht, Mitte des grünen Bereichs, halbe Breite, Abfall bis 0
   geduld: 1.7, wertung: 1.6,                      // so lange wartet die Jury auf den Schrei, so lange zeigt sie die Noten
   elfer: 23, karte: 12,                           // Punkte von 30
-  stufen: { held: 0.75, glimpflich: 0.45 }
+  stufen: { held: 0.78, glimpflich: 0.48 }
 };
 
 export function neueSchule(seed) {
   const r = zufall((seed ^ 0x5c4a) >>> 0), zwischen = ([a, b]) => a + r.zahl() * (b - a);
-  return { nr: 0, phase: 'lauf', t: 0, gesamt: 0, noten: [0, 0, 0], laut: 0, schreit: false, gedrueckt: null, zeugnis: [], meldungen: [], fertig: false,
+  return { nr: 0, phase: 'lauf', t: 0, gesamt: 0, noten: [0, 0, 0], laut: 0, schreit: false, gedrueckt: null, vorab: false, zeugnis: [], meldungen: [], fertig: false,
     plan: [...Array(SCHWALBE.spruenge)].map(() => ({ pose: zwischen(SCHWALBE.pose), zone: zwischen(SCHWALBE.zone) })) };
 }
 const note = (fehler, genau, daneben) => Math.max(0, Math.min(10, Math.round(10 * (daneben - Math.abs(fehler)) / (daneben - genau))));
@@ -27,7 +27,9 @@ function phase(p, name) { p.phase = name; p.t = 0; p.gedrueckt = null; }
 
 // Klick oder Taste
 export function druecke(p) {
-  if (p.fertig || p.gedrueckt !== null) return false;
+  if (p.fertig) return false;
+  if (p.phase === 'flug' && p.gedrueckt !== null) p.vorab = true; // schon vor der Landung gedrückt: der Schrei beginnt beim Aufprall
+  if (p.gedrueckt !== null) return false;
   const S = SCHWALBE;
   if (p.phase === 'lauf') {
     if (p.t < laufDauer(p) * 0.35) return false; // zu früh, sicher ein Versehen
@@ -38,7 +40,7 @@ export function druecke(p) {
   return false;
 }
 export function lasse(p) {
-  if (!p.schreit) return false;
+  p.vorab = false; if (!p.schreit) return false;
   const S = SCHWALBE; p.schreit = false;
   p.noten[2] = p.laut >= 1 ? 0 : note(Math.max(0, Math.abs(p.laut - plan(p).zone) - S.breite), 0, S.rand); werte(p); return true;
 }
@@ -51,7 +53,7 @@ export function schritt(p, dt) {
   if (p.fertig) return;
   const S = SCHWALBE; p.t += dt; p.gesamt += dt;
   if (p.phase === 'lauf' && p.t >= laufDauer(p)) { p.noten[0] = 0; melde(p, 'gestolpert'); phase(p, 'flug'); }
-  else if (p.phase === 'flug' && p.t >= S.flug) { if (p.gedrueckt === null) p.noten[1] = 0; p.laut = 0; phase(p, 'schrei'); melde(p, 'gelandet'); }
+  else if (p.phase === 'flug' && p.t >= S.flug) { if (p.gedrueckt === null) p.noten[1] = 0; p.laut = 0; phase(p, 'schrei'); melde(p, 'gelandet'); if (p.vorab) { p.vorab = false; druecke(p); } }
   else if (p.phase === 'schrei') {
     if (p.schreit) { p.laut = Math.min(1, p.laut + dt / S.schrei); if (p.laut >= 1) lasse(p); }
     else if (p.t >= S.geduld) { p.noten[2] = 0; werte(p); }

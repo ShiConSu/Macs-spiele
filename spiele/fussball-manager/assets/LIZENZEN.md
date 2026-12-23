@@ -24,4 +24,4 @@
 | schrift/fontdiner-swanky.woff2 | Titelschrift der Mini-Games, Font Diner, über @fontsource/fontdiner-swanky | Apache License 2.0 | im Verzeichnis genannt |
 | ton/brand_* (.ogg, .mp3) | fünf Töne des Mini-Games, selbst synthetisiert (Python, NumPy), keine Aufnahmen | eigene Erzeugung, frei | – |
 | ton/pruefer_* (.ogg, .mp3) | fünf Töne des Mini-Games „Der Steuerprüfer“, selbst synthetisiert (Python, NumPy), keine Aufnahmen | eigene Erzeugung, frei | – |
-| ton/schwalbe_* (.ogg, .mp3) | drei Töne des Mini-Games „Die Schwalbenschule“, selbst synthetisiert (Python, NumPy), keine Aufnahmen | eigene Erzeugung, frei | – |
+| ton/schwalbe_* (.ogg, .mp3) | vier Töne des Mini-Games „Die Schwalbenschule“, selbst synthetisiert (Python, NumPy), keine Aufnahmen | eigene Erzeugung, frei | – |

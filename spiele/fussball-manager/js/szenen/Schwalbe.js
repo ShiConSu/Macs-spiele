@@ -6,10 +6,10 @@ import { FT, FF, TAKT, ruhig, ladeKulisse, filmtitel, papier, sprechblase, altfi
 import { lautstaerke } from '../ui/klang.js';
 import { SCHWALBE, neueSchule, schritt, druecke, lasse, plan, laufDauer, anteil, ergebnis, bilanz } from '../kern/schwalbe.js';
 
-export const SCHWALBE_TOENE = ['schwalbe_schrei', 'schwalbe_plumps', 'schwalbe_flug'];
+export const SCHWALBE_TOENE = ['schwalbe_schrei', 'schwalbe_schrei_ende', 'schwalbe_plumps', 'schwalbe_flug'];
 const FEIN = 1.5, WEG = { von: 70, bis: 640 }, STEHT = 552, LIEGT = 580, MATTE = 925, RING = 122, JURY = [906, 1041, 1176], TAFEL = { x: 290, y: 118 };
 const TITEL = { held: 'Oscarreif gefallen!', glimpflich: 'Halbwegs glaubwürdig', abgebrannt: 'Durchschaut!' };
-const AUFGABE = { lauf: ['Abheben!', 'Klick im grünen Feld'], flug: ['Haltung!', 'Klick, wenn der Ring passt'], schrei: ['Schreien!', 'Halten, im Grünen loslassen'] };
+const AUFGABE = { lauf: ['Abheben!', 'Klick im grünen Feld'], flug: ['Haltung!', 'Klick, wenn der Ring passt'], gleich: ['Gleich schreien!', 'Erst drücken, wenn sie liegt'], schrei: ['Jetzt schreien!', 'Halten, im Grünen loslassen'] };
 const URTEIL = { elfer: ['Elfmeter!', FF.mint], weiter: ['Weiterspielen!', FF.papier], karte: ['Gelbe Karte!', FF.senf] };
 
 export class Schwalbe extends Phaser.Scene {
@@ -29,6 +29,7 @@ export class Schwalbe extends Phaser.Scene {
     this.held = this.teil('held_ansage', 1110, STEHT).setOrigin(0.5).setScale(0.9 / FEIN);
     this.sterne = this.teil('sterne0', 0, 0).setOrigin(0.5).setVisible(false);
     this.ring = this.add.graphics(); this.lautstaerke = this.add.graphics(); this.welt.add([this.ring, this.lautstaerke]);
+    this.jetzt = this.add.container(0, 0, [papier(this, 0, 0, 250, 92, { schief: 6, farbe: FF.rot }), filmtitel(this, 0, 0, 'JETZT!', 58).setColor(FT.creme ?? '#f3e7c6').setOrigin(0.5)]).setVisible(false); this.welt.add(this.jetzt); // Startsignal für den Schrei
     this.noten = JURY.map((x, i) => { const c = this.add.container(x - 6, 214).setVisible(false), g = papier(this, 0, 0, 92, 84, { schief: 4, farbe: FF.creme }), t = zahl(this, 0, 2, '', 36, FT.tinte).setFontSize(62).setOrigin(0.5); c.add([g, t]).setAngle([-4, 2, 5][i]); c.zahl = t; this.welt.add(c); return c; });
     this.blase = sprechblase(this); this.blaseJ = sprechblase(this); this.welt.add([this.blase.c, this.blaseJ.c]);
     this.anzeige = filmanzeige(this, 'Sprung', 'Elfmeter', 'Glaubwürdig');
@@ -40,7 +41,7 @@ export class Schwalbe extends Phaser.Scene {
     this.schrei = this.cache.audio.exists('schwalbe_schrei') ? this.sound.add('schwalbe_schrei') : null;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.schrei?.stop(); this.schrei?.destroy(); this.input.setDefaultCursor('default'); });
     this.start = startkarte(this, { titel: this.ort === 'arena' ? 'Fallen mit Stil!' : 'Die Schwalbenschule!', knopf: 'Hinfallen!', los: () => this.los(), regeln: [
-      ['Am Bein abheben', 'Im grünen Feld klicken oder Leertaste drücken.'], ['Schöne Haltung zeigen', 'In der Luft klicken, wenn der Ring genau passt.'], ['Schreien, aber nicht übertreiben!', 'Gedrückt halten und im grünen Bereich loslassen.']] });
+      ['Am Bein abheben', 'Im grünen Feld klicken oder Leertaste drücken.'], ['Schöne Haltung zeigen', 'In der Luft klicken, wenn der Ring genau passt.'], ['Schreien, aber nicht übertreiben!', 'Sobald sie liegt: gedrückt halten, im Grünen loslassen.']] });
     this.blase.zeige('Das lernt jeder!', 99); this.zeichne();
   }
   teil(name, x, y) { const o = this.add.image(x, y, this.bogen, name).setOrigin(0).setScale(1 / FEIN); this.welt.add(o); return o; }
@@ -70,11 +71,12 @@ export class Schwalbe extends Phaser.Scene {
       this.absprung = this.held.x; this.zeigeNote(0, note ?? 0); this.zeigeTafel('flug'); ton(this, 'schwalbe_flug', 0.5);
       if (art === 'gestolpert') { ton(this, 'pfosten', 0.4); sag('Hoppla!'); } else if (note <= 3 && frueh) sag('Ups, zu früh!'); else if (note >= 9) sag('Berührung!');
     }
-    if (art === 'pose') { this.zeigeNote(1, note); ton(this, note >= 8 ? 'erfolg' : 'wechsel', 0.35); }
+    if (art === 'pose') { this.zeigeNote(1, note); ton(this, note >= 8 ? 'erfolg' : 'wechsel', 0.35); this.zeigeTafel('gleich'); }
     if (art === 'gelandet') { if (!this.noten[1].visible) this.zeigeNote(1, 0); ton(this, 'schwalbe_plumps', 0.7); this.zeigeTafel('schrei'); if (!ruhig()) this.cameras.main.shake(120, 0.003); }
-    if (art === 'schrei') { this.blase.zeige('AAAUUUAAA!', this.uhr + 1.2); this.schrei?.play({ volume: 0.6 * lautstaerke('effekte') }); }
+    if (art === 'schrei') { this.blase.zeige('AAAUUUAAA!', this.uhr + 1.2); this.tonlage = 0.94 + (n * 0.37 % 1) * 0.14; this.schrei?.play({ volume: 0.75 * lautstaerke('effekte'), rate: this.tonlage }); }
     if (art === 'urteil') {
-      this.schrei?.stop(); this.blase.bis = 0; const letzte = this.p.zeugnis[this.p.zeugnis.length - 1]; this.zeigeNote(2, letzte.noten[2]); this.zeigeTafel(urteil, zuLaut ? 'Zu laut! Das war Theater.' : `${summe} von 30 Punkten`);
+      if (this.schrei?.isPlaying) { this.schrei.stop(); ton(this, 'schwalbe_schrei_ende', 0.75, { rate: this.tonlage }); } this.blase.bis = 0; // Loslassen: der Schrei fällt ab, statt abzureißen
+      const letzte = this.p.zeugnis[this.p.zeugnis.length - 1]; this.zeigeNote(2, letzte.noten[2]); this.zeigeTafel(urteil, zuLaut ? 'Zu laut! Das war Theater.' : `${summe} von 30 Punkten`);
       if (urteil === 'elfer') { this.elfer++; ton(this, 'foulpfiff', 0.6); ton(this, 'applaus_klein', 0.4); er(['Ich habe geweint!', 'Glasklar!', 'Arzt! Schnell!', 'Das tat ja mir weh!', 'Zugabe!'][n % 5]); }
       else if (urteil === 'karte') { ton(this, 'pfiffe_klein', 0.4); this.jury.forEach((j, i) => j.setFrame(`jury${i}_boese`)); er(zuLaut ? 'Wir sind hier nicht in der Oper!' : letzte.noten[2] === 0 ? 'Hat da wer was gesagt?' : ['Schwalbe!', 'Aufstehen!', 'Netter Versuch!'][n % 3]); }
       else er(['Na ja.', 'Hm. Weiter.', 'Gesehen haben wir schon Besseres.'][n % 3]);
@@ -106,6 +108,7 @@ export class Schwalbe extends Phaser.Scene {
     this.feld.clear(); if (this.laeuft && p.phase === 'lauf') { const v = (WEG.bis - WEG.von) / laufDauer(p), m = WEG.von + (WEG.bis - WEG.von) * S.ziel, b = v * 0.15; this.feld.fillStyle(FF.petrol, 0.85).fillEllipse(m, 664, b * 2, 30).lineStyle(4, FF.tinte, 1).strokeEllipse(m, 664, b * 2, 30).fillStyle(FF.creme, 1).fillTriangle(m - 13, 688, m + 13, 688, m, 672); }
     // Ring im Flug: der helle steht, der rote zieht sich zusammen
     this.ring.clear(); if (this.laeuft && p.phase === 'flug' && p.gedrueckt === null) { const rest = S.flug * plan(p).pose - p.t, r = Math.max(24, RING * (1 + rest / 0.62)), passt = Math.abs(rest) < 0.12; this.ring.lineStyle(15, FF.tinte, 1).strokeCircle(x, y, RING).lineStyle(9, passt ? FF.mint : FF.creme, 1).strokeCircle(x, y, RING).lineStyle(12, FF.tinte, 1).strokeCircle(x, y, r).lineStyle(6, FF.rot, 1).strokeCircle(x, y, r); }
+    const wartet = this.laeuft && p.phase === 'schrei' && p.gedrueckt === null; this.jetzt.setVisible(wartet).setPosition(MATTE + 10, LIEGT - 160).setScale(still ? 1 : 1 + 0.1 * Math.abs(Math.sin(this.uhr * 9)));
     // Lautstärke beim Schrei
     const g = this.lautstaerke.clear(); if (this.laeuft && p.phase === 'schrei') { const b = 470, bx = TAFEL.x - b / 2, by = 214, z = plan(p).zone; g.fillStyle(FF.tinte, 1).fillRoundedRect(bx - 6, by - 6, b + 16, 66, 8).fillStyle(FF.papier, 1).fillRect(bx, by, b, 48).fillStyle(FF.petrol, 1).fillRect(bx + (z - S.breite) * b, by, S.breite * 2 * b, 48).fillStyle(FF.rot, 1).fillRect(bx + b * 0.97, by, b * 0.03, 48).fillStyle(FF.senf, 1).fillRect(bx, by + 13, p.laut * b, 22).fillStyle(FF.tinte, 1).fillRect(bx + p.laut * b - 4, by - 4, 8, 56); }
     for (const [bl, bx, by] of [[this.blase, h.x, this.laeuft && p.phase !== 'lauf' ? h.y - 150 : 372], [this.blaseJ, 1036, 126]]) { if (this.uhr > bl.bis) bl.c.setVisible(false); bl.c.setPosition(Math.max((bl === this.blase && this.laeuft && p.phase !== 'lauf' ? 560 : 34) + bl.b / 2, Math.min(bx, 1246 - bl.b / 2)), Math.max(60, by)); }
