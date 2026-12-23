@@ -104,14 +104,15 @@ export function abspann(s, art, titel) {
   o.add([papier(s, m, 180, 440, 190, { schief: 6 }), filmtitel(s, m, 136, titel, 34, art === 'abgebrannt' ? FT.rot : FT.petrol).setOrigin(0.5), filmknopf(s, m, 214, 250, 52, 'Zum Ergebnis', () => s.daten.fertig())]);
   s.tweens.add({ targets: o, alpha: 1, duration: 220 }); return o;
 }
-// Ort eines Mini-Games nach Liga. Gemalte Mini-Games haben drei Orte, die übrigen zwei.
-const GEMALT = ['grillbrand', 'steuerpruefer'], BUEHNEN = { klein: 'kreisliga', mittel: 'profi', gross: 'bundesliga' };
-export const krisenOrte = id => (GEMALT.includes(id) ? Object.values(BUEHNEN) : ['dorf', 'arena']);
-export const krisenOrt = (id, stufe) => (GEMALT.includes(id) ? BUEHNEN[buehne(stufe)] : stufe >= 4 ? 'arena' : 'dorf');
-// Lädt Hintergrund und Bogen eines Mini-Games und setzt s.ort, s.bogen.
-// gemalt = Name des Ortes: gemalter Hintergrund und eine Lage davor je Ort (Rußflecken, Schreibtisch), dazu ein gemeinsamer Bogen mit den Figuren
-export function ladeKulisse(s, name, toene, gemalt = '', lage = 'russ') {
-  s.ort = gemalt || (s.daten.ort === 'arena' ? 'arena' : 'dorf'); s.bogen = gemalt ? `${name}_figuren` : `${name}_${s.ort}_teile`; ladeLehrfilm(s); s.ladefehler = false; s.load.on('loaderror', f => { if (f.type !== 'audio') s.ladefehler = true; }); const pfad = `assets/bilder/krisen/${name}_${s.ort}_`;
-  s.load.image(`${name}_${s.ort}_hintergrund`, pfad + 'hintergrund.webp'); for (const b of gemalt ? [s.bogen, `${name}_${s.ort}_${lage}`] : [s.bogen]) s.load.atlas(b, `assets/bilder/krisen/${b}.webp`, `assets/bilder/krisen/${b}.json`);
+// Ort eines Mini-Games nach Liga: jedes hat drei gemalte Orte
+const BUEHNEN = { klein: 'kreisliga', mittel: 'profi', gross: 'bundesliga' };
+export const KRISENORTE = Object.values(BUEHNEN);
+export const krisenOrt = stufe => BUEHNEN[buehne(stufe)];
+// Lädt Hintergrund und Figurenbogen eines Mini-Games und setzt s.ort, s.bogen.
+// lage = Name einer Bildlage je Ort, die vor den Figuren oder dem Hintergrund liegt (Rußflecken, Schreibtisch)
+export function ladeKulisse(s, name, toene, lage = '') {
+  s.ort = s.daten.ort ?? KRISENORTE[0]; s.bogen = `${name}_figuren`; ladeLehrfilm(s); s.ladefehler = false; s.load.on('loaderror', f => { if (f.type !== 'audio') s.ladefehler = true; });
+  const hier = `${name}_${s.ort}`, pfad = 'assets/bilder/krisen/'; s.load.image(`${hier}_hintergrund`, `${pfad}${hier}_hintergrund.webp`);
+  for (const b of lage ? [s.bogen, `${hier}_${lage}`] : [s.bogen]) s.load.atlas(b, `${pfad}${b}.webp`, `${pfad}${b}.json`);
   for (const n of toene) if (!s.cache.audio.exists(n)) s.load.audio(n, [`assets/ton/${n}.ogg`, `assets/ton/${n}.mp3`]);
 }

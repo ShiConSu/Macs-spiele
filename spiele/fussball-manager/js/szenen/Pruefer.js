@@ -15,7 +15,7 @@ const inBox = (p, x0, y0, x1, y1) => p.x > x0 && p.x < x1 && p.y > y0 && p.y < y
 export class Pruefer extends Phaser.Scene {
   constructor() { super('Pruefer'); }
   init(d) { this.daten = d ?? {}; }
-  preload() { ladeKulisse(this, 'pruefer', PRUEFER_TOENE, this.daten.ort ?? 'kreisliga', 'vorn'); }
+  preload() { ladeKulisse(this, 'pruefer', PRUEFER_TOENE, 'vorn'); }
 
   create() {
     if (this.ladefehler) { this.daten.zurueck(); return; } // Bilder fehlen (kein Netz): zurück zur Post, nichts ist entschieden
