@@ -13,7 +13,7 @@
 // spiel: Mini-Game { szene, wert, zahlen, held, glimpflich, abgebrannt }. wert und zahlen beschriften das Ergebnis in der Mail
 //        (zahlen: [Text, 1 gut / 0 neutral / -1 schlecht], Reihenfolge wie bilanz() in kern/). Je Ausgang { wirkung, folge, schlagzeile? }. Nie als standard,
 //        es muss immer Antworten ohne Mini-Game geben.
-// umsatz statt kasse: Betrag wächst mit den Einnahmen der Liga (Krisen), nicht nur mit den Preisen.
+// kasse: Alltag (Pumpe, Schuhe, Taxis), wächst mit den Preisen der Liga. umsatz: Geschäfte (Sponsoren, Prämien, Krisen), wächst mit ihren Einnahmen.
 // geschenk: { id, anteil } → Ausbau-Stufe des Stadions, der Verein zahlt nur anteil der Kosten (0 = gratis).
 
 export const ZEITUNG = 'Grünland-Bote';
@@ -43,8 +43,8 @@ export const EREIGNISSE = [
   { id: 'trikot', titel: 'Sponsor will Neonpink',
     text: 'Unser Hauptsponsor möchte, dass wir ein Spiel in neonpinken Trikots bestreiten. Dafür legt er {geld} drauf.',
     standard: 2, wahl: [
-      { name: 'Ja, ganz in Pink', wirkung: { kasse: 1200, fans: -3 }, folge: 'Die Gegner lachen. Bis zum Anpfiff.', schlagzeile: 'Ganz in Pink: {verein} sorgt für Gesprächsstoff' },
-      { name: 'Nur pinke Stutzen', wirkung: { kasse: 400, fans: -1 }, folge: 'Ein Kompromiss in Socken. Der Sponsor ist halbwegs zufrieden.' },
+      { name: 'Ja, ganz in Pink', wirkung: { umsatz: 1200, fans: -3 }, folge: 'Die Gegner lachen. Bis zum Anpfiff.', schlagzeile: 'Ganz in Pink: {verein} sorgt für Gesprächsstoff' },
+      { name: 'Nur pinke Stutzen', wirkung: { umsatz: 400, fans: -1 }, folge: 'Ein Kompromiss in Socken. Der Sponsor ist halbwegs zufrieden.' },
       { name: 'Ablehnen', wirkung: { vertrauen: -1 }, folge: 'Der Sponsor nimmt es sportlich. Der Kassenwart weniger.' }
     ] },
   { id: 'bus', titel: 'Mannschaftsbus streikt', nur: 'auswaerts',
@@ -130,15 +130,15 @@ export const EREIGNISSE = [
   { id: 'wettbuero', titel: 'Wettbüro will Bandenwerbung',
     text: 'Ein Wettbüro aus der Kreisstadt bietet {geld} für eine Bande direkt hinter dem Tor. Der Vorstand rümpft schon die Nase.',
     standard: 2, wahl: [
-      { name: 'Große Bande, großes Geld', wirkung: { kasse: 1500, vertrauen: -4, fans: -2 }, folge: 'Das Geld ist da. Die Stimmung im Vorstand ist frostig.' },
-      { name: 'Nur ein kleiner Aufkleber', wirkung: { kasse: 400, vertrauen: -1 }, folge: 'Der Aufkleber klebt am Kassenhäuschen. Kaum einer sieht ihn.' },
+      { name: 'Große Bande, großes Geld', wirkung: { umsatz: 1500, vertrauen: -4, fans: -2 }, folge: 'Das Geld ist da. Die Stimmung im Vorstand ist frostig.' },
+      { name: 'Nur ein kleiner Aufkleber', wirkung: { umsatz: 400, vertrauen: -1 }, folge: 'Der Aufkleber klebt am Kassenhäuschen. Kaum einer sieht ihn.' },
       { name: 'Ablehnen', wirkung: { vertrauen: 1 }, folge: 'Der Vorstand nickt zufrieden. Der Kassenwart seufzt.' }
     ] },
   { id: 'promis', titel: 'Spiel gegen die Promi-Elf?',
     text: 'Eine Elf aus Schlagersängern und Wetterfeen will unter der Woche gegen uns spielen. Für einen guten Zweck, aber {geld} bleiben bei uns.',
     standard: 2, wahl: [
-      { name: 'Mit der ersten Elf', wirkung: { kasse: 800, fans: 3, frische: -8 }, folge: 'Volles Haus, 9:2 gewonnen, und alle Beine sind schwer.', schlagzeile: 'Wetterfee trifft gegen {verein}: Spaß für 600 Zuschauer' },
-      { name: 'Mit der Jugend', wirkung: { kasse: 300, fans: 2 }, folge: 'Die Talente spielen groß auf. Ein Schlagersänger verlangt danach die Telefonnummer des Torwarts.' },
+      { name: 'Mit der ersten Elf', wirkung: { umsatz: 800, fans: 3, frische: -8 }, folge: 'Volles Haus, 9:2 gewonnen, und alle Beine sind schwer.', schlagzeile: 'Wetterfee trifft gegen {verein}: Spaß für 600 Zuschauer' },
+      { name: 'Mit der Jugend', wirkung: { umsatz: 300, fans: 2 }, folge: 'Die Talente spielen groß auf. Ein Schlagersänger verlangt danach die Telefonnummer des Torwarts.' },
       { name: 'Absagen', wirkung: {}, folge: 'Die Promi-Elf spielt jetzt beim Nachbarverein. Der lacht sich ins Fäustchen.' }
     ] },
   { id: 'waschmaschine', titel: 'Die Waschmaschine ist kaputt',
@@ -159,7 +159,7 @@ export const EREIGNISSE = [
   { id: 'gala', titel: 'Galadinner am Vorabend',
     text: 'Unser Hauptsponsor lädt die ganze Mannschaft zu seinem Firmenjubiläum ein. Leider am Abend vor dem Spiel, mit Buffet und Live-Band.',
     standard: 1, wahl: [
-      { name: 'Alle gehen hin', wirkung: { kasse: 600, vertrauen: 2, frische: -6, moral: 0.98 }, folge: 'Der Sponsor ist gerührt und legt etwas drauf. Um Mitternacht tanzt der Torwart Polonaise.' },
+      { name: 'Alle gehen hin', wirkung: { umsatz: 600, vertrauen: 2, frische: -6, moral: 0.98 }, folge: 'Der Sponsor ist gerührt und legt etwas drauf. Um Mitternacht tanzt der Torwart Polonaise.' },
       { name: 'Nur Trainer und Kapitän', wirkung: { vertrauen: 1 }, folge: 'Höflich und kurz. Der Sponsor hätte sich mehr gewünscht.' },
       { name: 'Absagen', wirkung: { vertrauen: -3 }, folge: 'Der Sponsor ist verschnupft. Der Vorstand ruft zweimal an.' }
     ] },
@@ -203,14 +203,14 @@ export const EREIGNISSE = [
   { id: 'erbe', titel: 'Erbschaft mit Haken',
     text: 'Ein verstorbenes Ehrenmitglied hat dem Verein {geld} vermacht. Bedingung: Das Vereinsheim soll künftig nach seinem Dackel „Waldi“ heißen.',
     standard: 0, wahl: [
-      { name: 'Annehmen', wirkung: { kasse: 3000, fans: -1 }, folge: 'Willkommen im „Waldi-Heim“. Die Fans gewöhnen sich langsam daran.', schlagzeile: '{verein} tauft Vereinsheim auf den Namen eines Dackels' },
-      { name: 'Annehmen und Dackel-Fest feiern', wirkung: { kasse: 2500, fans: 2 }, folge: 'Mit Dackel-Rennen zur Einweihung. Ein bisschen Geld ging für Würstchen drauf, aber alle lieben es.' },
+      { name: 'Annehmen', wirkung: { umsatz: 3000, fans: -1 }, folge: 'Willkommen im „Waldi-Heim“. Die Fans gewöhnen sich langsam daran.', schlagzeile: '{verein} tauft Vereinsheim auf den Namen eines Dackels' },
+      { name: 'Annehmen und Dackel-Fest feiern', wirkung: { umsatz: 2500, fans: 2 }, folge: 'Mit Dackel-Rennen zur Einweihung. Ein bisschen Geld ging für Würstchen drauf, aber alle lieben es.' },
       { name: 'Ablehnen', wirkung: { vertrauen: -2 }, folge: 'Das Geld geht an den Kaninchenzüchterverein. Der Vorstand rauft sich die Haare.' }
     ] },
   { id: 'berater', titel: 'Der Berater von {spieler}',
     text: 'Der Berater von {spieler} steht im Büro: Entweder {geld} Treueprämie, oder sein Klient „denkt über seine Zukunft nach“.',
     standard: 2, wahl: [
-      { name: 'Prämie zahlen', wirkung: { kasse: -1200, spielerFrische: 10, moral: 1.01 }, folge: '{spieler} strahlt und gibt im Training Vollgas.' },
+      { name: 'Prämie zahlen', wirkung: { umsatz: -1200, spielerFrische: 10, moral: 1.01 }, folge: '{spieler} strahlt und gibt im Training Vollgas.' },
       { name: 'Hart bleiben', wirkung: {}, folge: 'Sie zeigen dem Berater freundlich die Tür.',
         wagnis: { chance: 0.6, gut: { vertrauen: 2 }, schlecht: { moral: 0.95 }, folgeGut: '{spieler} kommt am nächsten Tag und sagt, er fühle sich wohl hier. Der Vorstand ist beeindruckt.', folgeSchlecht: '{spieler} schmollt und steckt die halbe Kabine damit an.' } },
       { name: 'Persönliches Gespräch', wirkung: { moral: 0.99 }, folge: 'Ein langes Gespräch ohne Berater. {spieler} bleibt, ist aber noch nicht ganz überzeugt.' }
@@ -249,7 +249,7 @@ export const EREIGNISSE = [
     standard: 0, wahl: [
       { name: 'Würstchen nehmen', wirkung: { fans: 2 }, folge: 'Gratis-Bratwurst für die ersten Zuschauer. Die Stimmung ist großartig.' },
       { name: 'Auf das Geld bestehen', wirkung: { kasse: -200 }, folge: 'Der Anwalt kostet erst einmal etwas.',
-        wagnis: { chance: 0.5, gut: { kasse: 1500 }, schlecht: { fans: -1 }, folgeGut: 'Der Sponsor zahlt doch. Ganz ohne Würstchen.', folgeSchlecht: 'Der Sponsor ist wirklich pleite. Kein Geld, keine Würstchen, schlechte Laune.' } }
+        wagnis: { chance: 0.5, gut: { umsatz: 1500 }, schlecht: { fans: -1 }, folgeGut: 'Der Sponsor zahlt doch. Ganz ohne Würstchen.', folgeSchlecht: 'Der Sponsor ist wirklich pleite. Kein Geld, keine Würstchen, schlechte Laune.' } }
     ] },
   { id: 'maehroboter', titel: 'Mähroboter zum Testen',
     text: 'Eine Firma bietet uns kostenlos einen Mähroboter zum Testen an. Unser Platzwart ist skeptisch.',
@@ -268,7 +268,7 @@ export const EREIGNISSE = [
   { id: 'abschied', titel: 'Abschied für die Legende',
     text: 'Unsere Vereinslegende, 300 Spiele für {verein}, wünscht sich ein Abschiedsspiel mit der aktuellen Mannschaft.',
     standard: 0, wahl: [
-      { name: 'Großes Fest machen', wirkung: { kasse: 700, fans: 4, frische: -6 }, folge: 'Volles Stadion, Tränen und ein letzter Freistoß ins Glück.', schlagzeile: 'Gänsehaut beim Abschied: Legende von {verein} sagt leise Servus' },
+      { name: 'Großes Fest machen', wirkung: { umsatz: 700, fans: 4, frische: -6 }, folge: 'Volles Stadion, Tränen und ein letzter Freistoß ins Glück.', schlagzeile: 'Gänsehaut beim Abschied: Legende von {verein} sagt leise Servus' },
       { name: 'Kleines Spiel nach dem Training', wirkung: { fans: 1, moral: 1.02 }, folge: 'Ein schöner Abend unter Freunden. Die Legende spendiert die Getränke.' },
       { name: 'Keine Zeit im Moment', wirkung: { fans: -3, vertrauen: -2 }, folge: 'Die Legende ist traurig. Die halbe Stadt auch.' }
     ] },
@@ -313,15 +313,15 @@ export const EREIGNISSE = [
   { id: 'trikotdesign', titel: 'Neues Trikot-Design', sponsor: true,
     text: '{sponsor} möchte das Trikot neu gestalten lassen und bietet {geld} dafür. Bedingung: Das Logo wird doppelt so groß.',
     standard: 1, wahl: [
-      { name: 'Großes Logo, volles Geld', wirkung: { kasse: 2500, fans: -2 }, folge: 'Das Logo leuchtet bis in die letzte Reihe. Ein paar Fans nennen das Trikot „die Litfaßsäule“.', schlagzeile: 'Neues Trikot bei {verein}: Das Logo ist kaum zu übersehen' },
-      { name: 'Fans entwerfen mit', wirkung: { kasse: 1000, fans: 3 }, folge: 'Ein Wettbewerb unter den Fans bringt ein wunderschönes Trikot. Das Logo ist normal groß.', schlagzeile: 'Fans entwerfen neues Trikot für {verein}' },
+      { name: 'Großes Logo, volles Geld', wirkung: { umsatz: 2500, fans: -2 }, folge: 'Das Logo leuchtet bis in die letzte Reihe. Ein paar Fans nennen das Trikot „die Litfaßsäule“.', schlagzeile: 'Neues Trikot bei {verein}: Das Logo ist kaum zu übersehen' },
+      { name: 'Fans entwerfen mit', wirkung: { umsatz: 1000, fans: 3 }, folge: 'Ein Wettbewerb unter den Fans bringt ein wunderschönes Trikot. Das Logo ist normal groß.', schlagzeile: 'Fans entwerfen neues Trikot für {verein}' },
       { name: 'Altes Trikot behalten', wirkung: { vertrauen: -1 }, folge: 'Tradition geht vor. {sponsor} ist etwas verschnupft.' }
     ] },
   { id: 'werbespot', titel: 'Sponsor dreht Werbespot', sponsor: true,
     text: '{sponsor} will mit {spieler} einen Werbespot drehen. Gage: {geld}. Der Dreh dauert einen ganzen Trainingstag.',
     standard: 1, wahl: [
-      { name: 'Zusagen', wirkung: { kasse: 1500, spielerFrische: -20 }, folge: '{spieler} lächelt dreißigmal in die Kamera. Am Ende tun die Wangen weh.' },
-      { name: 'Nur kurzes Foto', wirkung: { kasse: 500 }, folge: 'Ein Foto, ein Handschlag, fertig. {sponsor} hätte gern mehr gehabt.' },
+      { name: 'Zusagen', wirkung: { umsatz: 1500, spielerFrische: -20 }, folge: '{spieler} lächelt dreißigmal in die Kamera. Am Ende tun die Wangen weh.' },
+      { name: 'Nur kurzes Foto', wirkung: { umsatz: 500 }, folge: 'Ein Foto, ein Handschlag, fertig. {sponsor} hätte gern mehr gehabt.' },
       { name: 'Absagen', wirkung: { vertrauen: -1 }, folge: 'Training geht vor. {sponsor} sucht sich einen anderen Verein für den Spot.' }
     ] },
   { id: 'firmenlauf', titel: 'Einladung zum Firmenlauf', sponsor: true,
@@ -348,7 +348,7 @@ export const EREIGNISSE = [
     text: '{sponsor} ist mit der sportlichen Lage gar nicht glücklich und kündigt an, die Prämien zu überdenken.',
     standard: 1, wahl: [
       { name: 'Klassenerhalt versprechen', wirkung: {}, folge: 'Sie versprechen dem Sponsor, dass die Mannschaft die Kurve kriegt.',
-        wagnis: { chance: 0.5, gut: { kasse: 1500, vertrauen: 1 }, schlecht: { vertrauen: -3 }, folgeGut: '{sponsor} glaubt Ihnen und legt sogar eine Motivationsprämie drauf.', folgeSchlecht: '{sponsor} hält das für leere Worte und beschwert sich beim Vorstand.' } },
+        wagnis: { chance: 0.5, gut: { umsatz: 1500, vertrauen: 1 }, schlecht: { vertrauen: -3 }, folgeGut: '{sponsor} glaubt Ihnen und legt sogar eine Motivationsprämie drauf.', folgeSchlecht: '{sponsor} hält das für leere Worte und beschwert sich beim Vorstand.' } },
       { name: 'Zum Essen einladen', wirkung: { kasse: -200, vertrauen: 1 }, folge: 'Bei Schnitzel und Bier glätten sich die Wogen.' },
       { name: 'Nicht reagieren', wirkung: { vertrauen: -2 }, folge: '{sponsor} schreibt einen gereizten Brief an den Vorstand.' }
     ] },
@@ -362,8 +362,8 @@ export const EREIGNISSE = [
   { id: 'stadionname', titel: 'Stadion umbenennen?', sponsor: true,
     text: '{sponsor} bietet {geld}, wenn das Stadion eine Saison lang den Firmennamen trägt. Die Traditionalisten sind schon empört.',
     standard: 1, wahl: [
-      { name: 'Namen verkaufen', wirkung: { kasse: 4000, fans: -5 }, folge: 'Das Stadion heißt jetzt anders. In der Kurve hängt ein Protestbanner.', schlagzeile: 'Stadionname verkauft: Fans von {verein} empört' },
-      { name: 'Nur die Haupttribüne', wirkung: { kasse: 1500, fans: -1 }, folge: 'Die Tribüne trägt den Firmennamen, das Stadion bleibt, wie es war.' },
+      { name: 'Namen verkaufen', wirkung: { umsatz: 4000, fans: -5 }, folge: 'Das Stadion heißt jetzt anders. In der Kurve hängt ein Protestbanner.', schlagzeile: 'Stadionname verkauft: Fans von {verein} empört' },
+      { name: 'Nur die Haupttribüne', wirkung: { umsatz: 1500, fans: -1 }, folge: 'Die Tribüne trägt den Firmennamen, das Stadion bleibt, wie es war.' },
       { name: 'Tradition bleibt', wirkung: { fans: 3, vertrauen: -1 }, folge: 'Die Fans feiern die Entscheidung. Der Kassenwart seufzt.' }
     ] },
   { id: 'jugendtrikots', titel: 'Trikots für die Jugend', sponsor: true, nur: 'jugend',
@@ -391,14 +391,14 @@ export const EREIGNISSE = [
     standard: 0, wahl: [
       { name: 'Rathausbalkon', wirkung: { vertrauen: 4, fans: 3 }, folge: 'Tausende auf dem Marktplatz. Der Bürgermeister hält eine viel zu lange Rede.', schlagzeile: 'Meisterempfang: {verein} auf dem Rathausbalkon' },
       { name: 'Autokorso mit den Fans', wirkung: { kasse: -500, fans: 6 }, folge: 'Hupen bis in die Nacht. Die Fans werden davon noch lange erzählen.' },
-      { name: 'Prämie für die Mannschaft', wirkung: { kasse: -2000, moral: 1.05, vertrauen: -1 }, folge: 'Die Spieler freuen sich über die Prämie und starten hochmotiviert in die neue Saison.' }
+      { name: 'Prämie für die Mannschaft', wirkung: { umsatz: -2000, moral: 1.05, vertrauen: -1 }, folge: 'Die Spieler freuen sich über die Prämie und starten hochmotiviert in die neue Saison.' }
     ] },
   { id: 'aufstiegsgeschenk', titel: 'Geschenk zum Aufstieg', sonder: true,
     text: 'Die Stadt gratuliert zum Aufstieg und möchte dem Verein etwas schenken. Zur Wahl stehen neue Stehplätze, ein Flutlicht oder ein Zuschuss in bar.',
     standard: 2, wahl: [
       { name: 'Neue Stehplätze', wirkung: { geschenk: { id: 'steh', anteil: 0 }, fans: 1 }, folge: 'Die Bagger rollen an. Bald passen mehr Fans ins Stadion.' },
       { name: 'Flutlicht', wirkung: { geschenk: { id: 'flutlicht', anteil: 0 } }, folge: 'Bald leuchten vier Masten über dem Platz.' },
-      { name: 'Zuschuss in bar', wirkung: { kasse: 5000 }, folge: 'Der Kassenwart nimmt den Scheck mit beiden Händen.' }
+      { name: 'Zuschuss in bar', wirkung: { umsatz: 5000 }, folge: 'Der Kassenwart nimmt den Scheck mit beiden Händen.' }
     ] },
   { id: 'pokalparty', titel: 'Pokalparty', sonder: true,
     text: 'Der Pokal steht in der Vitrine! Die Fans möchten ihn einmal anfassen. Der Vorstand hat Angst um das gute Stück.',

@@ -29,7 +29,7 @@ import { planSetzen, planWirkung, schwaecheTipp, praemieBetrag, spielerAufPlatz,
 import { belastung, nachEinsatz, erholen } from './liga.js';
 import { HALBZEIT } from '../daten/inhalte.js';
 import { startePokal, beendePokal, verlaengerungSteht, maxWechselJetzt, spielAus, spielLaeuft, tauschePlaetze, stelleUm, setzePressing, setzeHaerte, istPokal } from './spieltag.js';
-import { neuesEreignis, entscheide, neuePresse, antworte, serie, geldWert, medien, presseLage, wirkungText, sonderZustellen, medienNeueSaison } from './medien.js';
+import { neuesEreignis, entscheide, neuePresse, antworte, serie, geldWert, geldVon, medien, presseLage, wirkungText, sonderZustellen, medienNeueSaison } from './medien.js';
 import { EREIGNISSE } from '../daten/medien.js';
 import { MEDIEN } from '../daten.js';
 import { rekorde, rekordeSpiel, rekordeTransfer, akteZeilen, bestenliste, trainerBilanz, erfolgeAnzahl, BUCHFUEHRUNG, BELOHNUNG, AKTE_MAX } from './rekorde.js';
@@ -1005,12 +1005,12 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   const E1 = neuesSpiel(1500), k1 = E1.kasse, f1 = E1.verein.fans;
   rekordeSpiel(E1, { gegner: gegnerVon(E1), ich: 2, du: 1, wett: 'Liga' });
   const brief = E1.post.find(p => p.titel === 'Erfolg: Erster Dreier');
-  ok('Erfolg-Belohnung: erster Sieg bringt Geld und Fans, der Brief nennt die Belohnung', E1.kasse === k1 + geldWert(E1, 500) && Math.abs(E1.verein.fans - Math.min(100, f1 + 1)) < 0.11 && !!brief && brief.text.includes('Belohnung: +'), { k: E1.kasse - k1, brief: brief?.text });
+  ok('Erfolg-Belohnung: erster Sieg bringt Geld und Fans, der Brief nennt die Belohnung', E1.kasse === k1 + geldVon(E1, { umsatz: 500 }) && Math.abs(E1.verein.fans - Math.min(100, f1 + 1)) < 0.11 && !!brief && brief.text.includes('Belohnung: +'), { k: E1.kasse - k1, brief: brief?.text });
   BELOHNUNG.an = false;
   const E2 = neuesSpiel(1500), k2 = E2.kasse;
   try { rekordeSpiel(E2, { gegner: gegnerVon(E2), ich: 2, du: 1, wett: 'Liga' }); } finally { BELOHNUNG.an = true; }
   ok('Erfolg-Belohnung (Gegenprobe): mit abgeschalteter Belohnung bleibt die Kasse gleich', E2.kasse === k2 && rekorde(E2).erfolge.erster_sieg !== undefined);
-  ok('Erfolge: jede Belohnung hat nur erlaubte Wirkungen, jedes Folgeereignis ist ein Sonderereignis', ERFOLGE.every(e => e.belohnung && Object.keys(e.belohnung).every(k => ['kasse', 'fans', 'vertrauen', 'ruf'].includes(k)) && (!e.ereignis || EREIGNISSE.some(x => x.id === e.ereignis && x.sonder))));
+  ok('Erfolge: jede Belohnung hat nur erlaubte Wirkungen, jedes Folgeereignis ist ein Sonderereignis', ERFOLGE.every(e => e.belohnung && Object.keys(e.belohnung).every(k => ['umsatz', 'fans', 'vertrauen', 'ruf'].includes(k)) && (!e.ereignis || EREIGNISSE.some(x => x.id === e.ereignis && x.sonder))));
   // Volles Haus → Bauangebot nach dem Spieltag
   const E3 = neuesSpiel(1501); medien(E3).ereignis = null;
   rekordeSpiel(E3, { gegner: gegnerVon(E3), ich: 0, du: 1, wett: 'Liga', zuschauer: 5000 });

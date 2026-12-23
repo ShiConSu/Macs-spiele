@@ -19,3 +19,8 @@ Stand der Recherche: 22.12.2026. Alle Vereine, Ligen und Partner im Spiel sind e
 - Ausbauten dauern wenige Spieltage statt Jahre.
 - Auf- und Abstieg ohne Relegation: bis zur 3. Liga zwei Vereine, darüber drei.
 - Der Pokal hat 32 Vereine aus der eigenen Liga und der Nachbarliga, kein Teilnehmerfeld aus dem ganzen Land.
+
+## Beträge in Briefen (Stand 23.12.2026)
+- Alltag (Pumpe, Waschmaschine, Taxis) wächst mit den Preisen der Liga: Faktor 1 bis 400.
+- Geschäfte (Sponsoren, Namensrechte, Prämien), Mini-Games und Belohnungen für Erfolge wachsen mit den Einnahmen der Liga: Faktor 1 bis 4.800.
+- Probe über je vier Spielzeiten in Liga 1, 4, 6 und 8 (von unten): Wer immer die einträglichste Antwort wählt, verdient mit Briefen je Saison rund 13 bis 30 % der Startkasse, in allen Ligen ähnlich. Eigene Schätzung, keine Quelle.
