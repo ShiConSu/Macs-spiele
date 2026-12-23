@@ -26,7 +26,7 @@ function brandSpieler(seed, reakt, deckel) {
   return b;
 }
 function pruefSpieler(seed, { lesen, reakt, immer = false, alles = false }) {
-  const p = neuePruefung(seed, seed % 2 ? 'dorf' : 'arena'), gesehen = []; let nr = -1, warte = 0, halt = false;
+  const p = neuePruefung(seed, ['kreisliga', 'profi', 'bundesliga'][seed % 3]), gesehen = []; let nr = -1, warte = 0, halt = false;
   while (!p.fertig) {
     gesehen.push(p.blick); if (p.nr !== nr) { nr = p.nr; warte = lesen; halt = false; } warte -= DT;
     if (warte <= 0) { if (!alles && !beleg(p).peinlich && p.rein === 0) { ablegen(p); continue; } halt = !p.sperre && (immer || gesehen[Math.max(0, gesehen.length - 1 - Math.round(reakt * 60))] === 'liest'); }
