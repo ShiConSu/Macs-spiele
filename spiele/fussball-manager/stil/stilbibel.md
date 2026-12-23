@@ -73,3 +73,4 @@ Gefühl: Ein fröhlicher Lehrfilm erklärt völlig gelassen, was gerade schiefge
 - 2026-12-23 · Mini-Games laufen im Mailfenster statt im Vollbild, ausführliches Ergebnis in der Mail · der Spieler bleibt gefühlt im eigentlichen Spiel
 - 2026-12-23 · „Film ab“ und Lektionsnummern entfernt · der Stil ist Lehrfilm, die Handlung ist Vereinsalltag
 - 2026-12-23 · Comic-Bilder von Vorstand und Buchhalter (KI, Gemini): kühler, etwas dunkler, Ränder laufen ins Nachtblau aus · so passen sie zur Oberfläche und zu den Kabinenbildern
+- 2026-12-23 · Stadionseite bis 5.000 Plätze als Comic-Bild (KI, Gemini), Ausbauten als Einzelteile darüber, Zuschauer und Licht per Code · jeder Ausbau ist sofort sichtbar, ohne ein Bild je Kombination

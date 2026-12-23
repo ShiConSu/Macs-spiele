@@ -2,6 +2,8 @@
 import { neuesSpiel, eigenerVerein, spielerVon, pruefeAufstellung, plaetze, besteElf, naechstesSpiel } from './liga.js';
 import { starteSpieltag, naechsteMinute, spieltagSpielen, laufVorbei, meinSpiel } from './spieltag.js';
 import { exportText, importText } from './speicher.js';
+import { TEILE, STADION_BILDER, teileFuer, bauplatz } from '../daten/stadionbild.js';
+import { STADION } from '../daten/inhalte.js';
 import { MUEDE, formVon, mannschaftsteile, rotation, rotiere, aufgaben, merkeVerlauf, verlaufStelle, verlaufOk, VERLAUF_MAX } from './zentrale.js';
 
 const kopie = x => JSON.parse(JSON.stringify(x));
@@ -58,6 +60,10 @@ export function zentraleTests(ok) {
   ok('Speichern: laufendes Spiel mit Verlaufsleiste und Tickerzeichen bleibt erhalten', mit.ok && JSON.stringify(mit.stand.lauf.druck) === JSON.stringify(S.lauf.druck) && mit.stand.lauf.ticker[0].art === 'tor');
   ok('Speichern: laufendes Spiel von vor der Verlaufsleiste lädt weiter', importText(exportText(alt)).stand?.lauf && lade(() => {}));
   ok('Speichern: kaputte Verlaufsleiste oder falsche Tickerzeichen werden verworfen', !lade(l => { l.druck[0][3] = 99; }) && !lade(l => { l.druck = [[1]]; }) && !lade(l => { l.ticker[0].m = { boese: 1 }; }) && !lade(l => { l.ticker[0].art = 'x'.repeat(40); }));
+  // Dorfplatz-Bild: jeder Ausbau ändert das Bild oder hat einen Bauplatz, jedes Teil hat Bild und Lage
+  const namen = a => teileFuer(a).map(t => t.name).join(), alles = { heim: 1, internat: 1, shop: 1, dach: 1, flutlicht: 1 };
+  ok('Stadionbild: jedes Teil hat Bild und Lage, jeder Ausbau einen Bauplatz', [0, 1, 2, 3].every(steh => [0, 1, 2].every(tribuene => teileFuer({ ...alles, steh, tribuene }).every(t => STADION_BILDER.includes(t.name) && (TEILE[t.name] || t.name.startsWith('sitze'))))) && STADION.every(b => bauplatz(b.id, { steh: 0 }).length > 0));
+  ok('Stadionbild: Dach ohne Tribüne bekommt eine kleine, hohe Tribüne das hohe Dach, Neubeginn ist leer', namen({ dach: 1 }) === 'tribuene,dach,sitze' && namen({ dach: 1, tribuene: 2 }) === 'tribuene2,dach2,sitze2' && namen({}) === '');
 }
 
 // In Node direkt ausführbar: node kern/tests-zentrale.js
