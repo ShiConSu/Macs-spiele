@@ -4,6 +4,7 @@ import { starteSpieltag, naechsteMinute, spieltagSpielen, laufVorbei, meinSpiel 
 import { exportText, importText } from './speicher.js';
 import { TEILE, STADION_BILDER, teileFuer, bauplatz } from '../daten/stadionbild.js';
 import { ORT_TEILE, ORT_BILDER, ORT_BAUPLATZ, ortTeile } from '../daten/stadionort.js';
+import { ARENA_BILDER, ARENA_TEILE, ARENA_BAUPLATZ, UNTERRANG, OBERRANG } from '../daten/arenaort.js';
 import { STADION } from '../daten/inhalte.js';
 import { VEREIN } from '../daten.js';
 import { bauen, ausbauFertig, ausbauName, gesperrt, naechsteStufe, zuschauer, UMZUG_DABEI } from './verein.js';
@@ -74,19 +75,30 @@ export function zentraleTests(ok) {
   const U = neuesSpiel(779), uv = U.verein; U.kasse = 1e9; Object.assign(uv.stadion, { umzug: 0, dach: 0, flutlicht: 0, heim: 1, shop: 0, internat: 0, parkplatz: 0 });
   uv.plaetze = { steh: 1000, sitz: 200 };
   ok('Umzug: auf dem kleinen Dorfplatz gesperrt, ebenso Parkplatz und zweite Stufen', ['umzug', 'parkplatz', 'heim'].every(id => gesperrt(U, id) && !naechsteStufe(U, id) && !bauen(U, id).ok) && !gesperrt(U, 'shop'));
-  uv.plaetze = { steh: VEREIN.dorfplatzMax - 200, sitz: 200 };
+  uv.plaetze = { steh: VEREIN.ortMax[0] - 200, sitz: 200 };
   ok('Umzug: Bei 5.000 Plätzen ist der Dorfplatz voll, der Umzug geht', gesperrt(U, 'steh') && gesperrt(U, 'tribuene') && !gesperrt(U, 'umzug') && ausbauName(U, 'heim') === 'Vereinsheim');
   const fans = uv.fans, n0 = naechsteStufe(U, 'umzug'), geld = U.kasse, b = bauen(U, 'umzug');
   ok('Umzug: kostet den genannten Preis und bringt neue Plätze', b.ok && geld - U.kasse === n0.kosten && uv.bau.plus === n0.plus && n0.plus > 0);
   uv.bau = null; ausbauFertig(U, 'umzug', n0.plus);
-  ok('Umzug: Plätze ziehen mit, fehlende Gebäude sind dabei, Fans freuen sich', uv.plaetze.steh === VEREIN.dorfplatzMax - 200 + n0.plus && uv.plaetze.sitz === 200 && UMZUG_DABEI.every(k => uv.stadion[k] === 1) && uv.fans > fans);
-  ok('Umzug: Danach gibt es zweite Stufen, Parkplatz und größere Ränge, umziehen kann man nur einmal', ['heim', 'shop', 'internat', 'parkplatz', 'steh', 'tribuene'].every(id => naechsteStufe(U, id)) && ausbauName(U, 'heim') === 'Klubhaus' && !naechsteStufe(U, 'umzug') && !gesperrt(U, 'umzug'));
+  ok('Umzug: Plätze ziehen mit, fehlende Gebäude sind dabei, Fans freuen sich', uv.plaetze.steh === VEREIN.ortMax[0] - 200 + n0.plus && uv.plaetze.sitz === 200 && Object.keys(UMZUG_DABEI[1]).every(k => uv.stadion[k] === 1) && uv.fans > fans);
+  ok('Umzug: Danach gibt es zweite Stufen, Parkplatz und größere Ränge, die Arena braucht mehr Plätze', ['heim', 'shop', 'internat', 'parkplatz', 'steh', 'tribuene'].every(id => naechsteStufe(U, id)) && ausbauName(U, 'heim') === 'Klubhaus' && gesperrt(U, 'umzug') && !naechsteStufe(U, 'umzug') && ausbauName(U, 'umzug') === 'Umzug in die Arena');
   uv.plaetze = { steh: 90000, sitz: 90000 }; const gegner = naechstesSpiel(U).gast === U.eigen ? naechstesSpiel(U).heim : naechstesSpiel(U).gast, besucher = zuschauer(U, gegner).gesamt; uv.stadion.parkplatz = 1;
   ok('Parkplatz: bringt etwa 5 % mehr Zuschauer', Math.abs(zuschauer(U, gegner).gesamt / besucher - VEREIN.parkplatz) < 0.01);
+  // Zweiter Umzug in die Arena
+  Object.assign(uv.stadion, { umzug: 1, heim: 1, shop: 2, internat: 1, parkplatz: 0 }); uv.plaetze = { steh: 10000, sitz: VEREIN.ortMax[1] - 10000 };
+  const n2 = naechsteStufe(U, 'umzug');
+  ok('Arena: Bei 25.000 Plätzen ist das Stadion voll, der Umzug in die Arena geht', gesperrt(U, 'steh') && gesperrt(U, 'tribuene') && n2?.stufe === 2 && n2.kosten > n0.kosten);
+  ausbauFertig(U, 'umzug', n2.plus);
+  ok('Arena: Alle Gebäude sind modern, Parkplatz ist dabei, mehr Umzüge gibt es nicht', uv.stadion.umzug === 2 && ['heim', 'shop', 'internat'].every(k => uv.stadion[k] === 2) && uv.stadion.parkplatz === 1 && !naechsteStufe(U, 'umzug') && !gesperrt(U, 'umzug') && naechsteStufe(U, 'steh') && naechsteStufe(U, 'tribuene'));
+  ok('Arena: jede Stufe hat Bild, Sitze und Lage, alle Sitzblöcke liegen in der linken Bildhälfte', [1, 2, 3].every(r => ARENA_BILDER.includes('arena' + r) && ARENA_TEILE['sitze' + r]) && ['steh', 'tribuene', 'heizung'].every(id => ARENA_BAUPLATZ[id]) && [...UNTERRANG.bloecke, ...OBERRANG.bloecke].every(b => b.plaetze > 0 && [...b.hinten, ...b.vorn].every(([x]) => x < 1360)));
   // Spielstand von vor dem Umzug
   const altstand = (steh, stadion) => { const x = kopie(neuesSpiel(780)); x.verein.plaetze = { steh, sitz: 100 }; Object.assign(x.verein.stadion, { heim: 0, shop: 0, dach: 0 }, stadion); delete x.verein.stadion.umzug; delete x.verein.stadion.parkplatz; return importText(exportText(x)); };
   const grossAlt = altstand(6000), kleinAlt = altstand(900), g = (grossAlt.stand ?? grossAlt)?.verein, k = (kleinAlt.stand ?? kleinAlt)?.verein;
   ok('Alter Spielstand: ab 5.000 Plätzen schon umgezogen, darunter noch auf dem Dorfplatz', g?.stadion.umzug === 1 && g.stadion.heim === 1 && g.stadion.parkplatz === 0 && k?.stadion.umzug === 0 && k.stadion.heim === 0);
+  const a1 = altstand(30000), st1 = (a1.stand ?? a1)?.verein?.stadion, zwischenstand = kopie(neuesSpiel(781));
+  zwischenstand.verein.plaetze = { steh: 10000, sitz: 20000 }; Object.assign(zwischenstand.verein.stadion, { umzug: 1, heim: 1, parkplatz: 0 });
+  const st2 = importText(exportText(zwischenstand)).stand?.verein.stadion;
+  ok('Alter Spielstand: über 25.000 Plätzen steht der Verein in der modernen Arena', [st1, st2].every(x => x?.umzug === 2 && x.heim === 2 && x.parkplatz === 1));
   ok('Stadionbild: Dach ohne Tribüne bekommt eine kleine, hohe Tribüne das hohe Dach, Neubeginn ist leer', namen({ dach: 1 }) === 'tribuene,dach,sitze' && namen({ dach: 1, tribuene: 2 }) === 'tribuene2,dach2,sitze2' && namen({}) === '');
 }
 

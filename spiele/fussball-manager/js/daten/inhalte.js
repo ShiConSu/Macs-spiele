@@ -78,7 +78,7 @@ export const STADION = [
   { id: 'shop', name: 'Fanshop', max: 2, kosten: 10000, bau: 3, text: '50 % mehr Fanartikel verkauft', name2: 'Großer Fanshop', text2: 'Doppelt so viele Fanartikel wie ohne Shop' },
   { id: 'internat', name: 'Jugendinternat', max: 2, kosten: 25000, bau: 8, text: 'Bessere Talente aus der eigenen Jugend', name2: 'Akademie', text2: 'Noch bessere Talente aus der eigenen Jugend' },
   { id: 'parkplatz', name: 'Parkplatz', max: 1, kosten: 14000, bau: 3, text: '5 % mehr Zuschauer, weil alle ihr Auto loswerden' },
-  { id: 'umzug', name: 'Umzug ins Stadion', max: 1, kosten: 10000, bau: 8, text: 'Mehr Platz zum Wachsen, gepflegter Rasen, alle Gebäude' }
+  { id: 'umzug', name: 'Umzug ins Stadion', max: 2, kosten: 10000, bau: 8, text: 'Mehr Platz zum Wachsen, gepflegter Rasen, alle Gebäude', name2: 'Umzug in die Arena', text2: 'Arena am Stadtrand, alles modern, viel Platz zum Wachsen' }
 ];
 export const PERSONAL = [
   { id: 'co', name: 'Co-Trainer', text: 'Spieler erholen sich schneller' },
@@ -123,6 +123,7 @@ export const POST = {
   sponsorAngebot: { von: 'Manager-Assistent', titel: 'Sponsorenangebote: {platz}', text: 'Für {platz} liegen neue Angebote vor. Unter Verein → Sponsoren können Sie wählen. Entscheiden Sie sich nicht, nehme ich in {tage} Spieltagen das ausgewogene Angebot.' },
   sponsorAuto: { von: 'Manager-Assistent', titel: 'Neuer Sponsor: {name}', text: 'Damit kein Geld verloren geht, habe ich für {platz} unterschrieben: {betrag} je Spieltag, {praemie} je Sieg, bis {bis}.' },
   bauFertig: { von: 'Platzwart', titel: '{name} ist fertig', text: 'Die Bauarbeiter sind abgezogen. {text}. Ich habe schon mal den Besen geschwungen.' },
+  arenaFertig: { von: 'Platzwart', titel: 'Einweihung: Willkommen in der Arena!', text: 'Die Arena steht, {plaetze} Plätze, mit eigener Straßenbahnhaltestelle. Klubhaus, Akademie, Fanshop und Parkplatz sind auf dem neuesten Stand. Der Bürgermeister hat diesmal die Schere vergessen und das Band durchgebissen. Die Schubkarre steht jetzt in einer Vitrine.' },
   umzugFertig: { von: 'Platzwart', titel: 'Einweihung: Wir sind umgezogen!', text: 'Das neue Stadion steht, {plaetze} Plätze. Alles ist mit umgezogen, sogar die Schubkarre. Der Bürgermeister hat das Band beim dritten Versuch durchgeschnitten, und auf dem neuen Rasen wächst tatsächlich Gras. Ab jetzt lassen sich die alten Gebäude modernisieren.' },
   ausverkauft: { von: 'Kassenwart', titel: 'Ausverkauft!', text: 'Gegen {gegner} war jeder Platz belegt, {zahl} Leute wollten mehr. Ein Ausbau würde sich lohnen.' },
   lagerLeer: { von: 'Fanshop', titel: 'Fanartikel ausverkauft', text: 'Das Lager ist leer. Unter Verein → Fans & Shop können Sie nachbestellen oder das automatische Nachbestellen einschalten.' },
