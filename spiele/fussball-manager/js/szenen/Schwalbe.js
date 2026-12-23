@@ -7,7 +7,7 @@ import { lautstaerke } from '../ui/klang.js';
 import { SCHWALBE, neueSchule, schritt, druecke, lasse, plan, laufDauer, flugDauer, anteil, ergebnis, bilanz } from '../kern/schwalbe.js';
 
 export const SCHWALBE_TOENE = ['schwalbe_plumps', 'schwalbe_flug', ...[1, 2, 3].flatMap(i => [`schwalbe_schrei${i}_a`, `schwalbe_schrei${i}_b`])];
-const SCHREIE = ['AAARGH!', 'AAAUUUAAA!', 'NEEEIIIN!'];
+const SCHREIE = ['AAAAAHHH!', 'AAAUUUAAA!', 'AAAAARGH!'];
 const FEIN = 1.5, WEG = { von: 70, bis: 640 }, STEHT = 552, LIEGT = 580, MATTE = 925, RING = 122, JURY = [906, 1041, 1176], TAFEL = { x: 290, y: 118 };
 const TITEL = { held: 'Oscarreif gefallen!', glimpflich: 'Halbwegs glaubwürdig', abgebrannt: 'Durchschaut!' };
 const AUFGABE = { lauf: ['Abheben!', 'Klick im grünen Feld'], flug: ['Haltung!', 'Klick, wenn der Ring passt'], gleich: ['Gleich schreien!', 'Erst drücken, wenn sie liegt'], schrei: ['Jetzt schreien!', 'Halten, im Grünen loslassen'] };
