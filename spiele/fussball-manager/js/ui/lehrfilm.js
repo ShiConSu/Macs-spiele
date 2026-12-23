@@ -45,8 +45,8 @@ export function filmbalken(s, x, y, b, name) {
   const spur = s.add.rectangle(x + 16, y + 33, b - 32, 11, FF.spur).setOrigin(0).setStrokeStyle(2, FF.tinte), balken = s.add.rectangle(x + 16, y + 33, b - 32, 11, FF.petrol).setOrigin(0);
   return { teile: [karte, t, w, spur, balken], setze(anteil, farbe, zusatz) { balken.setScale(Math.max(0.001, anteil), 1).setFillStyle(farbe); if (w.text !== zusatz) w.setText(zusatz); } };
 }
-// Alter Film über allem. Liefert bild(uhr): je Trickfilmbild neues Korn, Kratzer und ein Hauch Wackeln der Welt.
-export function altfilm(s, welt) {
+// Alter Film über allem. korndichte unter 1 schont gemalte Hintergründe. Liefert bild(uhr): je Trickfilmbild neues Korn, Kratzer und ein Hauch Wackeln der Welt.
+export function altfilm(s, welt, korndichte = 1) {
   if (!s.textures.exists('film_korn')) {
     const t = s.textures.createCanvas('film_korn', 256, 256), c = t.getContext(), d = c.createImageData(256, 256);
     for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() < 0.5 ? 20 : 250; d.data[i] = v; d.data[i + 1] = v; d.data[i + 2] = v * 0.9; d.data[i + 3] = Math.random() * 34; }
@@ -55,7 +55,7 @@ export function altfilm(s, welt) {
     v.addColorStop(0, 'rgba(20,14,8,0)'); v.addColorStop(1, 'rgba(20,14,8,0.42)'); k.fillStyle = v; k.fillRect(0, 0, BREITE, HOEHE);
     k.fillStyle = '#0b0908'; k.beginPath(); k.rect(0, 0, BREITE, HOEHE); k.roundRect(7, 7, BREITE - 14, HOEHE - 14, 28); k.fill('evenodd'); r.refresh();
   }
-  const korn = s.add.tileSprite(0, 0, BREITE, HOEHE, 'film_korn').setOrigin(0).setDepth(90), schaden = s.add.graphics().setDepth(91); s.add.image(0, 0, 'film_rahmen').setOrigin(0).setDepth(92);
+  const korn = s.add.tileSprite(0, 0, BREITE, HOEHE, 'film_korn').setOrigin(0).setDepth(90).setAlpha(korndichte), schaden = s.add.graphics().setDepth(91); s.add.image(0, 0, 'film_rahmen').setOrigin(0).setDepth(92);
   let letztes = -1;
   return uhr => {
     const n = Math.floor(uhr * 12); if (n === letztes || (ruhig() && letztes >= 0)) return; letztes = n;

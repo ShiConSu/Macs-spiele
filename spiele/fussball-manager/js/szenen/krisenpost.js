@@ -38,7 +38,7 @@ export function starteFilm(sz, id, sp) {
     sz.neu();
   };
   sz.scene.launch(sp.szene, {
-    fenster: { x, y: rahmen(b).y, b }, ort: ort(sz), seed: (stand.seed ^ (stand.saison * 131 + stand.spieltag)) >>> 0,
+    fenster: { x, y: rahmen(b).y, b }, ort: ort(sz), stufe: stufeVon(stand), seed: (stand.seed ^ (stand.saison * 131 + stand.spieltag)) >>> 0,
     ergebnis: (art, bilanz) => { entscheide(stand, id, false, art, bilanz); speichern(stand, nr); }, // zählt sofort, auch wenn danach das Fenster zugeht
     fertig: zurueck, zurueck
   });
