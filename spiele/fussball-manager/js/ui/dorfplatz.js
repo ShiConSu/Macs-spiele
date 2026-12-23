@@ -1,7 +1,9 @@
-// Zeichnet den Dorfplatz als Comic: Grundbild, gebaute Teile, Zuschauer, Flutlichtschein, Baustelle.
+// Zeichnet den Dorfplatz als Comic: Grundbild, gebaute Teile, Zuschauer, Flutlichtschein, Geplantes.
 // Alles in den Maßen des Grundbilds (1440 × 810), einmal als Textur. Das Stadion nach dem Umzug: ui/stadionort.js, die Arena: ui/arenaort.js.
 import { SCHAERFE } from './thema.js';
-import { BILD_B, BILD_H, STADION_BILDER, teileFuer, lage, bauplatz, BAUPLATZ } from '../daten/stadionbild.js';
+import { BILD_B, BILD_H, STADION_BILDER, teileFuer, lage } from '../daten/stadionbild.js';
+import { geplanteTeile } from '../daten/baustelle.js';
+import { maleGeplantes } from './baustelle.js';
 
 export const zz = i => { const t = Math.sin(i * 12.9898 + 4.1414) * 43758.5453; return t - Math.floor(t); }; // fester Zufall, Bild bleibt gleich
 const rgb = n => [n >> 16, (n >> 8) & 255, n & 255];
@@ -84,19 +86,7 @@ function amGelaender(c, voll, f, tribuene) {
   c.restore();
 }
 
-const pfad = (c, p) => { c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
-export function baustelle(c, p) {
-  pfad(c, p); c.fillStyle = 'rgba(255,207,74,0.24)'; c.fill(); c.save(); c.setLineDash([13, 9]); c.lineWidth = 4; c.strokeStyle = '#ffcf4a'; c.stroke(); c.restore();
-  const x = p.reduce((s, q) => s + q[0], 0) / p.length, y = p.reduce((s, q) => s + q[1], 0) / p.length + 14, s = 0.9 + Math.max(0, y - 280) / 600;
-  c.save(); c.translate(Math.max(60, Math.min(BILD_B - 60, x)), Math.min(y, 786)); c.scale(s, s); c.lineJoin = 'round'; c.strokeStyle = TUSCHE; c.lineWidth = 2.4;
-  c.fillStyle = '#6b4e35'; c.beginPath(); c.moveTo(-58, 4); c.quadraticCurveTo(-44, -20, -30, -22); c.quadraticCurveTo(-14, -24, -2, 4); c.closePath(); c.fill(); c.stroke(); // Erdhaufen
-  c.lineWidth = 1.4; c.beginPath(); c.moveTo(-44, -6); c.lineTo(-36, -12); c.moveTo(-30, -4); c.lineTo(-22, -12); c.stroke();
-  c.lineWidth = 2.4; c.fillStyle = '#7a5b3c'; for (const b of [2, 46]) { c.beginPath(); c.rect(b, -24, 5, 30); c.fill(); c.stroke(); } // Absperrung
-  c.save(); c.beginPath(); c.rect(-6, -26, 66, 13); c.fillStyle = '#efe9dc'; c.fill(); c.clip(); c.fillStyle = '#c8402f'; for (let i = -1; i < 5; i++) { c.beginPath(); c.moveTo(-6 + i * 18, -13); c.lineTo(3 + i * 18, -13); c.lineTo(12 + i * 18, -26); c.lineTo(3 + i * 18, -26); c.fill(); } c.restore();
-  c.beginPath(); c.rect(-6, -26, 66, 13); c.stroke(); c.restore();
-}
-
-// o: { ausbau, bau: id, farbe1, farbe2, voll: {steh, sitz} 0–1 }
+// o: { ausbau, nachher: ausbau nach der laufenden Baustelle oder leer, farbe1, farbe2, voll: {steh, sitz} 0–1 }
 export function maleDorfplatz(s, c, B, H, o) {
   const a = o.ausbau, f = [o.farbe1, o.farbe2], bild = n => s.textures.get(bildName(n)).getSourceImage(), voll = o.voll ?? { steh: 0.35, sitz: 0.35 };
   c.save(); c.scale(B / BILD_B, H / BILD_H); c.imageSmoothingQuality = 'high';
@@ -106,13 +96,15 @@ export function maleDorfplatz(s, c, B, H, o) {
     for (let i = 1; i < 12; i++) { const y = zwischen(320, 651, (i / 12) ** 1.35), t = (y - 320) / 331; c.beginPath(); c.moveTo(zwischen(366, 142, t), y); c.lineTo(zwischen(1078, 1300, t), y); c.stroke(); }
     c.restore();
   }
-  for (const id of ['heim', 'internat', 'shop']) if (o.umrisse !== false && !a[id] && o.bau !== id) { pfad(c, BAUPLATZ[id][0]); c.save(); c.setLineDash([8, 9]); c.lineWidth = 2.4; c.strokeStyle = 'rgba(225,232,245,0.5)'; c.stroke(); c.restore(); }
   const tribuene = a.tribuene || a.dach;
+  const teilZeichnen = (k, t) => {
+    const [x, y, b, h] = lage(t.name, t.gespiegelt), was = t.faerben ? gefaerbt(bild(t.name), o.farbe1) : bild(t.name);
+    k.save(); if (t.gespiegelt) { k.translate(2 * x + b, 0); k.scale(-1, 1); } k.drawImage(was, x, y, b, h); k.restore();
+  };
   let steht = false;
   for (const t of teileFuer(a)) {
     if (t.name.startsWith('steh') && !steht) steht = true;
-    const [x, y, b, h] = lage(t.name, t.gespiegelt), was = t.faerben ? gefaerbt(bild(t.name), o.farbe1) : bild(t.name);
-    c.save(); if (t.gespiegelt) { c.translate(2 * x + b, 0); c.scale(-1, 1); } c.drawImage(was, x, y, b, h); c.restore();
+    teilZeichnen(c, t);
     if (t.faerben) sitzende(c, t.name === 'sitze2' ? 'tribuene2' : 'tribuene', voll.sitz, f);
     if (t.name.startsWith('steh')) stehende(c, t.name, voll.steh, f, t.gespiegelt);
   }
@@ -123,7 +115,7 @@ export function maleDorfplatz(s, c, B, H, o) {
     c.translate(720, 480); c.scale(1, 0.42); const g = c.createRadialGradient(0, 0, 0, 0, 0, 620); g.addColorStop(0, 'rgba(235,245,190,0.2)'); g.addColorStop(1, 'rgba(235,245,190,0)'); c.fillStyle = g; c.fillRect(-620, -620, 1240, 1240);
     c.restore();
   }
-  if (o.bau) for (const p of bauplatz(o.bau, a)) baustelle(c, p);
+  maleGeplantes(c, geplanteTeile(a, o.nachher), teilZeichnen);
   c.restore();
 }
 

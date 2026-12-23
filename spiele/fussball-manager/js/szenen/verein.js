@@ -1,9 +1,9 @@
 // Oberfläche für den Bereich „Verein“: Finanzen, Sponsoren, Stadion, Fans, Personal (Vorstand in vorstand.js).
 // Alle Funktionen bekommen die Büro-Szene (sz) und zeichnen in deren Inhaltsbereich.
 import { arenaTextur } from '../ui/arena.js';
-import { comicTextur, maleDorfplatz, dorfplatzGeladen } from '../ui/dorfplatz.js';
-import { maleArenaort, arenaortGeladen } from '../ui/arenaort.js';
-import { maleStadionort, ortGeladen } from '../ui/stadionort.js';
+import { comicTextur } from '../ui/dorfplatz.js';
+import { comicOrt } from '../ui/comicstadion.js';
+import { balkenOrt } from '../daten/baustelle.js';
 import { BILD_B } from '../daten/stadionbild.js';
 import { text, fett, zahl, knopf, tafel, zeile, balken, umschalter, passend, INHALT, KNOPF_H, T, F, K } from '../ui.js';
 import { STADION, PERSONAL, AKTIONEN, STUFEN } from '../daten/inhalte.js';
@@ -14,7 +14,7 @@ import { leuteBild, buchhalterBild, spruch } from './leute.js';
 import { vereinsDaten, eigenerVerein, wochenGehaelter, saisonFinanzen, euro, stufeVon } from '../kern/liga.js';
 import {
   PLAETZE, platzName, kapazitaet, zuschauer, bauen, naechsteStufe, setzePreis, bestellen, aktionPlanen, aktionMoeglich,
-  buchhalterLage, sponsorAnnehmen, setzePersonal, personalKosten, ausbauDef, auslastung, ausbauNutzen, ausbauName, ausbauText, gesperrt, stadionBild, aktionKosten
+  buchhalterLage, sponsorAnnehmen, setzePersonal, personalKosten, ausbauDef, auslastung, ausbauNutzen, ausbauName, ausbauText, gesperrt, stadionBild, stadionNachher, aktionKosten
 } from '../kern/verein.js';
 
 const { x: X, y: Y, b: B, h: H, r: R } = INHALT, HB = (B - 16) / 2, X2 = X + HB + 16;
@@ -94,7 +94,7 @@ function sponsoren(sz) {
 }
 
 // ---------- Stadion ----------
-// Links das Stadion als Grafik (Blick von oben, wächst mit jedem Ausbau, Baustelle gelb gestrichelt), darunter die Auslastung,
+// Links das Stadion als Grafik (Blick von oben, wächst mit jedem Ausbau, Baustelle mit gelbem Umriss), darunter die Auslastung,
 // rechts die Ausbauten: das Nützlichste zuerst, Fertiges zuletzt.
 function stadion(sz) {
   const s = sz.stand, v = s.verein, kap = kapazitaet(s), au = auslastung(s), lb = 720, hb = 396, x = X + lb + 16, b = R - x;
@@ -133,30 +133,62 @@ function stadion(sz) {
   });
 }
 
-// Blick von oben ins Stadion: jeder Ausbau ist zu sehen, Baustellen sind gelb, noch nicht Gebautes ist blass umrandet.
-// Zuschauer sitzen und stehen so dicht wie zuletzt im Schnitt.
+// Das Stadion als Bild: jeder Ausbau ist zu sehen, was gerade gebaut wird, steht blass mit gelbem Umriss und Fortschrittsbalken da.
+// Zuschauer sitzen und stehen so dicht wie zuletzt im Schnitt. Namen erscheinen erst, wenn die Maus auf einem Gebäude liegt (Handy: antippen).
 // Vor dem Umzug ist es der gezeichnete Dorfplatz, danach das gezeichnete Stadion, nach dem zweiten die gezeichnete Arena. Fehlt ein Bild, springt ui/arena.js ein.
-const DORF_NAMEN = [['heim', 'Vereinsheim', 408, 282], ['internat', 'Internat', 948, 52], ['shop', 'Fanshop', 1106, 292]];
-const ORT_NAMEN = [['heim', 'Vereinsheim', 506, 402], ['internat', 'Internat', 912, 254], ['shop', 'Fanshop', 968, 402]];
-const ARENA_NAMEN = { heim: ['Klubhaus', 285, 268, 'Klubwelt', 285, 194], internat: ['Akademie', 1110, 252, 'Leistungszentrum', 1110, 194], shop: ['Großer Fanshop', 1302, 320, 'Megastore', 1346, 288] };
-const arenaNamen = a => Object.entries(ARENA_NAMEN).map(([id, n]) => [id, ...n.slice(a[id] > 2 ? 3 : 0).slice(0, 3)]).concat(a.parkplatz > 1 ? [['parkplatz', 'Parkhaus', 1362, 350]] : []);
-function zeichneComic(sz, x, y, b, h, v, o, male, namen) {
+// GEBAEUDE: je Ort die Fläche im Grundbild (1440 × 810) als x, y, Breite, Höhe. In der Arena sind die Top-Gebäude höher.
+const GEBAEUDE = [
+  { heim: [264, 92, 250, 178], internat: [890, 82, 124, 180], shop: [1020, 106, 172, 162] },
+  { heim: [416, 272, 188, 120], internat: [832, 266, 74, 124], shop: [910, 270, 120, 122], parkplatz: [390, 698, 1050, 112] },
+  { heim: [196, 280, 180, 118], internat: [1068, 268, 84, 110], shop: [1130, 294, 110, 114], parkplatz: [150, 670, 1240, 140] }
+];
+const ARENA_HOCH = { heim: [208, 226, 168, 176], internat: [1068, 226, 104, 150], shop: [1130, 262, 118, 148], parkplatz: [1282, 378, 158, 160] };
+const gebaeudeFlaeche = (st, id) => (st.umzug > 1 && st[id] > (id === 'parkplatz' ? 1 : 2) ? ARENA_HOCH : GEBAEUDE[st.umzug])[id];
+function gebaeudeName(s, st, id) {
+  const a = ausbauDef(id), stufe = st[id];
+  if (s.verein.bau?.id === id) return `${ausbauName(s, id)}, noch ${s.verein.bau.rest} ${s.verein.bau.rest === 1 ? 'Spieltag' : 'Spieltage'}`;
+  return stufe ? a['name' + stufe] ?? a.name : `${a.name}, noch nicht gebaut`;
+}
+function zeichneComic(sz, x, y, b, h, st, o, male) {
+  const s = sz.stand, m = b / BILD_B, bau = s.verein.bau;
   comicTextur(sz, 'stadionbild', b, h, o, { radius: 14, male });
   sz.rein(sz.add.image(x, y, 'stadionbild').setOrigin(0).setDisplaySize(b, h));
-  const m = b / BILD_B;
-  for (const [id, name, px, py] of namen) {
-    const da = o.ausbau[id], t = (da ? fett : text)(sz, x + px * m, y + (da || id !== 'internat' ? py : 215) * m, name, 24, da ? T.text : id === v.bau?.id ? T.gelb : T.text2).setOrigin(0.5);
-    sz.rein(sz.add.rectangle(t.x, t.y, t.width + 12, 22, F.grund, 0.62).setRounded(6), t);
-    sz.inhalt.bringToTop(t);
+  const ort = bau && balkenOrt(bau.id, st, o.nachher), felder = Object.keys(GEBAEUDE[st.umzug]).filter(id => id !== 'parkplatz' || st.parkplatz || bau?.id === id).map(id => [id, gebaeudeFlaeche(o.nachher ?? st, id)]);
+  if (ort) {
+    const bx = Math.max(x + 50, Math.min(x + b - 50, x + ort[0] * m)), by = Math.max(y + 41, y + ort[1] * m); // darüber bleibt Platz für das Schild
+    fortschritt(sz, bx, by, ausbauDef(bau.id).bau, bau.rest);
+    if (!felder.some(([id]) => id === bau.id)) felder.push([bau.id, [(bx - x) / m - 100, (by - y) / m - 24, 200, 48]]);
   }
+  // Schild mit dem Namen, ein einziges für alle Gebäude
+  const t = fett(sz, 0, 0, '', 24).setOrigin(0.5), r = sz.add.rectangle(0, 0, 10, 26, F.grund, 0.86).setRounded(6), schild = sz.add.container(0, 0, [r, t]).setVisible(false);
+  let offen = '', uhr = null;
+  const zu = () => { offen = ''; if (schild.active) schild.setVisible(false); };
+  const zeige = (id, [fx, fy, fb]) => {
+    offen = id; t.setText(gebaeudeName(s, st, id)); r.setSize(t.width + 16, 26).setOrigin(0.5);
+    const halb = t.width / 2 + 14, unten = bau?.id === id && ort ? ort[1] * m - 24 : fy * m - 16;
+    schild.setPosition(Math.max(x + halb, Math.min(x + b - halb, x + (fx + fb / 2) * m)), Math.max(y + 18, y + unten)).setVisible(true);
+  };
+  for (const [id, f] of felder) {
+    const feld = sz.add.rectangle(x + f[0] * m, y + f[1] * m, f[2] * m, f[3] * m, 0xffffff, 0.001).setOrigin(0).setInteractive();
+    // Maus: Schild weg, sobald sie das Gebäude verlässt. Finger: Schild bleibt nach dem Antippen kurz stehen
+    const tippen = p => { zeige(id, f); uhr?.remove(); uhr = p.wasTouch ? sz.time.delayedCall(1800, zu) : null; };
+    feld.on('pointerover', tippen).on('pointerdown', tippen).on('pointerout', p => { if (!p.wasTouch && offen === id) zu(); });
+    feld.name = 'gebaeude-' + id; sz.rein(feld);
+  }
+  schild.name = 'gebaeudeschild'; sz.rein(schild);
+}
+// Fortschrittsbalken einer Baustelle: ein Feld je Spieltag Bauzeit, fertige Spieltage sind gelb
+function fortschritt(sz, x, y, tage, rest) {
+  const b = 88, je = (b - 8) / tage, g = sz.add.graphics();
+  g.fillStyle(F.grund, 0.9).fillRoundedRect(x - b / 2, y - 8, b, 16, 6).lineStyle(1.5, F.gelb, 1).strokeRoundedRect(x - b / 2, y - 8, b, 16, 6);
+  for (let i = 0; i < tage; i++) g.fillStyle(i < tage - rest ? F.gelb : 0xffffff, i < tage - rest ? 1 : 0.2).fillRect(x - b / 2 + 4 + i * je + 1, y - 4, je - 2, 8);
+  sz.rein(g);
 }
 export function zeichneStadion(sz, x, y, b, h, stand) {
   const v = stand.verein, st = stadionBild(stand), vd = vereinsDaten(stand.eigen), au = auslastung(stand);
   const voll = au ? { steh: au.steh / 100, sitz: au.sitz / 100 } : { steh: 0.35, sitz: 0.35 };
-  const o = { ausbau: st, bau: v.bau?.id, farbe1: vd.farbe1, farbe2: vd.farbe2, voll };
-  if (!st.umzug && dorfplatzGeladen(sz)) return zeichneComic(sz, x, y, b, h, v, o, maleDorfplatz, DORF_NAMEN);
-  if (st.umzug === 2 && arenaortGeladen(sz)) return zeichneComic(sz, x, y, b, h, v, o, maleArenaort, arenaNamen(st));
-  if (st.umzug === 1 && ortGeladen(sz)) return zeichneComic(sz, x, y, b, h, v, o, maleStadionort, ORT_NAMEN.map(([id, name, ...p]) => [id, st[id] > 1 ? ausbauDef(id).name2 : name, ...p]));
+  const o = { ausbau: st, nachher: stadionNachher(stand), farbe1: vd.farbe1, farbe2: vd.farbe2, voll }, male = comicOrt(sz, st);
+  if (male) return zeichneComic(sz, x, y, b, h, st, o, male);
   const pr = arenaTextur(sz, 'stadionbild', b, h, { kamera: 'luft', ausbau: st, bau: v.bau?.id, farbe1: vd.farbe1, farbe2: vd.farbe2, voll, umrisse: true }, { radius: 14 });
   sz.rein(sz.add.image(x, y, 'stadionbild').setOrigin(0).setDisplaySize(b, h));
   for (const [id, name, ort] of [['heim', 'Vereinsheim', [-64, 60, 0]], ['internat', 'Internat', [0, 71, 9]], ['shop', 'Fanshop', [63, 60, 0]]]) {

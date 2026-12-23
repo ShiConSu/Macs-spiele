@@ -79,4 +79,5 @@ Gefühl: Ein fröhlicher Lehrfilm erklärt völlig gelassen, was gerade schiefge
 - 2026-12-23 · Arena ab 25.000 Plätzen als Comic am Stadtrand (Straßenbahn, Gewerbehallen, Skyline), drei ganze Bilder statt Einzelteile · die Umgebung wächst mit dem Verein: Dorf, Ortsrand, Stadtrand
 - 2026-12-23 · Zentrale und Zeitungsfoto zeigen Ausschnitte derselben Comic-Stadien, auch beim Gegner · ein Stadion sieht überall gleich aus
 - 2026-12-23 · Klubwelt, Megastore, Leistungszentrum und Parkhaus als letzte Stufe, nur in der Arena, größer und heller als vorher · in der 1. Liga soll es noch etwas zu bauen geben
+- 2026-12-23 · Baustellen im Stadionbild: das künftige Gebäude blass mit gelbem Umriss, darüber ein Balken mit einem Feld je Spieltag. Gebäudenamen nur beim Drüberfahren oder Antippen, keine Rahmen um leere Bauplätze · das Bild bleibt ruhig, der Fortschritt ist trotzdem klar
 - 2026-12-23 · Mini-Games bekommen gemalte Kulissen und Figuren (KI, Gemini) statt gezeichneter Lehrfilm-Bilder, zuerst Brand am Grillstand, dann Der Steuerprüfer und Die Schwalbenschule · passt zu Stadion, Kabine und Vorstand, und je Liga gibt es einen eigenen Ort

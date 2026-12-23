@@ -465,6 +465,10 @@ export class Buero extends Phaser.Scene {
       let vfehler = '';
       for (const [id] of ANSICHTEN) { try { this.vereinAnsicht = id; this.zeige('Verein'); } catch (e) { vfehler += id + ': ' + e.message + ' '; } }
       ok('Oberfläche: Verein mit Finanzen, Sponsoren, Stadion, Fans & Shop, Personal zeichnet', !vfehler, vfehler || undefined);
+      this.vereinAnsicht = 'stadion'; this.zeige('Verein');
+      const haus = this.inhalt.getByName('gebaeude-heim'), schild = this.inhalt.getByName('gebaeudeschild'), zu = !schild?.visible;
+      haus?.emit('pointerover', {}); const auf = !!schild?.visible; haus?.emit('pointerout', {});
+      ok('Oberfläche: Gebäudenamen erscheinen nur, solange die Maus darauf liegt', !!haus && zu && auf && !schild.visible);
       const vs = this.stand.verein, preisVorher = vs.preise.steh;
       setzePreis(this.stand, 'steh', preisVorher + 2); setzePersonal(this.stand, 'physio', 2); const ap = aktionPlanen(this.stand, 'autogramm'); this.vereinAnsicht = 'fans'; this.neu();
       // Training und Jugend

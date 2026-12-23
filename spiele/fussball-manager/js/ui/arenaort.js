@@ -1,8 +1,10 @@
-// Zeichnet die Arena als Comic: Bild der Stufe, Sitze in Vereinsfarbe, Zuschauer, Dach, Baustelle. Figuren kommen aus ui/dorfplatz.js.
-import { gefaerbt, mensch, baustelle, zz, zwischen } from './dorfplatz.js';
-import { ARENA_BILDER, ARENA_TEILE, ARENA_TOP, ARENA_PARKHAUS, UNTERRANG, OBERRANG, LUKEN, BALKON, ARENA_BAUPLATZ } from '../daten/arenaort.js';
+// Zeichnet die Arena als Comic: Bild der Stufe, Sitze in Vereinsfarbe, Zuschauer, Dach, Geplantes. Figuren kommen aus ui/dorfplatz.js.
+import { gefaerbt, mensch, zz, zwischen } from './dorfplatz.js';
+import { ARENA_BILDER, ARENA_TEILE, ARENA_TOP, ARENA_PARKHAUS, UNTERRANG, OBERRANG, LUKEN, BALKON, OBERKANTE } from '../daten/arenaort.js';
 import { VORLAGE_B } from '../daten/stadionort.js';
 import { BILD_B, BILD_H } from '../daten/stadionbild.js';
+import { geplanteTeile } from '../daten/baustelle.js';
+import { maleGeplantes } from './baustelle.js';
 
 export const arenaBild = n => 'arenaort_' + n;
 export const arenaortGeladen = s => ARENA_BILDER.every(n => s.textures.exists(arenaBild(n)));
@@ -43,6 +45,19 @@ export function maleArenaort(s, c, B, H, o) {
   // Nach dem Dach, denn das Dachbild bringt den alten Hintergrund mit. Verdeckte Stellen sind schon ausgeschnitten
   for (const [k, lage] of Object.entries(ARENA_TOP)) if (a[k] > 2) c.drawImage(bild(`${k}3_${n}`), ...lage);
   if (a.parkplatz > 1) c.drawImage(bild('parkhaus'), ...ARENA_PARKHAUS);
-  for (const p of ARENA_BAUPLATZ[o.bau] ?? []) baustelle(c, p.map(([x, y]) => [x * m, y * m]));
+  const geplant = geplanteTeile(a, o.nachher);
+  if (geplant.length) {
+    c.save();
+    if (n > 1 && geplant[0].name !== 'rang') { // Oberrang und Dach stehen vor den Gebäuden
+const links = [[0, 0], [0, BILD_H], [OBERKANTE[0][0] * m, BILD_H], ...OBERKANTE.map(([x, y]) => [x * m, y * m])];
+      c.beginPath(); [...links, ...links.map(([x, y]) => [BILD_B - x, y]).reverse()].forEach(q => c.lineTo(...q)); c.clip();
+    }
+    maleGeplantes(c, geplant, (k, t) => {
+      if (t.name === 'rang') { k.fillStyle = '#e9e2d0'; k.fill(); } // der Umriss ist noch der aktuelle Pfad
+      else if (t.name === 'parkhaus') k.drawImage(bild('parkhaus'), ...ARENA_PARKHAUS);
+      else k.drawImage(bild(`${t.name}_${n}`), ...ARENA_TOP[t.name.slice(0, -1)]);
+    });
+    c.restore();
+  }
   c.restore();
 }

@@ -1,8 +1,10 @@
-// Zeichnet das Stadion nach dem Umzug als Comic: Grundbild, größere Ränge, neue Gebäude, Zuschauer, Baustelle.
-// Figuren und Baustelle kommen aus ui/dorfplatz.js, Lage der Teile und Reihen aus daten/stadionort.js.
-import { gefaerbt, mensch, baustelle, zz, zwischen } from './dorfplatz.js';
-import { ORT_BILDER, ORT_TEILE, ortTeile, VORLAGE_B, SITZBLOECKE, TORSITZE, TORSTEHER, VORN, ORT_BAUPLATZ } from '../daten/stadionort.js';
+// Zeichnet das Stadion nach dem Umzug als Comic: Grundbild, größere Ränge, neue Gebäude, Zuschauer, Geplantes.
+// Figuren kommen aus ui/dorfplatz.js, Lage der Teile und Reihen aus daten/stadionort.js.
+import { gefaerbt, mensch, zz, zwischen } from './dorfplatz.js';
+import { ORT_BILDER, ORT_TEILE, ortTeile, VORLAGE_B, SITZBLOECKE, TORSITZE, TORSTEHER, VORN } from '../daten/stadionort.js';
 import { BILD_B, BILD_H } from '../daten/stadionbild.js';
+import { geplanteTeile } from '../daten/baustelle.js';
+import { maleGeplantes } from './baustelle.js';
 
 export const ortBild = n => 'stadionort_' + n;
 export const ortGeladen = s => ORT_BILDER.every(n => s.textures.exists(ortBild(n)));
@@ -55,7 +57,7 @@ function vorn(c, rang, voll, f) {
   c.restore();
 }
 
-// o wie bei maleDorfplatz: { ausbau, bau: id, farbe1, farbe2, voll: { steh, sitz } 0–1 }
+// o wie bei maleDorfplatz: { ausbau, nachher, farbe1, farbe2, voll: { steh, sitz } 0–1 }
 export function maleStadionort(s, c, B, H, o) {
   const a = o.ausbau, f = [o.farbe1, o.farbe2], bild = n => s.textures.get(ortBild(n)).getSourceImage(), m = BILD_B / VORLAGE_B;
   c.save(); c.scale(B / BILD_B, H / BILD_H); c.imageSmoothingQuality = 'high';
@@ -66,6 +68,6 @@ export function maleStadionort(s, c, B, H, o) {
     haupttribuene(c, a.rang, o.voll.sitz, f); hinterTor(c, a.rang, o.voll, f, false); hinterTor(c, a.rang, o.voll, f, true); vorn(c, a.rang, o.voll, f);
     c.restore();
   }
-  for (const p of ORT_BAUPLATZ[o.bau] ?? []) baustelle(c, p.map(([x, y]) => [x * m, y * m]));
+  maleGeplantes(c, geplanteTeile(a, o.nachher), (k, t) => k.drawImage(bild(t.name), ...ORT_TEILE[t.name]));
   c.restore();
 }
