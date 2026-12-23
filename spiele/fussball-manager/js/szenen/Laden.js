@@ -1,4 +1,5 @@
 import { EREIGNISSE } from '../daten/medien.js';
+import { AUSGAENGE } from '../kern/medien.js';
 import { BREITE, HOEHE } from '../daten.js';
 import { LADETEILE, BLITZE, BALL, FLUTLICHTER, TRIBUENEN } from '../daten/ladebild.js';
 import { TONLISTE, istStumm } from '../ui/klang.js';
@@ -80,7 +81,7 @@ export class Laden extends Phaser.Scene {
     for (const st of ['kreis', 'profi', 'bundes']) for (const g of ['gut', 'mittel', 'schlecht']) {
       this.load.image(`kabine_${st}_${g}`, `assets/bilder/kabine/${st}_${g}.jpg`);
     }
-    for (const k of EREIGNISSE.filter(e => e.krise)) for (const ort of ['dorf', 'arena']) this.load.image(`plakat_${k.id}_${ort}`, `assets/bilder/krisen/plakat_${k.id}_${ort}.webp`); // Filmplakate in den Briefen
+    for (const k of EREIGNISSE.filter(e => e.krise)) for (const ort of ['dorf', 'arena']) for (const n of ['plakat_' + k.id, ...AUSGAENGE.map(a => `ergebnis_${k.id}_${a}`)]) this.load.image(`${n}_${ort}`, `assets/bilder/krisen/${n}_${ort}.webp`); // Plakat und Ergebnisbilder der Briefe
     for (const t of TONLISTE) {
       this.load.audio(t, [`assets/ton/${t}.ogg`, `assets/ton/${t}.mp3`]);
     }

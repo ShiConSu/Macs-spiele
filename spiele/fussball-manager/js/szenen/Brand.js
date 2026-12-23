@@ -1,10 +1,10 @@
 // Mini-Game „Brand am Grillstand“ im Lehrfilm-Stil: Schlauch halten, Tank im Blick behalten, beim Fettbrand den Deckel drauf.
-// Regeln in kern/brand.js, Look in ui/lehrfilm.js. Start: scene.start('Brand', { ort, seed, folgen, fertig }) – ort 'dorf' (untere Ligen) oder 'arena' (obere), fertig(art, anteil) meldet das Ergebnis zurück.
+// Regeln in kern/brand.js, Look in ui/lehrfilm.js. Start: scene.start('Brand', { fenster, ort, seed, ergebnis, fertig, zurueck }) aus szenen/post.js – fenster = Lage in der Mail, ort 'dorf' (untere Ligen) oder 'arena' (obere), ergebnis(art, bilanz) bucht den Ausgang.
 import { BREITE, HOEHE } from '../daten.js';
-import { hd, text, zahl, ton } from '../ui.js';
+import { ton } from '../ui.js';
 import { istStumm, lautstaerke } from '../ui/klang.js';
-import { FT, FF, TAKT, ruhig, ladeKulisse, papier, sprechblase, filmbalken, altfilm, startkarte, zeugnis } from '../ui/lehrfilm.js';
-import { BRAND, ORTE, neuerBrand, schritt, deckelDrauf, gerettet, ergebnis } from '../kern/brand.js';
+import { FT, FF, TAKT, ruhig, ladeKulisse, sprechblase, altfilm, startkarte, abspann, filmfenster, filmanzeige } from '../ui/lehrfilm.js';
+import { BRAND, ORTE, neuerBrand, schritt, deckelDrauf, gerettet, ergebnis, bilanz } from '../kern/brand.js';
 
 export const BRAND_TOENE = ['brand_feuer', 'brand_wasser', 'brand_zisch', 'brand_deckel', 'brand_stich'];
 const FEIN = 1.5; // die Bilder sind 1,5-mal so fein wie das Raster
@@ -12,11 +12,6 @@ const DUESE = { x: 640, y: 716 };
 // Fuß der Flamme je Teil; die Lage der Teile steht im Bogen (brand_<ort>_teile.json)
 const FUSS = { wurst: 160, markiseL: 292, markiseM: 292, markiseR: 292, thekeL: 530, thekeR: 530, kiste: 540, bank: 520, grill: 424 };
 const TITEL = { held: 'Lektion bestanden!', glimpflich: 'Knapp bestanden', abgebrannt: 'Durchgefallen' };
-const BERICHT = {
-  held: 'Der Stand steht, die Riesenwurst glänzt. Heute grillt der Trainer.',
-  glimpflich: 'Ein paar Teile sind schwarz, die Würste auch. Der Metzger nennt es „kräftig geröstet“.',
-  abgebrannt: 'Die Feuerwehr findet nur noch Senf. Der Metzger weint leise.'
-};
 const mische = (a, b, t) => { const k = s => Math.round(((a >> s) & 255) + (((b >> s) & 255) - ((a >> s) & 255)) * t); return (k(16) << 16) | (k(8) << 8) | k(0); };
 
 export class Brand extends Phaser.Scene {
@@ -27,8 +22,8 @@ export class Brand extends Phaser.Scene {
   }
 
   create() {
-    if (this.ladefehler && this.daten.zurueck) { this.daten.zurueck(); return; } // Bilder fehlen (kein Netz): zurück zur Post, nichts ist entschieden
-    hd(this);
+    if (this.ladefehler) { this.daten.zurueck(); return; } // Bilder fehlen (kein Netz): zurück zur Post, nichts ist entschieden
+    filmfenster(this);
     this.b = neuerBrand(this.daten.seed ?? 1); this.uhr = 0; this.laeuft = false; this.spritzt = false; this.jubel = false; this.karte = null; this.stich = 0; this.nassBis = 0; this.zeiger = { x: 640, y: 400 }; this.ziel = { x: 640, y: 400 };
     this.wolken = []; this.tropfen = []; this.deckelZeit = 0;
     this.welt = this.add.container(0, 0);
@@ -52,8 +47,7 @@ export class Brand extends Phaser.Scene {
 
   // ---------- Anzeige ----------
   baueAnzeige() {
-    this.aGerettet = filmbalken(this, 24, 20, 290, 'Gerettet'); this.aTank = filmbalken(this, 966, 20, 290, 'Wassertank');
-    papier(this, 640, 45, 230, 50, { schief: 2 }); text(this, 540, 45, 'Feuerwehr in', 28, FT.tinte).setOrigin(0, 0.5); this.aZeit = zahl(this, 740, 45, '30', 36, FT.rot).setOrigin(1, 0.5);
+    this.anzeige = filmanzeige(this, 'Gerettet', 'Feuerwehr in', 'Wassertank');
   }
   sage(inhalt, dauer = 2.2) { this.blase.zeige(inhalt, this.uhr + dauer); }
 
@@ -69,17 +63,17 @@ export class Brand extends Phaser.Scene {
     this.sage('Kein Grund zur Sorge!');
   }
   ende() {
-    this.laeuft = false; this.spritzt = false; const art = ergebnis(this.b), g = gerettet(this.b); this.daten.ergebnis?.(art);
+    this.laeuft = false; this.spritzt = false; const art = ergebnis(this.b); this.daten.ergebnis(art, bilanz(this.b));
     for (const k of Object.values(this.klaenge)) this.tweens.add({ targets: k, volume: 0, duration: 500 });
     ton(this, art === 'held' ? 'erfolg' : art === 'abgebrannt' ? 'fehler' : 'wechsel', 0.7);
     this.sage(art === 'held' ? 'Vorbildlich gelöscht!' : art === 'glimpflich' ? 'Alles nach Plan. Fast.' : 'Das war so nicht gedacht.', 99); this.jubel = art === 'held'; this.tweens.add({ targets: this.lauf, x: 1096, duration: 700, ease: 'Sine.InOut' }); this.held.setFrame(art === 'abgebrannt' ? 'held_pleite' : art === 'held' ? 'held_jubel' : 'held_ansage');
-    this.time.delayedCall(1300, () => { this.karte = zeugnis(this, { art, titel: TITEL[art], wert: `${Math.round(g * 100)} % gerettet`, bericht: BERICHT[art], anteil: g }); });
+    this.time.delayedCall(1300, () => { this.karte = abspann(this, art, TITEL[art]); });
   }
 
   // ---------- Steuerung ----------
   merke(p) { const w = this.cameras.main.getWorldPoint(p.x, p.y); this.zeiger = { x: w.x, y: Math.min(w.y, 610) }; }
   druecken(p) {
-    this.merke(p); if (!this.laeuft) return;
+    this.merke(p); if (!this.laeuft || this.zeiger.x < 0 || this.zeiger.x > BREITE || this.zeiger.y < 0) return;
     const g = this.b.punkte.find(x => x.fett);
     if (g.glut > 0 && Math.hypot(this.zeiger.x - g.x, this.zeiger.y - g.y) < 105) { deckelDrauf(this.b); return; }
     this.spritzt = true; if (!this.fliesst) this.ziel = { ...this.zeiger };
@@ -130,8 +124,8 @@ export class Brand extends Phaser.Scene {
     this.rauch.forEach((o, i) => { const w = this.wolken[i]; o.setVisible(!!w); if (w) o.setPosition(w.x, w.y).setScale(w.r / 48 / FEIN * 1.3).setTint(w.farbe).setAlpha(Math.min(1, w.a * 2.4)).setRotation(Math.round(w.vx * 0.2) * 0.1); });
     this.zeichneWasser(dt); this.zeichneHeld(dt, bild);
     const g = gerettet(this.b), rest = Math.max(0, Math.ceil(BRAND.dauer - this.b.t));
-    this.aGerettet.setze(g, g >= BRAND.stufen.held ? FF.petrol : g >= BRAND.stufen.glimpflich ? FF.senf : FF.rot, Math.round(g * 100) + ' %');
-    this.aTank.setze(this.b.tank, this.b.leer ? FF.rot : FF.petrol, this.b.leer ? 'füllt nach' : ''); if (this.aZeit.text !== rest + ' s') this.aZeit.setText(rest + ' s');
+    this.anzeige.links.setze(g, g >= BRAND.stufen.held ? FF.petrol : g >= BRAND.stufen.glimpflich ? FF.senf : FF.rot, Math.round(g * 100) + ' %');
+    this.anzeige.rechts.setze(this.b.tank, this.b.leer ? FF.rot : FF.petrol, this.b.leer ? 'füllt nach' : ''); this.anzeige.zeit(rest + ' s');
   }
   // Flammen mit Gesicht: vier gezeichnete Bilder im Wechsel, unter Wasser schauen sie erschrocken
   feuer(id, x, y, glut, bild, nass) {
@@ -160,6 +154,6 @@ export class Brand extends Phaser.Scene {
       this.held.setFrame(still ? 'held_ansage' : 'held_lauf' + bild % 2).setFlipX(!still && l.richtung > 0); h = still ? 0 : (bild % 2) * 9;
     } else { if (this.jubel && !still) h = Math.abs(Math.sin(this.uhr * 7)) * 46; this.held.setFlipX(false); }
     this.held.setPosition(l.x, 700 - h); if (this.uhr > this.blase.bis) this.blase.c.setVisible(false);
-    this.blase.c.setPosition(Math.min(l.x, 1246 - this.blase.b / 2), 396 - h * 0.4);
+    this.blase.c.setPosition(Math.min(l.x, 1246 - this.blase.b / 2), 396 - 14 - h * 0.4);
   }
 }

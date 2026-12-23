@@ -79,12 +79,12 @@ function bereichsKnopf(s, x, y, name, aktion) {
 // Das Trainerbüro: oben die fünf Bereiche, darunter die Reiter des Bereichs, dann der Inhalt.
 export class Buero extends Phaser.Scene {
   constructor() { super('Buero'); }
-  create({ stand, nr, bereich = 'Zentrale', brief = 0 }) {
+  create({ stand, nr, bereich = 'Zentrale'}) {
     hd(this);
     this.stand = stand; this.nr = nr;
     if (stand.lauf) { this.scene.start('Spiel', { stand, nr }); return; } // laufender Spieltag geht vor
     this.auswahl = { platz: -1, spieler: 0 }; this.seite = { liste: 0, kader: 0, post: 0, zeitung: 0, markt: 0 }; this.zuletzt = {};
-    this.postAnsicht = 'briefe'; this.postOffen = brief || (stand.post[0]?.nr ?? 0); this.kaderAnsicht = 'vertrag'; this.kaderWahl = 0;
+    this.postAnsicht = 'briefe'; this.postOffen = stand.post[0]?.nr ?? 0; this.filmLaeuft = 0; this.kaderAnsicht = 'vertrag'; this.kaderWahl = 0;
     this.menueWunsch = ''; this.meldungText = ''; this.meldung = ''; this.fenster = null; this.kasseAlt = undefined;
     this.transfer = { ansicht: 'markt', pos: '', alter: '', sortierung: 'staerke', nurListe: false };
     this.vereinAnsicht = 'finanzen'; this.trainingAnsicht = 'plan'; this.jugendFrage = 0; this.pateFuer = 0; this.tabellenAnsicht = 'liga'; this.planTag = null; this.wechselFrage = ''; this.antragFrage = '';

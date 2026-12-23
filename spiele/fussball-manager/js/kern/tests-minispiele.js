@@ -1,12 +1,13 @@
 // Tests für die Mini-Games (Krisen): Regeln, Schwierigkeit mit Testspielern, Texte
-import { BRAND, neuerBrand, schritt as brandSchritt, deckelDrauf, gerettet, ergebnis as brandErgebnis } from './brand.js';
+import { BRAND, neuerBrand, schritt as brandSchritt, deckelDrauf, gerettet, ergebnis as brandErgebnis, bilanz as brandBilanz } from './brand.js';
 import { neuesSpiel, saisonVorbei } from './liga.js';
 import { spieltagSpielen } from './spieltag.js';
 import { medien, neuesEreignis, entscheide, vorDemSpiel, krisenTermine, geldWert, AUSGAENGE } from './medien.js';
+import { speichern, laden } from './speicher.js';
 import { karriere } from './karriere.js';
 import { zufall } from './zufall.js';
 import { EREIGNISSE } from '../daten/medien.js';
-import { PRUEFER, BELEGE, neuePruefung, schritt, ablegen, beleg, ordnung, ergebnis } from './pruefer.js';
+import { PRUEFER, BELEGE, neuePruefung, schritt, ablegen, beleg, ordnung, ergebnis, bilanz } from './pruefer.js';
 
 const DT = 1 / 60;
 function brandSpieler(seed, reakt, deckel) {
@@ -60,4 +61,12 @@ export function minispielTests(ok) {
   const folge = []; let doppelt = 0;
   for (const seed of [2005, 2006]) { const X = neuesSpiel(seed), da = []; while (!saisonVorbei(X)) { const e = medien(X).ereignis; if (e && krisen.some(k => k.id === e.id)) { da.push(e.id); entscheide(X, 0, false, 'glimpflich'); } spieltagSpielen(X); karriere(X).entlassen = false; } folge.push(da.length); if (new Set(da).size !== da.length) doppelt++; }
   ok('Krise: beide kommen in einer Saison genau einmal', folge.every(x => x === 2) && !doppelt, folge);
+  // Ergebnis in der Mail
+  const bb = brandBilanz(brandSpieler(3, 0.6, true)), pb = bilanz(pruefSpieler(3, { lesen: 0.6, reakt: 0.2 }));
+  ok('Ergebnis: Zahlen passen zu ihrer Beschriftung und zählen alles genau einmal', bb.zahlen.length === krisen[0].wahl[0].spiel.zahlen.length && pb.zahlen.length === krisen[1].wahl[0].spiel.zahlen.length && bb.zahlen[0] + bb.zahlen[1] + bb.zahlen[2] === 8 && pb.zahlen.slice(0, 5).reduce((s, n) => s + n, 0) === PRUEFER.anzahl, [bb, pb]);
+  const S = neuesSpiel(2007); medien(S).ereignis = null; neuesEreignis(S, zufall(1), 'steuerpruefer'); entscheide(S, 0, false, 'held', pb);
+  const platz = {}, lager = { setItem: (k, v) => { platz[k] = v; }, getItem: k => platz[k] ?? null }; speichern(S, 1, lager);
+  const G = laden(1, lager), schluessel = Object.keys(platz)[0], X = JSON.parse(platz[schluessel]); X.post[0].film.krise = 'gibtsnicht'; platz[schluessel] = JSON.stringify(X); const H = laden(1, lager);
+  ok('Ergebnis: steht mit Vorher und Nachher im Brief und übersteht das Speichern', S.post[0].film.nach[0] - S.post[0].film.vor[0] === geldWert(S, 1200) && JSON.stringify(G?.post[0].film) === JSON.stringify(S.post[0].film));
+  ok('Ergebnis: ein kaputtes Ergebnis wird entfernt, der Spielstand lädt trotzdem', !!H && H.post[0].film === undefined);
 }

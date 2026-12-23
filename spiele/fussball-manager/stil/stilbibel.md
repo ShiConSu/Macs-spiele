@@ -36,6 +36,7 @@ Gefühl: Ein fröhlicher Lehrfilm erklärt völlig gelassen, was gerade schiefge
 - Schrift: Fontdiner Swanky nur für Titel, Knöpfe, Sprechblasen und Schilder. Regeln und Zahlen bleiben in Barlow
 - Kulissen: Jedes Mini-Game hat einen eigenen Ort in zwei Fassungen, Dorfplatz (Stufe 1 bis 4: Holz, geflickt, Bier) und Arena (Stufe 5 bis 8: Schwarz-Weiß-Gold, Sekt, übertriebener Luxus). Alles Spielrelevante steht in beiden an derselben Stelle. Jede Kulisse zeigt auf den ersten Blick Fußball (Tor, Linien, Anzeigetafel, Eckfahne, Ball), keine beliebige Landschaft
 - Humor: Die Hauptfigur bleibt höflich und heiter. Höchstens drei Schilderwitze je Bild. Jeder Witz muss ohne Erklärung verständlich sein
+- Ort im Spiel: Der Film läuft im Mailfenster, nie bildschirmfüllend, das Büro bleibt leicht abgedunkelt sichtbar. Anzeigen stehen über dem Film, Karten und Anzeigen in Büro-Schriftgröße. Danach zeigt die Mail Bild, Note, Zahlen und die Folgen für den Verein
 - Hauptfigur: Jede Lektion hat eine eigene, die erkennbar an diesen Ort gehört (Wurst am Grillstand, Sparschwein mit Vereinsschal beim Steuerprüfer). Keine Figur wandert ohne Grund in ein anderes Mini-Game
 - Gegenspieler: Jede Lektion hat eine eigene Figur mit einfacher Grundform (Flamme beim Brand, Bleistift beim Steuerprüfer). Ihre Haltung kündigt an, was gleich passiert, dazu gehört immer ein kurzer Ton
 - Nie: Maskottchen, Posen oder Farben bekannter Spiele (kein Werbemännchen mit gehobenem Daumen oder Zwinkern, kein blau-gelber Anzug), echte Marken; spielwichtiger Text nur im Bild
@@ -69,3 +70,4 @@ Gefühl: Ein fröhlicher Lehrfilm erklärt völlig gelassen, was gerade schiefge
 - 2026-12-23 · Mini-Games als Lehrfilm der 50er (aus vier gezeichneten Stilen gewählt), zwei Kulissen je nach Liga · eigenständig, lustig und klar lesbar; der Bruch zum übrigen Spiel ist gewollt wie bei der Zeitung
 - 2026-12-23 · Kuh und Haus aus den Mini-Game-Kulissen entfernt, dafür Tor, Anzeigetafel, Eckfahne und schlafender Torwart · die alten Motive waren zu beliebig, der Bezug zum Fußball fehlte
 - 2026-12-23 · Schlafender Torwart aus allen Kulissen entfernt, Sparschwein statt Wurst beim Steuerprüfer · beides war ohne Erklärung nicht verständlich
+- 2026-12-23 · Mini-Games laufen im Mailfenster statt im Vollbild, ausführliches Ergebnis in der Mail · der Spieler bleibt gefühlt im eigentlichen Spiel

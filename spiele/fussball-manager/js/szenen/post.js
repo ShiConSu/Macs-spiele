@@ -2,10 +2,8 @@
 import { text, fett, tafel, zeile, passend, schriftGroesse, INHALT, T, F } from '../ui.js';
 import { zeichneZeitung } from './zeitung.js';
 import { PRESSE_ANTWORTEN } from '../daten/medien.js';
-import { medien, ereignisDaten, entscheide, antworte, wirkungText, spielText, AUSGAENGE, PRESSE_ARTEN } from '../kern/medien.js';
-import { stufeVon } from '../kern/liga.js';
-import { speichern } from '../kern/speicher.js';
-import { krisenOrt } from '../ui/lehrfilm.js';
+import { medien, ereignisDaten, entscheide, antworte, wirkungText, spielText, PRESSE_ARTEN } from '../kern/medien.js';
+import { plakat, starteFilm, zeichneFilmrahmen, zeichneErgebnis } from './krisenpost.js';
 
 const { x: X, y: Y, b: B, h: H, r: R, u: U } = INHALT;
 export const POST_ANSICHTEN = [['briefe', 'Post'], ['zeitung', 'Zeitung']];
@@ -42,24 +40,18 @@ function briefe(sz) {
   const frage = entscheidungZu(sz.stand, p.nr), wahl = frage ? optionen(sz.stand, frage) : [], hz = 56, platz = H - 24 - wahl.length * (hz + 8);
   const von = text(sz, x + 28, Y + 28, `${p.von}, Saison ${p.saison}`, 24, T.leise).setOrigin(0, 0.5);
   const titel = fett(sz, x + 28, Y + 46, p.titel, 36, T.text, { wordWrap: { width: b - 56 } });
-  const brief = text(sz, x + 28, Y + 60 + titel.height, p.text, 28, T.text2, { wordWrap: { width: Math.min(640, b - 56) }, lineSpacing: 6 });
+  if (sz.filmLaeuft === p.nr) { sz.rein(von, titel); zeichneFilmrahmen(sz, x + 16, b - 32); return; }
+  const brief = text(sz, x + 28, Y + 60 + titel.height, p.text, 28, T.text2, { wordWrap: { width: p.film ? b - 56 : Math.min(640, b - 56) }, lineSpacing: 6 });
   if (60 + titel.height + brief.height > platz) brief.setFontSize(schriftGroesse(24)).setLineSpacing(4);
   if (60 + titel.height + brief.height > platz) { titel.setFontSize(schriftGroesse(28)); brief.setY(Y + 54 + titel.height); }
   sz.rein(von, titel, brief);
-  if (frage === 'ereignis') plakat(sz, x + 16, brief.y + brief.height + 16, b - 32, U - 12 - wahl.length * (hz + 8) - 8);
+  if (p.film) zeichneErgebnis(sz, p.film, x + 16, brief.y + brief.height + 14, b - 32);
+  if (frage === 'ereignis') plakat(sz, x + 16, brief.y + brief.height + 16, b - 32, U - 12 - wahl.length * (hz + 8) - 8, id => waehle(sz, frage, id));
   wahl.forEach((w, i) => {
     const yy = U - 12 - (wahl.length - i) * (hz + 8) + 8;
     sz.rein(zeile(sz, x + 16, yy, b - 32, hz, { hell: true, aktion: () => waehle(sz, frage, w.id) })).wahl = w.id;
     sz.rein(passend(fett(sz, x + 32, yy + 17, w.name, 28).setOrigin(0, 0.5), b - 64), passend(text(sz, x + 32, yy + 39, w.info, 24, T.akzent).setOrigin(0, 0.5), b - 64));
   });
-}
-// Filmplakat bei Krisen: füllt den Platz zwischen Text und Antworten, ein Klick startet das Mini-Game
-function plakat(sz, x, oben, breite, unten) {
-  const id = medien(sz.stand).ereignis.id, wahl = ereignisDaten(id).wahl.findIndex(w => w.spiel), bild = `plakat_${id}_${krisenOrt(stufeVon(sz.stand))}`;
-  if (wahl < 0 || !sz.textures.exists(bild) || unten - oben < 110) return;
-  const h = Math.min(unten - oben, breite * 0.314), i = sz.add.image(x + breite / 2, oben + (unten - oben) / 2, bild).setDisplaySize(h / 0.314, h).setInteractive({ useHandCursor: true }), s = i.scale;
-  i.on('pointerover', () => i.setScale(s * 1.012)).on('pointerout', () => i.setScale(s)).on('pointerup', () => waehle(sz, 'ereignis', wahl));
-  i.plakat = true; sz.rein(i);
 }
 // Knöpfe für die offene Entscheidung: Name und Wirkung.
 export function optionen(stand, frage) {
@@ -71,21 +63,9 @@ export function optionen(stand, frage) {
 }
 export function waehle(sz, frage, id) {
   const sp = frage === 'ereignis' && ereignisDaten(medien(sz.stand).ereignis?.id)?.wahl[id]?.spiel;
-  if (sp && !sz.stand.lauf) return starteMinispiel(sz, id, sp);
+  if (sp && !sz.stand.lauf) return starteFilm(sz, id, sp);
   const e = frage === 'ereignis' ? entscheide(sz.stand, id) : antworte(sz.stand, id);
   if (e.ok) sz.sichern();
   sz.neu();
   return e;
-}
-// Mini-Game starten. Erst das Ergebnis entscheidet den Brief; wer vorher zurückgeht, behält die Wahl.
-function starteMinispiel(sz, id, sp) {
-  const { stand, nr } = sz, brief = medien(stand).ereignis.nr, zurueck = () => sz.scene.get(sp.szene).scene.start('Buero', { stand, nr, bereich: 'Post', brief }); // beendet die Mini-Game-Szene
-  sz.sichern();
-  sz.scene.start(sp.szene, {
-    ort: krisenOrt(stufeVon(stand)), seed: (stand.seed ^ (stand.saison * 131 + stand.spieltag)) >>> 0,
-    folgen: Object.fromEntries(AUSGAENGE.map(a => [a, wirkungText(stand, sp[a].wirkung)])),
-    ergebnis: art => { entscheide(stand, id, false, art); speichern(stand, nr); }, // zählt sofort, auch wenn danach das Fenster zugeht
-    fertig: zurueck, zurueck
-  });
-  return { ok: true, spiel: sp.szene };
 }

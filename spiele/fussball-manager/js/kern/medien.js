@@ -99,6 +99,8 @@ export function schlagzeile(stand, titel) {
 }
 
 // ---------- Ereignisse ----------
+// Kasse, Fans und Vorstand vor und nach einem Mini-Game, für das Ergebnis in der Mail
+const lage = stand => [stand.kasse, stand.verein?.fans ?? 0, karriere(stand).vertrauen];
 export const AUSGAENGE = ['held', 'glimpflich', 'abgebrannt'];
 // Knopftext einer Wahl mit Mini-Game: bester und schlechtester Ausgang
 export const spielText = (stand, sp) => `Mini-Game, etwa 30 Sekunden. Gut: ${wirkungText(stand, sp.held.wirkung)}. Schlecht: ${wirkungText(stand, sp.abgebrannt.wirkung)}`;
@@ -141,8 +143,8 @@ export function neuesEreignis(stand, r, id) {
   m.gesehen.push(e.id);
   return m.ereignis;
 }
-// ausgang: Ergebnis des Mini-Games ('held', 'glimpflich', 'abgebrannt'), nur bei Wahlen mit spiel.
-export function entscheide(stand, wahl, automatisch = false, ausgang = '') {
+// ausgang: Ergebnis des Mini-Games ('held', 'glimpflich', 'abgebrannt'), nur bei Wahlen mit spiel. bilanz { anteil, zahlen } landet im Brief.
+export function entscheide(stand, wahl, automatisch = false, ausgang = '', bilanz = null) {
   const m = medien(stand), o = m.ereignis;
   if (!o) return { ok: false, grund: 'Keine offene Entscheidung' };
   if (stand.lauf) return { ok: false, grund: 'Der Spieltag läuft schon' };
@@ -150,6 +152,7 @@ export function entscheide(stand, wahl, automatisch = false, ausgang = '') {
   if (!w) return { ok: false, grund: 'Diese Wahl gibt es nicht' };
   const sp = w.spiel && AUSGAENGE.includes(ausgang) ? w.spiel[ausgang] : null;
   if (w.spiel && !sp) return { ok: false, grund: 'Erst das Mini-Game spielen', spiel: w.spiel.szene };
+  const vor = lage(stand);
   wirkeAus(stand, w.wirkung, o.spieler);
   // Wagnis: Ausgang mit festem Zufall aus Spielstand, Spieltag und Ereignis (Neuladen ändert nichts)
   let text = w.folge, titel = w.schlagzeile, geklappt = null;
@@ -163,6 +166,7 @@ export function entscheide(stand, wahl, automatisch = false, ausgang = '') {
   }
   const werte = werteFuer(stand, e, o.spieler), folge = fuelle(text, werte), p = postVon(stand, o.nr);
   if (p) p.text = `${p.text.replace(/ Entscheiden Sie bis zum Anpfiff.*$/, '')} ${automatisch ? 'Keine Entscheidung, also' : 'Entschieden'}: ${w.name}. ${folge}`.slice(0, 1000);
+  if (p && sp && bilanz) p.film = { krise: e.id, art: ausgang, anteil: bilanz.anteil, zahlen: [...bilanz.zahlen], vor, nach: lage(stand) };
   if (titel) schlagzeile(stand, fuelle(titel, werte));
   m.ereignis = null;
   return { ok: true, folge, wahl: w.name, geklappt };

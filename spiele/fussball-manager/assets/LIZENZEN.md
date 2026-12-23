@@ -18,7 +18,7 @@
 | bilder/schriftzug.webp | Titelschriftzug, im Studio per Skript gezeichnet (verformte Buchstabenumrisse, Tiefe, Schraffur) auf Grundlage der Schrift Luckiest Guy (Astigmatic), npm-Paket @fontsource/luckiest-guy 5.3.1 | Zeichnung: eigene Erzeugung; Schrift: Apache License 2.0 | die Schriftdatei selbst wird nicht ausgeliefert |
 | bilder/krisen/brand_dorf_*, brand_arena_* (.webp, .json) | Mini-Game „Brand am Grillstand“ im Lehrfilm-Stil: Kulissen, Stände, Figur, Flammen und Rauch im Studio per Skript gezeichnet; Schilder in Fontdiner Swanky (Apache License 2.0) | eigene Erzeugung | – |
 | bilder/krisen/pruefer_dorf_*, pruefer_arena_* (.webp, .json) | Mini-Game „Der Steuerprüfer“ im Lehrfilm-Stil: Büros, Figuren, Schredder und Belege im Studio per Skript gezeichnet; Schilder in Fontdiner Swanky (Apache License 2.0) | eigene Erzeugung | – |
-| bilder/krisen/plakat_* (.webp) | Filmplakate für die Briefe, aus den eigenen Mini-Game-Bildern zusammengesetzt; Schrift Fontdiner Swanky (Apache License 2.0) | eigene Erzeugung | – |
+| bilder/krisen/plakat_*, ergebnis_* (.webp) | Filmplakate und Ergebnisbilder für die Briefe, aus den eigenen Mini-Game-Bildern zusammengesetzt; Schrift Fontdiner Swanky (Apache License 2.0) | eigene Erzeugung | – |
 | schrift/fontdiner-swanky.woff2 | Titelschrift der Mini-Games, Font Diner, über @fontsource/fontdiner-swanky | Apache License 2.0 | im Verzeichnis genannt |
 | ton/brand_* (.ogg, .mp3) | fünf Töne des Mini-Games, selbst synthetisiert (Python, NumPy), keine Aufnahmen | eigene Erzeugung, frei | – |
 | ton/pruefer_* (.ogg, .mp3) | fünf Töne des Mini-Games „Der Steuerprüfer“, selbst synthetisiert (Python, NumPy), keine Aufnahmen | eigene Erzeugung, frei | – |

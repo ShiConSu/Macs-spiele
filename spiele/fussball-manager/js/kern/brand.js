@@ -27,7 +27,7 @@ export const ORTE = [
 const abstand = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export function neuerBrand(seed = 1) {
-  const b = { t: 0, tank: 1, leer: false, r: zufall(seed), punkte: ORTE.map(o => ({ ...o, glut: 0, hitze: 0, schaden: 0 })), stichflammen: 0, fertig: false, neu: 0, fett: 0, meldungen: [] };
+  const b = { t: 0, tank: 1, leer: false, r: zufall(seed), punkte: ORTE.map(o => ({ ...o, glut: 0, hitze: 0, schaden: 0 })), stichflammen: 0, deckel: 0, fertig: false, neu: 0, fett: 0, meldungen: [] };
   zuende(b, 'thekeR', 0.35); zuende(b, 'markiseL', 0.25);
   return b;
 }
@@ -37,7 +37,7 @@ function zuende(b, id, glut = 0.18) { const p = punkt(b, id); if (p.glut <= 0) {
 export function deckelDrauf(b) {
   const g = punkt(b, 'grill');
   if (b.fertig || g.glut <= 0) return false;
-  g.glut = 0; g.hitze = 0; b.meldungen.push({ art: 'deckel', id: 'grill' });
+  g.glut = 0; g.hitze = 0; b.deckel++; b.meldungen.push({ art: 'deckel', id: 'grill' });
   return true;
 }
 
@@ -76,3 +76,8 @@ export function schritt(b, dt, ziel) {
 // Gerettet: 1 = alles heil. Schaden zählt doppelt, weil ein halb verkohlter Stand keiner mehr ist.
 export const gerettet = b => Math.max(0, 1 - 2 * b.punkte.reduce((s, p) => s + p.schaden, 0) / b.punkte.length);
 export const ergebnis = b => { const g = gerettet(b); return g >= BRAND.stufen.held ? 'held' : g >= BRAND.stufen.glimpflich ? 'glimpflich' : 'abgebrannt'; };
+// Für die Mail: Anteil in Prozent und Zahlen in der Reihenfolge von zahlen (daten/medien.js)
+export function bilanz(b) {
+  const d = b.punkte.filter(p => !p.fett), verkohlt = d.filter(p => p.schaden >= 0.4).length, heil = d.filter(p => p.schaden < 0.08).length;
+  return { anteil: Math.round(gerettet(b) * 100), zahlen: [heil, d.length - heil - verkohlt, verkohlt, b.deckel, b.stichflammen] };
+}
