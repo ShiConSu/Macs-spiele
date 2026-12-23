@@ -1,19 +1,19 @@
 // Zeichnet den Dorfplatz als Comic: Grundbild, gebaute Teile, Zuschauer, Flutlichtschein, Baustelle.
-// Alles in den Maßen des Grundbilds (1440 × 810), einmal als Textur. Große Stadien zeichnet weiter ui/arena.js.
+// Alles in den Maßen des Grundbilds (1440 × 810), einmal als Textur. Das Stadion nach dem Umzug: ui/stadionort.js, die Arena: ui/arena.js.
 import { SCHAERFE } from './thema.js';
 import { BILD_B, BILD_H, STADION_BILDER, teileFuer, lage, bauplatz, BAUPLATZ } from '../daten/stadionbild.js';
 
-const zz = i => { const t = Math.sin(i * 12.9898 + 4.1414) * 43758.5453; return t - Math.floor(t); }; // fester Zufall, Bild bleibt gleich
+export const zz = i => { const t = Math.sin(i * 12.9898 + 4.1414) * 43758.5453; return t - Math.floor(t); }; // fester Zufall, Bild bleibt gleich
 const rgb = n => [n >> 16, (n >> 8) & 255, n & 255];
 const css = n => `rgb(${rgb(n).join(',')})`;
 const misch = (a, b, t) => { const p = rgb(a), q = rgb(b); return p.reduce((s, w, i) => s * 256 + Math.round(w + (q[i] - w) * t), 0); };
-const zwischen = (a, b, t) => a + (b - a) * t;
+export const zwischen = (a, b, t) => a + (b - a) * t;
 const TUSCHE = '#12161d';
 export const bildName = n => 'stadion_' + n;
 export const dorfplatzGeladen = s => STADION_BILDER.every(n => s.textures.exists(bildName(n)));
 
 // Grau gezeichnete Sitze in der Vereinsfarbe
-function gefaerbt(bild, farbe) {
+export function gefaerbt(bild, farbe) {
   const k = document.createElement('canvas'); k.width = bild.width; k.height = bild.height;
   const c = k.getContext('2d'), dunkel = Math.max(...rgb(farbe)) < 110;
   c.drawImage(bild, 0, 0); c.globalCompositeOperation = 'multiply'; c.fillStyle = css(misch(farbe, 0xffffff, dunkel ? 0.3 : 0.12)); c.fillRect(0, 0, k.width, k.height);
@@ -22,7 +22,7 @@ function gefaerbt(bild, farbe) {
 }
 
 // Eine Figur mit Tuscherand. x/y: Füße oder Sitzfläche, s: Größe (1 = hinten am Spielfeld)
-function mensch(c, x, y, s, nr, f, { sitzt = false, vonHinten = false } = {}) {
+export function mensch(c, x, y, s, nr, f, { sitzt = false, vonHinten = false } = {}) {
   const jacken = [f[0], f[0], f[0], f[1], 0x5b6b84, 0x8a4a3c, 0x37506f, 0xa9a08c, 0x3a4150, 0x6d7a5a], haut = [0xe6bd98, 0xd9a981, 0xb98058, 0x855a40], haare = [0x2b221c, 0x5a3d26, 0x8a6a3c, 0x77777a, 0x1d1d22];
   const w = 9 * s, h = (sitzt ? 9 : 17) * s, k = 3.7 * s, ko = y - h - k * 0.7, jacke = css(misch(jacken[Math.floor(zz(nr) * jacken.length)], 0x1a2436, 0.22));
   c.lineWidth = 0.9 * s; c.strokeStyle = TUSCHE; c.lineJoin = 'round';
@@ -85,7 +85,7 @@ function amGelaender(c, voll, f, tribuene) {
 }
 
 const pfad = (c, p) => { c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
-function baustelle(c, p) {
+export function baustelle(c, p) {
   pfad(c, p); c.fillStyle = 'rgba(255,207,74,0.24)'; c.fill(); c.save(); c.setLineDash([13, 9]); c.lineWidth = 4; c.strokeStyle = '#ffcf4a'; c.stroke(); c.restore();
   const x = p.reduce((s, q) => s + q[0], 0) / p.length, y = p.reduce((s, q) => s + q[1], 0) / p.length + 14, s = 0.9 + Math.max(0, y - 280) / 600;
   c.save(); c.translate(Math.max(60, Math.min(BILD_B - 60, x)), Math.min(y, 786)); c.scale(s, s); c.lineJoin = 'round'; c.strokeStyle = TUSCHE; c.lineWidth = 2.4;
@@ -128,11 +128,11 @@ export function maleDorfplatz(s, c, B, H, o) {
 }
 
 // Als Phaser-Textur, nur neu gezeichnet, wenn sich etwas ändert.
-export function dorfplatzTextur(s, name, B, H, o, { radius = 0 } = {}) {
-  const stand = 'dorf' + JSON.stringify([B, H, o]), alt = s.textures.exists(name) ? s.textures.get(name) : null;
+export function comicTextur(s, name, B, H, o, { radius = 0, male = maleDorfplatz } = {}) {
+  const stand = male.name + JSON.stringify([B, H, o]), alt = s.textures.exists(name) ? s.textures.get(name) : null;
   if (alt?.arenaStand === stand) return;
   if (alt) s.textures.remove(name);
   const t = s.textures.createCanvas(name, B * SCHAERFE, H * SCHAERFE), c = t.getContext();
   c.scale(SCHAERFE, SCHAERFE); c.beginPath(); c.roundRect(0, 0, B, H, radius); c.clip();
-  maleDorfplatz(s, c, B, H, o); t.arenaStand = stand; t.refresh();
+  male(s, c, B, H, o); t.arenaStand = stand; t.refresh();
 }

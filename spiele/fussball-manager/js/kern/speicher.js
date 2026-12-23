@@ -16,7 +16,7 @@ import { EREIGNISSE, PRESSE_FRAGEN } from '../daten/medien.js';
 import { MEDIEN } from '../daten.js';
 import { WERTE_LISTE } from './spieler.js';
 import { leererMarkt } from './transfer.js';
-import { neuerVerein, PLAETZE } from './verein.js';
+import { neuerVerein, PLAETZE, UMZUG_DABEI } from './verein.js';
 import { neuesTraining, merkeSaisonstart, SCHWERPUNKTE, INTENSITAETEN } from './training.js';
 import { leereJugend, neuerJahrgang } from './jugend.js';
 import { zufall } from './zufall.js';
@@ -178,12 +178,14 @@ function pruefeMarkt(m, s, ids) {
 // alt: Stand vor den realistischen Beträgen. Preise, Lager, Sponsoren und Plätze werden dann neu gesetzt.
 function pruefeVerein(v, stand, alt) {
   if (!v || typeof v !== 'object') return null;
-  const st = v.stadion, stufe = stufeVon(stand), l = ligaDaten(stufe), p = alt ? { steh: l.steh, sitz: l.sitz, shirt: l.shirt } : v.preise;
+  const st = v.stadion && typeof v.stadion === 'object' ? { umzug: 0, parkplatz: 0, ...v.stadion } : null, stufe = stufeVon(stand), l = ligaDaten(stufe), p = alt ? { steh: l.steh, sitz: l.sitz, shirt: l.shirt } : v.preise;
   if (!st || !STADION.every(a => ganz(st[a.id], 0, a.max))) return null;
   if (v.bau !== null && !(v.bau && STADION.some(a => a.id === v.bau.id && st[a.id] < a.max) && ganz(v.bau.rest, 1, 10) && (v.bau.kosten === undefined || ganz(v.bau.kosten, 0, 1e9)) && (v.bau.plus === undefined || ganz(v.bau.plus, 0, VEREIN.platzGrenze)))) return null;
   if (!zahl(v.investiert, 0, 1e10) || !p || !['steh', 'sitz', 'shirt'].every(k => ganz(p[k], ...preisGrenzen(stufe, k)))) return null;
   const vd = vereinsDaten(stand.eigen), anhang = alt ? Math.round(Math.sqrt(vd.zuschauer * l.zuschauer)) : v.anhang, pl = alt ? altePlaetze(anhang, stufe, st) : v.plaetze;
   if (!pl || !ganz(pl.steh, 0, VEREIN.platzGrenze) || !ganz(pl.sitz, 0, VEREIN.platzGrenze) || !ganz(anhang, 1, 1e6)) return null;
+  // Spielstand von vor dem Umzug: Wer schon 5.000 Plätze hat, ist umgezogen, fehlende Gebäude sind dabei (außer sie werden gerade gebaut)
+  if (v.stadion.umzug === undefined && pl.steh + pl.sitz >= VEREIN.dorfplatzMax) { st.umzug = 1; for (const k of UMZUG_DABEI) if (v.bau?.id !== k) st[k] = Math.max(1, st[k]); }
   if (!ganz(v.lager, 0, 1e7) || typeof v.autoBestellen !== 'boolean' || !zahl(v.fans, 0, 100)) return null;
   if (!(v.aktion === '' || AKTIONEN.some(a => a.id === v.aktion)) || !v.aktionZuletzt || !AKTIONEN.every(a => ganz(v.aktionZuletzt[a.id], -99, 1e6))) return null;
   if (!v.personal || !PERSONAL.every(x => ganz(v.personal[x.id], 0, 3))) return null;

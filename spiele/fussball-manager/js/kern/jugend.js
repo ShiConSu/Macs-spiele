@@ -15,19 +15,20 @@ import { POSITIONEN } from '../daten/inhalte.js';
 const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
 export const leereJugend = saison => ({ spieler: [], jahrgang: saison, spiele: [], bilanz: [0, 0, 0] });
 export const jugend = stand => stand.jugend ?? (stand.jugend = leereJugend(stand.saison));
-const internat = stand => (stand.verein?.stadion.internat ? 1 : 0);
+const internat = stand => stand.verein?.stadion.internat ?? 0; // 0 bis 2
+export const internatPlus = stand => [0, 1, 1.5][internat(stand)]; // Stärkepunkte für neue Talente
 
 export function jahrgangsGroesse(stand) {
-  return TRAINING.jahrgang + internat(stand) + (personal(stand, 'jugend') >= 2 ? 1 : 0);
+  return TRAINING.jahrgang + Math.min(1, internat(stand)) + (personal(stand, 'jugend') >= 2 ? 1 : 0);
 }
 
 // Ein Talent (16–17 Jahre). bonus: Sichtungstag bringt etwas bessere Kandidaten.
 function neuesTalent(stand, r, vergeben, bonus = 0) {
   const stufe = personal(stand, 'jugend'), positionen = Object.entries(KADER_AUFBAU).flatMap(([p, n]) => Array(n).fill(p));
-  const basis = basisStaerke(stand, stand.eigen) - TRAINING.jugendAbstand + stufe * VEREIN.jugend + internat(stand) + bonus;
+  const basis = basisStaerke(stand, stand.eigen) - TRAINING.jugendAbstand + stufe * VEREIN.jugend + internatPlus(stand) + bonus;
   const s = erzeugeSpieler(r, { id: ++stand.naechsteId, pos: r.wahl(positionen), ziel: begrenze(basis + r.normal(0, 1), 2, 16), saison: stand.saison, vergeben });
   s.alter = r.ganz(16, 17);
-  s.talent = begrenze(Math.round(2.4 + stufe * 0.4 + internat(stand) * 0.3 + bonus * 0.5 + r.normal(0, 1.1)), 1, 5);
+  s.talent = begrenze(Math.round(2.4 + stufe * 0.4 + internatPlus(stand) * 0.3 + bonus * 0.5 + r.normal(0, 1.1)), 1, 5);
   s.vertrag = { gehalt: 0, bis: stand.saison };
   s.marktwert = marktwert(s, niveau(stufeVon(stand)));
   return s;

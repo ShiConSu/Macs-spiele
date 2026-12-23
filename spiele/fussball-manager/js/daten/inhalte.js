@@ -66,6 +66,7 @@ export const ABSCHLUSS = [
 
 // Nachrichten im Posteingang. {platz}, {ziel}, {kasse} usw. werden ersetzt.
 // Stadion: jede Ausbaustufe kostet Geld und dauert einige Spieltage. Nur eine Baustelle gleichzeitig.
+// name2/text2: zweite Stufe, erst nach dem Umzug vom Dorfplatz ins Stadion zu haben (kostet VEREIN.stufe2 mal so viel).
 // kosten = Kreisliga-Grundwert × 2; je Liga gilt LIGEN.bau (kern/geld.js). Plätze und ihre Preise stehen je Liga in LIGEN.
 export const STADION = [
   { id: 'steh', name: 'Stehplätze', max: 60, bau: 3, text: 'Mehr Stehplätze' },
@@ -73,9 +74,11 @@ export const STADION = [
   { id: 'dach', name: 'Überdachung', max: 1, kosten: 14000, bau: 4, text: '8 % mehr Zuschauer bei jedem Wetter' },
   { id: 'flutlicht', name: 'Flutlicht', max: 1, kosten: 18000, bau: 4, text: 'Bessere Sponsoren, 4 % mehr Zuschauer' },
   { id: 'heizung', name: 'Rasenheizung', max: 1, kosten: 16000, bau: 3, text: 'Stärkerer Heimvorteil' },
-  { id: 'heim', name: 'Vereinsheim', max: 1, kosten: 16000, bau: 5, text: 'Imbiss bei jedem Heimspiel, Fans zufriedener' },
-  { id: 'shop', name: 'Fanshop', max: 1, kosten: 10000, bau: 3, text: '50 % mehr Fanartikel verkauft' },
-  { id: 'internat', name: 'Jugendinternat', max: 1, kosten: 25000, bau: 8, text: 'Bessere Talente aus der eigenen Jugend' }
+  { id: 'heim', name: 'Vereinsheim', max: 2, kosten: 16000, bau: 5, text: 'Imbiss bei jedem Heimspiel, Fans zufriedener', name2: 'Klubhaus', text2: 'Mehr Umsatz am Imbiss, Fans noch zufriedener' },
+  { id: 'shop', name: 'Fanshop', max: 2, kosten: 10000, bau: 3, text: '50 % mehr Fanartikel verkauft', name2: 'Großer Fanshop', text2: 'Doppelt so viele Fanartikel wie ohne Shop' },
+  { id: 'internat', name: 'Jugendinternat', max: 2, kosten: 25000, bau: 8, text: 'Bessere Talente aus der eigenen Jugend', name2: 'Akademie', text2: 'Noch bessere Talente aus der eigenen Jugend' },
+  { id: 'parkplatz', name: 'Parkplatz', max: 1, kosten: 14000, bau: 3, text: '5 % mehr Zuschauer, weil alle ihr Auto loswerden' },
+  { id: 'umzug', name: 'Umzug ins Stadion', max: 1, kosten: 10000, bau: 8, text: 'Mehr Platz zum Wachsen, gepflegter Rasen, alle Gebäude' }
 ];
 export const PERSONAL = [
   { id: 'co', name: 'Co-Trainer', text: 'Spieler erholen sich schneller' },
@@ -120,6 +123,7 @@ export const POST = {
   sponsorAngebot: { von: 'Manager-Assistent', titel: 'Sponsorenangebote: {platz}', text: 'Für {platz} liegen neue Angebote vor. Unter Verein → Sponsoren können Sie wählen. Entscheiden Sie sich nicht, nehme ich in {tage} Spieltagen das ausgewogene Angebot.' },
   sponsorAuto: { von: 'Manager-Assistent', titel: 'Neuer Sponsor: {name}', text: 'Damit kein Geld verloren geht, habe ich für {platz} unterschrieben: {betrag} je Spieltag, {praemie} je Sieg, bis {bis}.' },
   bauFertig: { von: 'Platzwart', titel: '{name} ist fertig', text: 'Die Bauarbeiter sind abgezogen. {text}. Ich habe schon mal den Besen geschwungen.' },
+  umzugFertig: { von: 'Platzwart', titel: 'Einweihung: Wir sind umgezogen!', text: 'Das neue Stadion steht, {plaetze} Plätze. Alles ist mit umgezogen, sogar die Schubkarre. Der Bürgermeister hat das Band beim dritten Versuch durchgeschnitten, und auf dem neuen Rasen wächst tatsächlich Gras. Ab jetzt lassen sich die alten Gebäude modernisieren.' },
   ausverkauft: { von: 'Kassenwart', titel: 'Ausverkauft!', text: 'Gegen {gegner} war jeder Platz belegt, {zahl} Leute wollten mehr. Ein Ausbau würde sich lohnen.' },
   lagerLeer: { von: 'Fanshop', titel: 'Fanartikel ausverkauft', text: 'Das Lager ist leer. Unter Verein → Fans & Shop können Sie nachbestellen oder das automatische Nachbestellen einschalten.' },
   kasseKnapp: { von: 'Kassenwart', titel: 'Die Kasse wird knapp', text: 'Nur noch {kasse} auf dem Konto. Wenn das so weitergeht, verkaufen wir bald die Rasenmäher.' },
