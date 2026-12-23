@@ -56,6 +56,8 @@ export const VEREIN = {
   fansStart: 55, fansSieg: 3, fansNiederlage: 3, fansPreisZuHoch: 1.25, fansPreisNiedrig: 0.8,
   unterhalt: 0.0008,                    // je Spieltag Anteil der Ausbaukosten
   imbiss: 0.2,                          // mit Vereinsheim: je Zuschauer dieser Anteil des Stehplatzpreises
+  dorfplatzMax: 5000, umzugAb: 4000, umzugFans: 10, // größer wird der Dorfplatz nicht; ab so vielen Plätzen darf man ins Stadion umziehen; Freude der Fans
+  stufe2: 2, imbiss2: 1.5, shop: [1, 1.5, 2], parkplatz: 1.05, // zweite Stufe der Gebäude: Kosten und Wirkung; Parkplatz: Faktor auf die Zuschauer
   zins: 0.015,                          // Dispozins je Spieltag auf ein Minus
   sponsorBande: 0.3, sponsorPraemie: 0.17, flutlichtSponsor: 1.12, // Anteil am Trikotsponsor (LIGEN.sponsor); Siegprämie als Anteil des Festbetrags
   sponsorAutoNach: 2,                   // so viele Spieltage ohne Sponsor, dann unterschreibt der Assistent

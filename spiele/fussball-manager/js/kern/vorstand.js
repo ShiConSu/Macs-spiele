@@ -4,7 +4,7 @@ import { VORSTAND } from '../daten.js';
 import { zufall } from './zufall.js';
 import { karriere, vertrauen } from './karriere.js';
 import { vorstandsZiel, ligaIds, stufeVon, eigenerVerein, buche, schreibePost, euro } from './liga.js';
-import { ausbauDef } from './verein.js';
+import { ausbauName } from './verein.js';
 import { vorstandGeld, zielGeld, rundeGeld } from './geld.js';
 
 const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -145,7 +145,7 @@ export function antragStellen(stand, art) {
   const r = zufall((stand.seed ^ (stand.saison * 53 + stand.spieltag * 7 + (art === 'stadion' ? 1 : 2)) ^ 0xa7a9) >>> 0);
   antraege(stand)[art] = true;
   const ja = r.zahl() < chance;
-  const was = art === 'stadion' ? `den Ausbau (${ausbauDef(stand.verein.bau.id).name})` : 'neue Spieler';
+  const was = art === 'stadion' ? `den Ausbau (${ausbauName(stand, stand.verein.bau.id)})` : 'neue Spieler';
   if (ja) {
     buche(stand, art === 'stadion' ? 'stadion' : 'sonstiges', betrag);
     schreibePost(stand, 'antragJa', { text: `Der Vorstand gibt ${euro(betrag)} für ${was}.` });

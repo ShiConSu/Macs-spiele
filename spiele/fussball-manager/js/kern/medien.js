@@ -7,7 +7,7 @@ import { betragNach, gebuehr, rundeGeld } from './geld.js';
 import { MEDIEN, WERTE } from '../daten.js';
 import { vereinsDaten, eigenerVerein, platz, tabelleSortiert, naechstesSpiel, buche, euro, stufeVon, schnittStaerke, saisonVorbei, ligaIds } from './liga.js';
 import { staerke } from './spieler.js';
-import { ausbauDef, naechsteStufe, ausbauFertig } from './verein.js';
+import { ausbauDef, naechsteStufe, ausbauFertig, gesperrt } from './verein.js';
 import { karriere } from './karriere.js';
 import { zufall } from './zufall.js';
 import { jugend } from './jugend.js';
@@ -54,7 +54,7 @@ export function wirkungText(stand, w, wagnis) {
 // Geschenk: eine Ausbau-Stufe, der Verein zahlt nur einen Anteil (0 = gratis). Schon voll ausgebaut → nichts.
 function geschenkText(stand, g) {
   const a = ausbauDef(g.id), v = stand.verein;
-  if (!a || !v || !naechsteStufe(stand, g.id)) return `${a?.name ?? 'Ausbau'} schon fertig`;
+  if (!a || !v || !naechsteStufe(stand, g.id)) return `${a?.name ?? 'Ausbau'} ${a && v && gesperrt(stand, g.id) || 'schon fertig'}`;
   return `${a.name} ${g.anteil ? `für ${euro(rundeGeld(naechsteStufe(stand, g.id).kosten * g.anteil))}` : 'gratis'}`;
 }
 function verschenke(stand, g) {
