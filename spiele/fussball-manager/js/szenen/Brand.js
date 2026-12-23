@@ -1,4 +1,4 @@
-// Mini-Game „Brand am Grillstand“: gemalte Bude (drei Orte je nach Liga), Figuren im Lehrfilm-Stil. Schlauch halten, Tank im Blick behalten, beim Fettbrand den Deckel drauf.
+// Mini-Game „Brand am Grillstand“: gemalte Bude (drei Orte je nach Liga) mit gemalten Figuren. Schlauch halten, Tank im Blick behalten, beim Fettbrand den Deckel drauf.
 // Regeln in kern/brand.js, Look in ui/lehrfilm.js. Start: scene.start('Brand', { fenster, stufe, seed, ergebnis, fertig, zurueck }) aus szenen/post.js – fenster = Lage in der Mail, stufe = Liga 0 bis 7, ergebnis(art, bilanz) bucht den Ausgang.
 import { BREITE, HOEHE } from '../daten.js';
 import { ton } from '../ui.js';
@@ -13,16 +13,16 @@ const DUESE = { x: 640, y: 716 };
 // Fuß der Flamme je Teil; die Lage der Rußflecken steht im Bogen (brand_<ort>_russ.json)
 const FUSS = { schild: 184, dach: 142, klappeL: 236, klappeR: 222, regal: 412, tuer: 420, frontL: 575, frontR: 590, grill: 482 };
 const BUDE = { klein: 'kreisliga', mittel: 'profi', gross: 'bundesliga' };
-const GROESSE = 0.66; // Held neben der Bude
+const HELD = 225, DUESENLAENGE = 150; // Höhe der Wurst, Abstand vom Drehpunkt des Schlauchs bis zur Spitze
+const WASSER = { rand: 0x2b4a66, dunkel: 0x86b4d8, hell: 0xc4e0f2, glanz: 0xffffff };
 const TITEL = { held: 'Brand gelöscht!', glimpflich: 'Halb gerettet', abgebrannt: 'Alles verkohlt' };
 
 export class Brand extends Phaser.Scene {
   constructor() { super('Brand'); }
   init(d) { this.daten = d ?? {}; }
   preload() {
-    this.bude = BUDE[buehne(this.daten.stufe ?? 0)]; const pfad = `assets/bilder/krisen/brand_${this.bude}_`;
-    ladeKulisse(this, 'brand', BRAND_TOENE);
-    this.load.image(`brand_${this.bude}_hintergrund`, pfad + 'hintergrund.webp'); this.load.atlas(`brand_${this.bude}_russ`, pfad + 'russ.webp', pfad + 'russ.json');
+    this.bude = BUDE[buehne(this.daten.stufe ?? 0)];
+    ladeKulisse(this, 'brand', BRAND_TOENE, this.bude);
   }
 
   create() {
@@ -35,11 +35,12 @@ export class Brand extends Phaser.Scene {
     this.bilder = {};
     for (const o of ORTE) if (!o.fett) this.bilder[o.id] = this.russ(o.id).setAlpha(0);
     this.deckel = this.russ('deckel').setVisible(false);
-    this.flammen = Object.fromEntries([...ORTE.map(o => o.id), 'stich'].map(id => [id, this.teil('feuer0', 0, 0).setOrigin(0.5, 0.94).setVisible(false)])); this.rauch = [...Array(46)].map(() => this.teil('wolke', 0, 0).setOrigin(0.5).setVisible(false)); this.wasser = this.add.graphics();
-    this.held = this.teil('held_ansage', 1096, 706).setOrigin(0.51, 0.985).setScale(GROESSE / FEIN); this.lauf = { x: 1096, richtung: -1 };
-    this.duese = this.teil('duese', DUESE.x, DUESE.y).setOrigin(0.5, 0.84);
+    this.flammen = Object.fromEntries([...ORTE.map(o => o.id), 'stich'].map(id => [id, this.teil('feuer0', 0, 0).setOrigin(0.5, 0.97).setVisible(false)])); this.rauch = [...Array(46)].map(() => this.teil('wolke', 0, 0).setOrigin(0.5).setVisible(false)); this.wasser = this.add.graphics();
+    this.held = this.teil('held_ansage', 1096, 706).setOrigin(0.5, 1); this.lauf = { x: 1096, richtung: -1 };
+    this.duese = this.teil('duese', DUESE.x, DUESE.y).setOrigin(0.5, 0.54);
+    this.platsch = this.teil('platsch', 0, 0).setOrigin(0.5).setVisible(false);
     this.spritzer = [...Array(40)].map(() => this.teil('tropfen', 0, 0).setOrigin(0.5).setVisible(false));
-    this.blase = sprechblase(this); this.welt.add([this.held, this.wasser, ...this.spritzer, this.duese, this.blase.c]); this.baueAnzeige();
+    this.blase = sprechblase(this); this.welt.add([this.held, this.wasser, this.platsch, ...this.spritzer, this.duese, this.blase.c]); this.baueAnzeige();
     this.film = altfilm(this, this.welt, 0.45);
     this.input.on('pointerdown', p => this.druecken(p)); this.input.on('pointermove', p => this.merke(p));
     this.input.on('pointerup', () => { this.spritzt = false; }); this.input.on('gameout', () => { this.spritzt = false; });
@@ -119,7 +120,7 @@ export class Brand extends Phaser.Scene {
       if (p.glut > 0) {
         const nass = this.fliesst && !p.fett && Math.hypot(p.x - this.ziel.x, p.y - this.ziel.y) < BRAND.strahl;
         this.feuer(p.id, p.x, FUSS[p.id], p.glut, bild + p.x, nass);
-        if (dt && Math.random() < dt * 5 * p.glut) this.wolke(p.x + (Math.random() - 0.5) * 80, FUSS[p.id] - 70 - 90 * p.glut, 0x9b978a, 1.4);
+        if (dt && Math.random() < dt * 5 * p.glut) this.wolke(p.x + (Math.random() - 0.5) * 80, FUSS[p.id] - 70 - 90 * p.glut, 0xbdb8b0, 1.4);
       }
     }
     this.flammen.stich.setVisible(this.stich > this.uhr);
@@ -127,7 +128,7 @@ export class Brand extends Phaser.Scene {
     if (this.deckel.visible && this.uhr > this.deckelZeit) this.deckel.setVisible(false);
     for (const w of this.wolken) { w.leben -= dt; w.x += w.vx * dt; w.y += w.vy * dt; w.r += 16 * dt; w.a = Math.max(0, w.leben / w.voll); }
     this.wolken = this.wolken.filter(w => w.leben > 0);
-    this.rauch.forEach((o, i) => { const w = this.wolken[i]; o.setVisible(!!w); if (w) o.setPosition(w.x, w.y).setScale(w.r / 48 / FEIN * 1.3).setTint(w.farbe).setAlpha(Math.min(1, w.a * 2.4)).setRotation(Math.round(w.vx * 0.2) * 0.1); });
+    this.rauch.forEach((o, i) => { const w = this.wolken[i]; o.setVisible(!!w); if (w) o.setPosition(w.x, w.y).setScale(w.r / 48 / FEIN * 1.3).setTint(w.farbe).setAlpha(Math.min(0.72, w.a * 1.6)).setRotation(Math.round(w.vx * 0.2) * 0.1); });
     this.zeichneWasser(dt); this.zeichneHeld(dt, bild);
     const g = gerettet(this.b), rest = Math.max(0, Math.ceil(BRAND.dauer - this.b.t));
     this.anzeige.links.setze(g, g >= BRAND.stufen.held ? FF.petrol : g >= BRAND.stufen.glimpflich ? FF.senf : FF.rot, Math.round(g * 100) + ' %');
@@ -141,12 +142,15 @@ export class Brand extends Phaser.Scene {
     const g = this.wasser.clear(), dx = this.ziel.x - DUESE.x, dy = this.ziel.y - DUESE.y, w = this.fliesst || !this.laeuft ? Math.atan2(dx, -dy) * 0.8 : Math.atan2(this.zeiger.x - DUESE.x, DUESE.y - this.zeiger.y) * 0.8;
     this.duese.setRotation(w).setX(DUESE.x + (this.fliesst ? Math.random() * 3 - 1.5 : 0));
     if (this.fliesst) {
-      const a = { x: DUESE.x + Math.sin(w) * 126, y: DUESE.y - Math.cos(w) * 126 }, m = { x: a.x + Math.sin(w) * 130 + dx * 0.15, y: Math.min(a.y, this.ziel.y) - 40 }, pts = [];
+      const a = { x: DUESE.x + Math.sin(w) * DUESENLAENGE, y: DUESE.y - Math.cos(w) * DUESENLAENGE }, m = { x: a.x + Math.sin(w) * 130 + dx * 0.15, y: Math.min(a.y, this.ziel.y) - 40 }, pts = [];
       for (let i = 0; i <= 160; i++) { const t = i / 160, u = 1 - t, q = Math.sin(i * 0.126 - this.uhr * 26) * 2.5 * t; pts.push({ x: u * u * a.x + 2 * u * t * m.x + t * t * this.ziel.x + q, y: u * u * a.y + 2 * u * t * m.y + t * t * this.ziel.y + q, r: 7 + t * 8 }); }
-      for (const [farbe, plus] of [[FF.tinte, 4], [FF.wasser, 0]]) { g.fillStyle(farbe, 1); for (const p of pts) g.fillCircle(p.x, p.y, p.r + plus); }
-      g.fillStyle(FF.creme, 1); pts.forEach((p, i) => { if ((i - Math.floor(this.uhr * 130) % 27 + 27) % 27 < 15) g.fillCircle(p.x, p.y, 2.6); });
+      // Aquarell: dünner dunkler Rand, blaue Schattenseite, heller Kern, wandernde Glanzstriche
+      for (const [farbe, mehr, dx, dy] of [[WASSER.rand, 2.4, 0, 0], [WASSER.dunkel, 0, 0, 0], [WASSER.hell, -2.6, -1.6, -1.6]]) { g.fillStyle(farbe, 1); for (const p of pts) g.fillCircle(p.x + dx, p.y + dy, p.r + mehr); }
+      const lauf = Math.floor(this.uhr * 130); g.fillStyle(WASSER.glanz, 0.95); pts.forEach((p, i) => { if ((i - lauf % 31 + 31) % 31 < 13) g.fillCircle(p.x - p.r * 0.35, p.y - p.r * 0.35, 1.9); });
+      g.fillStyle(WASSER.rand, 0.55); pts.forEach((p, i) => { if ((i + 9 - lauf % 43 + 43) % 43 < 9) g.fillCircle(p.x + p.r * 0.45, p.y + p.r * 0.45, 0.9); });
       if (this.tropfen.length < 40) for (let i = 0; i < 2; i++) this.tropfen.push({ x: this.ziel.x, y: this.ziel.y, vx: (Math.random() - 0.5) * 420, vy: -60 - Math.random() * 240, l: 0.5, r: 0.5 + Math.random() * 0.6 });
     }
+    const takt = Math.floor(this.uhr * TAKT); this.platsch.setVisible(this.fliesst).setPosition(this.ziel.x, this.ziel.y).setRotation(takt * 1.9).setScale((takt % 2 ? 0.62 : 0.74) / FEIN);
     for (const t of this.tropfen) { t.l -= dt; t.vy += 900 * dt; t.x += t.vx * dt; t.y += t.vy * dt; }
     this.tropfen = this.tropfen.filter(t => t.l > 0);
     this.spritzer.forEach((o, i) => { const t = this.tropfen[i]; o.setVisible(!!t); if (t) o.setPosition(t.x, t.y).setScale(t.r / FEIN).setRotation(Math.atan2(-t.vx, t.vy) + Math.PI); });
@@ -160,6 +164,6 @@ export class Brand extends Phaser.Scene {
       this.held.setFrame(still ? 'held_ansage' : 'held_lauf' + bild % 2).setFlipX(!still && l.richtung > 0); h = still ? 0 : (bild % 2) * 9;
     } else { if (this.jubel && !still) h = Math.abs(Math.sin(this.uhr * 7)) * 46; this.held.setFlipX(false); }
     this.held.setPosition(l.x, 708 - h); if (this.uhr > this.blase.bis) this.blase.c.setVisible(false);
-    this.blase.c.setPosition(Math.min(l.x, 1246 - this.blase.b / 2), 708 - 304 * GROESSE / 0.86 - 14 - h * 0.4);
+    this.blase.c.setPosition(Math.min(l.x, 1246 - this.blase.b / 2), 708 - HELD - 46 - h * 0.4);
   }
 }
