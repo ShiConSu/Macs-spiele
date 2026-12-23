@@ -50,6 +50,13 @@ const stufeNach = (n, grenzen) => grenzen.filter(g => n >= g).length;
 export function stadionBild(stand) {
   return bildStufen(stand.verein.stadion, kapazitaet(stand));
 }
+// Wie das Stadion nach der laufenden Baustelle aussieht. Beim Umzug null, dann ist am alten Ort nichts zu sehen.
+export function stadionNachher(stand) {
+  const v = stand.verein, b = v.bau;
+  if (!b || b.id === 'umzug') return null;
+  const plaetze = { ...v.plaetze }; if (PLATZ_ART[b.id]) plaetze[PLATZ_ART[b.id]] += b.plus ?? 0;
+  return bildStufen({ ...v.stadion, [b.id]: v.stadion[b.id] + 1 }, plaetze);
+}
 export function fremdesStadion(stand, id) {
   const st = stufeVon(stand, id);
   const plaetze = startPlaetze(vereinsDaten(id).zuschauer, st), bauten = { ...startAusbau(st), heim: true, umzug: ortFuer(plaetze.steh + plaetze.sitz) };

@@ -18,7 +18,7 @@ export function maleAusschnitt(male, art) {
   const zeichner = (s, c, B, H, o) => {
     const [mx, oben, breit] = AUSSCHNITTE[art][o.ausbau.umzug ?? 0], m = Math.max(B / breit, H / (BILD_H - oben)), y = -oben * m, x = Math.min(0, Math.max(B - BILD_B * m, B / 2 - mx * m));
     c.save(); c.beginPath(); c.rect(0, 0, B, H); c.clip();
-    c.save(); c.translate(x, y); male(s, c, BILD_B * m, BILD_H * m, { ...o, umrisse: false }); c.restore();
+    c.save(); c.translate(x, y); male(s, c, BILD_B * m, BILD_H * m, o); c.restore();
     if (y > 0) himmel(c, B, y);
     c.restore();
   };

@@ -22,6 +22,10 @@ export const OBERRANG = { reihen: 7, bloecke: [
 export const LUKEN = [[513, 790, 32], [620, 714, 28], [703, 656, 24], [820, 612, 22], [1015, 598, 19], [1187, 598, 17]];
 // Der Balkon des Oberrangs verdeckt die hinteren Reihen darunter. Linie seiner Unterkante, linke Hälfte
 export const BALKON = [[300, 800], [400, 880], [474, 936], [560, 868], [700, 752], [790, 676], [850, 652], [920, 643], [1360, 641]];
+// Außenkante des Oberrangs und Vorderkante des Dachs, linke Hälfte: Umriss, solange sie gebaut werden
+export const OBERKANTE = [[300, 815], [380, 767], [447, 721], [493, 690], [580, 638], [627, 607], [667, 587], [700, 572], [747, 557], [800, 548], [900, 536], [1000, 531], [1362, 530]];
+export const DACHKANTE = [[300, 800], [345, 793], [470, 782], [560, 776], [640, 712], [760, 620], [830, 574], [900, 556], [980, 549], [1362, 547]];
+// Bauplätze: Darüber steht der Fortschrittsbalken, wenn der Ausbau kein eigenes Teil im Bild hat
 export const ARENA_BAUPLATZ = {
   steh: [[[455, 948], [552, 866], [706, 938], [604, 1046]], [[2265, 948], [2168, 866], [2014, 938], [2116, 1046]]], tribuene: [[[1022, 643], [1698, 643], [1718, 734], [1002, 734]]],
   heizung: [[[1000, 830], [1720, 830], [1830, 1080], [890, 1080]]],

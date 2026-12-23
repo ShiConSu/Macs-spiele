@@ -19,7 +19,7 @@ function bild(sz) {
   const au = auslastung(st);
   const ausbau = fremd ? fremdesStadion(st, fremd) : stadionBild(st);
   const voll = fremd || !au ? { steh: 0.55, sitz: 0.55 } : { steh: au.steh / 100, sitz: au.sitz / 100 };
-  const o = { ausbau, bau: fremd ? undefined : st.verein.bau?.id, farbe1: vd.farbe1, farbe2: vd.farbe2, voll }, male = comicOrt(sz, ausbau);
+  const o = { ausbau, farbe1: vd.farbe1, farbe2: vd.farbe2, voll }, male = comicOrt(sz, ausbau);
   const danach = c => {
     // Abdunkeln, wo Text steht
     const g = c.createLinearGradient(0, 0, 0, H), dunkel = male ? [[0, 0.4], [0.16, 0.05], [0.72, 0.03], [0.86, 0.3], [1, 0.92]] : [[0, 0.55], [0.16, 0.08], [0.52, 0.1], [0.75, 0.5], [1, 0.94]];
