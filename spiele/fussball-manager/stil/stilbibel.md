@@ -25,6 +25,7 @@ Gefühl in einem Satz: Abendspiel unter Flutlicht – ruhige Konzentration im Tr
 - Stadionbilder kommen alle aus js/ui/arena.js: räumlich gezeichnet, Ausbau, Zuschauer und Vereinsfarben wie im Spielstand. Mit Flutlicht Nacht und Lichtkegel, ohne Flutlicht Abendrot
 
 ## Mini-Games (Krisen): Lehrfilm der 50er
+**Umstellung läuft (23.12.2026):** Kulissen und Figuren werden nach und nach gemalt wie die übrigen Comic-Bilder (Tusche, Schraffur, Aquarell), je Mini-Game drei Orte: Kreisliga, Profi, Bundesliga (Grenzen wie `buehne()` in js/kern/ticker.js). Fertig: Brand am Grillstand. Karten, Anzeigen, Sprechblasen und Titelschrift bleiben im Lehrfilm-Stil. Die Regeln zu Linien, Farben und Tiefe unten gelten nur noch für die nicht umgestellten Mini-Games.
 Gefühl: Ein fröhlicher Lehrfilm erklärt völlig gelassen, was gerade schiefgeht. Der Witz entsteht aus dem Gegensatz. Bausteine: js/ui/lehrfilm.js.
 - Rahmen: Nur der Zeichenstil kommt vom Lehrfilm. Im Spiel steht nie „Film“, „Film ab“ oder eine Lektionsnummer; Knöpfe sagen, was der Spieler tut („Selbst löschen!“). Die Hauptfigur steht auf der Startkarte daneben, dort stehen höchstens drei Regeln. Am Ende gibt es eine Schulnote.
 - Linien: Pinselstrich in Tinte #211c1d, nie Reinschwarz. Außen kräftig und unten rechts dicker, innen dünn, offene Linien laufen spitz zu
@@ -76,3 +77,4 @@ Gefühl: Ein fröhlicher Lehrfilm erklärt völlig gelassen, was gerade schiefge
 - 2026-12-23 · Stadionseite bis 5.000 Plätze als Comic-Bild (KI, Gemini), Ausbauten als Einzelteile darüber, Zuschauer und Licht per Code · jeder Ausbau ist sofort sichtbar, ohne ein Bild je Kombination
 - 2026-12-23 · Stadion nach dem Umzug (bis 25.000 Plätze) als Comic: Ränge wachsen in drei Bildstufen nach der Platzzahl, moderne Gebäude und Parkplatz als Einzelteile · drei Orte statt eines Bilds je Kombination, der Aufstieg bleibt trotzdem sichtbar
 - 2026-12-23 · Arena ab 25.000 Plätzen als Comic am Stadtrand (Straßenbahn, Gewerbehallen, Skyline), drei ganze Bilder statt Einzelteile · die Umgebung wächst mit dem Verein: Dorf, Ortsrand, Stadtrand
+- 2026-12-23 · Mini-Games bekommen gemalte Kulissen und Figuren (KI, Gemini) statt gezeichneter Lehrfilm-Bilder, zuerst Brand am Grillstand · passt zu Stadion, Kabine und Vorstand, und je Liga gibt es einen eigenen Ort
