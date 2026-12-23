@@ -18,10 +18,7 @@ const TITEL = { held: 'Brand gelöscht!', glimpflich: 'Halb gerettet', abgebrann
 export class Brand extends Phaser.Scene {
   constructor() { super('Brand'); }
   init(d) { this.daten = d ?? {}; }
-  preload() {
-    this.bude = this.daten.ort ?? 'kreisliga';
-    ladeKulisse(this, 'brand', BRAND_TOENE, this.bude);
-  }
+  preload() { ladeKulisse(this, 'brand', BRAND_TOENE, 'russ'); }
 
   create() {
     if (this.ladefehler) { this.daten.zurueck(); return; } // Bilder fehlen (kein Netz): zurück zur Post, nichts ist entschieden
@@ -29,7 +26,7 @@ export class Brand extends Phaser.Scene {
     this.b = neuerBrand(this.daten.seed ?? 1); this.uhr = 0; this.laeuft = false; this.spritzt = false; this.jubel = false; this.karte = null; this.stich = 0; this.nassBis = 0; this.zeiger = { x: 640, y: 400 }; this.ziel = { x: 640, y: 400 };
     this.wolken = []; this.tropfen = []; this.deckelZeit = 0;
     this.welt = this.add.container(0, 0);
-    this.welt.add(this.add.image(-6, -4, `brand_${this.bude}_hintergrund`).setOrigin(0).setDisplaySize(BREITE + 12, HOEHE + 8));
+    this.welt.add(this.add.image(-6, -4, `brand_${this.ort}_hintergrund`).setOrigin(0).setDisplaySize(BREITE + 12, HOEHE + 8));
     this.bilder = {};
     for (const o of ORTE) if (!o.fett) this.bilder[o.id] = this.russ(o.id).setAlpha(0);
     this.deckel = this.russ('deckel').setVisible(false);
@@ -48,7 +45,7 @@ export class Brand extends Phaser.Scene {
   }
   teil(name, x, y) { const o = this.add.image(x, y, this.bogen, name).setOrigin(0).setScale(1 / FEIN); this.welt.add(o); return o; }
 
-  russ(name) { const o = this.add.image(0, 0, `brand_${this.bude}_russ`, name).setOrigin(0).setScale(1 / FEIN); this.welt.add(o); return o; }
+  russ(name) { const o = this.add.image(0, 0, `brand_${this.ort}_russ`, name).setOrigin(0).setScale(1 / FEIN); this.welt.add(o); return o; }
 
   // ---------- Anzeige ----------
   baueAnzeige() {
@@ -58,7 +55,7 @@ export class Brand extends Phaser.Scene {
 
   // ---------- Start und Ende ----------
   zeigeStart() {
-    this.start = startkarte(this, { titel: this.bude === 'bundesliga' ? 'Es brennt in Luxus!' : 'Es brennt!', knopf: 'Wasser marsch!', los: () => this.los(), regeln: [
+    this.start = startkarte(this, { titel: this.ort === 'bundesliga' ? 'Es brennt in Luxus!' : 'Es brennt!', knopf: 'Wasser marsch!', los: () => this.los(), regeln: [
       ['Maus gedrückt halten', 'Der Schlauch spritzt dorthin, wo du zielst.'], ['Tank im Blick behalten', 'Loslassen füllt nach. Ist er ganz leer, dauert es länger.'], ['Fettbrand am Grill: kein Wasser!', 'Grill anklicken, dann kommt der Deckel drauf.']] });
     this.sage('Heiter bleiben!', 99);
   }
