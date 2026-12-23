@@ -2,7 +2,8 @@
 import { text, fett, tafel, zeile, passend, schriftGroesse, INHALT, T, F } from '../ui.js';
 import { zeichneZeitung } from './zeitung.js';
 import { PRESSE_ANTWORTEN } from '../daten/medien.js';
-import { medien, ereignisDaten, entscheide, antworte, wirkungText, PRESSE_ARTEN } from '../kern/medien.js';
+import { medien, ereignisDaten, entscheide, antworte, wirkungText, spielText, PRESSE_ARTEN } from '../kern/medien.js';
+import { plakat, starteFilm, zeichneFilmrahmen, zeichneErgebnis } from './krisenpost.js';
 
 const { x: X, y: Y, b: B, h: H, r: R, u: U } = INHALT;
 export const POST_ANSICHTEN = [['briefe', 'Post'], ['zeitung', 'Zeitung']];
@@ -39,10 +40,13 @@ function briefe(sz) {
   const frage = entscheidungZu(sz.stand, p.nr), wahl = frage ? optionen(sz.stand, frage) : [], hz = 56, platz = H - 24 - wahl.length * (hz + 8);
   const von = text(sz, x + 28, Y + 28, `${p.von}, Saison ${p.saison}`, 24, T.leise).setOrigin(0, 0.5);
   const titel = fett(sz, x + 28, Y + 46, p.titel, 36, T.text, { wordWrap: { width: b - 56 } });
-  const brief = text(sz, x + 28, Y + 60 + titel.height, p.text, 28, T.text2, { wordWrap: { width: Math.min(640, b - 56) }, lineSpacing: 6 });
+  if (sz.filmLaeuft === p.nr) { sz.rein(von, titel); zeichneFilmrahmen(sz, x + 16, b - 32); return; }
+  const brief = text(sz, x + 28, Y + 60 + titel.height, p.text, 28, T.text2, { wordWrap: { width: p.film ? b - 56 : Math.min(640, b - 56) }, lineSpacing: 6 });
   if (60 + titel.height + brief.height > platz) brief.setFontSize(schriftGroesse(24)).setLineSpacing(4);
   if (60 + titel.height + brief.height > platz) { titel.setFontSize(schriftGroesse(28)); brief.setY(Y + 54 + titel.height); }
   sz.rein(von, titel, brief);
+  if (p.film) zeichneErgebnis(sz, p.film, x + 16, brief.y + brief.height + 14, b - 32);
+  if (frage === 'ereignis') plakat(sz, x + 16, brief.y + brief.height + 16, b - 32, U - 12 - wahl.length * (hz + 8) - 8, id => waehle(sz, frage, id));
   wahl.forEach((w, i) => {
     const yy = U - 12 - (wahl.length - i) * (hz + 8) + 8;
     sz.rein(zeile(sz, x + 16, yy, b - 32, hz, { hell: true, aktion: () => waehle(sz, frage, w.id) })).wahl = w.id;
@@ -53,11 +57,13 @@ function briefe(sz) {
 export function optionen(stand, frage) {
   if (frage === 'ereignis') {
     const e = ereignisDaten(medien(stand).ereignis.id);
-    return e.wahl.map((w, i) => ({ id: i, name: w.name, info: wirkungText(stand, w.wirkung, w.wagnis) }));
+    return e.wahl.map((w, i) => ({ id: i, name: w.name, info: w.spiel ? spielText(stand, w.spiel) : wirkungText(stand, w.wirkung, w.wagnis) }));
   }
   return PRESSE_ARTEN.map(id => ({ id, name: PRESSE_ANTWORTEN[id].name, info: PRESSE_ANTWORTEN[id].hinweis }));
 }
 export function waehle(sz, frage, id) {
+  const sp = frage === 'ereignis' && ereignisDaten(medien(sz.stand).ereignis?.id)?.wahl[id]?.spiel;
+  if (sp && !sz.stand.lauf) return starteFilm(sz, id, sp);
   const e = frage === 'ereignis' ? entscheide(sz.stand, id) : antworte(sz.stand, id);
   if (e.ok) sz.sichern();
   sz.neu();

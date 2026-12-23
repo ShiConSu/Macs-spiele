@@ -11,7 +11,7 @@ import { alleNamen } from './transfer.js';
 import { testSpiel } from './spieltag.js';
 import { neuerPokal, pokalRunde, pokalTage } from './pokal.js';
 import { neueKarriere } from './karriere.js';
-import { neueMedien, PRESSE_ARTEN } from './medien.js';
+import { neueMedien, PRESSE_ARTEN, AUSGAENGE } from './medien.js';
 import { EREIGNISSE, PRESSE_FRAGEN } from '../daten/medien.js';
 import { MEDIEN } from '../daten.js';
 import { WERTE_LISTE } from './spieler.js';
@@ -245,6 +245,10 @@ function pruefeKarriere(k, vids) {
   };
 }
 
+const filmOk = f => {
+  const sp = f && EREIGNISSE.find(e => e.id === f.krise)?.wahl.find(w => w.spiel)?.spiel, werte = l => Array.isArray(l) && l.length === 3 && zahl(l[0], -1e11, 1e11) && zahl(l[1], 0, 100) && zahl(l[2], 0, 100);
+  return !!sp && AUSGAENGE.includes(f.art) && ganz(f.anteil, 0, 100) && Array.isArray(f.zahlen) && f.zahlen.length === sp.zahlen.length && f.zahlen.every(n => ganz(n, 0, 99)) && werte(f.vor) && werte(f.nach);
+};
 function pruefeMedien(m, vids) {
   if (!m || !zahl(m.moral, 0.8, 1.25) || !zahl(m.gegnerMoral, 0.8, 1.25)) return null;
   const e = m.ereignis, p = m.presse;
@@ -319,6 +323,7 @@ export function pruefeStand(s) {
     }
     if (Object.keys(s.vereine).length !== kaderIds.length || Object.keys(s.tabelle).length !== alleIds.length) return null;
     if (!Array.isArray(s.post) || s.post.length > WERTE.postMax || !s.post.every(p => p && ganz(p.nr, 1, 1e9) && textOk(p.von, 40) && textOk(p.titel, 200) && textOk(p.text, 1000) && typeof p.gelesen === 'boolean')) return null;
+    for (const p of s.post) if (p.film !== undefined && !filmOk(p.film)) delete p.film; // Ergebnis eines Mini-Games, nur Anzeige
     if (!Array.isArray(s.buchungen) || s.buchungen.length > BUCHUNGEN_MAX || !s.buchungen.every(b => b && textOk(b.art, 20) && zahl(b.betrag, -1e10, 1e10) && ganz(b.saison, 2000, 2200))) return null;
     if (!Array.isArray(s.ergebnisse) || s.ergebnisse.length !== s.spieltag) return null;
     if (!s.ergebnisse.every((tag, k) => Array.isArray(tag) && tag.length <= nah.reduce((a, i) => a + (spielplan(ligen[i])[k]?.length ?? 0), 0) && tag.every(e => e && vids.includes(e.heim) && vids.includes(e.gast) && ganz(e.th, 0, 99) && ganz(e.tg, 0, 99)))) return null;

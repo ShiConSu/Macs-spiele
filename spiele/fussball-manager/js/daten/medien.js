@@ -9,6 +9,10 @@
 //      'jugend' (mind. 3 Talente), 'spitze' (Platz 1–2), 'keller' (letzte zwei Plätze).
 // sponsor: true → nur mit Hauptsponsor, Absender ist der Sponsor, Platzhalter {sponsor}.
 // sonder: true → kommt nie zufällig, nur nach einem Erfolg (siehe daten/erfolge.js).
+// krise: true → kommt nie zufällig, sondern an einem festen Tag, höchstens einmal je Saison.
+// spiel: Mini-Game { szene, wert, zahlen, held, glimpflich, abgebrannt }. wert und zahlen beschriften das Ergebnis in der Mail
+//        (zahlen: [Text, 1 gut / 0 neutral / -1 schlecht], Reihenfolge wie bilanz() in kern/). Je Ausgang { wirkung, folge, schlagzeile? }. Nie als standard,
+//        es muss immer Antworten ohne Mini-Game geben.
 // geschenk: { id, anteil } → Ausbau-Stufe des Stadions, der Verein zahlt nur anteil der Kosten (0 = gratis).
 
 export const ZEITUNG = 'Grünland-Bote';
@@ -409,6 +413,27 @@ export const EREIGNISSE = [
       { name: 'Tribüne zum halben Preis', wirkung: { geschenk: { id: 'tribuene', anteil: 0.5 } }, folge: 'Der Vertrag ist unterschrieben. Bald gibt es mehr Sitzplätze.' },
       { name: 'Stehplätze zum halben Preis', wirkung: { geschenk: { id: 'steh', anteil: 0.5 } }, folge: 'Der Vertrag ist unterschrieben. Bald gibt es mehr Stehplätze.' },
       { name: 'Danke, später', wirkung: { vertrauen: 1 }, folge: 'Der Unternehmer lässt seine Karte da. Der Vorstand lobt die Sparsamkeit.' }
+    ] },
+  // Krisen mit Mini-Game: beide kommen einmal je Saison (Termin in kern/medien.js)
+  { id: 'grillbrand', titel: 'Es brennt am Grillstand!', krise: true, nur: 'heim',
+    text: 'Beim Vorglühen für das Heimspiel hat sich der Grill selbstständig gemacht. Die Riesenwurst auf dem Dach schwitzt schon. Der Metzger sucht den Schlauch und findet nur Senf.',
+    standard: 1, wahl: [
+      { name: 'Selbst löschen', wirkung: {}, folge: 'Sie greifen persönlich zum Schlauch.', spiel: { szene: 'Brand', wert: 'gerettet', zahlen: [['Heil geblieben', 1], ['Angekokelt', 0], ['Verkohlt', -1], ['Deckel aufs Fett gesetzt', 1], ['Wasser ins Fett gespritzt', -1]],
+        held: { wirkung: { fans: 4, vertrauen: 2, kasse: 500 }, folge: 'Der Stand ist gerettet. Der Metzger spendet vor Freude einen Umschlag, und die Fans singen Ihren Namen.', schlagzeile: 'Trainer löscht Grillstand: Die Wurst ist gerettet' },
+        glimpflich: { wirkung: { fans: 1, kasse: -300 }, folge: 'Ein Teil ist verkohlt, der Rest wird als „Röstaroma“ verkauft.', schlagzeile: 'Kleiner Brand, großer Hunger: Grillstand öffnet trotzdem' },
+        abgebrannt: { wirkung: { fans: -3, kasse: -1300 }, folge: 'Vom Stand bleibt nur Senf. Ein neuer muss her.', schlagzeile: 'Grillstand abgebrannt: {verein} trauert um die Wurst' } } },
+      { name: 'Feuerwehr rufen', wirkung: { kasse: -500 }, folge: 'In drei Minuten ist alles gelöscht. Die Feuerwehr isst danach den Stand leer, auf Vereinskosten.' },
+      { name: 'Ausbrennen lassen', wirkung: { fans: -3 }, folge: 'Es gibt heute nur kalte Gurken. Die Fans vergessen das nicht so schnell.' }
+    ] },
+  { id: 'steuerpruefer', titel: 'Der Steuerprüfer ist da', krise: true,
+    text: 'Im Büro sitzt ein sehr spitzer Herr vom Finanzamt und möchte „nur mal kurz“ alle Belege sehen. Auf dem Stapel liegen leider auch die peinlichen.',
+    standard: 1, wahl: [
+      { name: 'Belege selbst sortieren', wirkung: {}, folge: 'Sie schicken das Sparschwein an den Schredder.', spiel: { szene: 'Pruefer', wert: 'Ordnung', zahlen: [['Peinliche Belege geschreddert', 1], ['Echte Belege abgelegt', 1], ['Echte Belege geschreddert', -1], ['Peinliche Belege abgelegt', -1], ['Liegen geblieben', -1], ['Beim Schreddern ertappt', -1]],
+        held: { wirkung: { vertrauen: 3, kasse: 1200 }, folge: 'Der Prüfer lobt die Ordnung und zahlt sogar etwas zurück. Das Konfetti nimmt er mit.', schlagzeile: 'Finanzamt staunt: Bücher von {verein} blitzsauber' },
+        glimpflich: { wirkung: { kasse: -400 }, folge: 'Ein paar Fragen bleiben offen und kosten eine kleine Nachzahlung.' },
+        abgebrannt: { wirkung: { vertrauen: -3, kasse: -2000 }, folge: 'Der Prüfer hat genug gesehen. Es wird teuer, und der Vorstand möchte wissen, was ein „Beratungsgrillen“ ist.', schlagzeile: 'Ärger mit dem Finanzamt: {verein} muss nachzahlen' } } },
+      { name: 'Steuerberater schicken', wirkung: { kasse: -700 }, folge: 'Der Steuerberater redet zwei Stunden, bis der Prüfer freiwillig geht. Die Rechnung ist pünktlich.' },
+      { name: 'Alles offen zugeben', wirkung: { vertrauen: -3 }, folge: 'Der Prüfer ist gerührt, der Vorstand nicht.' }
     ] }
 ];
 // Pressekonferenz vor dem nächsten Spiel. Die Lage bestimmt die Frage.

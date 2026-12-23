@@ -1,0 +1,72 @@
+// Tests für die Mini-Games (Krisen): Regeln, Schwierigkeit mit Testspielern, Texte
+import { BRAND, neuerBrand, schritt as brandSchritt, deckelDrauf, gerettet, ergebnis as brandErgebnis, bilanz as brandBilanz } from './brand.js';
+import { neuesSpiel, saisonVorbei } from './liga.js';
+import { spieltagSpielen } from './spieltag.js';
+import { medien, neuesEreignis, entscheide, vorDemSpiel, krisenTermine, geldWert, AUSGAENGE } from './medien.js';
+import { speichern, laden } from './speicher.js';
+import { karriere } from './karriere.js';
+import { zufall } from './zufall.js';
+import { EREIGNISSE } from '../daten/medien.js';
+import { PRUEFER, BELEGE, neuePruefung, schritt, ablegen, beleg, ordnung, ergebnis, bilanz } from './pruefer.js';
+
+const DT = 1 / 60;
+function brandSpieler(seed, reakt, deckel) {
+  const b = neuerBrand(seed); let ziel = null, warte = reakt, d = 0;
+  while (!b.fertig) {
+    warte -= DT; const g = b.punkte.find(p => p.fett); if (deckel && g.glut > 0 && (d += DT) > reakt * 1.6) { deckelDrauf(b); d = 0; }
+    if ((!ziel || ziel.glut <= 0) && warte <= 0) { ziel = b.punkte.filter(p => p.glut > 0 && (!p.fett || !deckel)).sort((a, c) => c.glut - a.glut)[0] ?? null; warte = reakt; }
+    brandSchritt(b, DT, reakt < 90 && ziel?.glut > 0 && !b.leer ? ziel : null);
+  }
+  return b;
+}
+function pruefSpieler(seed, { lesen, reakt, immer = false, alles = false }) {
+  const p = neuePruefung(seed, seed % 2 ? 'dorf' : 'arena'), gesehen = []; let nr = -1, warte = 0, halt = false;
+  while (!p.fertig) {
+    gesehen.push(p.blick); if (p.nr !== nr) { nr = p.nr; warte = lesen; halt = false; } warte -= DT;
+    if (warte <= 0) { if (!alles && !beleg(p).peinlich && p.rein === 0) { ablegen(p); continue; } halt = !p.sperre && (immer || gesehen[Math.max(0, gesehen.length - 1 - Math.round(reakt * 60))] === 'liest'); }
+    schritt(p, DT, halt);
+  }
+  return p;
+}
+const anteil = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1)).filter(Boolean).length / n;
+
+export function minispielTests(ok) {
+  ok('Brand: wer löscht und den Deckel nutzt, rettet den Stand meistens', anteil(40, s => brandErgebnis(brandSpieler(s, 0.6, true)) === 'held') >= 0.7);
+  ok('Brand: Nichtstun brennt alles nieder', anteil(10, s => brandErgebnis(brandSpieler(s, 99, false)) === 'abgebrannt') === 1);
+  ok('Brand: endet spätestens nach der festen Zeit, Anteil bleibt zwischen 0 und 1', [1, 2, 3].every(s => { const b = brandSpieler(s, 99, false); return b.t <= BRAND.dauer + 0.1 && gerettet(b) >= 0 && gerettet(b) <= 1; }));
+
+  ok('Prüfer: wer liest und rechtzeitig loslässt, besteht meistens', anteil(60, s => ergebnis(pruefSpieler(s, { lesen: 0.9, reakt: 0.35 })) === 'held') >= 0.8);
+  ok('Prüfer: stures Schreddern fliegt auf', anteil(40, s => pruefSpieler(s, { lesen: 0.6, reakt: 0, immer: true }).verdacht >= 1) >= 0.9);
+  ok('Prüfer: alles schreddern reicht nie für die Bestnote', anteil(40, s => ergebnis(pruefSpieler(s, { lesen: 0.3, reakt: 0.2, alles: true })) === 'held') === 0);
+  ok('Prüfer: Nichtstun fällt durch', ergebnis(pruefSpieler(1, { lesen: 99, reakt: 0 })) === 'abgebrannt');
+  ok('Prüfer: gleicher Startwert, gleiche Belege', JSON.stringify(neuePruefung(7).belege) === JSON.stringify(neuePruefung(7).belege) && neuePruefung(7).belege[0].peinlich);
+  const a = neuePruefung(3); a.blick = 'schaut'; a.rest = 5; a.seit = 0;
+  for (let i = 0; i < 6; i++) schritt(a, DT, true); const vorher = a.verdacht; for (let i = 0; i < 60; i++) schritt(a, DT, true);
+  ok('Prüfer: kurze Gnadenzeit, danach zählt ein Blick nur einmal, bis man loslässt', vorher === 0 && Math.abs(a.verdacht - PRUEFER.ertappt) < 1e-9);
+  const c = neuePruefung(4); ablegen(c); ok('Prüfer: peinlicher Beleg im Ordner macht verdächtig', c.verdacht === PRUEFER.falschAbgelegt && c.falsch === 1);
+  const d = neuePruefung(5); for (let i = 0; i < 10; i++) schritt(d, DT, true); ok('Prüfer: ein angefressener Beleg lässt sich nicht mehr ablegen', d.rein > 0 && !ablegen(d));
+  ok('Prüfer: genug Belege je Ort, keiner doppelt, alle passen auf den Zettel', Object.values(BELEGE).every(o => o.peinlich.length >= PRUEFER.peinlich && o.echt.length >= PRUEFER.anzahl - PRUEFER.peinlich && new Set([...o.peinlich, ...o.echt].map(b => b[0])).size === o.peinlich.length + o.echt.length && [...o.peinlich, ...o.echt].every(b => b[0].length <= 25)));
+  ok('Prüfer: Ordnung bleibt zwischen 0 und 1', [1, 2, 3, 4].every(s => { const o = ordnung(pruefSpieler(s, { lesen: 0.2, reakt: 1, immer: s % 2 === 0 })); return o >= 0 && o <= 1; }));
+
+  // Krisen im Hauptspiel: Brief, Termin, Ausgang
+  const krisen = EREIGNISSE.filter(e => e.krise);
+  ok('Krise: jede hat ein Mini-Game mit drei Ausgängen und mindestens zwei Antworten ohne, Standard ohne Mini-Game', krisen.length === 2 && krisen.every(e => e.wahl.filter(w => !w.spiel).length >= 2 && !e.wahl[e.standard].spiel && e.wahl.some(w => w.spiel) && e.wahl.filter(w => w.spiel).every(w => AUSGAENGE.every(a => w.spiel[a]?.folge && Object.keys(w.spiel[a].wirkung).every(k => ['kasse', 'fans', 'vertrauen'].includes(k))))));
+  const A = neuesSpiel(2001); medien(A).ereignis = null; neuesEreignis(A, zufall(1), 'steuerpruefer');
+  const ohne = entscheide(A, 0), offen = !!medien(A).ereignis, v0 = karriere(A).vertrauen, k0 = A.kasse, mit = entscheide(A, 0, false, 'abgebrannt');
+  ok('Krise: ohne Ergebnis bleibt der Brief offen, mit Ergebnis wirkt genau dieser Ausgang', !ohne.ok && ohne.spiel === 'Pruefer' && offen && mit.ok && !medien(A).ereignis && karriere(A).vertrauen === v0 - 3 && A.kasse === k0 + geldWert(A, -2000) && A.post[0].text.includes('Beratungsgrillen'));
+  ok('Krise: unbekannter Ausgang zählt nicht', (() => { const X = neuesSpiel(2002); medien(X).ereignis = null; neuesEreignis(X, zufall(1), 'steuerpruefer'); return !entscheide(X, 0, false, 'constructor').ok && !!medien(X).ereignis; })());
+  ok('Krise: ohne Antwort gilt beim Anpfiff die sichere Wahl', (() => { const X = neuesSpiel(2003); medien(X).ereignis = null; const e = neuesEreignis(X, zufall(1), 'steuerpruefer'), k = X.kasse; vorDemSpiel(X); return X.kasse === k + geldWert(X, -700) && X.post.find(p => p.nr === e.nr).text.includes('Steuerberater schicken'); })());
+  const T = neuesSpiel(2004), tage = krisenTermine(T), n = T.plan.length;
+  ok('Krise: Termine sind fest, eine je Saisonhälfte', JSON.stringify(tage) === JSON.stringify(krisenTermine(T)) && tage[0].tag >= 2 && tage[0].tag <= n / 2 && tage[1].tag > n / 2 && tage[1].tag < n - 2, tage);
+  const folge = []; let doppelt = 0;
+  for (const seed of [2005, 2006]) { const X = neuesSpiel(seed), da = []; while (!saisonVorbei(X)) { const e = medien(X).ereignis; if (e && krisen.some(k => k.id === e.id)) { da.push(e.id); entscheide(X, 0, false, 'glimpflich'); } spieltagSpielen(X); karriere(X).entlassen = false; } folge.push(da.length); if (new Set(da).size !== da.length) doppelt++; }
+  ok('Krise: beide kommen in einer Saison genau einmal', folge.every(x => x === 2) && !doppelt, folge);
+  // Ergebnis in der Mail
+  const bb = brandBilanz(brandSpieler(3, 0.6, true)), pb = bilanz(pruefSpieler(3, { lesen: 0.6, reakt: 0.2 }));
+  ok('Ergebnis: Zahlen passen zu ihrer Beschriftung und zählen alles genau einmal', bb.zahlen.length === krisen[0].wahl[0].spiel.zahlen.length && pb.zahlen.length === krisen[1].wahl[0].spiel.zahlen.length && bb.zahlen[0] + bb.zahlen[1] + bb.zahlen[2] === 8 && pb.zahlen.slice(0, 5).reduce((s, n) => s + n, 0) === PRUEFER.anzahl, [bb, pb]);
+  const S = neuesSpiel(2007); medien(S).ereignis = null; neuesEreignis(S, zufall(1), 'steuerpruefer'); entscheide(S, 0, false, 'held', pb);
+  const platz = {}, lager = { setItem: (k, v) => { platz[k] = v; }, getItem: k => platz[k] ?? null }; speichern(S, 1, lager);
+  const G = laden(1, lager), schluessel = Object.keys(platz)[0], X = JSON.parse(platz[schluessel]); X.post[0].film.krise = 'gibtsnicht'; platz[schluessel] = JSON.stringify(X); const H = laden(1, lager);
+  ok('Ergebnis: steht mit Vorher und Nachher im Brief und übersteht das Speichern', S.post[0].film.nach[0] - S.post[0].film.vor[0] === geldWert(S, 1200) && JSON.stringify(G?.post[0].film) === JSON.stringify(S.post[0].film));
+  ok('Ergebnis: ein kaputtes Ergebnis wird entfernt, der Spielstand lädt trotzdem', !!H && H.post[0].film === undefined);
+}
