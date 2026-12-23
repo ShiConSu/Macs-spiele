@@ -36,6 +36,7 @@ Gefühl: Ein fröhlicher Lehrfilm erklärt völlig gelassen, was gerade schiefge
 - Schrift: Fontdiner Swanky nur für Titel, Knöpfe, Sprechblasen und Schilder. Regeln und Zahlen bleiben in Barlow
 - Kulissen: Jedes Mini-Game hat einen eigenen Ort in zwei Fassungen, Dorfplatz (Stufe 1 bis 4: Holz, geflickt, Bier) und Arena (Stufe 5 bis 8: Schwarz-Weiß-Gold, Sekt, übertriebener Luxus). Alles Spielrelevante steht in beiden an derselben Stelle. Jede Kulisse zeigt auf den ersten Blick Fußball (Tor, Linien, Anzeigetafel, Eckfahne, Ball), keine beliebige Landschaft
 - Humor: Der Ansager bleibt höflich und heiter. Höchstens drei Schilderwitze je Bild. Der schlafende Torwart ist in jeder Kulisse zu finden: im Dorf am Pfosten, in der Arena in der Torwart-Lounge
+- Gegenspieler: Jede Lektion hat eine eigene Figur mit einfacher Grundform (Flamme beim Brand, Bleistift beim Steuerprüfer). Ihre Haltung kündigt an, was gleich passiert, dazu gehört immer ein kurzer Ton
 - Nie: Maskottchen, Posen oder Farben bekannter Spiele (kein Werbemännchen mit gehobenem Daumen oder Zwinkern, kein blau-gelber Anzug), echte Marken; spielwichtiger Text nur im Bild
 
 ## Oberfläche (Vorgaben für ui-design)

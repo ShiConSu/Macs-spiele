@@ -1,0 +1,43 @@
+// Tests für die Mini-Games (Krisen): Regeln, Schwierigkeit mit Testspielern, Texte
+import { BRAND, neuerBrand, schritt as brandSchritt, deckelDrauf, gerettet, ergebnis as brandErgebnis } from './brand.js';
+import { PRUEFER, BELEGE, neuePruefung, schritt, ablegen, beleg, ordnung, ergebnis } from './pruefer.js';
+
+const DT = 1 / 60;
+function brandSpieler(seed, reakt, deckel) {
+  const b = neuerBrand(seed); let ziel = null, warte = reakt, d = 0;
+  while (!b.fertig) {
+    warte -= DT; const g = b.punkte.find(p => p.fett); if (deckel && g.glut > 0 && (d += DT) > reakt * 1.6) { deckelDrauf(b); d = 0; }
+    if ((!ziel || ziel.glut <= 0) && warte <= 0) { ziel = b.punkte.filter(p => p.glut > 0 && (!p.fett || !deckel)).sort((a, c) => c.glut - a.glut)[0] ?? null; warte = reakt; }
+    brandSchritt(b, DT, reakt < 90 && ziel?.glut > 0 && !b.leer ? ziel : null);
+  }
+  return b;
+}
+function pruefSpieler(seed, { lesen, reakt, immer = false, alles = false }) {
+  const p = neuePruefung(seed, seed % 2 ? 'dorf' : 'arena'), gesehen = []; let nr = -1, warte = 0, halt = false;
+  while (!p.fertig) {
+    gesehen.push(p.blick); if (p.nr !== nr) { nr = p.nr; warte = lesen; halt = false; } warte -= DT;
+    if (warte <= 0) { if (!alles && !beleg(p).peinlich && p.rein === 0) { ablegen(p); continue; } halt = !p.sperre && (immer || gesehen[Math.max(0, gesehen.length - 1 - Math.round(reakt * 60))] === 'liest'); }
+    schritt(p, DT, halt);
+  }
+  return p;
+}
+const anteil = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1)).filter(Boolean).length / n;
+
+export function minispielTests(ok) {
+  ok('Brand: wer löscht und den Deckel nutzt, rettet den Stand meistens', anteil(40, s => brandErgebnis(brandSpieler(s, 0.6, true)) === 'held') >= 0.7);
+  ok('Brand: Nichtstun brennt alles nieder', anteil(10, s => brandErgebnis(brandSpieler(s, 99, false)) === 'abgebrannt') === 1);
+  ok('Brand: endet spätestens nach der festen Zeit, Anteil bleibt zwischen 0 und 1', [1, 2, 3].every(s => { const b = brandSpieler(s, 99, false); return b.t <= BRAND.dauer + 0.1 && gerettet(b) >= 0 && gerettet(b) <= 1; }));
+
+  ok('Prüfer: wer liest und rechtzeitig loslässt, besteht meistens', anteil(60, s => ergebnis(pruefSpieler(s, { lesen: 0.9, reakt: 0.35 })) === 'held') >= 0.8);
+  ok('Prüfer: stures Schreddern fliegt auf', anteil(40, s => pruefSpieler(s, { lesen: 0.6, reakt: 0, immer: true }).verdacht >= 1) >= 0.9);
+  ok('Prüfer: alles schreddern reicht nie für die Bestnote', anteil(40, s => ergebnis(pruefSpieler(s, { lesen: 0.3, reakt: 0.2, alles: true })) === 'held') === 0);
+  ok('Prüfer: Nichtstun fällt durch', ergebnis(pruefSpieler(1, { lesen: 99, reakt: 0 })) === 'abgebrannt');
+  ok('Prüfer: gleicher Startwert, gleiche Belege', JSON.stringify(neuePruefung(7).belege) === JSON.stringify(neuePruefung(7).belege) && neuePruefung(7).belege[0].peinlich);
+  const a = neuePruefung(3); a.blick = 'schaut'; a.rest = 5; a.seit = 0;
+  for (let i = 0; i < 6; i++) schritt(a, DT, true); const vorher = a.verdacht; for (let i = 0; i < 60; i++) schritt(a, DT, true);
+  ok('Prüfer: kurze Gnadenzeit, danach zählt ein Blick nur einmal, bis man loslässt', vorher === 0 && Math.abs(a.verdacht - PRUEFER.ertappt) < 1e-9);
+  const c = neuePruefung(4); ablegen(c); ok('Prüfer: peinlicher Beleg im Ordner macht verdächtig', c.verdacht === PRUEFER.falschAbgelegt && c.falsch === 1);
+  const d = neuePruefung(5); for (let i = 0; i < 10; i++) schritt(d, DT, true); ok('Prüfer: ein angefressener Beleg lässt sich nicht mehr ablegen', d.rein > 0 && !ablegen(d));
+  ok('Prüfer: genug Belege je Ort, keiner doppelt, alle passen auf den Zettel', Object.values(BELEGE).every(o => o.peinlich.length >= PRUEFER.peinlich && o.echt.length >= PRUEFER.anzahl - PRUEFER.peinlich && new Set([...o.peinlich, ...o.echt].map(b => b[0])).size === o.peinlich.length + o.echt.length && [...o.peinlich, ...o.echt].every(b => b[0].length <= 25)));
+  ok('Prüfer: Ordnung bleibt zwischen 0 und 1', [1, 2, 3, 4].every(s => { const o = ordnung(pruefSpieler(s, { lesen: 0.2, reakt: 1, immer: s % 2 === 0 })); return o >= 0 && o <= 1; }));
+}

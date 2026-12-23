@@ -1,7 +1,7 @@
 // Lehrfilm der 50er: gemeinsamer Look aller Mini-Games (Vorgaben: stil/stilbibel.md, Abschnitt „Mini-Games“).
 // Farben, Titelschrift, Papierkarte, Knopf, Sprechblase und der alte Film (Korn, Kratzer, runde Bildecken).
 import { BREITE, HOEHE } from '../daten.js';
-import { text, fett, ton } from '../ui.js';
+import { text, fett, zahl, ton } from '../ui.js';
 
 export const FT = { tinte: '#211c1d', creme: '#fffaf0', papier: '#f3e7c6', rot: '#b93a25', petrol: '#1f6361', leise: '#5c4f43' };
 export const FF = { tinte: 0x211c1d, creme: 0xfffaf0, papier: 0xf3e7c6, senf: 0xe3a92f, rot: 0xcf4b33, petrol: 0x2f7f7d, mint: 0xa8cfba, wasser: 0xbfe6e4, spur: 0xcdbd97 };
@@ -61,4 +61,34 @@ export function altfilm(s, welt) {
     if (n % 40 < 14) schaden.lineStyle(1, FF.creme, 0.22).lineBetween(300 + (Math.floor(n / 40) * 377) % 800, 0, 303 + (Math.floor(n / 40) * 377) % 800, HOEHE);
     for (let i = 0; i < 2; i++) if (Math.random() < 0.4) schaden.fillStyle(Math.random() < 0.5 ? FF.tinte : FF.creme, 0.6).fillCircle(Math.random() * BREITE, Math.random() * HOEHE, 1 + Math.random() * 2);
   };
+}
+
+// ---------- Startkarte und Zeugnis, gleich für alle Lektionen ----------
+const NOTE = { held: 'sehr gut', glimpflich: 'befriedigend', abgebrannt: 'ungenügend' };
+// regeln: drei Paare [Überschrift, Satz], die dritte ist die Warnung
+export function startkarte(s, { nr, titel, regeln, knopf, los }) {
+  const o = s.add.container(0, 0), x = 270, y = 150, arena = s.ort === 'arena';
+  o.add([papier(s, 580, y + 192, 640, 400, { schief: 8 }), filmtitel(s, 580, y + 38, `Lektion ${nr}${arena ? ' B' : ''}`, 22, FT.rot).setOrigin(0.5), filmtitel(s, 580, y + 82, titel, 42).setOrigin(0.5)]);
+  regeln.forEach(([a, b], i) => {
+    const yy = y + 136 + i * 56;
+    o.add([s.add.circle(x + 50, yy + 11, 17, i === 2 ? FF.senf : FF.petrol).setStrokeStyle(3, FF.tinte), filmtitel(s, x + 50, yy + 11, i === 2 ? '!' : String(i + 1), 18, i === 2 ? FT.tinte : FT.creme).setOrigin(0.5), fett(s, x + 84, yy, a, 28, FT.tinte).setOrigin(0, 0.5), text(s, x + 84, yy + 23, b, 28, FT.leise).setOrigin(0, 0.5)]);
+  });
+  o.add(filmknopf(s, 580, y + 342, 260, 52, knopf, los));
+  if (s.daten.ortwahl) o.add(filmknopf(s, 1096, 130, 250, 42, arena ? 'Zum Dorfplatz' : 'Zur Arena', () => s.scene.restart({ ...s.daten, ort: arena ? 'dorf' : 'arena' }), { haupt: false }));
+  return o;
+}
+export function zeugnis(s, { art, titel, wert, bericht, anteil }) {
+  const y = 170, farbe = art === 'held' ? FT.petrol : art === 'glimpflich' ? FT.leise : FT.rot, zwei = !!s.daten.nochmal, o = s.add.container(0, 20).setAlpha(0);
+  o.add([papier(s, 580, y + 180, 580, 370, { schief: 8 }), filmtitel(s, 580, y + 42, titel, 34).setOrigin(0.5), zahl(s, 580, y + 102, wert, 84, farbe).setOrigin(0.5), filmtitel(s, 580, y + 154, `Note: ${NOTE[art]}`, 22, FT.rot).setOrigin(0.5),
+    text(s, 580, y + 184, bericht, 28, FT.leise, { align: 'center', wordWrap: { width: 530 }, lineSpacing: 4 }).setOrigin(0.5, 0), fett(s, 580, y + 262, s.daten.folgen?.[art] ?? '', 28, farbe).setOrigin(0.5)]);
+  if (zwei) o.add(filmknopf(s, s.daten.fertig ? 450 : 580, y + 316, 220, 48, 'Noch mal', () => s.scene.restart({ ...s.daten, ort: s.ort, seed: (s.daten.seed ?? 1) + 1 })));
+  if (s.daten.fertig) o.add(filmknopf(s, zwei ? 710 : 580, y + 316, 220, 48, 'Weiter', () => s.daten.fertig(art, anteil), { haupt: !zwei }));
+  s.tweens.add({ targets: o, alpha: 1, y: 0, duration: 220, ease: 'Cubic.Out' }); return o;
+}
+export const krisenOrt = stufe => (stufe >= 4 ? 'arena' : 'dorf');
+// Lädt Hintergrund und Bogen eines Mini-Games und setzt s.ort, s.bogen
+export function ladeKulisse(s, name, toene) {
+  s.ort = s.daten.ort === 'arena' ? 'arena' : 'dorf'; s.bogen = `${name}_${s.ort}_teile`; ladeLehrfilm(s); const pfad = `assets/bilder/krisen/${name}_${s.ort}_`;
+  s.load.image(`${name}_${s.ort}_hintergrund`, pfad + 'hintergrund.webp'); s.load.atlas(s.bogen, pfad + 'teile.webp', pfad + 'teile.json');
+  for (const n of toene) if (!s.cache.audio.exists(n)) s.load.audio(n, [`assets/ton/${n}.ogg`, `assets/ton/${n}.mp3`]);
 }

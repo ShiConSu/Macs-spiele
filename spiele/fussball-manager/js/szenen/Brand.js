@@ -1,19 +1,17 @@
 // Mini-Game „Brand am Grillstand“ im Lehrfilm-Stil: Schlauch halten, Tank im Blick behalten, beim Fettbrand den Deckel drauf.
 // Regeln in kern/brand.js, Look in ui/lehrfilm.js. Start: scene.start('Brand', { ort, seed, folgen, fertig }) – ort 'dorf' (untere Ligen) oder 'arena' (obere), fertig(art, anteil) meldet das Ergebnis zurück.
 import { BREITE, HOEHE } from '../daten.js';
-import { hd, text, fett, zahl, ton } from '../ui.js';
+import { hd, text, zahl, ton } from '../ui.js';
 import { istStumm, lautstaerke } from '../ui/klang.js';
-import { FT, FF, TAKT, ruhig, ladeLehrfilm, filmtitel, papier, filmknopf, sprechblase, filmbalken, altfilm } from '../ui/lehrfilm.js';
+import { FT, FF, TAKT, ruhig, ladeKulisse, papier, sprechblase, filmbalken, altfilm, startkarte, zeugnis } from '../ui/lehrfilm.js';
 import { BRAND, ORTE, neuerBrand, schritt, deckelDrauf, gerettet, ergebnis } from '../kern/brand.js';
 
 export const BRAND_TOENE = ['brand_feuer', 'brand_wasser', 'brand_zisch', 'brand_deckel', 'brand_stich'];
-export const brandOrt = stufe => (stufe >= 4 ? 'arena' : 'dorf');
 const FEIN = 1.5; // die Bilder sind 1,5-mal so fein wie das Raster
 const DUESE = { x: 640, y: 716 };
 // Fuß der Flamme je Teil; die Lage der Teile steht im Bogen (brand_<ort>_teile.json)
 const FUSS = { wurst: 160, markiseL: 292, markiseM: 292, markiseR: 292, thekeL: 530, thekeR: 530, kiste: 540, bank: 520, grill: 424 };
 const TITEL = { held: 'Lektion bestanden!', glimpflich: 'Knapp bestanden', abgebrannt: 'Durchgefallen' };
-const NOTE = { held: 'sehr gut', glimpflich: 'befriedigend', abgebrannt: 'ungenügend' };
 const BERICHT = {
   held: 'Der Stand steht, die Riesenwurst glänzt. Heute grillt der Trainer.',
   glimpflich: 'Ein paar Teile sind schwarz, die Würste auch. Der Metzger nennt es „kräftig geröstet“.',
@@ -25,10 +23,7 @@ export class Brand extends Phaser.Scene {
   constructor() { super('Brand'); }
   init(d) { this.daten = d ?? {}; }
   preload() {
-    this.ort = this.daten.ort === 'arena' ? 'arena' : 'dorf'; this.bogen = `brand_${this.ort}_teile`; ladeLehrfilm(this);
-    const pfad = `assets/bilder/krisen/brand_${this.ort}_`;
-    this.load.image(`brand_${this.ort}_hintergrund`, pfad + 'hintergrund.webp'); this.load.atlas(this.bogen, pfad + 'teile.webp', pfad + 'teile.json');
-    for (const n of BRAND_TOENE) if (!this.cache.audio.exists(n)) this.load.audio(n, [`assets/ton/${n}.ogg`, `assets/ton/${n}.mp3`]);
+    ladeKulisse(this, 'brand', BRAND_TOENE);
   }
 
   create() {
@@ -63,14 +58,8 @@ export class Brand extends Phaser.Scene {
 
   // ---------- Start und Ende ----------
   zeigeStart() {
-    const o = this.start = this.add.container(0, 0), x = 270, y = 150, arena = this.ort === 'arena';
-    o.add([papier(this, 580, y + 192, 640, 400, { schief: 8 }), filmtitel(this, 580, y + 38, arena ? 'Lektion 7 B' : 'Lektion 7', 22, FT.rot).setOrigin(0.5), filmtitel(this, 580, y + 82, arena ? 'Es brennt in Luxus!' : 'Es brennt!', 42).setOrigin(0.5)]);
-    [['Maus gedrückt halten', 'Der Schlauch spritzt dorthin, wo du zielst.'], ['Tank im Blick behalten', 'Loslassen füllt nach. Ist er ganz leer, dauert es länger.'], ['Fettbrand am Grill: kein Wasser!', 'Grill anklicken, dann kommt der Deckel drauf.']].forEach(([a, b], i) => {
-      const yy = y + 136 + i * 56;
-      o.add([this.add.circle(x + 50, yy + 11, 17, i === 2 ? FF.senf : FF.petrol).setStrokeStyle(3, FF.tinte), filmtitel(this, x + 50, yy + 11, i === 2 ? '!' : String(i + 1), 18, i === 2 ? FT.tinte : FT.creme).setOrigin(0.5), fett(this, x + 84, yy, a, 28, FT.tinte).setOrigin(0, 0.5), text(this, x + 84, yy + 23, b, 28, FT.leise).setOrigin(0, 0.5)]);
-    });
-    o.add(filmknopf(this, 580, y + 342, 260, 52, 'Wasser marsch!', () => this.los()));
-    if (this.daten.ortwahl) o.add(filmknopf(this, 1096, 640 - 510, 250, 42, arena ? 'Zum Dorfplatz' : 'Zur Arena', () => this.scene.restart({ ...this.daten, ort: arena ? 'dorf' : 'arena' }), { haupt: false }));
+    this.start = startkarte(this, { nr: 7, titel: this.ort === 'arena' ? 'Es brennt in Luxus!' : 'Es brennt!', knopf: 'Wasser marsch!', los: () => this.los(), regeln: [
+      ['Maus gedrückt halten', 'Der Schlauch spritzt dorthin, wo du zielst.'], ['Tank im Blick behalten', 'Loslassen füllt nach. Ist er ganz leer, dauert es länger.'], ['Fettbrand am Grill: kein Wasser!', 'Grill anklicken, dann kommt der Deckel drauf.']] });
     this.sage('Heiter bleiben!', 99);
   }
   los() {
@@ -79,19 +68,11 @@ export class Brand extends Phaser.Scene {
     this.sage('Kein Grund zur Sorge!');
   }
   ende() {
-    this.laeuft = false; this.spritzt = false; const art = ergebnis(this.b), g = gerettet(this.b), folgen = this.daten.folgen?.[art] ?? '';
+    this.laeuft = false; this.spritzt = false; const art = ergebnis(this.b), g = gerettet(this.b);
     for (const k of Object.values(this.klaenge)) this.tweens.add({ targets: k, volume: 0, duration: 500 });
     ton(this, art === 'held' ? 'erfolg' : art === 'abgebrannt' ? 'fehler' : 'wechsel', 0.7);
     this.sage(art === 'held' ? 'Vorbildlich gelöscht!' : art === 'glimpflich' ? 'Alles nach Plan. Fast.' : 'Das war so nicht gedacht.', 99); this.jubel = art === 'held'; this.tweens.add({ targets: this.lauf, x: 1096, duration: 700, ease: 'Sine.InOut' }); this.held.setFrame(art === 'abgebrannt' ? 'held_pleite' : art === 'held' ? 'held_jubel' : 'held_ansage');
-    this.time.delayedCall(1300, () => {
-      const y = 170, farbe = art === 'held' ? FT.petrol : art === 'glimpflich' ? FT.leise : FT.rot, zwei = !!this.daten.nochmal;
-      const o = this.add.container(0, 20).setAlpha(0);
-      o.add([papier(this, 580, y + 180, 580, 370, { schief: 8 }), filmtitel(this, 580, y + 42, TITEL[art], 34).setOrigin(0.5), zahl(this, 580, y + 102, `${Math.round(g * 100)} % gerettet`, 84, farbe).setOrigin(0.5), filmtitel(this, 580, y + 154, `Note: ${NOTE[art]}`, 22, FT.rot).setOrigin(0.5),
-        text(this, 580, y + 184, BERICHT[art], 28, FT.leise, { align: 'center', wordWrap: { width: 530 }, lineSpacing: 4 }).setOrigin(0.5, 0), fett(this, 580, y + 262, folgen, 28, farbe).setOrigin(0.5)]);
-      if (zwei) o.add(filmknopf(this, this.daten.fertig ? 450 : 580, y + 316, 220, 48, 'Noch mal', () => this.scene.restart({ ...this.daten, seed: (this.daten.seed ?? 1) + 1 }), { haupt: !this.daten.fertig }));
-      if (this.daten.fertig) o.add(filmknopf(this, zwei ? 710 : 580, y + 316, 220, 48, 'Weiter', () => this.daten.fertig(art, g)));
-      this.tweens.add({ targets: o, alpha: 1, y: 0, duration: 220, ease: 'Cubic.Out' }); this.karte = o;
-    });
+    this.time.delayedCall(1300, () => { this.karte = zeugnis(this, { art, titel: TITEL[art], wert: `${Math.round(g * 100)} % gerettet`, bericht: BERICHT[art], anteil: g }); });
   }
 
   // ---------- Steuerung ----------

@@ -3,6 +3,7 @@ import { weltTests } from './tests-welt.js';
 import { zentraleTests } from './tests-zentrale.js';
 import { zeitungTests } from './tests-zeitung.js';
 import { tickerTests } from './tests-ticker.js';
+import { minispielTests } from './tests-minispiele.js';
 import { VEREINE, FORMATIONEN, SPERRE } from '../daten/inhalte.js';
 import { zufall } from './zufall.js';
 import { erzeugeSpieler, positionsStaerke, staerke, gehalt, marktwert } from './spieler.js';
@@ -1132,6 +1133,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   });
   teil(18, () => weltTests(ok));
   teil(19, () => tickerTests(ok)); // Ticker, Wappen, Tonliste
+  teil(20, () => minispielTests(ok)); // Krisen als Mini-Games
   zentraleTests(ok);
   zeitungTests(ok);
   return t;
