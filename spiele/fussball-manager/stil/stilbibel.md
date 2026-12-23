@@ -24,6 +24,20 @@ Gefühl in einem Satz: Abendspiel unter Flutlicht – ruhige Konzentration im Tr
 - Zeitung ist bewusst anders: Titelseite auf Papier mit Serifenschrift (Kopf 56, Aufmacher 42, Meldungen 26, Text 24), Fotos einfarbig im Druckraster, dazu Tabelle und Anzeige des Sponsors
 - Stadionbilder kommen alle aus js/ui/arena.js: räumlich gezeichnet, Ausbau, Zuschauer und Vereinsfarben wie im Spielstand. Mit Flutlicht Nacht und Lichtkegel, ohne Flutlicht Abendrot
 
+## Mini-Games (Krisen): Lehrfilm der 50er
+Gefühl: Ein fröhlicher Lehrfilm erklärt völlig gelassen, was gerade schiefgeht. Der Witz entsteht aus dem Gegensatz. Bausteine: js/ui/lehrfilm.js.
+- Rahmen: Jedes Mini-Game ist eine „Lektion“ mit Nummer. Der Ansager steht auf der Startkarte daneben und zeigt höchstens drei Regeln. Am Ende gibt es eine Schulnote.
+- Linien: Pinselstrich in Tinte #211c1d, nie Reinschwarz. Außen kräftig und unten rechts dicker, innen dünn, offene Linien laufen spitz zu
+- Farbe: flache Felder, leicht gegen die Linie verrutscht. Höchstens eine Glanzfläche je Ding, keine Verläufe, keine Schraffur
+- Palette: Creme #f3e7c6, Senf #e3a92f, Tomate #cf4b33, Petrol #2f7f7d, Mint #a8cfba, Holz #d39a5c. Limette und Stadionblau kommen hier nicht vor
+- Tiefe: Kulisse blasser und mit dünneren Linien. Die Gefahr hat Tomate und Senf zusammen und ein Gesicht
+- Figuren: einfache Grundform, Tortenaugen, Schlaucharme, weiße Handschuhe, große Schuhe. Keine Zähne, keine Bartstoppeln, keine echten Hände
+- Bewegung: 8 gezeichnete Bilder je Sekunde, Haltungen statt weicher Übergänge. Filmkorn, seltene Kratzer, runde Bildecken. Bei „weniger Bewegung“ steht das alles still
+- Schrift: Fontdiner Swanky nur für Titel, Knöpfe, Sprechblasen und Schilder. Regeln und Zahlen bleiben in Barlow
+- Kulissen: Jedes Mini-Game hat einen eigenen Ort in zwei Fassungen, Dorfplatz (Stufe 1 bis 4: Holz, geflickt, Bier) und Arena (Stufe 5 bis 8: Schwarz-Weiß-Gold, Sekt, übertriebener Luxus). Alles Spielrelevante steht in beiden an derselben Stelle
+- Humor: Der Ansager bleibt höflich und heiter. Höchstens drei Schilderwitze je Bild. Die Kuh ist in jeder Kulisse zu finden, in der Arena mit Sonnenbrille
+- Nie: Maskottchen, Posen oder Farben bekannter Spiele (kein Werbemännchen mit gehobenem Daumen oder Zwinkern, kein blau-gelber Anzug), echte Marken; spielwichtiger Text nur im Bild
+
 ## Oberfläche (Vorgaben für ui-design)
 - Schrift: Barlow (Text, Knöpfe), Barlow Condensed (Zahlen, Überschriften, Anzeigetafel), beide SIL OFL, Dateien in assets/schrift/
 - Vier Schriftgrößen im ganzen Spiel: 24 klein, 28 Text, 36 Titel, 84 Anzeige (rasten in thema.js automatisch ein)
@@ -50,3 +64,4 @@ Gefühl in einem Satz: Abendspiel unter Flutlicht – ruhige Konzentration im Tr
 - 2026-12-22 · Ladebildschirm als Comic-Bild (KI, Gemini) mit Bewegung in Zeitlupe: Papier, Geld und Tasse schweben, Telefon klingelt, Flutlicht flimmert leicht, einzelne Fotoblitze · Figuren selbst bleiben still, bewegte Gesichter würden gebastelt wirken
 - 2026-12-22 · Spiel heißt „Tore, Titel & Tantiemen“ (vorher „Tabellenführer“) · der alte Name war zu allgemein, der neue nennt Sport, Erfolg und Geld. Interne Kennungen der Spielstände bleiben gleich, damit alte Stände laden
 - 2026-12-22 · Name als Comic-Schriftzug (bilder/schriftzug.webp): gebogen, gelb-orange mit roter Tiefe, Tuscherand und Schraffur, Band in Limette · einziges Element mit dieser Schrift, Oberfläche bleibt bei Barlow
+- 2026-12-23 · Mini-Games als Lehrfilm der 50er (aus vier gezeichneten Stilen gewählt), zwei Kulissen je nach Liga · eigenständig, lustig und klar lesbar; der Bruch zum übrigen Spiel ist gewollt wie bei der Zeitung
