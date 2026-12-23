@@ -87,9 +87,9 @@ export function filmanzeige(s, links, mitte, rechts) {
   return { links: l, rechts: r, zeit: t => { if (zeit.text !== t) zeit.setText(t); } };
 }
 // Startkarte. regeln: drei Paare [Überschrift, Satz], die dritte ist die Warnung
-export function startkarte(s, { nr, titel, regeln, knopf, los }) {
+export function startkarte(s, { titel, regeln, knopf, los }) {
   const o = amt(s), m = 282;
-  o.add([papier(s, m, 204, 540, 376, { schief: 6 }), filmtitel(s, m, 46, `Lektion ${nr}${s.ort === 'arena' ? ' B' : ''}`, 20, FT.rot).setOrigin(0.5), filmtitel(s, m, 84, titel, 36).setOrigin(0.5)]);
+  o.add([papier(s, m, 204, 540, 376, { schief: 6 }), filmtitel(s, m, 70, titel, 40).setOrigin(0.5)]);
   regeln.forEach(([a, b], i) => {
     const y = 134 + i * 58;
     o.add([s.add.circle(52, y + 11, 17, i === 2 ? FF.senf : FF.petrol).setStrokeStyle(3, FF.tinte), filmtitel(s, 52, y + 11, i === 2 ? '!' : String(i + 1), 18, i === 2 ? FT.tinte : FT.creme).setOrigin(0.5), fett(s, 84, y, a, 28, FT.tinte).setOrigin(0, 0.5), text(s, 84, y + 23, b, 28, FT.leise).setOrigin(0, 0.5)]);

@@ -22,7 +22,7 @@ export function plakat(sz, x, oben, breite, unten, los) {
 const rahmen = b => { const h = filmhoehe(b); return { h, y: INHALT.u - 12 - h - STREIFEN }; };
 export function zeichneFilmrahmen(sz, x, b) {
   const { h, y } = rahmen(b);
-  sz.rein(sz.add.rectangle(x - 3, y + STREIFEN - 3, b + 6, h + 6, 0x0b0908).setOrigin(0).setRounded(10), text(sz, x + b / 2, y + STREIFEN + h / 2, 'Film wird eingelegt …', 28, T.leise).setOrigin(0.5));
+  sz.rein(sz.add.rectangle(x - 3, y + STREIFEN - 3, b + 6, h + 6, 0x0b0908).setOrigin(0).setRounded(10), text(sz, x + b / 2, y + STREIFEN + h / 2, 'Gleich geht es los …', 28, T.leise).setOrigin(0.5));
 }
 // Erst das Ergebnis entscheidet den Brief; wer vorher zurückgeht, behält die Wahl.
 export function starteFilm(sz, id, sp) {
@@ -34,7 +34,7 @@ export function starteFilm(sz, id, sp) {
   const zurueck = () => {
     const film = sz.scene.get(sp.szene), kaputt = film.ladefehler;
     film.scene.stop(); dunkel.forEach(o => o.destroy()); sz.filmLaeuft = 0; sz.input.enabled = true; sz.postOffen = brief;
-    if (kaputt) sz.meldung = 'Der Film lädt gerade nicht. Bitte noch einmal versuchen.';
+    if (kaputt) sz.meldung = 'Das Mini-Game lädt gerade nicht. Bitte noch einmal versuchen.';
     sz.neu();
   };
   sz.scene.launch(sp.szene, {

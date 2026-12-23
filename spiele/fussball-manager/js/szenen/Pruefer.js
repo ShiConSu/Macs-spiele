@@ -8,7 +8,7 @@ import { PRUEFER, neuePruefung, schritt, ablegen, beleg, ergebnis, bilanz } from
 
 export const PRUEFER_TOENE = ['pruefer_schredder', 'pruefer_hm', 'pruefer_ertappt', 'pruefer_stempel', 'pruefer_ablage'];
 const FEIN = 1.5, ZETTEL = { x: 812, y: 304, tief: 236 }, KURBEL = { x: 944, y: 520 };
-const TITEL = { held: 'Lektion bestanden!', glimpflich: 'Knapp bestanden', abgebrannt: 'Durchgefallen' };
+const TITEL = { held: 'Alles in Ordnung!', glimpflich: 'Halbwegs ordentlich', abgebrannt: 'Alles aufgeflogen' };
 const inBox = (p, x0, y0, x1, y1) => p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1;
 
 export class Pruefer extends Phaser.Scene {
@@ -39,7 +39,7 @@ export class Pruefer extends Phaser.Scene {
     this.input.keyboard?.on('keydown-SPACE', () => { if (this.laeuft) this.haelt = true; }); this.input.keyboard?.on('keyup-SPACE', () => { this.haelt = false; }); this.input.keyboard?.on('keydown-LEFT', e => { if (this.laeuft && !e.repeat) this.lege(); });
     this.motor = this.cache.audio.exists('pruefer_schredder') ? this.sound.add('pruefer_schredder', { loop: true, volume: 0 }) : null;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.motor?.stop(); this.motor?.destroy(); this.input.setDefaultCursor('default'); });
-    this.start = startkarte(this, { nr: 12, titel: this.ort === 'arena' ? 'Hoher Steuerbesuch!' : 'Der Steuerprüfer!', knopf: 'Ich habe nichts!', los: () => this.los(), regeln: [
+    this.start = startkarte(this, { titel: this.ort === 'arena' ? 'Hoher Steuerbesuch!' : 'Der Steuerprüfer!', knopf: 'Ich habe nichts!', los: () => this.los(), regeln: [
       ['Peinliches in den Schredder', 'Auf dem Schredder gedrückt halten (oder Leertaste).'], ['Echte Belege in den Ordner', 'Ordner anklicken (oder Pfeil nach links). Das geht immer.'], ['Er schaut? Loslassen!', 'Erst sagt er „Hm?“, dann schaut er. Lärm lockt ihn an.']] });
     this.blase.zeige('Psst!', 99); this.zeichne(0, false);
   }

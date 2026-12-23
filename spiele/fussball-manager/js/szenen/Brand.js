@@ -11,7 +11,7 @@ const FEIN = 1.5; // die Bilder sind 1,5-mal so fein wie das Raster
 const DUESE = { x: 640, y: 716 };
 // Fuß der Flamme je Teil; die Lage der Teile steht im Bogen (brand_<ort>_teile.json)
 const FUSS = { wurst: 160, markiseL: 292, markiseM: 292, markiseR: 292, thekeL: 530, thekeR: 530, kiste: 540, bank: 520, grill: 424 };
-const TITEL = { held: 'Lektion bestanden!', glimpflich: 'Knapp bestanden', abgebrannt: 'Durchgefallen' };
+const TITEL = { held: 'Brand gelöscht!', glimpflich: 'Halb gerettet', abgebrannt: 'Alles verkohlt' };
 const mische = (a, b, t) => { const k = s => Math.round(((a >> s) & 255) + (((b >> s) & 255) - ((a >> s) & 255)) * t); return (k(16) << 16) | (k(8) << 8) | k(0); };
 
 export class Brand extends Phaser.Scene {
@@ -53,7 +53,7 @@ export class Brand extends Phaser.Scene {
 
   // ---------- Start und Ende ----------
   zeigeStart() {
-    this.start = startkarte(this, { nr: 7, titel: this.ort === 'arena' ? 'Es brennt in Luxus!' : 'Es brennt!', knopf: 'Wasser marsch!', los: () => this.los(), regeln: [
+    this.start = startkarte(this, { titel: this.ort === 'arena' ? 'Es brennt in Luxus!' : 'Es brennt!', knopf: 'Wasser marsch!', los: () => this.los(), regeln: [
       ['Maus gedrückt halten', 'Der Schlauch spritzt dorthin, wo du zielst.'], ['Tank im Blick behalten', 'Loslassen füllt nach. Ist er ganz leer, dauert es länger.'], ['Fettbrand am Grill: kein Wasser!', 'Grill anklicken, dann kommt der Deckel drauf.']] });
     this.sage('Heiter bleiben!', 99);
   }
