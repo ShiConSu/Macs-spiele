@@ -3,6 +3,8 @@
 import { text, fett, zahl, knopf, hauptknopf, tafel, zeile, wappen, formZeile, passend, INHALT, KNOPF_H, runde1, T, F, K, kachel } from '../ui.js';
 import { BRIEFE_JE_SEITE } from './post.js';
 import { arenaTextur } from '../ui/arena.js';
+import { comicTextur } from '../ui/dorfplatz.js';
+import { comicOrt, maleAusschnitt } from '../ui/comicstadion.js';
 import { auslastung, stadionBild, fremdesStadion } from '../kern/verein.js';
 import { LIGEN } from '../daten/inhalte.js';
 import { vereinsDaten, eigenerVerein, tabelleSortiert, platz, naechstesSpiel, saisonVorbei, stufeVon, abschlussSatz } from '../kern/liga.js';
@@ -12,17 +14,20 @@ import { aufgaben, formVon, mannschaftsteile, rotiere } from '../kern/zentrale.j
 const { x: X, y: Y, h: H } = INHALT, LB = 640;
 
 // Stadionbild hinter dem nächsten Spiel: zu Hause das eigene Stadion mit allen Ausbauten, auswärts das des Gegners.
-// Mit Flutlicht ist es Abend, ohne geht gerade die Sonne unter.
 function bild(sz) {
   const st = sz.stand, n = pokalFaellig(st) ? null : naechstesSpiel(st), fremd = n && !n.zuhause ? n.heim : null, vd = vereinsDaten(fremd ?? st.eigen);
   const au = auslastung(st);
   const ausbau = fremd ? fremdesStadion(st, fremd) : stadionBild(st);
   const voll = fremd || !au ? { steh: 0.55, sitz: 0.55 } : { steh: au.steh / 100, sitz: au.sitz / 100 };
-  arenaTextur(sz, 'heldenkarte', LB, H, { kamera: 'held', ausbau, bau: fremd ? undefined : st.verein.bau?.id, farbe1: vd.farbe1, farbe2: vd.farbe2, voll }, { radius: 12, danach: c => {
+  const o = { ausbau, bau: fremd ? undefined : st.verein.bau?.id, farbe1: vd.farbe1, farbe2: vd.farbe2, voll }, male = comicOrt(sz, ausbau);
+  const danach = c => {
     // Abdunkeln, wo Text steht
-    let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(8,16,30,0.55)'); g.addColorStop(0.16, 'rgba(8,16,30,0.08)'); g.addColorStop(0.52, 'rgba(8,16,30,0.1)'); g.addColorStop(0.75, 'rgba(8,16,30,0.5)'); g.addColorStop(1, 'rgba(8,16,30,0.94)');
+    const g = c.createLinearGradient(0, 0, 0, H), dunkel = male ? [[0, 0.4], [0.16, 0.05], [0.72, 0.03], [0.86, 0.3], [1, 0.92]] : [[0, 0.55], [0.16, 0.08], [0.52, 0.1], [0.75, 0.5], [1, 0.94]];
+    for (const [t, a] of dunkel) g.addColorStop(t, `rgba(8,16,30,${a})`);
     c.fillStyle = g; c.fillRect(0, 0, LB, H);
-  } });
+  };
+  if (male) comicTextur(sz, 'heldenkarte', LB, H, o, { radius: 12, male: maleAusschnitt(male, 'held'), danach });
+  else arenaTextur(sz, 'heldenkarte', LB, H, { kamera: 'held', ...o }, { radius: 12, danach });
 }
 
 export function zeichneZentrale(sz) {

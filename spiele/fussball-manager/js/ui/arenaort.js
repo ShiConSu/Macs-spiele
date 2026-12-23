@@ -1,6 +1,6 @@
 // Zeichnet die Arena als Comic: Bild der Stufe, Sitze in Vereinsfarbe, Zuschauer, Dach, Baustelle. Figuren kommen aus ui/dorfplatz.js.
 import { gefaerbt, mensch, baustelle, zz, zwischen } from './dorfplatz.js';
-import { ARENA_BILDER, ARENA_TEILE, UNTERRANG, OBERRANG, LUKEN, BALKON, ARENA_BAUPLATZ } from '../daten/arenaort.js';
+import { ARENA_BILDER, ARENA_TEILE, ARENA_TOP, ARENA_PARKHAUS, UNTERRANG, OBERRANG, LUKEN, BALKON, ARENA_BAUPLATZ } from '../daten/arenaort.js';
 import { VORLAGE_B } from '../daten/stadionort.js';
 import { BILD_B, BILD_H } from '../daten/stadionbild.js';
 
@@ -40,6 +40,9 @@ export function maleArenaort(s, c, B, H, o) {
   if (n > 1) rang(c, OBERRANG, voll, f, 52000, (x, y) => !LUKEN.some(([lx, ly, r]) => Math.hypot(x - lx, y - ly) < r));
   c.restore();
   if (n > 2) c.drawImage(bild('dach'), ...ARENA_TEILE.dach);
+  // Nach dem Dach, denn das Dachbild bringt den alten Hintergrund mit. Verdeckte Stellen sind schon ausgeschnitten
+  for (const [k, lage] of Object.entries(ARENA_TOP)) if (a[k] > 2) c.drawImage(bild(`${k}3_${n}`), ...lage);
+  if (a.parkplatz > 1) c.drawImage(bild('parkhaus'), ...ARENA_PARKHAUS);
   for (const p of ARENA_BAUPLATZ[o.bau] ?? []) baustelle(c, p.map(([x, y]) => [x * m, y * m]));
   c.restore();
 }

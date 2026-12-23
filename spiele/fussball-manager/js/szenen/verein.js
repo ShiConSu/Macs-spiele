@@ -14,7 +14,7 @@ import { leuteBild, buchhalterBild, spruch } from './leute.js';
 import { vereinsDaten, eigenerVerein, wochenGehaelter, saisonFinanzen, euro, stufeVon } from '../kern/liga.js';
 import {
   PLAETZE, platzName, kapazitaet, zuschauer, bauen, naechsteStufe, setzePreis, bestellen, aktionPlanen, aktionMoeglich,
-  buchhalterLage, sponsorAnnehmen, setzePersonal, personalKosten, ausbauDef, auslastung, ausbauNutzen, ausbauName, gesperrt, stadionBild, aktionKosten
+  buchhalterLage, sponsorAnnehmen, setzePersonal, personalKosten, ausbauDef, auslastung, ausbauNutzen, ausbauName, ausbauText, gesperrt, stadionBild, aktionKosten
 } from '../kern/verein.js';
 
 const { x: X, y: Y, b: B, h: H, r: R } = INHALT, HB = (B - 16) / 2, X2 = X + HB + 16;
@@ -122,7 +122,7 @@ function stadion(sz) {
   sz.blaettern('stadion', liste, 8, x + b - 12, Y + 36).forEach((a, i) => {
     const yy = Y + 80 + i * 64, n = naechsteStufe(s, a.id), nutzen = n ? ausbauNutzen(s, a.id) : null, imBau = v.bau?.id === a.id, breit = b - 24 - (n && !imBau ? 160 : 0);
     sz.rein(zeile(sz, x + 12, yy, b - 24, 60, { gewaehlt: sz.stadionInfo === a.id && !!n, aktion: n ? () => { sz.stadionInfo = sz.stadionInfo === a.id ? '' : a.id; sz.neu(); } : null }));
-    const zu = n ? '' : gesperrt(s, a.id), [vorn, hinten] = (nutzen ? nutzen.kurz : v.stadion[a.id] > 1 && a.text2 && !zu ? a.text2 : a.text).split(' · ');
+    const zu = n ? '' : gesperrt(s, a.id), [vorn, hinten] = (nutzen ? nutzen.kurz : zu && !v.stadion[a.id] ? a.text : ausbauText(s, a.id)).split(' · ');
     sz.rein(passend(fett(sz, x + 24, yy + 14, ausbauName(s, a.id) + (n?.plus && a.id !== 'umzug' ? `: +${tausend(n.plus)}` : ''), 28).setOrigin(0, 0.5), breit - 24));
     sz.rein(passend(text(sz, x + 24, yy + 32, hinten ? hinten.replace('≈ ', 'ca. ') : vorn, 24, nutzen?.euro >= 10 ? T.gut : T.text2).setOrigin(0, 0.5), breit - 24));
     if (hinten) sz.rein(passend(text(sz, x + 24, yy + 49, vorn, 24, T.leise).setOrigin(0, 0.5), breit - 24));
@@ -138,7 +138,8 @@ function stadion(sz) {
 // Vor dem Umzug ist es der gezeichnete Dorfplatz, danach das gezeichnete Stadion, nach dem zweiten die gezeichnete Arena. Fehlt ein Bild, springt ui/arena.js ein.
 const DORF_NAMEN = [['heim', 'Vereinsheim', 408, 282], ['internat', 'Internat', 948, 52], ['shop', 'Fanshop', 1106, 292]];
 const ORT_NAMEN = [['heim', 'Vereinsheim', 506, 402], ['internat', 'Internat', 912, 254], ['shop', 'Fanshop', 968, 402]];
-const ARENA_NAMEN = [['heim', 'Klubhaus', 285, 268], ['internat', 'Akademie', 1110, 252], ['shop', 'Großer Fanshop', 1302, 320]];
+const ARENA_NAMEN = { heim: ['Klubhaus', 285, 268, 'Klubwelt', 285, 194], internat: ['Akademie', 1110, 252, 'Leistungszentrum', 1110, 194], shop: ['Großer Fanshop', 1302, 320, 'Megastore', 1346, 288] };
+const arenaNamen = a => Object.entries(ARENA_NAMEN).map(([id, n]) => [id, ...n.slice(a[id] > 2 ? 3 : 0).slice(0, 3)]).concat(a.parkplatz > 1 ? [['parkplatz', 'Parkhaus', 1362, 350]] : []);
 function zeichneComic(sz, x, y, b, h, v, o, male, namen) {
   comicTextur(sz, 'stadionbild', b, h, o, { radius: 14, male });
   sz.rein(sz.add.image(x, y, 'stadionbild').setOrigin(0).setDisplaySize(b, h));
@@ -154,7 +155,7 @@ export function zeichneStadion(sz, x, y, b, h, stand) {
   const voll = au ? { steh: au.steh / 100, sitz: au.sitz / 100 } : { steh: 0.35, sitz: 0.35 };
   const o = { ausbau: st, bau: v.bau?.id, farbe1: vd.farbe1, farbe2: vd.farbe2, voll };
   if (!st.umzug && dorfplatzGeladen(sz)) return zeichneComic(sz, x, y, b, h, v, o, maleDorfplatz, DORF_NAMEN);
-  if (st.umzug === 2 && arenaortGeladen(sz)) return zeichneComic(sz, x, y, b, h, v, o, maleArenaort, ARENA_NAMEN);
+  if (st.umzug === 2 && arenaortGeladen(sz)) return zeichneComic(sz, x, y, b, h, v, o, maleArenaort, arenaNamen(st));
   if (st.umzug === 1 && ortGeladen(sz)) return zeichneComic(sz, x, y, b, h, v, o, maleStadionort, ORT_NAMEN.map(([id, name, ...p]) => [id, st[id] > 1 ? ausbauDef(id).name2 : name, ...p]));
   const pr = arenaTextur(sz, 'stadionbild', b, h, { kamera: 'luft', ausbau: st, bau: v.bau?.id, farbe1: vd.farbe1, farbe2: vd.farbe2, voll, umrisse: true }, { radius: 14 });
   sz.rein(sz.add.image(x, y, 'stadionbild').setOrigin(0).setDisplaySize(b, h));

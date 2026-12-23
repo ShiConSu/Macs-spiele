@@ -383,7 +383,7 @@ export function vertraegeZumSaisonende(stand, r, alteSaison) {
 // Computer-Vereine holen jedes Jahr Talente aus der eigenen Jugend (hält ihre Stärke langfristig stabil)
 // und füllen Positionen auf, die durch Karriereenden unter die Mindestzahl gefallen sind.
 function nachwuchs(stand, v, r, vergeben) {
-  const eigen = v.id === stand.eigen, bonus = eigen ? personal(stand, 'jugend') * VEREIN.jugend + [0, 1, 1.5][stand.verein?.stadion.internat ?? 0] : 0;
+  const eigen = v.id === stand.eigen, bonus = eigen ? personal(stand, 'jugend') * VEREIN.jugend + VEREIN.internat[stand.verein?.stadion.internat ?? 0] : 0;
   const basis = basisStaerke(stand, v.id) + bonus;
   const neu = pos => {
     const s = erzeugeSpieler(r, { id: ++stand.naechsteId, pos, ziel: Math.max(2, basis - TRANSFER.jugendAbstand + r.normal(0, 0.8)), saison: stand.saison, vergeben, niv: niv(stand, v.id) });
