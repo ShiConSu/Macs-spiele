@@ -52,7 +52,9 @@ export function stadionBild(stand) {
 }
 export function fremdesStadion(stand, id) {
   const st = stufeVon(stand, id);
-  return bildStufen({ ...startAusbau(st), heim: true }, startPlaetze(vereinsDaten(id).zuschauer, st));
+  const plaetze = startPlaetze(vereinsDaten(id).zuschauer, st), bauten = { ...startAusbau(st), heim: true, umzug: ortFuer(plaetze.steh + plaetze.sitz) };
+  moderner(bauten, bauten.umzug);
+  return bildStufen(bauten, plaetze);
 }
 function bildStufen(bauten, { steh, sitz }) {
   return { ...bauten, steh: stufeNach(steh, [200, 600, 2000]), tribuene: stufeNach(sitz, [100, 500]), gross: stufeNach(steh + sitz, [5000, 25000]), rang: 1 + stufeNach(steh + sitz, [10000, 18000]), arenaRang: 1 + stufeNach(steh + sitz, [35000, 50000]) };

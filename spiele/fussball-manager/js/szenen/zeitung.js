@@ -3,6 +3,7 @@
 import { knopf, passend, INHALT, F, K } from '../ui.js';
 import { SCHAERFE } from '../ui/thema.js';
 import { maleArena } from '../ui/arena.js';
+import { comicOrt, maleAusschnitt } from '../ui/comicstadion.js';
 import { ZEITUNG } from '../daten/medien.js';
 import { ausgaben, artikel } from '../kern/zeitung.js';
 import { kabinenStufe } from '../kern/spieltag.js';
@@ -31,7 +32,10 @@ function foto(sz, b, h, art, nr) {
   if (alt?.fotoStand === key) return stadion;
   if (alt) sz.textures.remove('zeitungsfoto');
   const q = 2, w = Math.round(b * q), hh = Math.round(h * q), t = sz.textures.createCanvas('zeitungsfoto', w, hh), c = t.getContext(), vd = vereinsDaten(st.eigen);
-  if (stadion) maleArena(c, w, hh, { kamera: 'foto', ausbau: stadionBild(st), farbe1: vd.farbe1, farbe2: vd.farbe2, voll: { steh: 0.8, sitz: 0.8 } });
+  if (stadion) {
+    const o = { ausbau: stadionBild(st), farbe1: vd.farbe1, farbe2: vd.farbe2, voll: { steh: 0.8, sitz: 0.8 } }, male = comicOrt(sz, o.ausbau);
+    if (male) maleAusschnitt(male, 'foto')(sz, c, w, hh, o); else maleArena(c, w, hh, { kamera: 'foto', ...o });
+  }
   else {
     const bild = sz.textures.get(`kabine_${kabinenStufe(st)}_${{ kantersieg: 'gut', sieg: 'gut', remis: 'mittel' }[art] ?? 'schlecht'}`).getSourceImage();
     const iw = bild.width * 0.84, ih = bild.height * 0.8, m = Math.max(w / iw, hh / ih), aw = w / m, ah = hh / m;

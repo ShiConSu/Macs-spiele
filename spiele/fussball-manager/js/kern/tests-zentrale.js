@@ -7,7 +7,8 @@ import { ORT_TEILE, ORT_BILDER, ORT_BAUPLATZ, ortTeile } from '../daten/stadiono
 import { ARENA_BILDER, ARENA_TEILE, ARENA_BAUPLATZ, UNTERRANG, OBERRANG } from '../daten/arenaort.js';
 import { STADION } from '../daten/inhalte.js';
 import { VEREIN } from '../daten.js';
-import { bauen, ausbauFertig, ausbauName, gesperrt, naechsteStufe, zuschauer, UMZUG_DABEI } from './verein.js';
+import { VEREINE } from '../daten/vereine.js';
+import { bauen, ausbauFertig, ausbauName, gesperrt, naechsteStufe, fremdesStadion, zuschauer, UMZUG_DABEI } from './verein.js';
 import { MUEDE, formVon, mannschaftsteile, rotation, rotiere, aufgaben, merkeVerlauf, verlaufStelle, verlaufOk, VERLAUF_MAX } from './zentrale.js';
 
 const kopie = x => JSON.parse(JSON.stringify(x));
@@ -99,6 +100,8 @@ export function zentraleTests(ok) {
   zwischenstand.verein.plaetze = { steh: 10000, sitz: 20000 }; Object.assign(zwischenstand.verein.stadion, { umzug: 1, heim: 1, parkplatz: 0 });
   const st2 = importText(exportText(zwischenstand)).stand?.verein.stadion;
   ok('Alter Spielstand: über 25.000 Plätzen steht der Verein in der modernen Arena', [st1, st2].every(x => x?.umzug === 2 && x.heim === 2 && x.parkplatz === 1));
+  const orte = Object.keys(U.vereine).concat(VEREINE.map(x => x.id)).map(id => fremdesStadion(U, id));
+  ok('Stadionbild: Gegner spielen je nach Größe auf Dorfplatz, im Stadion oder in der Arena', orte.every(x => x.umzug === x.gross) && [0, 1, 2].every(n => orte.some(x => x.umzug === n)));
   ok('Stadionbild: Dach ohne Tribüne bekommt eine kleine, hohe Tribüne das hohe Dach, Neubeginn ist leer', namen({ dach: 1 }) === 'tribuene,dach,sitze' && namen({ dach: 1, tribuene: 2 }) === 'tribuene2,dach2,sitze2' && namen({}) === '');
 }
 
