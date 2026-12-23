@@ -1,9 +1,8 @@
 // Mini-Game „Brand am Grillstand“: gemalte Bude (drei Orte je nach Liga) mit gemalten Figuren. Schlauch halten, Tank im Blick behalten, beim Fettbrand den Deckel drauf.
-// Regeln in kern/brand.js, Look in ui/lehrfilm.js. Start: scene.start('Brand', { fenster, stufe, seed, ergebnis, fertig, zurueck }) aus szenen/post.js – fenster = Lage in der Mail, stufe = Liga 0 bis 7, ergebnis(art, bilanz) bucht den Ausgang.
+// Regeln in kern/brand.js, Look in ui/lehrfilm.js. Start: scene.start('Brand', { fenster, ort, seed, ergebnis, fertig, zurueck }) aus szenen/post.js – fenster = Lage in der Mail, ort = kreisliga, profi oder bundesliga, ergebnis(art, bilanz) bucht den Ausgang.
 import { BREITE, HOEHE } from '../daten.js';
 import { ton } from '../ui.js';
 import { istStumm, lautstaerke } from '../ui/klang.js';
-import { buehne } from '../kern/ticker.js';
 import { FT, FF, TAKT, ruhig, ladeKulisse, sprechblase, altfilm, startkarte, abspann, filmfenster, filmanzeige } from '../ui/lehrfilm.js';
 import { BRAND, ORTE, neuerBrand, schritt, deckelDrauf, gerettet, ergebnis, bilanz } from '../kern/brand.js';
 
@@ -12,7 +11,6 @@ const FEIN = 1.5; // die Bilder sind 1,5-mal so fein wie das Raster
 const DUESE = { x: 640, y: 716 };
 // Fuß der Flamme je Teil; die Lage der Rußflecken steht im Bogen (brand_<ort>_russ.json)
 const FUSS = { schild: 184, dach: 142, klappeL: 236, klappeR: 222, regal: 412, tuer: 420, frontL: 575, frontR: 590, grill: 482 };
-const BUDE = { klein: 'kreisliga', mittel: 'profi', gross: 'bundesliga' };
 const HELD = 225, DUESENLAENGE = 150; // Höhe der Wurst, Abstand vom Drehpunkt des Schlauchs bis zur Spitze
 const WASSER = { rand: 0x2b4a66, dunkel: 0x86b4d8, hell: 0xc4e0f2, glanz: 0xffffff };
 const TITEL = { held: 'Brand gelöscht!', glimpflich: 'Halb gerettet', abgebrannt: 'Alles verkohlt' };
@@ -21,7 +19,7 @@ export class Brand extends Phaser.Scene {
   constructor() { super('Brand'); }
   init(d) { this.daten = d ?? {}; }
   preload() {
-    this.bude = BUDE[buehne(this.daten.stufe ?? 0)];
+    this.bude = this.daten.ort ?? 'kreisliga';
     ladeKulisse(this, 'brand', BRAND_TOENE, this.bude);
   }
 

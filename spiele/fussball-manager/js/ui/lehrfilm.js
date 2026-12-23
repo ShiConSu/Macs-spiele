@@ -3,6 +3,7 @@
 import { BREITE, HOEHE } from '../daten.js';
 import { text, fett, zahl, ton } from '../ui.js';
 import { SCHAERFE } from './thema.js';
+import { buehne } from '../kern/ticker.js';
 
 export const FT = { tinte: '#211c1d', creme: '#fffaf0', papier: '#f3e7c6', rot: '#b93a25', petrol: '#1f6361', leise: '#5c4f43' };
 export const FF = { tinte: 0x211c1d, creme: 0xfffaf0, papier: 0xf3e7c6, senf: 0xe3a92f, rot: 0xcf4b33, petrol: 0x2f7f7d, mint: 0xa8cfba, wasser: 0xbfe6e4, spur: 0xcdbd97 };
@@ -103,7 +104,10 @@ export function abspann(s, art, titel) {
   o.add([papier(s, m, 180, 440, 190, { schief: 6 }), filmtitel(s, m, 136, titel, 34, art === 'abgebrannt' ? FT.rot : FT.petrol).setOrigin(0.5), filmknopf(s, m, 214, 250, 52, 'Zum Ergebnis', () => s.daten.fertig())]);
   s.tweens.add({ targets: o, alpha: 1, duration: 220 }); return o;
 }
-export const krisenOrt = stufe => (stufe >= 4 ? 'arena' : 'dorf');
+// Ort eines Mini-Games nach Liga. Gemalte Mini-Games haben drei Orte, die übrigen zwei.
+const GEMALT = ['grillbrand'], BUEHNEN = { klein: 'kreisliga', mittel: 'profi', gross: 'bundesliga' };
+export const krisenOrte = id => (GEMALT.includes(id) ? Object.values(BUEHNEN) : ['dorf', 'arena']);
+export const krisenOrt = (id, stufe) => (GEMALT.includes(id) ? BUEHNEN[buehne(stufe)] : stufe >= 4 ? 'arena' : 'dorf');
 // Lädt Hintergrund und Bogen eines Mini-Games und setzt s.ort, s.bogen.
 // gemalt = Name des Ortes: gemalter Hintergrund mit Rußflecken je Ort, dazu ein gemeinsamer Bogen mit den Figuren
 export function ladeKulisse(s, name, toene, gemalt = '') {

@@ -417,7 +417,7 @@ export const EREIGNISSE = [
     ] },
   // Krisen mit Mini-Game: jede kommt einmal je Saison (Termin in kern/medien.js)
   { id: 'grillbrand', titel: 'Es brennt am Grillstand!', krise: true, nur: 'heim',
-    text: 'Beim Vorglühen für das Heimspiel hat sich der Grill selbstständig gemacht. Die Riesenwurst auf dem Dach schwitzt schon. Der Metzger sucht den Schlauch und findet nur Senf.',
+    text: 'Beim Vorglühen für das Heimspiel hat sich der Grill selbstständig gemacht. Die Wurst auf dem Schild schwitzt schon. Der Metzger sucht den Schlauch und findet nur Senf.',
     standard: 1, wahl: [
       { name: 'Selbst löschen', wirkung: {}, folge: 'Sie greifen persönlich zum Schlauch.', spiel: { szene: 'Brand', wert: 'gerettet', zahlen: [['Heil geblieben', 1], ['Angekokelt', 0], ['Verkohlt', -1], ['Deckel aufs Fett gesetzt', 1], ['Wasser ins Fett gespritzt', -1]],
         held: { wirkung: { fans: 4, vertrauen: 2, umsatz: 500 }, folge: 'Der Stand ist gerettet. Der Metzger spendet vor Freude einen Umschlag, und die Fans singen Ihren Namen.', schlagzeile: 'Trainer löscht Grillstand: Die Wurst ist gerettet' },

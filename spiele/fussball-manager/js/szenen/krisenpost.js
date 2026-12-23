@@ -7,11 +7,11 @@ import { krisenOrt, filmhoehe, STREIFEN } from '../ui/lehrfilm.js';
 
 const NOTE = { held: 'sehr gut', glimpflich: 'befriedigend', abgebrannt: 'ungenügend' };
 const FARBE = { held: T.gut, glimpflich: T.gelb, abgebrannt: T.schlecht };
-const ort = sz => krisenOrt(stufeVon(sz.stand));
+const ort = (sz, id) => krisenOrt(id, stufeVon(sz.stand));
 
 // Plakat zwischen Text und Antworten, ein Klick startet den Film
 export function plakat(sz, x, oben, breite, unten, los) {
-  const id = medien(sz.stand).ereignis.id, wahl = ereignisDaten(id).wahl.findIndex(w => w.spiel), bild = `plakat_${id}_${ort(sz)}`;
+  const id = medien(sz.stand).ereignis.id, wahl = ereignisDaten(id).wahl.findIndex(w => w.spiel), bild = `plakat_${id}_${ort(sz, id)}`;
   if (wahl < 0 || !sz.textures.exists(bild) || unten - oben < 110) return;
   const h = Math.min(unten - oben, breite * 0.314), i = sz.add.image(x + breite / 2, oben + (unten - oben) / 2, bild).setDisplaySize(h / 0.314, h).setInteractive({ useHandCursor: true }), s = i.scale;
   i.on('pointerover', () => i.setScale(s * 1.012)).on('pointerout', () => i.setScale(s)).on('pointerup', () => los(wahl));
@@ -38,7 +38,7 @@ export function starteFilm(sz, id, sp) {
     sz.neu();
   };
   sz.scene.launch(sp.szene, {
-    fenster: { x, y: rahmen(b).y, b }, ort: ort(sz), stufe: stufeVon(stand), seed: (stand.seed ^ (stand.saison * 131 + stand.spieltag)) >>> 0,
+    fenster: { x, y: rahmen(b).y, b }, ort: ort(sz, medien(stand).ereignis.id), seed: (stand.seed ^ (stand.saison * 131 + stand.spieltag)) >>> 0,
     ergebnis: (art, bilanz) => { entscheide(stand, id, false, art, bilanz); speichern(stand, nr); }, // zählt sofort, auch wenn danach das Fenster zugeht
     fertig: zurueck, zurueck
   });
@@ -47,7 +47,7 @@ export function starteFilm(sz, id, sp) {
 
 // ---------- Ergebnis in der Mail ----------
 export function zeichneErgebnis(sz, f, x, y, b) {
-  const sp = ereignisDaten(f.krise).wahl.find(w => w.spiel).spiel, bild = `ergebnis_${f.krise}_${f.art}_${ort(sz)}`, g = 232, da = sz.textures.exists(bild), l = da ? x + g + 20 : x + 12, r = x + b - 12;
+  const sp = ereignisDaten(f.krise).wahl.find(w => w.spiel).spiel, bild = `ergebnis_${f.krise}_${f.art}_${ort(sz, f.krise)}`, g = 232, da = sz.textures.exists(bild), l = da ? x + g + 20 : x + 12, r = x + b - 12;
   if (da) sz.rein(sz.add.image(x, y, bild).setOrigin(0).setDisplaySize(g, g));
   sz.rein(zahl(sz, l, y + 18, `${f.anteil} % ${sp.wert}`, 36, FARBE[f.art]).setOrigin(0, 0.5), fett(sz, r, y + 18, `Note: ${NOTE[f.art]}`, 28, FARBE[f.art]).setOrigin(1, 0.5));
   // Zahlen aus dem Mini-Game: Gutes grün, Schlechtes rot, eine Null bleibt grau
