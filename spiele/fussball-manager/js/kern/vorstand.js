@@ -10,6 +10,9 @@ import { vorstandGeld, zielGeld, rundeGeld } from './geld.js';
 const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
 export const ZIEL_ARTEN = Object.keys(VORSTAND.ziele);
 
+// Laune des Vorstands für Bild und Farbe: ab 75 Vertrauen gut, unter 55 schlecht
+export const vorstandsLaune = stand => { const k = karriere(stand); return k.entlassen || k.vertrauen < 55 ? 'schlecht' : k.vertrauen < 75 ? 'mittel' : 'gut'; };
+
 // ---------- Saisonziel ----------
 // Vor dem ersten Spieltag einmal je Saison wählbar. Ohne Wahl gilt „wie erwartet“.
 export const zielArt = stand => { const z = karriere(stand).zielwahl; return z && z.saison === stand.saison ? z.art : 'normal'; };

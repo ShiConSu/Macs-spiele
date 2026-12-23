@@ -324,6 +324,7 @@ export function pruefeStand(s) {
     if (Object.keys(s.vereine).length !== kaderIds.length || Object.keys(s.tabelle).length !== alleIds.length) return null;
     if (!Array.isArray(s.post) || s.post.length > WERTE.postMax || !s.post.every(p => p && ganz(p.nr, 1, 1e9) && textOk(p.von, 40) && textOk(p.titel, 200) && textOk(p.text, 1000) && typeof p.gelesen === 'boolean')) return null;
     for (const p of s.post) if (p.film !== undefined && !filmOk(p.film)) delete p.film; // Ergebnis eines Mini-Games, nur Anzeige
+    for (const p of s.post) if (p.laune !== undefined && !['gut', 'mittel', 'schlecht'].includes(p.laune)) delete p.laune; // Gesicht des Vorstands, nur Anzeige
     if (!Array.isArray(s.buchungen) || s.buchungen.length > BUCHUNGEN_MAX || !s.buchungen.every(b => b && textOk(b.art, 20) && zahl(b.betrag, -1e10, 1e10) && ganz(b.saison, 2000, 2200))) return null;
     if (!Array.isArray(s.ergebnisse) || s.ergebnisse.length !== s.spieltag) return null;
     if (!s.ergebnisse.every((tag, k) => Array.isArray(tag) && tag.length <= nah.reduce((a, i) => a + (spielplan(ligen[i])[k]?.length ?? 0), 0) && tag.every(e => e && vids.includes(e.heim) && vids.includes(e.gast) && ganz(e.th, 0, 99) && ganz(e.tg, 0, 99)))) return null;

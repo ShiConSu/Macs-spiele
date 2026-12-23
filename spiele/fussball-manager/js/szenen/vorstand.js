@@ -5,7 +5,8 @@ import { KARRIERE, VORSTAND } from '../daten.js';
 import { vereinsDaten, stufeVon, platz, euro } from '../kern/liga.js';
 import { zielGeld, vorstandGeld, startKasse } from '../kern/geld.js';
 import { karriere, pleiteGrenze, wechsleVerein, angebotAblehnen } from '../kern/karriere.js';
-import { ZIEL_ARTEN, zielArt, zielWaehlbar, zielFuer, waehleZiel, wunschText, wunschKurz, antragChance, antragMoeglich, antragBetrag, antragGestellt, antragStellen } from '../kern/vorstand.js';
+import { leuteBild, vorstandsBild, spruch } from './leute.js';
+import { vorstandsLaune, ZIEL_ARTEN, zielArt, zielWaehlbar, zielFuer, waehleZiel, wunschText, wunschKurz, antragChance, antragMoeglich, antragBetrag, antragGestellt, antragStellen } from '../kern/vorstand.js';
 
 const { x: X, y: Y, b: B, h: H } = INHALT, HB = (B - 16) / 2, X2 = X + HB + 16;
 
@@ -19,29 +20,29 @@ export function zeichneVorstand(sz) {
   const s = sz.stand, k = karriere(s), st = stufeVon(s), b = HB - 48, x = X + 24;
   sz.rein(tafel(sz, X, Y, HB, H), tafel(sz, X2, Y, HB, H));
   const linie = (lx, y) => sz.rein(sz.add.rectangle(lx, y, b, 1, 0xffffff, 0.12).setOrigin(0));
-  // Links: Vertrauen, Saisonziel, Ruf
-  const wert = (y, name, w, farbe, info) => {
-    sz.rein(fett(sz, x, y, name, 36).setOrigin(0, 0.5), zahl(sz, x + b, y, String(w), 36, farbe).setOrigin(1, 0.5), balken(sz, x, y + 28, b, 8, w / 100));
-    sz.rein(text(sz, x, y + 52, info, 28, T.text2).setOrigin(0, 0.5));
+  // Links: Bild mit Laune, Vertrauen, Saisonziel
+  const laune = vorstandsLaune(s), wert = (lx, y, name, w, farbe, info) => {
+    sz.rein(fett(sz, lx, y, name, 36).setOrigin(0, 0.5), zahl(sz, lx + b, y, String(w), 36, farbe).setOrigin(1, 0.5), balken(sz, lx, y + 28, b, 8, w / 100));
+    sz.rein(text(sz, lx, y + 52, info, 28, T.text2).setOrigin(0, 0.5));
   };
-  wert(Y + 30, 'Vertrauen des Vorstands', k.vertrauen, k.vertrauen < 55 ? T.schlecht : k.vertrauen < 75 ? T.gelb : T.gut, `Unter ${euro(pleiteGrenze(s))} ist der Verein pleite.`);
-  linie(x, Y + 100);
+  leuteBild(sz, vorstandsBild(s, laune), X + 8, Y + 8, HB - 16, 292, spruch(s, 'vorstand', laune));
+  wert(x, Y + 328, 'Vertrauen des Vorstands', k.vertrauen, { gut: T.gut, mittel: T.gelb, schlecht: T.schlecht }[laune], `Unter ${euro(pleiteGrenze(s))} ist der Verein pleite.`);
+  linie(x, Y + 398);
   const art = zielArt(s), z = VORSTAND.ziele[art];
   if (zielWaehlbar(s)) {
-    sz.rein(fett(sz, x, Y + 130, 'Saisonziel festlegen', 36).setOrigin(0, 0.5), text(sz, x + b, Y + 130, 'bis zum 1. Spieltag', 28, T.gelb).setOrigin(1, 0.5));
-    sz.rein(umschalter(sz, x, Y + 152, b, 58, ZIEL_ARTEN.map(a => [a, `${VORSTAND.ziele[a].name}\nPlatz ${zielFuer(s, a)}`]), art, a => zielWahl(sz, a), { groesse: 24 }));
+    sz.rein(fett(sz, x, Y + 428, 'Saisonziel festlegen', 36).setOrigin(0, 0.5), text(sz, x + b, Y + 428, 'bis zum 1. Spieltag', 28, T.gelb).setOrigin(1, 0.5));
+    sz.rein(umschalter(sz, x, Y + 450, b, 58, ZIEL_ARTEN.map(a => [a, `${VORSTAND.ziele[a].name}\nPlatz ${zielFuer(s, a)}`]), art, a => zielWahl(sz, a), { groesse: 24 }));
     const text2 = art === 'ehrgeizig' ? `${euro(zielGeld(st, 'ehrgeizig', 'zuschuss'))} sofort, ${euro(zielGeld(st, 'ehrgeizig', 'praemie'))} bei Erfolg. Verfehlen kostet viel Vertrauen.` : ZIEL_TEXT[art];
-    sz.rein(text(sz, x, Y + 222, text2, 28, T.text2, { wordWrap: { width: b } }));
+    sz.rein(text(sz, x, Y + 520, text2, 28, T.text2, { wordWrap: { width: b } }));
   } else {
     const p = platz(s);
-    sz.rein(fett(sz, x, Y + 130, `Saisonziel: Platz ${s.ziel}`, 36).setOrigin(0, 0.5));
-    if (s.spieltag) sz.rein(fett(sz, x + b, Y + 130, `jetzt Platz ${p}`, 36, p > s.ziel ? T.gelb : T.gut).setOrigin(1, 0.5));
-    sz.rein(text(sz, x, Y + 154, `${z.name}. Geschafft: +${z.erreicht} Vertrauen` + (z.praemie ? ` und ${euro(zielGeld(st, art, 'praemie'))}` : '') + `.\nVerfehlt: −${z.verfehlt} Vertrauen je Platz.`, 28, T.text2, { wordWrap: { width: b }, lineSpacing: 6 }));
+    sz.rein(fett(sz, x, Y + 428, `Saisonziel: Platz ${s.ziel}`, 36).setOrigin(0, 0.5));
+    if (s.spieltag) sz.rein(fett(sz, x + b, Y + 428, `jetzt Platz ${p}`, 36, p > s.ziel ? T.gelb : T.gut).setOrigin(1, 0.5));
+    sz.rein(text(sz, x, Y + 452, `${z.name}. Geschafft: +${z.erreicht} Vertrauen` + (z.praemie ? ` und ${euro(zielGeld(st, art, 'praemie'))}` : '') + `.\nVerfehlt: −${z.verfehlt} Vertrauen je Platz.`, 28, T.text2, { wordWrap: { width: b }, lineSpacing: 6 }));
   }
-  linie(x, Y + 290);
-  wert(Y + 322, 'Dein Ruf als Trainer', k.ruf, T.text, `Ab ${KARRIERE.rufFuerAngebot} fragen größere Vereine an.`);
-  // Rechts: Angebote (wenn es welche gibt), sonst Wunsch und Anträge; darunter Laufbahn
-  if (k.entlassen || k.angebote.length) return angebote(sz, k);
+  // Rechts: Angebote (wenn es welche gibt), sonst Wunsch und Anträge; darunter Ruf und Laufbahn
+  const ruf = y => wert(X2 + 24, y, 'Dein Ruf als Trainer', k.ruf, T.text, `Ab ${KARRIERE.rufFuerAngebot} fragen größere Vereine an.`);
+  if (k.entlassen || k.angebote.length) { angebote(sz, k); linie(X2 + 24, Y + 430); return ruf(Y + 462); }
   const x2 = X2 + 24, w = k.wunsch;
   sz.rein(fett(sz, x2, Y + 30, w ? `Wunsch: ${wunschKurz(w)}` : 'Kein Wunsch des Vorstands', 36).setOrigin(0, 0.5));
   if (w) {
@@ -58,7 +59,8 @@ export function zeichneVorstand(sz) {
     sz.rein(knopf(sz, x2 + b - 80, m, 160, KNOPF_H, frage ? 'Sicher?' : 'Bitten', () => antrag(sz, id), { farbe: frage ? K.gefahr : K.flaeche }).setAktiv(antragMoeglich(s, id).ok));
   });
   sz.rein(text(sz, x2, Y + 340, `Einmal je Saison. Ein Nein kostet ${VORSTAND.antragNein} Vertrauen.`, 24, T.leise).setOrigin(0, 0.5));
-  laufbahn(sz, k, Y + 400, 1);
+  linie(x2, Y + 372); ruf(Y + 404); linie(x2, Y + 484);
+  laufbahn(sz, k, Y + 514, 1);
 }
 
 function angebote(sz, k) {

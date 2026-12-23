@@ -97,12 +97,26 @@ export const BRANCHEN_LAND = ['Versicherung', 'Energie', 'Mobilfunk', 'Logistik'
 export const BRANCHEN = ['Bäckerei', 'Autohaus', 'Getränke', 'Metzgerei', 'Fliesen', 'Elektro', 'Gärtnerei', 'Brauerei', 'Sanitär', 'Optik', 'Holzbau', 'Reisebüro', 'Malerbetrieb', 'Landhandel', 'Fahrschule', 'Hofladen'];
 export const SPONSOR_PLAETZE = [['haupt', 'Trikot (Hauptsponsor)'], ['bande1', 'Bande Nord'], ['bande2', 'Bande Süd']];
 
+// Sätze zu den Bildern auf den Seiten Vorstand und Finanzen, je nach Laune
+export const SPRUECHE = {
+  vorstand: {
+    gut: ['So gefällt mir das, Trainer! Weiter so.', 'Ich wusste immer, dass Sie der Richtige sind.', 'Heute gehen die Brötchen auf mich.'],
+    mittel: ['Wir schauen uns das in Ruhe an.', 'Solide. Aber da geht noch was, oder?', 'Ich sage erst mal nichts. Noch nicht.'],
+    schlecht: ['Erklären Sie mir das. Jetzt!', 'So geht das nicht weiter, Trainer!', 'Mein Blutdruck steht höher als wir in der Tabelle!']
+  },
+  buchhalter: {
+    gut: ['Schwarze Zahlen! Ich bin ganz gerührt.', 'Es bleibt etwas übrig. Dass ich das erlebe!', 'Der Pfeil zeigt nach oben. Nicht anfassen!'],
+    mittel: ['Weder Fisch noch Fleisch, aber bezahlt.', 'Es geht auf. Gerade so.', 'Bitte nichts kaufen. Danke.'],
+    schlecht: ['Wo ist das ganze Geld hin?', 'Ich zähle es noch einmal. Bitte nicht reden.', 'Rot steht uns nicht, Trainer!']
+  }
+};
+// laune: Gesicht des Vorstands im Brief (gut, mittel, schlecht), ohne laune kein Bild
 export const POST = {
   training: { von: 'Co-Trainer', titel: 'Training: {anzahl} Fortschritt{e}', text: '{ort} haben sich verbessert (neuer Wert): {liste}.' },
-  willkommen: { von: 'Vorstand', titel: 'Willkommen beim {verein}!', text: 'Schön, dass Sie da sind, Trainer. Unser Ziel für diese Saison: mindestens Platz {ziel}. Die Kasse ist überschaubar, also bitte keine Goldkettchen-Gehälter. Viel Erfolg!' },
+  willkommen: { von: 'Vorstand', laune: 'mittel', titel: 'Willkommen beim {verein}!', text: 'Schön, dass Sie da sind, Trainer. Unser Ziel für diese Saison: mindestens Platz {ziel}. Die Kasse ist überschaubar, also bitte keine Goldkettchen-Gehälter. Viel Erfolg!' },
   bericht: { von: 'Co-Trainer', titel: '{spieltag}. Spieltag: {heimKurz} {th}:{tg} {gastKurz}', text: '{heim} gegen {gast} {th}:{tg}. {fazit} Tore: {torschuetzen}. Zuschauer: {zuschauer}. {karten}Einnahmen heute: {einnahmen}, Gehälter: {gehaelter}. Wir stehen auf Platz {platz}.' },
-  halbzeitGut: { von: 'Vorstand', titel: 'Halbzeitbilanz: Weiter so!', text: 'Platz {platz} zur Winterpause, Ziel war Platz {ziel}. Der Vorstand ist zufrieden und hat sogar die Vereinsheim-Heizung reparieren lassen.' },
-  halbzeitSchlecht: { von: 'Vorstand', titel: 'Halbzeitbilanz: Da geht mehr', text: 'Platz {platz} zur Winterpause, Ziel war Platz {ziel}. Der Vorstand erwartet in der Rückrunde eine Steigerung.' },
+  halbzeitGut: { von: 'Vorstand', laune: 'gut', titel: 'Halbzeitbilanz: Weiter so!', text: 'Platz {platz} zur Winterpause, Ziel war Platz {ziel}. Der Vorstand ist zufrieden und hat sogar die Vereinsheim-Heizung reparieren lassen.' },
+  halbzeitSchlecht: { von: 'Vorstand', laune: 'schlecht', titel: 'Halbzeitbilanz: Da geht mehr', text: 'Platz {platz} zur Winterpause, Ziel war Platz {ziel}. Der Vorstand erwartet in der Rückrunde eine Steigerung.' },
   sponsorAngebot: { von: 'Manager-Assistent', titel: 'Sponsorenangebote: {platz}', text: 'Für {platz} liegen neue Angebote vor. Unter Verein → Sponsoren können Sie wählen. Entscheiden Sie sich nicht, nehme ich in {tage} Spieltagen das ausgewogene Angebot.' },
   sponsorAuto: { von: 'Manager-Assistent', titel: 'Neuer Sponsor: {name}', text: 'Damit kein Geld verloren geht, habe ich für {platz} unterschrieben: {betrag} je Spieltag, {praemie} je Sieg, bis {bis}.' },
   bauFertig: { von: 'Platzwart', titel: '{name} ist fertig', text: 'Die Bauarbeiter sind abgezogen. {text}. Ich habe schon mal den Besen geschwungen.' },
@@ -113,26 +127,26 @@ export const POST = {
   angebot: { von: 'Sportdirektor', titel: 'Angebot für {spieler}', text: '{verein} bietet {betrag} für {spieler} ({daten}). Unter Transfers → Angebote können Sie annehmen oder ablehnen.' },
   ausfall: { von: 'Co-Trainer', titel: 'Ausfälle für den {spieltag}. Spieltag', text: 'Nicht dabei: {namen}. Ich habe sie in der Aufstellung ersetzt. Schauen Sie gern noch einmal drüber.' },
   saisonende: { von: 'Vorstand', titel: 'Saison {saison} beendet: Platz {platz}', text: '{abschluss} Ziel war Platz {ziel}. Prämie vom Verband: {praemie}. Abgänge: {abgaenge}.{jugend}' },
-  saisonstart: { von: 'Vorstand', titel: 'Auf in die Saison {saison}!', text: 'Neue Saison, neues Glück. Unser Ziel diesmal: mindestens Platz {ziel}. Die Spieler sind ein Jahr älter. Tipp: Vor dem ersten Spieltag lohnt sich ein Trainingslager (Bereich Training).' },
+  saisonstart: { von: 'Vorstand', laune: 'mittel', titel: 'Auf in die Saison {saison}!', text: 'Neue Saison, neues Glück. Unser Ziel diesmal: mindestens Platz {ziel}. Die Spieler sind ein Jahr älter. Tipp: Vor dem ersten Spieltag lohnt sich ein Trainingslager (Bereich Training).' },
   vorbereitung: { von: 'Co-Trainer', titel: 'Wer hat nachgelassen?', text: 'Nach der Sommerpause merkt man das Alter: {aelter}. Unsere Jungen müssen jetzt im Training zulegen. Schwerpunkt und Intensität stellen Sie unter Training ein.' },
   grosseWelt: { von: 'Verband', titel: 'Der Verband ordnet die Ligen neu', text: 'Ab dieser Saison gibt es acht Ligen von der Kreisliga bis zur 1. Liga. In der {liga} spielen jetzt {anzahl} Vereine, eine Saison hat {spieltage} Spieltage.' },
   neueBetraege: { von: 'Kassenwart', titel: 'Neue Zahlen im ganzen Spiel', text: 'Alle Beträge sind jetzt näher an der Wirklichkeit: Gehälter, Ablösen, Eintritt und Baukosten sind im Amateurfußball viel kleiner und wachsen mit jeder Liga. Kasse, Stadion und Verträge habe ich passend umgerechnet. Zum Saisonwechsel wachsen auch die Ligen.' },
-  aufstieg: { von: 'Vorstand', titel: 'Aufstieg in die {ligaKurz}!', text: 'Was für eine Saison! Ab sofort spielen wir in der {liga}. Die Gegner sind stärker, dafür gibt es mehr Zuschauer, bessere Sponsoren{fernsehen}.' },
-  abstieg: { von: 'Vorstand', titel: 'Abstieg in die {ligaKurz}', text: 'Es hat nicht gereicht. Wir spielen nächste Saison in der {liga}. Kopf hoch, Trainer, aber der Vorstand erwartet eine Reaktion.{klausel}' },
+  aufstieg: { von: 'Vorstand', laune: 'gut', titel: 'Aufstieg in die {ligaKurz}!', text: 'Was für eine Saison! Ab sofort spielen wir in der {liga}. Die Gegner sind stärker, dafür gibt es mehr Zuschauer, bessere Sponsoren{fernsehen}.' },
+  abstieg: { von: 'Vorstand', laune: 'schlecht', titel: 'Abstieg in die {ligaKurz}', text: 'Es hat nicht gereicht. Wir spielen nächste Saison in der {liga}. Kopf hoch, Trainer, aber der Vorstand erwartet eine Reaktion.{klausel}' },
   pokal: { von: 'Co-Trainer', titel: 'Pokal: {heimKurz} {th}:{tg} {gastKurz}{nv}', text: '{runde} im Verbandspokal: {heim} gegen {gast} {th}:{tg}{elf}. {fazit}' },
-  pokalSieg: { von: 'Vorstand', titel: 'Pokalsieger!', text: 'Der Verbandspokal gehört uns! {gegner} im Finale geschlagen. Prämie: {praemie}. Die Vitrine wird umgeräumt.' },
+  pokalSieg: { von: 'Vorstand', laune: 'gut', titel: 'Pokalsieger!', text: 'Der Verbandspokal gehört uns! {gegner} im Finale geschlagen. Prämie: {praemie}. Die Vitrine wird umgeräumt.' },
   erfolg: { von: 'Vereinschronist', titel: 'Erfolg: {name}', text: 'Neuer Eintrag in der Ruhmeshalle: {name} ({text}). Belohnung: {lohn}. Alle Erfolge und Rekorde finden Sie unter Tabelle → Erfolge und Rekorde.' },
-  vorstandZiel: { von: 'Vorstand', titel: 'Saisonziel: Platz {ziel}', text: 'Abgemacht: {text}' },
-  zielPraemie: { von: 'Vorstand', titel: 'Prämie für das Saisonziel', text: 'Sie haben das ehrgeizige Ziel geschafft. Wie versprochen gibt es {geld}.' },
-  vorstandWunsch: { von: 'Vorstand', titel: 'Wunsch: {kurz}', text: '{text} Schaffen Sie das, gibt es {geld} und mehr Vertrauen. Den Stand sehen Sie unter Verein → Vorstand.' },
-  wunschErfuellt: { von: 'Vorstand', titel: 'Wunsch erfüllt: {kurz}', text: 'Der Vorstand ist zufrieden: {text} Dafür gibt es {geld}.' },
-  wunschVerfehlt: { von: 'Vorstand', titel: 'Nicht geschafft: {kurz}', text: 'Schade: {text} Das kostet etwas Vertrauen.' },
-  antragJa: { von: 'Vorstand', titel: 'Antrag genehmigt', text: '{text}' },
-  antragNein: { von: 'Vorstand', titel: 'Antrag abgelehnt', text: '{text}' },
-  vorstandWarnung: { von: 'Vorstand', titel: 'Der Vorstand ist unruhig', text: 'Trainer, so geht es nicht weiter. Das Vertrauen ist auf {vertrauen} von 100 gefallen. Wir erwarten Ergebnisse, sonst müssen wir handeln.' },
-  entlassen: { von: 'Vorstand', titel: 'Sie sind entlassen', text: '{grund} Wir trennen uns mit sofortiger Wirkung. Danke für alles. Es gibt aber schon Anfragen anderer Vereine für Sie.' },
+  vorstandZiel: { von: 'Vorstand', laune: 'mittel', titel: 'Saisonziel: Platz {ziel}', text: 'Abgemacht: {text}' },
+  zielPraemie: { von: 'Vorstand', laune: 'gut', titel: 'Prämie für das Saisonziel', text: 'Sie haben das ehrgeizige Ziel geschafft. Wie versprochen gibt es {geld}.' },
+  vorstandWunsch: { von: 'Vorstand', laune: 'mittel', titel: 'Wunsch: {kurz}', text: '{text} Schaffen Sie das, gibt es {geld} und mehr Vertrauen. Den Stand sehen Sie unter Verein → Vorstand.' },
+  wunschErfuellt: { von: 'Vorstand', laune: 'gut', titel: 'Wunsch erfüllt: {kurz}', text: 'Der Vorstand ist zufrieden: {text} Dafür gibt es {geld}.' },
+  wunschVerfehlt: { von: 'Vorstand', laune: 'schlecht', titel: 'Nicht geschafft: {kurz}', text: 'Schade: {text} Das kostet etwas Vertrauen.' },
+  antragJa: { von: 'Vorstand', laune: 'gut', titel: 'Antrag genehmigt', text: '{text}' },
+  antragNein: { von: 'Vorstand', laune: 'schlecht', titel: 'Antrag abgelehnt', text: '{text}' },
+  vorstandWarnung: { von: 'Vorstand', laune: 'schlecht', titel: 'Der Vorstand ist unruhig', text: 'Trainer, so geht es nicht weiter. Das Vertrauen ist auf {vertrauen} von 100 gefallen. Wir erwarten Ergebnisse, sonst müssen wir handeln.' },
+  entlassen: { von: 'Vorstand', laune: 'schlecht', titel: 'Sie sind entlassen', text: '{grund} Wir trennen uns mit sofortiger Wirkung. Danke für alles. Es gibt aber schon Anfragen anderer Vereine für Sie.' },
   jobAngebot: { von: 'Spielerberater', titel: 'Anfrage von {verein}', text: '{verein} möchte Sie als Trainer. Die Angebote finden Sie unter Verein → Vorstand. Sie gelten bis zum ersten Spieltag.' },
-  neuerVerein: { von: 'Vorstand', titel: 'Willkommen im neuen Verein!', text: 'Schön, dass Sie bei {verein} unterschrieben haben. Wir spielen in der {liga}. Ziel für diese Saison: mindestens Platz {ziel}. Die Kasse: {kasse}.' },
+  neuerVerein: { von: 'Vorstand', laune: 'mittel', titel: 'Willkommen im neuen Verein!', text: 'Schön, dass Sie bei {verein} unterschrieben haben. Wir spielen in der {liga}. Ziel für diese Saison: mindestens Platz {ziel}. Die Kasse: {kasse}.' },
   jugendJahrgang: { von: 'Jugendtrainer', titel: 'Jugend: {anzahl} neue Talente', text: 'Aus der Jugend kommen neu dazu: {namen}. {weg}Unter Training → Jugend können Sie Talente in den Profikader holen.' }
 };
 // Halbzeitansprache: Wirkung auf die zweite Hälfte hängt vom Spielstand ab (führend, remis, hinten).

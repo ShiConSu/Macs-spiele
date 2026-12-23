@@ -213,7 +213,7 @@ export function saisonFinanzen(stand, saison = stand.saison) {
 // ---------- Post ----------
 export function schreibePost(stand, art, werte) {
   const v = POST[art];
-  stand.post.unshift({ nr: ++stand.postNr, saison: stand.saison, spieltag: stand.spieltag, von: v.von, titel: fuelle(v.titel, werte), text: fuelle(v.text, werte), gelesen: false });
+  stand.post.unshift({ nr: ++stand.postNr, saison: stand.saison, spieltag: stand.spieltag, von: v.von, titel: fuelle(v.titel, werte), text: fuelle(v.text, werte), gelesen: false, ...(werte.laune ?? v.laune ? { laune: werte.laune ?? v.laune } : {}) });
   if (stand.post.length > WERTE.postMax) stand.post.length = WERTE.postMax;
 }
 export const ungelesen = stand => stand.post.filter(p => !p.gelesen).length;
@@ -299,7 +299,7 @@ export function naechsteSaison(stand) {
   for (const s of stand.markt?.vereinslos ?? []) entwickle(r, s);
   const { abgaenge, jugend } = vertraegeZumSaisonende(stand, r, alt);
   const a = stand.abschluss ?? { platz: platz(stand), praemie: 0, ziel: stand.ziel };
-  schreibePost(stand, 'saisonende', { saison: alt, platz: a.platz, abschluss: abschlussSatz(a.platz, stand.plan.length / 2 + 1, a.bewegung), ziel: a.ziel, praemie: euro(a.praemie), abgaenge: abgaenge.join(', ') || 'keine', jugend: jugend.length ? ` Aus der eigenen Jugend rücken auf: ${jugend.join(', ')}.` : '' });
+  schreibePost(stand, 'saisonende', { laune: a.platz <= a.ziel ? 'gut' : a.platz <= a.ziel + 2 ? 'mittel' : 'schlecht', saison: alt, platz: a.platz, abschluss: abschlussSatz(a.platz, stand.plan.length / 2 + 1, a.bewegung), ziel: a.ziel, praemie: euro(a.praemie), abgaenge: abgaenge.join(', ') || 'keine', jugend: jugend.length ? ` Aus der eigenen Jugend rücken auf: ${jugend.join(', ')}.` : '' });
   // Auf- und Abstieg für alle Ligen, Kader rund um die neue Liga, danach neuer Spielplan und neuer Pokal
   const vorher = stufeVon(stand); ligenWechsel(stand); const jetzt = stufeVon(stand);
   if (weltErweitern(stand)) schreibePost(stand, 'grosseWelt', { liga: LIGEN[jetzt].name, anzahl: ligaIds(stand).length, spieltage: 2 * (ligaIds(stand).length - 1) });
