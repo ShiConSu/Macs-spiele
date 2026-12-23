@@ -13,18 +13,22 @@ export const PRUEFER = {
   stufen: { held: 0.85, glimpflich: 0.5 }
 };
 export const BELEGE = {
-  dorf: {
-    peinlich: [['Dienstreise Mallorca', '4.800,-'], ['Whirlpool „Physio“', '3.900,-'], ['Beratung vom Schwager', '2.000,-'], ['Trainingslager Freibad', '640,-'], ['Friseur fürs Maskottchen', '180,-'], ['Karaoke „Teamsitzung“', '750,-'], ['Wahrsagerin (Elfmeter)', '300,-'], ['Angelboot „Abseits“', '5.500,-'], ['Freibier Vorstand', '1.111,-'], ['Bräunungscreme Trainer', '95,-'], ['Goldene Wurst (Deko)', '870,-']],
+  kreisliga: {
+    peinlich: [['Dienstreise Mallorca', '4.800,-'], ['Whirlpool „Physio“', '3.900,-'], ['Beratung vom Schwager', '2.000,-'], ['Trainingslager Freibad', '640,-'], ['Friseur fürs Maskottchen', '180,-'], ['Karaoke „Teamsitzung“', '750,-'], ['Wahrsagerin (Elfmeter)', '300,-'], ['Angelboot „Abseits“', '5.500,-'], ['Freibier Vorstand', '1.111,-'], ['Sonnenbank Trainer', '95,-'], ['Goldene Wurst (Deko)', '870,-']],
     echt: [['Rasendünger', '80,-'], ['Vier Eckfahnen', '60,-'], ['Zehn Fußbälle', '250,-'], ['Linienkreide', '35,-'], ['Trikots waschen', '90,-'], ['Neue Trillerpfeife', '12,-'], ['Bus zum Auswärtsspiel', '340,-']]
   },
-  arena: {
+  profi: {
+    peinlich: [['Trainingslager Karibik', '64.000,-'], ['Beratung vom Schwager', '18.000,-'], ['Sportwagen „Dienstrad“', '89.000,-'], ['Ausflug der Glücksbringer', '7.200,-'], ['Zauberer für die Kabine', '3.500,-'], ['Whirlpool im Bus', '22.000,-'], ['Porträt vom Präsidenten', '9.900,-'], ['Sterndeuter (Aufstieg)', '4.400,-'], ['Zigarren „Physio“', '1.900,-'], ['Rodeo-Bulle Teamabend', '2.750,-'], ['Perücke für den Trainer', '1.250,-']],
+    echt: [['Rasenheizung, Gas', '4.300,-'], ['Fünfzig Fußbälle', '3.500,-'], ['Trikots waschen', '480,-'], ['Hotel Auswärtsspiel', '2.900,-'], ['Ordner am Spieltag', '5.200,-'], ['Neue Tornetze', '640,-'], ['Bus zum Auswärtsspiel', '1.100,-']]
+  },
+  bundesliga: {
     peinlich: [['Privatjet zum Bäcker', '45.000,-'], ['Hai fürs Aquarium', '88.000,-'], ['Zweite Jacht (Ersatz)', '2 Mio.'], ['Schokobrunnen Kabine', '12.500,-'], ['Pony für den Präsidenten', '9.800,-'], ['Eisskulptur vom Trainer', '17.000,-'], ['Goldener Toilettensitz', '31.000,-'], ['Beratung vom Schwager', '250.000,-'], ['Champagner für den Rasen', '6.400,-'], ['Denkmal für mich', '120.000,-'], ['Butler fürs Maskottchen', '54.000,-']],
-    echt: [['Flutlicht, Strom', '8.400,-'], ['Neuer Rollrasen', '42.000,-'], ['Mannschaftsarzt', '7.900,-'], ['Eintrittskarten drucken', '5.100,-'], ['Trikots waschen', '900,-'], ['Bus zum Auswärtsspiel', '2.300,-'], ['Hundert Fußbälle', '9.000,-']]
+    echt: [['Flutlicht, Strom', '8.400,-'], ['Neuer Rollrasen', '42.000,-'], ['Vereinsarzt', '7.900,-'], ['Eintrittskarten drucken', '5.100,-'], ['Trikots waschen', '900,-'], ['Bus zum Auswärtsspiel', '2.300,-'], ['Hundert Fußbälle', '9.000,-']]
   }
 };
 
 const mische = (r, l) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(r.zahl() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; };
-export function neuePruefung(seed = 1, ort = 'dorf') {
+export function neuePruefung(seed = 1, ort = 'kreisliga') {
   const r = zufall(seed), t = BELEGE[ort], nimm = (l, n, peinlich) => mische(r, l).slice(0, n).map(([was, preis]) => ({ was, preis, peinlich }));
   let belege = mische(r, [...nimm(t.peinlich, PRUEFER.peinlich, true), ...nimm(t.echt, PRUEFER.anzahl - PRUEFER.peinlich, false)]);
   const i = belege.findIndex(b => b.peinlich); [belege[0], belege[i]] = [belege[i], belege[0]]; // der erste ist immer einer für den Schredder

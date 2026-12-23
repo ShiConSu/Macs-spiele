@@ -105,13 +105,13 @@ export function abspann(s, art, titel) {
   s.tweens.add({ targets: o, alpha: 1, duration: 220 }); return o;
 }
 // Ort eines Mini-Games nach Liga. Gemalte Mini-Games haben drei Orte, die übrigen zwei.
-const GEMALT = ['grillbrand'], BUEHNEN = { klein: 'kreisliga', mittel: 'profi', gross: 'bundesliga' };
+const GEMALT = ['grillbrand', 'steuerpruefer'], BUEHNEN = { klein: 'kreisliga', mittel: 'profi', gross: 'bundesliga' };
 export const krisenOrte = id => (GEMALT.includes(id) ? Object.values(BUEHNEN) : ['dorf', 'arena']);
 export const krisenOrt = (id, stufe) => (GEMALT.includes(id) ? BUEHNEN[buehne(stufe)] : stufe >= 4 ? 'arena' : 'dorf');
 // Lädt Hintergrund und Bogen eines Mini-Games und setzt s.ort, s.bogen.
-// gemalt = Name des Ortes: gemalter Hintergrund mit Rußflecken je Ort, dazu ein gemeinsamer Bogen mit den Figuren
-export function ladeKulisse(s, name, toene, gemalt = '') {
+// gemalt = Name des Ortes: gemalter Hintergrund und eine Lage davor je Ort (Rußflecken, Schreibtisch), dazu ein gemeinsamer Bogen mit den Figuren
+export function ladeKulisse(s, name, toene, gemalt = '', lage = 'russ') {
   s.ort = gemalt || (s.daten.ort === 'arena' ? 'arena' : 'dorf'); s.bogen = gemalt ? `${name}_figuren` : `${name}_${s.ort}_teile`; ladeLehrfilm(s); s.ladefehler = false; s.load.on('loaderror', f => { if (f.type !== 'audio') s.ladefehler = true; }); const pfad = `assets/bilder/krisen/${name}_${s.ort}_`;
-  s.load.image(`${name}_${s.ort}_hintergrund`, pfad + 'hintergrund.webp'); for (const b of gemalt ? [s.bogen, `${name}_${s.ort}_russ`] : [s.bogen]) s.load.atlas(b, `assets/bilder/krisen/${b}.webp`, `assets/bilder/krisen/${b}.json`);
+  s.load.image(`${name}_${s.ort}_hintergrund`, pfad + 'hintergrund.webp'); for (const b of gemalt ? [s.bogen, `${name}_${s.ort}_${lage}`] : [s.bogen]) s.load.atlas(b, `assets/bilder/krisen/${b}.webp`, `assets/bilder/krisen/${b}.json`);
   for (const n of toene) if (!s.cache.audio.exists(n)) s.load.audio(n, [`assets/ton/${n}.ogg`, `assets/ton/${n}.mp3`]);
 }
