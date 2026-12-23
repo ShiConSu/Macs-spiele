@@ -99,6 +99,15 @@ export function schlagzeile(stand, titel) {
 }
 
 // ---------- Ereignisse ----------
+export const AUSGAENGE = ['held', 'glimpflich', 'abgebrannt'];
+// Knopftext einer Wahl mit Mini-Game: bester und schlechtester Ausgang
+export const spielText = (stand, sp) => `Mini-Game, etwa 30 Sekunden. Gut: ${wirkungText(stand, sp.held.wirkung)}. Schlecht: ${wirkungText(stand, sp.abgebrannt.wirkung)}`;
+// Termine der Krisen: fester Zufall je Karriere und Saison, eine in der ersten und eine in der zweiten Saisonhälfte
+export function krisenTermine(stand) {
+  const r = zufall((stand.seed ^ (stand.saison * 48271) ^ 0x3c1b) >>> 0), ids = EREIGNISSE.filter(e => e.krise).map(e => e.id), n = stand.plan.length;
+  if (r.zahl() < 0.5) ids.reverse();
+  return ids.map((id, i) => ({ id, tag: Math.max(2, Math.floor(n * (i + 0.2 + r.zahl() * 0.5) / ids.length)) }));
+}
 function moeglich(stand, e) {
   const n = naechstesSpiel(stand);
   if (medien(stand).gesehen.includes(e.id) && !e.sonder) return false;
@@ -115,8 +124,8 @@ function moeglich(stand, e) {
 export function neuesEreignis(stand, r, id) {
   const m = medien(stand);
   if (m.ereignis || karriere(stand).entlassen || saisonVorbei(stand)) return null;
-  // Sonderereignisse nur auf Bestellung (nach einem Erfolg), nie zufällig
-  const liste = EREIGNISSE.filter(e => (id ? e.id === id : !e.sonder) && moeglich(stand, e));
+  // Sonderereignisse nur auf Bestellung (nach einem Erfolg), Krisen nur an ihrem Termin, nie zufällig
+  const liste = EREIGNISSE.filter(e => (id ? e.id === id : !e.sonder && !e.krise) && moeglich(stand, e));
   if (!liste.length) return null;
   const e = r.wahl(liste);
   // Bei „verletzt“ geht es um einen Verletzten, sonst um einen der sechs Besten
@@ -132,15 +141,19 @@ export function neuesEreignis(stand, r, id) {
   m.gesehen.push(e.id);
   return m.ereignis;
 }
-export function entscheide(stand, wahl, automatisch = false) {
+// ausgang: Ergebnis des Mini-Games ('held', 'glimpflich', 'abgebrannt'), nur bei Wahlen mit spiel.
+export function entscheide(stand, wahl, automatisch = false, ausgang = '') {
   const m = medien(stand), o = m.ereignis;
   if (!o) return { ok: false, grund: 'Keine offene Entscheidung' };
   if (stand.lauf) return { ok: false, grund: 'Der Spieltag läuft schon' };
   const e = ereignisDaten(o.id), w = e?.wahl[wahl];
   if (!w) return { ok: false, grund: 'Diese Wahl gibt es nicht' };
+  const sp = w.spiel && AUSGAENGE.includes(ausgang) ? w.spiel[ausgang] : null;
+  if (w.spiel && !sp) return { ok: false, grund: 'Erst das Mini-Game spielen', spiel: w.spiel.szene };
   wirkeAus(stand, w.wirkung, o.spieler);
   // Wagnis: Ausgang mit festem Zufall aus Spielstand, Spieltag und Ereignis (Neuladen ändert nichts)
   let text = w.folge, titel = w.schlagzeile, geklappt = null;
+  if (sp) { wirkeAus(stand, sp.wirkung, o.spieler); text = `${w.folge} ${sp.folge}`; titel = sp.schlagzeile; }
   if (w.wagnis) {
     geklappt = zufall((stand.seed ^ (stand.saison * 7919 + stand.spieltag * 131 + EREIGNISSE.indexOf(e) * 17) ^ 0x5a6e) >>> 0).zahl() < w.wagnis.chance;
     const a = geklappt ? w.wagnis.gut : w.wagnis.schlecht;
@@ -246,6 +259,8 @@ export function neueMedienFragen(stand, r) {
   const m = medien(stand);
   // Erst bestellte Sonderereignisse (nach Erfolgen), dann der Zufall
   while (m.warte?.length && !m.ereignis) neuesEreignis(stand, r, m.warte.shift());
+  // Fällige Krise (passt sie gerade nicht, kommt sie am nächsten passenden Spieltag)
+  for (const k of krisenTermine(stand)) if (!m.ereignis && stand.spieltag >= k.tag) neuesEreignis(stand, r, k.id);
   const wurf = r.zahl(); // immer würfeln, damit die Zufallsfolge gleich bleibt
   if (!m.ereignis && wurf < MEDIEN.ereignisChance) neuesEreignis(stand, r);
   neuePresse(stand, r);

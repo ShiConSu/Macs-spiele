@@ -1,5 +1,11 @@
 // Tests für die Mini-Games (Krisen): Regeln, Schwierigkeit mit Testspielern, Texte
 import { BRAND, neuerBrand, schritt as brandSchritt, deckelDrauf, gerettet, ergebnis as brandErgebnis } from './brand.js';
+import { neuesSpiel, saisonVorbei } from './liga.js';
+import { spieltagSpielen } from './spieltag.js';
+import { medien, neuesEreignis, entscheide, vorDemSpiel, krisenTermine, geldWert, AUSGAENGE } from './medien.js';
+import { karriere } from './karriere.js';
+import { zufall } from './zufall.js';
+import { EREIGNISSE } from '../daten/medien.js';
 import { PRUEFER, BELEGE, neuePruefung, schritt, ablegen, beleg, ordnung, ergebnis } from './pruefer.js';
 
 const DT = 1 / 60;
@@ -40,4 +46,18 @@ export function minispielTests(ok) {
   const d = neuePruefung(5); for (let i = 0; i < 10; i++) schritt(d, DT, true); ok('Prüfer: ein angefressener Beleg lässt sich nicht mehr ablegen', d.rein > 0 && !ablegen(d));
   ok('Prüfer: genug Belege je Ort, keiner doppelt, alle passen auf den Zettel', Object.values(BELEGE).every(o => o.peinlich.length >= PRUEFER.peinlich && o.echt.length >= PRUEFER.anzahl - PRUEFER.peinlich && new Set([...o.peinlich, ...o.echt].map(b => b[0])).size === o.peinlich.length + o.echt.length && [...o.peinlich, ...o.echt].every(b => b[0].length <= 25)));
   ok('Prüfer: Ordnung bleibt zwischen 0 und 1', [1, 2, 3, 4].every(s => { const o = ordnung(pruefSpieler(s, { lesen: 0.2, reakt: 1, immer: s % 2 === 0 })); return o >= 0 && o <= 1; }));
+
+  // Krisen im Hauptspiel: Brief, Termin, Ausgang
+  const krisen = EREIGNISSE.filter(e => e.krise);
+  ok('Krise: jede hat ein Mini-Game mit drei Ausgängen und mindestens zwei Antworten ohne, Standard ohne Mini-Game', krisen.length === 2 && krisen.every(e => e.wahl.filter(w => !w.spiel).length >= 2 && !e.wahl[e.standard].spiel && e.wahl.some(w => w.spiel) && e.wahl.filter(w => w.spiel).every(w => AUSGAENGE.every(a => w.spiel[a]?.folge && Object.keys(w.spiel[a].wirkung).every(k => ['kasse', 'fans', 'vertrauen'].includes(k))))));
+  const A = neuesSpiel(2001); medien(A).ereignis = null; neuesEreignis(A, zufall(1), 'steuerpruefer');
+  const ohne = entscheide(A, 0), offen = !!medien(A).ereignis, v0 = karriere(A).vertrauen, k0 = A.kasse, mit = entscheide(A, 0, false, 'abgebrannt');
+  ok('Krise: ohne Ergebnis bleibt der Brief offen, mit Ergebnis wirkt genau dieser Ausgang', !ohne.ok && ohne.spiel === 'Pruefer' && offen && mit.ok && !medien(A).ereignis && karriere(A).vertrauen === v0 - 3 && A.kasse === k0 + geldWert(A, -2000) && A.post[0].text.includes('Beratungsgrillen'));
+  ok('Krise: unbekannter Ausgang zählt nicht', (() => { const X = neuesSpiel(2002); medien(X).ereignis = null; neuesEreignis(X, zufall(1), 'steuerpruefer'); return !entscheide(X, 0, false, 'constructor').ok && !!medien(X).ereignis; })());
+  ok('Krise: ohne Antwort gilt beim Anpfiff die sichere Wahl', (() => { const X = neuesSpiel(2003); medien(X).ereignis = null; const e = neuesEreignis(X, zufall(1), 'steuerpruefer'), k = X.kasse; vorDemSpiel(X); return X.kasse === k + geldWert(X, -700) && X.post.find(p => p.nr === e.nr).text.includes('Steuerberater schicken'); })());
+  const T = neuesSpiel(2004), tage = krisenTermine(T), n = T.plan.length;
+  ok('Krise: Termine sind fest, eine je Saisonhälfte', JSON.stringify(tage) === JSON.stringify(krisenTermine(T)) && tage[0].tag >= 2 && tage[0].tag <= n / 2 && tage[1].tag > n / 2 && tage[1].tag < n - 2, tage);
+  const folge = []; let doppelt = 0;
+  for (const seed of [2005, 2006]) { const X = neuesSpiel(seed), da = []; while (!saisonVorbei(X)) { const e = medien(X).ereignis; if (e && krisen.some(k => k.id === e.id)) { da.push(e.id); entscheide(X, 0, false, 'glimpflich'); } spieltagSpielen(X); karriere(X).entlassen = false; } folge.push(da.length); if (new Set(da).size !== da.length) doppelt++; }
+  ok('Krise: beide kommen in einer Saison genau einmal', folge.every(x => x === 2) && !doppelt, folge);
 }

@@ -1,5 +1,5 @@
 // Mini-Game „Der Steuerprüfer“ im Lehrfilm-Stil: peinliche Belege schreddern, solange er liest, echte in den Ordner.
-// Regeln und Belege in kern/pruefer.js, Look in ui/lehrfilm.js. Start wie Brand: scene.start('Pruefer', { ort, seed, folgen, fertig }).
+// Hauptfigur ist ein Sparschwein mit Vereinsschal, die Vereinskasse. Regeln und Belege in kern/pruefer.js, Look in ui/lehrfilm.js. Start wie Brand: scene.start('Pruefer', { ort, seed, folgen, fertig }).
 import { BREITE, HOEHE } from '../daten.js';
 import { hd, text, fett, zahl, ton } from '../ui.js';
 import { istStumm, lautstaerke } from '../ui/klang.js';
@@ -22,6 +22,7 @@ export class Pruefer extends Phaser.Scene {
   preload() { ladeKulisse(this, 'pruefer', PRUEFER_TOENE); }
 
   create() {
+    if (this.ladefehler && this.daten.zurueck) { this.daten.zurueck(); return; } // Bilder fehlen (kein Netz): zurück zur Post, nichts ist entschieden
     hd(this);
     this.p = neuePruefung(this.daten.seed ?? 1, this.ort); this.uhr = 0; this.laeuft = false; this.haelt = false; this.jubel = false; this.karte = null; this.wut = 0; this.gezeigt = -1; this.schnipsel = 0; this.streifen = [];
     this.welt = this.add.container(0, 0);
@@ -64,6 +65,7 @@ export class Pruefer extends Phaser.Scene {
   flatter() { const g = papier(this, ZETTEL.x, ZETTEL.y, 150, 110, { farbe: FF.creme }); this.welt.add(g); this.tweens.add({ targets: g, x: 607, y: 486, scale: 0.3, angle: -30, duration: 200, ease: 'Quad.In', onComplete: () => g.destroy() }); }
 
   update(_, delta) {
+    if (this.ladefehler) return;
     const dt = Math.min(delta, 50) / 1000; this.uhr += dt; let an = false;
     if (this.laeuft) {
       an = schritt(this.p, dt, this.haelt); for (const m of this.p.meldungen.splice(0)) this.melde(m);
@@ -85,9 +87,9 @@ export class Pruefer extends Phaser.Scene {
     if (art === 'peinlich') { ton(this, 'fehler', 0.5); this.flatter(); er(`${b.was}?!`, 1.9); }
   }
   ende() {
-    const art = ergebnis(this.p), o = ordnung(this.p), voll = this.p.verdacht >= 1; this.laeuft = false; this.haelt = false; this.jubel = art === 'held'; this.ausgang = art; this.zettel.setVisible(false); this.input.setDefaultCursor('default');
+    const art = ergebnis(this.p), o = ordnung(this.p), voll = this.p.verdacht >= 1; this.daten.ergebnis?.(art); this.laeuft = false; this.haelt = false; this.jubel = art === 'held'; this.ausgang = art; this.zettel.setVisible(false); this.input.setDefaultCursor('default');
     ton(this, art === 'held' ? 'erfolg' : art === 'abgebrannt' ? 'fehler' : 'wechsel', 0.7); if (art !== 'abgebrannt') ton(this, 'pruefer_stempel', 0.8);
-    this.blase.zeige(art === 'held' ? 'Buchhaltung ist Liebe!' : art === 'glimpflich' ? 'Fast alles belegbar.' : 'Ich kannte die Wurst nicht.', 1e9); this.blaseP.zeige(art === 'abgebrannt' ? 'Mitkommen!' : 'Schönen Feierabend.', 1e9);
+    this.blase.zeige(art === 'held' ? 'Buchhaltung ist Liebe!' : art === 'glimpflich' ? 'Fast alles belegbar.' : 'Ich spare mir die Worte.', 1e9); this.blaseP.zeige(art === 'abgebrannt' ? 'Mitkommen!' : 'Schönen Feierabend.', 1e9);
     this.held.setFrame(art === 'held' ? 'held_jubel' : art === 'glimpflich' ? 'held_ansage' : 'held_pleite').setX(1096);
     this.time.delayedCall(1300, () => { this.karte = zeugnis(this, { art, titel: voll ? 'Aufgeflogen!' : TITEL[art], wert: `${Math.round(o * 100)} % Ordnung`, bericht: art === 'abgebrannt' && !voll ? 'Feierabend, und der Stapel liegt noch da. Der Prüfer nimmt ihn einfach mit.' : BERICHT[art], anteil: o }); });
   }

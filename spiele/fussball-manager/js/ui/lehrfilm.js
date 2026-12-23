@@ -74,6 +74,7 @@ export function startkarte(s, { nr, titel, regeln, knopf, los }) {
     o.add([s.add.circle(x + 50, yy + 11, 17, i === 2 ? FF.senf : FF.petrol).setStrokeStyle(3, FF.tinte), filmtitel(s, x + 50, yy + 11, i === 2 ? '!' : String(i + 1), 18, i === 2 ? FT.tinte : FT.creme).setOrigin(0.5), fett(s, x + 84, yy, a, 28, FT.tinte).setOrigin(0, 0.5), text(s, x + 84, yy + 23, b, 28, FT.leise).setOrigin(0, 0.5)]);
   });
   o.add(filmknopf(s, 580, y + 342, 260, 52, knopf, los));
+  if (s.daten.zurueck) o.add(filmknopf(s, 1096, 130, 250, 42, 'Zurück zur Post', () => s.daten.zurueck(), { haupt: false }));
   if (s.daten.ortwahl) o.add(filmknopf(s, 1096, 130, 250, 42, arena ? 'Zum Dorfplatz' : 'Zur Arena', () => s.scene.restart({ ...s.daten, ort: arena ? 'dorf' : 'arena' }), { haupt: false }));
   return o;
 }
@@ -88,7 +89,7 @@ export function zeugnis(s, { art, titel, wert, bericht, anteil }) {
 export const krisenOrt = stufe => (stufe >= 4 ? 'arena' : 'dorf');
 // Lädt Hintergrund und Bogen eines Mini-Games und setzt s.ort, s.bogen
 export function ladeKulisse(s, name, toene) {
-  s.ort = s.daten.ort === 'arena' ? 'arena' : 'dorf'; s.bogen = `${name}_${s.ort}_teile`; ladeLehrfilm(s); const pfad = `assets/bilder/krisen/${name}_${s.ort}_`;
+  s.ort = s.daten.ort === 'arena' ? 'arena' : 'dorf'; s.bogen = `${name}_${s.ort}_teile`; ladeLehrfilm(s); s.ladefehler = false; s.load.on('loaderror', f => { if (f.type !== 'audio') s.ladefehler = true; }); const pfad = `assets/bilder/krisen/${name}_${s.ort}_`;
   s.load.image(`${name}_${s.ort}_hintergrund`, pfad + 'hintergrund.webp'); s.load.atlas(s.bogen, pfad + 'teile.webp', pfad + 'teile.json');
   for (const n of toene) if (!s.cache.audio.exists(n)) s.load.audio(n, [`assets/ton/${n}.ogg`, `assets/ton/${n}.mp3`]);
 }

@@ -3,6 +3,8 @@ import { Titel } from './szenen/Titel.js';
 import { Buero } from './szenen/Buero.js';
 import { Spiel } from './szenen/Spiel.js';
 import { Ende } from './szenen/Ende.js';
+import { Brand } from './szenen/Brand.js';
+import { Pruefer } from './szenen/Pruefer.js';
 import { BREITE, HOEHE } from './daten.js';
 import { SCHAERFE } from './ui/thema.js';
 
@@ -20,6 +22,6 @@ const spiel = new Phaser.Game({
   backgroundColor: '#0a1220',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 2 },
-  scene: [Laden, Titel, Buero, Spiel, Ende]
+  scene: [Laden, Titel, Buero, Spiel, Ende, Brand, Pruefer]
 });
 window.__phaser = spiel; // nur für die Testschnittstelle

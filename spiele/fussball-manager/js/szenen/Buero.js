@@ -79,12 +79,12 @@ function bereichsKnopf(s, x, y, name, aktion) {
 // Das Trainerbüro: oben die fünf Bereiche, darunter die Reiter des Bereichs, dann der Inhalt.
 export class Buero extends Phaser.Scene {
   constructor() { super('Buero'); }
-  create({ stand, nr, bereich = 'Zentrale' }) {
+  create({ stand, nr, bereich = 'Zentrale', brief = 0 }) {
     hd(this);
     this.stand = stand; this.nr = nr;
     if (stand.lauf) { this.scene.start('Spiel', { stand, nr }); return; } // laufender Spieltag geht vor
     this.auswahl = { platz: -1, spieler: 0 }; this.seite = { liste: 0, kader: 0, post: 0, zeitung: 0, markt: 0 }; this.zuletzt = {};
-    this.postAnsicht = 'briefe'; this.postOffen = stand.post[0]?.nr ?? 0; this.kaderAnsicht = 'vertrag'; this.kaderWahl = 0;
+    this.postAnsicht = 'briefe'; this.postOffen = brief || (stand.post[0]?.nr ?? 0); this.kaderAnsicht = 'vertrag'; this.kaderWahl = 0;
     this.menueWunsch = ''; this.meldungText = ''; this.meldung = ''; this.fenster = null; this.kasseAlt = undefined;
     this.transfer = { ansicht: 'markt', pos: '', alter: '', sortierung: 'staerke', nurListe: false };
     this.vereinAnsicht = 'finanzen'; this.trainingAnsicht = 'plan'; this.jugendFrage = 0; this.pateFuer = 0; this.tabellenAnsicht = 'liga'; this.planTag = null; this.wechselFrage = ''; this.antragFrage = '';
@@ -498,6 +498,9 @@ export class Buero extends Phaser.Scene {
       const knoepfe = optionen(this.stand, entscheidungZu(this.stand, ev.nr)), fansV = this.stand.verein.fans;
       const ew = waehle(this, 'ereignis', 0);
       ok('Oberfläche: Ereignis im Posteingang zeigt Wahlmöglichkeiten und entscheidet', knoepfe.length === 3 && knoepfe[0].info.includes('Fans +4') && ew.ok && this.stand.verein.fans === Math.min(100, fansV + 4) && !m.ereignis && !offeneEntscheidungen(this.stand));
+      const kr = neuesEreignis(this.stand, rz, 'steuerpruefer'); this.postOffen = kr.nr; this.neu();
+      const kk = optionen(this.stand, 'ereignis');
+      ok('Oberfläche: Krise bietet ein Mini-Game und zwei Antworten ohne', kk.length === 3 && kk[0].info.startsWith('Mini-Game') && waehle(this, 'ereignis', 1).ok && !m.ereignis);
       delete m.presseZuletzt;
       const pr = neuePresse(this.stand, { zahl: () => 0, wahl: a => a[0] }); this.postOffen = pr.nr; this.neu();
       const pw = waehle(this, 'presse', 'selbstbewusst');

@@ -27,6 +27,7 @@ export class Brand extends Phaser.Scene {
   }
 
   create() {
+    if (this.ladefehler && this.daten.zurueck) { this.daten.zurueck(); return; } // Bilder fehlen (kein Netz): zurück zur Post, nichts ist entschieden
     hd(this);
     this.b = neuerBrand(this.daten.seed ?? 1); this.uhr = 0; this.laeuft = false; this.spritzt = false; this.jubel = false; this.karte = null; this.stich = 0; this.nassBis = 0; this.zeiger = { x: 640, y: 400 }; this.ziel = { x: 640, y: 400 };
     this.wolken = []; this.tropfen = []; this.deckelZeit = 0;
@@ -68,7 +69,7 @@ export class Brand extends Phaser.Scene {
     this.sage('Kein Grund zur Sorge!');
   }
   ende() {
-    this.laeuft = false; this.spritzt = false; const art = ergebnis(this.b), g = gerettet(this.b);
+    this.laeuft = false; this.spritzt = false; const art = ergebnis(this.b), g = gerettet(this.b); this.daten.ergebnis?.(art);
     for (const k of Object.values(this.klaenge)) this.tweens.add({ targets: k, volume: 0, duration: 500 });
     ton(this, art === 'held' ? 'erfolg' : art === 'abgebrannt' ? 'fehler' : 'wechsel', 0.7);
     this.sage(art === 'held' ? 'Vorbildlich gelöscht!' : art === 'glimpflich' ? 'Alles nach Plan. Fast.' : 'Das war so nicht gedacht.', 99); this.jubel = art === 'held'; this.tweens.add({ targets: this.lauf, x: 1096, duration: 700, ease: 'Sine.InOut' }); this.held.setFrame(art === 'abgebrannt' ? 'held_pleite' : art === 'held' ? 'held_jubel' : 'held_ansage');
@@ -86,6 +87,7 @@ export class Brand extends Phaser.Scene {
 
   // ---------- Ablauf ----------
   update(_, delta) {
+    if (this.ladefehler) return;
     const dt = Math.min(delta, 50) / 1000; this.uhr += dt;
     if (this.laeuft) {
       const k = 1 - Math.exp(-dt * 14); this.ziel.x += (this.zeiger.x - this.ziel.x) * k; this.ziel.y += (this.zeiger.y - this.ziel.y) * k;
