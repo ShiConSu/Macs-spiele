@@ -66,7 +66,7 @@ export const ABSCHLUSS = [
 
 // Nachrichten im Posteingang. {platz}, {ziel}, {kasse} usw. werden ersetzt.
 // Stadion: jede Ausbaustufe kostet Geld und dauert einige Spieltage. Nur eine Baustelle gleichzeitig.
-// name2/text2: zweite Stufe, erst nach dem Umzug vom Dorfplatz ins Stadion zu haben (kostet VEREIN.stufe2 mal so viel).
+// name2/text2, name3/text3: weitere Stufen, erst im Stadion und in der Arena zu haben (Kosten: VEREIN.stufenKosten).
 // kosten = Kreisliga-Grundwert × 2; je Liga gilt LIGEN.bau (kern/geld.js). Plätze und ihre Preise stehen je Liga in LIGEN.
 export const STADION = [
   { id: 'steh', name: 'Stehplätze', max: 60, bau: 3, text: 'Mehr Stehplätze' },
@@ -74,10 +74,10 @@ export const STADION = [
   { id: 'dach', name: 'Überdachung', max: 1, kosten: 14000, bau: 4, text: '8 % mehr Zuschauer bei jedem Wetter' },
   { id: 'flutlicht', name: 'Flutlicht', max: 1, kosten: 18000, bau: 4, text: 'Bessere Sponsoren, 4 % mehr Zuschauer' },
   { id: 'heizung', name: 'Rasenheizung', max: 1, kosten: 16000, bau: 3, text: 'Stärkerer Heimvorteil' },
-  { id: 'heim', name: 'Vereinsheim', max: 2, kosten: 16000, bau: 5, text: 'Imbiss bei jedem Heimspiel, Fans zufriedener', name2: 'Klubhaus', text2: 'Mehr Umsatz am Imbiss, Fans noch zufriedener' },
-  { id: 'shop', name: 'Fanshop', max: 2, kosten: 10000, bau: 3, text: '50 % mehr Fanartikel verkauft', name2: 'Großer Fanshop', text2: 'Doppelt so viele Fanartikel wie ohne Shop' },
-  { id: 'internat', name: 'Jugendinternat', max: 2, kosten: 25000, bau: 8, text: 'Bessere Talente aus der eigenen Jugend', name2: 'Akademie', text2: 'Noch bessere Talente aus der eigenen Jugend' },
-  { id: 'parkplatz', name: 'Parkplatz', max: 1, kosten: 14000, bau: 3, text: '5 % mehr Zuschauer, weil alle ihr Auto loswerden' },
+  { id: 'heim', name: 'Vereinsheim', max: 3, kosten: 16000, bau: 5, text: 'Imbiss bei jedem Heimspiel, Fans zufriedener', name2: 'Klubhaus', text2: 'Mehr Umsatz am Imbiss, Fans noch zufriedener', name3: 'Klubwelt', text3: 'Museum und Restaurant, noch mehr Umsatz und Stimmung' },
+  { id: 'shop', name: 'Fanshop', max: 3, kosten: 10000, bau: 3, text: '50 % mehr Fanartikel verkauft', name2: 'Großer Fanshop', text2: 'Doppelt so viele Fanartikel wie ohne Shop', name3: 'Megastore', text3: 'Dreimal so viele Fanartikel wie ohne Shop' },
+  { id: 'internat', name: 'Jugendinternat', max: 3, kosten: 25000, bau: 8, text: 'Bessere Talente aus der eigenen Jugend', name2: 'Akademie', text2: 'Noch bessere Talente aus der eigenen Jugend', name3: 'Leistungszentrum', text3: 'Die besten Talente der eigenen Jugend' },
+  { id: 'parkplatz', name: 'Parkplatz', max: 2, kosten: 14000, bau: 3, text: '5 % mehr Zuschauer, weil alle ihr Auto loswerden', name2: 'Parkhaus', text2: '12 % mehr Zuschauer als ohne Parkplatz' },
   { id: 'umzug', name: 'Umzug ins Stadion', max: 2, kosten: 10000, bau: 8, text: 'Mehr Platz zum Wachsen, gepflegter Rasen, alle Gebäude', name2: 'Umzug in die Arena', text2: 'Arena am Stadtrand, alles modern, viel Platz zum Wachsen' }
 ];
 export const PERSONAL = [
