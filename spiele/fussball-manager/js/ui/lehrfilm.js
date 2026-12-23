@@ -3,6 +3,7 @@
 import { BREITE, HOEHE } from '../daten.js';
 import { text, fett, zahl, ton } from '../ui.js';
 import { SCHAERFE } from './thema.js';
+import { buehne } from '../kern/ticker.js';
 
 export const FT = { tinte: '#211c1d', creme: '#fffaf0', papier: '#f3e7c6', rot: '#b93a25', petrol: '#1f6361', leise: '#5c4f43' };
 export const FF = { tinte: 0x211c1d, creme: 0xfffaf0, papier: 0xf3e7c6, senf: 0xe3a92f, rot: 0xcf4b33, petrol: 0x2f7f7d, mint: 0xa8cfba, wasser: 0xbfe6e4, spur: 0xcdbd97 };
@@ -45,8 +46,8 @@ export function filmbalken(s, x, y, b, name) {
   const spur = s.add.rectangle(x + 16, y + 33, b - 32, 11, FF.spur).setOrigin(0).setStrokeStyle(2, FF.tinte), balken = s.add.rectangle(x + 16, y + 33, b - 32, 11, FF.petrol).setOrigin(0);
   return { teile: [karte, t, w, spur, balken], setze(anteil, farbe, zusatz) { balken.setScale(Math.max(0.001, anteil), 1).setFillStyle(farbe); if (w.text !== zusatz) w.setText(zusatz); } };
 }
-// Alter Film über allem. Liefert bild(uhr): je Trickfilmbild neues Korn, Kratzer und ein Hauch Wackeln der Welt.
-export function altfilm(s, welt) {
+// Alter Film über allem. korndichte unter 1 schont gemalte Hintergründe. Liefert bild(uhr): je Trickfilmbild neues Korn, Kratzer und ein Hauch Wackeln der Welt.
+export function altfilm(s, welt, korndichte = 1) {
   if (!s.textures.exists('film_korn')) {
     const t = s.textures.createCanvas('film_korn', 256, 256), c = t.getContext(), d = c.createImageData(256, 256);
     for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() < 0.5 ? 20 : 250; d.data[i] = v; d.data[i + 1] = v; d.data[i + 2] = v * 0.9; d.data[i + 3] = Math.random() * 34; }
@@ -55,7 +56,7 @@ export function altfilm(s, welt) {
     v.addColorStop(0, 'rgba(20,14,8,0)'); v.addColorStop(1, 'rgba(20,14,8,0.42)'); k.fillStyle = v; k.fillRect(0, 0, BREITE, HOEHE);
     k.fillStyle = '#0b0908'; k.beginPath(); k.rect(0, 0, BREITE, HOEHE); k.roundRect(7, 7, BREITE - 14, HOEHE - 14, 28); k.fill('evenodd'); r.refresh();
   }
-  const korn = s.add.tileSprite(0, 0, BREITE, HOEHE, 'film_korn').setOrigin(0).setDepth(90), schaden = s.add.graphics().setDepth(91); s.add.image(0, 0, 'film_rahmen').setOrigin(0).setDepth(92);
+  const korn = s.add.tileSprite(0, 0, BREITE, HOEHE, 'film_korn').setOrigin(0).setDepth(90).setAlpha(korndichte), schaden = s.add.graphics().setDepth(91); s.add.image(0, 0, 'film_rahmen').setOrigin(0).setDepth(92);
   let letztes = -1;
   return uhr => {
     const n = Math.floor(uhr * 12); if (n === letztes || (ruhig() && letztes >= 0)) return; letztes = n;
@@ -103,10 +104,14 @@ export function abspann(s, art, titel) {
   o.add([papier(s, m, 180, 440, 190, { schief: 6 }), filmtitel(s, m, 136, titel, 34, art === 'abgebrannt' ? FT.rot : FT.petrol).setOrigin(0.5), filmknopf(s, m, 214, 250, 52, 'Zum Ergebnis', () => s.daten.fertig())]);
   s.tweens.add({ targets: o, alpha: 1, duration: 220 }); return o;
 }
-export const krisenOrt = stufe => (stufe >= 4 ? 'arena' : 'dorf');
-// Lädt Hintergrund und Bogen eines Mini-Games und setzt s.ort, s.bogen
-export function ladeKulisse(s, name, toene) {
-  s.ort = s.daten.ort === 'arena' ? 'arena' : 'dorf'; s.bogen = `${name}_${s.ort}_teile`; ladeLehrfilm(s); s.ladefehler = false; s.load.on('loaderror', f => { if (f.type !== 'audio') s.ladefehler = true; }); const pfad = `assets/bilder/krisen/${name}_${s.ort}_`;
-  s.load.image(`${name}_${s.ort}_hintergrund`, pfad + 'hintergrund.webp'); s.load.atlas(s.bogen, pfad + 'teile.webp', pfad + 'teile.json');
+// Ort eines Mini-Games nach Liga. Gemalte Mini-Games haben drei Orte, die übrigen zwei.
+const GEMALT = ['grillbrand'], BUEHNEN = { klein: 'kreisliga', mittel: 'profi', gross: 'bundesliga' };
+export const krisenOrte = id => (GEMALT.includes(id) ? Object.values(BUEHNEN) : ['dorf', 'arena']);
+export const krisenOrt = (id, stufe) => (GEMALT.includes(id) ? BUEHNEN[buehne(stufe)] : stufe >= 4 ? 'arena' : 'dorf');
+// Lädt Hintergrund und Bogen eines Mini-Games und setzt s.ort, s.bogen.
+// gemalt = Name des Ortes: gemalter Hintergrund mit Rußflecken je Ort, dazu ein gemeinsamer Bogen mit den Figuren
+export function ladeKulisse(s, name, toene, gemalt = '') {
+  s.ort = gemalt || (s.daten.ort === 'arena' ? 'arena' : 'dorf'); s.bogen = gemalt ? `${name}_figuren` : `${name}_${s.ort}_teile`; ladeLehrfilm(s); s.ladefehler = false; s.load.on('loaderror', f => { if (f.type !== 'audio') s.ladefehler = true; }); const pfad = `assets/bilder/krisen/${name}_${s.ort}_`;
+  s.load.image(`${name}_${s.ort}_hintergrund`, pfad + 'hintergrund.webp'); for (const b of gemalt ? [s.bogen, `${name}_${s.ort}_russ`] : [s.bogen]) s.load.atlas(b, `assets/bilder/krisen/${b}.webp`, `assets/bilder/krisen/${b}.json`);
   for (const n of toene) if (!s.cache.audio.exists(n)) s.load.audio(n, [`assets/ton/${n}.ogg`, `assets/ton/${n}.mp3`]);
 }

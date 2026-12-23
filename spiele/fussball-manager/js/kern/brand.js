@@ -18,17 +18,17 @@ export const BRAND = {
 };
 // Orte im Bild (1280 × 720)
 export const ORTE = [
-  { id: 'wurst', name: 'Riesenwurst', x: 640, y: 150 },
-  { id: 'markiseL', name: 'Markise', x: 440, y: 255 }, { id: 'markiseM', name: 'Markise', x: 640, y: 255 }, { id: 'markiseR', name: 'Markise', x: 840, y: 255 },
-  { id: 'thekeL', name: 'Theke', x: 450, y: 490 }, { id: 'thekeR', name: 'Theke', x: 690, y: 490 },
-  { id: 'kiste', name: 'Wurstkiste', x: 905, y: 505 }, { id: 'bank', name: 'Bierbank', x: 1095, y: 530 },
-  { id: 'grill', name: 'Grill', x: 235, y: 455, fett: true }
+  { id: 'schild', name: 'Wurstschild', x: 759, y: 145 }, { id: 'dach', name: 'Dach', x: 985, y: 90 },
+  { id: 'klappeL', name: 'Klappe', x: 585, y: 212 }, { id: 'klappeR', name: 'Klappe', x: 865, y: 200 },
+  { id: 'regal', name: 'Regal', x: 880, y: 335 }, { id: 'tuer', name: 'Tür', x: 1093, y: 340 },
+  { id: 'frontL', name: 'Theke', x: 655, y: 510 }, { id: 'frontR', name: 'Theke', x: 880, y: 520 },
+  { id: 'grill', name: 'Grill', x: 340, y: 455, fett: true }
 ];
 const abstand = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export function neuerBrand(seed = 1) {
   const b = { t: 0, tank: 1, leer: false, r: zufall(seed), punkte: ORTE.map(o => ({ ...o, glut: 0, hitze: 0, schaden: 0 })), stichflammen: 0, deckel: 0, fertig: false, neu: 0, fett: 0, meldungen: [] };
-  zuende(b, 'thekeR', 0.35); zuende(b, 'markiseL', 0.25);
+  zuende(b, 'frontR', 0.35); zuende(b, 'klappeL', 0.25);
   return b;
 }
 const punkt = (b, id) => b.punkte.find(p => p.id === id);
@@ -55,7 +55,7 @@ export function schritt(b, dt, ziel) {
       if (treffer > 0.15 && p.glut > 0) { // Wasser ins Fett: Stichflamme, Funken auf die Nachbarn
         p.glut = Math.min(1, p.glut + 1.6 * dt); p.stich = (p.stich ?? 0) + dt;
         if (p.stich > 0.45) { p.stich = 0; p.glut = 0; // das Fett ist danach verpufft
-          b.stichflammen++; b.meldungen.push({ art: 'stich', id: p.id }); zuende(b, 'markiseL', 0.4); zuende(b, 'thekeL', 0.4); }
+          b.stichflammen++; b.meldungen.push({ art: 'stich', id: p.id }); zuende(b, 'klappeL', 0.4); zuende(b, 'frontL', 0.4); }
       }
     } else if (treffer > 0) {
       const vorher = p.glut;
