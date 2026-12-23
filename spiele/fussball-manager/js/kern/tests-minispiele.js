@@ -2,15 +2,16 @@
 import { BRAND, neuerBrand, schritt as brandSchritt, deckelDrauf, gerettet, ergebnis as brandErgebnis, bilanz as brandBilanz } from './brand.js';
 import { neuesSpiel, saisonVorbei } from './liga.js';
 import { spieltagSpielen } from './spieltag.js';
-import { medien, neuesEreignis, entscheide, vorDemSpiel, krisenTermine, geldWert, AUSGAENGE } from './medien.js';
+import { medien, neuesEreignis, entscheide, vorDemSpiel, krisenTermine, geldWert, wirkeAus, AUSGAENGE } from './medien.js';
 import { speichern, laden } from './speicher.js';
 import { karriere } from './karriere.js';
 import { zufall } from './zufall.js';
 import { EREIGNISSE } from '../daten/medien.js';
 import { PRUEFER, BELEGE, neuePruefung, schritt, ablegen, beleg, ordnung, ergebnis, bilanz } from './pruefer.js';
 
-import { SCHWALBE, neueSchule, schritt as sprung, druecke, lasse, plan, laufDauer, anteil as glaubwuerdig, ergebnis as schulErgebnis, bilanz as schulBilanz } from './schwalbe.js';
+import { SCHWALBE, neueSchule, schritt as sprung, druecke, lasse, plan, laufDauer, flugDauer, anteil as glaubwuerdig, ergebnis as schulErgebnis, bilanz as schulBilanz } from './schwalbe.js';
 import { schreibePost } from './liga.js';
+import { startKasse } from './geld.js';
 import { vorstandsLaune } from './vorstand.js';
 import { buchhalterLage } from './verein.js';
 
@@ -37,7 +38,7 @@ function pruefSpieler(seed, { lesen, reakt, immer = false, alles = false }) {
 function schulSpieler(seed, fehler, schreien = 'gut') {
   const p = neueSchule(seed), r = zufall(seed), w = () => (r.zahl() * 2 - 1) * fehler; let phase = '', ziel = 0, auf = 0;
   while (!p.fertig) {
-    sprung(p, DT); if (p.nr + p.phase !== phase) { phase = p.nr + p.phase; const e = w(); auf = plan(p).zone + w(); ziel = p.phase === 'lauf' ? laufDauer(p) * SCHWALBE.ziel + e : p.phase === 'flug' ? SCHWALBE.flug * plan(p).pose + e : 0.3; }
+    sprung(p, DT); if (p.nr + p.phase !== phase) { phase = p.nr + p.phase; const e = w(); auf = plan(p).zone + w(); ziel = p.phase === 'lauf' ? laufDauer(p) * SCHWALBE.ziel + e : p.phase === 'flug' ? flugDauer(p) * plan(p).pose + e : 0.3; }
     if (p.gedrueckt === null && p.phase !== 'wertung' && p.t >= ziel && !(p.phase === 'schrei' && schreien === 'nie')) druecke(p);
     if (p.schreit && schreien === 'gut' && p.laut >= auf) lasse(p);
   }
@@ -63,24 +64,25 @@ export function minispielTests(ok) {
   ok('Prüfer: genug Belege je Ort, keiner doppelt, alle passen auf den Zettel', Object.values(BELEGE).every(o => o.peinlich.length >= PRUEFER.peinlich && o.echt.length >= PRUEFER.anzahl - PRUEFER.peinlich && new Set([...o.peinlich, ...o.echt].map(b => b[0])).size === o.peinlich.length + o.echt.length && [...o.peinlich, ...o.echt].every(b => b[0].length <= 25)));
   ok('Prüfer: Ordnung bleibt zwischen 0 und 1', [1, 2, 3, 4].every(s => { const o = ordnung(pruefSpieler(s, { lesen: 0.2, reakt: 1, immer: s % 2 === 0 })); return o >= 0 && o <= 1; }));
 
-  ok('Schwalbe: wer ordentlich trifft, besteht meistens', anteil(60, s => schulErgebnis(schulSpieler(s, 0.14)) === 'held') >= 0.8);
-  ok('Schwalbe: endloses Schreien bringt fünf Gelbe Karten und fällt durch', anteil(20, s => { const p = schulSpieler(s, 0.05, 'ewig'); return schulErgebnis(p) === 'abgebrannt' && schulBilanz(p).zahlen[2] === 5 && schulBilanz(p).zahlen[4] === 5; }) === 1);
+  ok('Schwalbe: wer ordentlich trifft, besteht meistens', anteil(60, s => schulErgebnis(schulSpieler(s, 0.08)) === 'held') >= 0.8);
+  ok('Schwalbe: endloses Schreien bringt nur Gelbe Karten und fällt durch', anteil(20, s => { const p = schulSpieler(s, 0.05, 'ewig'); return schulErgebnis(p) === 'abgebrannt' && schulBilanz(p).zahlen[2] === SCHWALBE.spruenge && schulBilanz(p).zahlen[4] === SCHWALBE.spruenge; }) === 1);
   ok('Schwalbe: ohne Schrei gibt es keinen Durchmarsch', anteil(20, s => schulErgebnis(schulSpieler(s, 0.05, 'nie')) === 'held') === 0);
   ok('Schwalbe: Nichtstun läuft von allein zu Ende und fällt durch', (() => { const p = neueSchule(1); for (let i = 0; i < 60 * 60 && !p.fertig; i++) sprung(p, DT); return p.fertig && schulErgebnis(p) === 'abgebrannt' && glaubwuerdig(p) === 0 && p.gesamt < 40; })());
-  ok('Schwalbe: wer beim Landen schon drückt, schreit sofort los, wer vorher loslässt, nicht', (() => { const los = halten => { const p = neueSchule(3); while (p.t < 1) sprung(p, DT); druecke(p); druecke(p); druecke(p); if (!halten) lasse(p); for (let i = 0; i < 200 && p.phase === 'flug'; i++) sprung(p, DT); return p.phase === 'schrei' && p.schreit; }; return los(true) && !los(false); })());
+  ok('Schwalbe: wer beim Landen schon drückt, schreit sofort los, wer vorher loslässt, nicht', (() => { const los = halten => { const p = neueSchule(3); while (p.t < laufDauer(p) * SCHWALBE.ziel) sprung(p, DT); druecke(p); druecke(p); druecke(p); if (!halten) lasse(p); for (let i = 0; i < 200 && p.phase === 'flug'; i++) sprung(p, DT); return p.phase === 'schrei' && p.schreit; }; return los(true) && !los(false); })());
   ok('Schwalbe: zu frühes Klicken im Anlauf zählt nicht, ein zweiter Klick im Flug auch nicht', (() => { const p = neueSchule(2); sprung(p, 0.1); const frueh = druecke(p); while (p.t < laufDauer(p) * SCHWALBE.ziel) sprung(p, DT); druecke(p); sprung(p, 0.1); druecke(p); const n = p.noten[1]; sprung(p, 0.4); return !frueh && p.noten[0] === 10 && !druecke(p) && p.noten[1] === n; })());
   ok('Vorstand und Buchhalter: Gesicht passt zu Vertrauen und Kasse', (() => { const X = neuesSpiel(2010), k = karriere(X), l = [80, 60, 40].map(v => { k.vertrauen = v; return vorstandsLaune(X); }), start = buchhalterLage(X).laune; X.verein.verlauf = [1, 2].map(t => ({ saison: X.saison, spieltag: t, saldo: 1e6 })); const plus = buchhalterLage(X).laune; X.kasse = -1; return l.join() === 'gut,mittel,schlecht' && start === 'mittel' && plus === 'gut' && buchhalterLage(X).laune === 'schlecht'; })());
   ok('Vorstand: sein Gesicht steht im Brief und übersteht das Speichern', (() => { const X = neuesSpiel(2011), pl = {}, la = { setItem: (k, v) => { pl[k] = v; }, getItem: k => pl[k] ?? null }; schreibePost(X, 'antragNein', { text: 'Nein.' }); speichern(X, 1, la); return X.post[0].laune === 'schlecht' && laden(1, la).post[0].laune === 'schlecht'; })());
 
   // Krisen im Hauptspiel: Brief, Termin, Ausgang
   const krisen = EREIGNISSE.filter(e => e.krise);
-  ok('Krise: jede hat ein Mini-Game mit drei Ausgängen und mindestens zwei Antworten ohne, Standard ohne Mini-Game', krisen.length === 3 && krisen.every(e => e.wahl.filter(w => !w.spiel).length >= 2 && !e.wahl[e.standard].spiel && e.wahl.some(w => w.spiel) && e.wahl.filter(w => w.spiel).every(w => AUSGAENGE.every(a => w.spiel[a]?.folge && Object.keys(w.spiel[a].wirkung).every(k => ['kasse', 'fans', 'vertrauen'].includes(k))))));
+  ok('Krise: jede hat ein Mini-Game mit drei Ausgängen und mindestens zwei Antworten ohne, Standard ohne Mini-Game', krisen.length === 3 && krisen.every(e => e.wahl.filter(w => !w.spiel).length >= 2 && !e.wahl[e.standard].spiel && e.wahl.some(w => w.spiel) && e.wahl.filter(w => w.spiel).every(w => AUSGAENGE.every(a => w.spiel[a]?.folge && Object.keys(w.spiel[a].wirkung).every(k => ['umsatz', 'fans', 'vertrauen'].includes(k))))));
   const A = neuesSpiel(2001); medien(A).ereignis = null; neuesEreignis(A, zufall(1), 'steuerpruefer');
   const ohne = entscheide(A, 0), offen = !!medien(A).ereignis, v0 = karriere(A).vertrauen, k0 = A.kasse, mit = entscheide(A, 0, false, 'abgebrannt');
   ok('Krise: ohne Ergebnis bleibt der Brief offen, mit Ergebnis wirkt genau dieser Ausgang', !ohne.ok && ohne.spiel === 'Pruefer' && offen && mit.ok && !medien(A).ereignis && karriere(A).vertrauen === v0 - 3 && A.kasse === k0 + geldWert(A, -2000) && A.post[0].text.includes('Beratungsgrillen'));
   ok('Krise: unbekannter Ausgang zählt nicht', (() => { const X = neuesSpiel(2002); medien(X).ereignis = null; neuesEreignis(X, zufall(1), 'steuerpruefer'); return !entscheide(X, 0, false, 'constructor').ok && !!medien(X).ereignis; })());
   ok('Krise: ohne Antwort gilt beim Anpfiff die sichere Wahl', (() => { const X = neuesSpiel(2003); medien(X).ereignis = null; const e = neuesEreignis(X, zufall(1), 'steuerpruefer'), k = X.kasse; vorDemSpiel(X); return X.kasse === k + geldWert(X, -700) && X.post.find(p => p.nr === e.nr).text.includes('Steuerberater schicken'); })());
   const T = neuesSpiel(2004), tage = krisenTermine(T), n = T.plan.length;
+  ok('Krise: Prämien und Strafen sind in jeder Liga ähnlich viel wert, gemessen an der Startkasse', (() => { const teil = [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const X = neuesSpiel(77); if (i) [X.ligen[0], X.ligen[i]] = [X.ligen[i], X.ligen[0]]; const vor = X.kasse; wirkeAus(X, krisen[1].wahl[0].spiel.held.wirkung); return (X.kasse - vor) / startKasse(i); }); return teil.every(t => t > 0.02 && t < 0.1); })());
   ok('Krise: Termine sind fest, eine je Saisondrittel', JSON.stringify(tage) === JSON.stringify(krisenTermine(T)) && tage[0].tag >= 2 && tage.every((t, i) => t.tag >= Math.floor(n * i / 3) && t.tag <= n * (i + 1) / 3) && tage[2].tag < n - 2, tage);
   const folge = []; let doppelt = 0;
   for (const seed of [2005, 2006]) { const X = neuesSpiel(seed), da = []; while (!saisonVorbei(X)) { const e = medien(X).ereignis; if (e && krisen.some(k => k.id === e.id)) { da.push(e.id); entscheide(X, 0, false, 'glimpflich'); } spieltagSpielen(X); karriere(X).entlassen = false; } folge.push(da.length); if (new Set(da).size !== da.length) doppelt++; }

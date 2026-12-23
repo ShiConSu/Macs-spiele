@@ -1,15 +1,15 @@
 // Mini-Game „Die Schwalbenschule“: Regeln ohne Bildschirm, damit sie testbar sind.
-// Fünf Sprünge mit je drei Aufgaben: am Bein abheben (Klick), Haltung im Flug (Klick), Schmerzensschrei (halten und loslassen).
+// Sieben Sprünge mit je drei Aufgaben: am Bein abheben (Klick), Haltung im Flug (Klick), Schmerzensschrei (halten und loslassen).
 // Jede Aufgabe bewertet eine Pfeife der Jury mit 0 bis 10. Die Summe entscheidet: Elfmeter, weiterspielen oder Gelbe Karte.
 import { zufall } from './zufall.js';
 
 export const SCHWALBE = {
-  spruenge: 5,
-  lauf: [2.0, 1.75, 1.55, 1.35, 1.2], ziel: 0.86,  // Sekunden Anlauf je Sprung, Absprungpunkt (Anteil des Wegs)
-  flug: 1.35, pose: [0.52, 0.72],                 // Sekunden in der Luft, wann der Ring passt (Anteil)
-  genau: 0.055, daneben: 0.33,                    // Sekunden: bis hier 10 Punkte, ab hier 0 (leicht verschärft nach der ersten Probe)
-  schrei: 1.05, zone: [0.52, 0.84], breite: 0.075, rand: 0.32, // Sekunden bis voll aufgedreht, Mitte des grünen Bereichs, halbe Breite, Abfall bis 0
-  geduld: 1.7, wertung: 1.6,                      // so lange wartet die Jury auf den Schrei, so lange zeigt sie die Noten
+  spruenge: 7,
+  lauf: [1.6, 1.4, 1.25, 1.1, 1.0, 0.9, 0.8], ziel: 0.86, // Sekunden Anlauf je Sprung, Absprungpunkt (Anteil des Wegs)
+  flug: [1.2, 1.12, 1.05, 1.0, 0.95, 0.9, 0.85], pose: [0.45, 0.74], // Sekunden in der Luft, wann der Ring passt (Anteil)
+  genau: 0.03, daneben: 0.24,                     // Sekunden: bis hier 10 Punkte, ab hier 0 (zweimal verschärft nach Proben)
+  schrei: 0.8, zone: [0.5, 0.86], breite: 0.055, rand: 0.28, // Sekunden bis voll aufgedreht, Mitte des grünen Bereichs, halbe Breite, Abfall bis 0
+  geduld: 1.3, wertung: 1.35,                     // so lange wartet die Jury auf den Schrei, so lange zeigt sie die Noten
   elfer: 23, karte: 12,                           // Punkte von 30
   stufen: { held: 0.78, glimpflich: 0.48 }
 };
@@ -21,6 +21,7 @@ export function neueSchule(seed) {
 }
 const note = (fehler, genau, daneben) => Math.max(0, Math.min(10, Math.round(10 * (daneben - Math.abs(fehler)) / (daneben - genau))));
 export const plan = p => p.plan[Math.min(p.nr, p.plan.length - 1)];
+export const flugDauer = p => SCHWALBE.flug[Math.min(p.nr, SCHWALBE.flug.length - 1)];
 export const laufDauer = p => SCHWALBE.lauf[Math.min(p.nr, SCHWALBE.lauf.length - 1)];
 const melde = (p, art, mehr) => p.meldungen.push({ art, ...mehr });
 function phase(p, name) { p.phase = name; p.t = 0; p.gedrueckt = null; }
@@ -35,7 +36,7 @@ export function druecke(p) {
     if (p.t < laufDauer(p) * 0.35) return false; // zu früh, sicher ein Versehen
     p.noten[0] = note(p.t - laufDauer(p) * S.ziel, S.genau, S.daneben); melde(p, 'absprung', { note: p.noten[0], frueh: p.t < laufDauer(p) * S.ziel }); phase(p, 'flug'); return true;
   }
-  if (p.phase === 'flug') { p.gedrueckt = p.t; p.noten[1] = note(p.t - S.flug * plan(p).pose, S.genau, S.daneben); melde(p, 'pose', { note: p.noten[1] }); return true; }
+  if (p.phase === 'flug') { p.gedrueckt = p.t; p.noten[1] = note(p.t - flugDauer(p) * plan(p).pose, S.genau, S.daneben); melde(p, 'pose', { note: p.noten[1] }); return true; }
   if (p.phase === 'schrei') { p.gedrueckt = p.t; p.schreit = true; melde(p, 'schrei'); return true; }
   return false;
 }
@@ -53,7 +54,7 @@ export function schritt(p, dt) {
   if (p.fertig) return;
   const S = SCHWALBE; p.t += dt; p.gesamt += dt;
   if (p.phase === 'lauf' && p.t >= laufDauer(p)) { p.noten[0] = 0; melde(p, 'gestolpert'); phase(p, 'flug'); }
-  else if (p.phase === 'flug' && p.t >= S.flug) { if (p.gedrueckt === null) p.noten[1] = 0; p.laut = 0; phase(p, 'schrei'); melde(p, 'gelandet'); if (p.vorab) { p.vorab = false; druecke(p); } }
+  else if (p.phase === 'flug' && p.t >= flugDauer(p)) { if (p.gedrueckt === null) p.noten[1] = 0; p.laut = 0; phase(p, 'schrei'); melde(p, 'gelandet'); if (p.vorab) { p.vorab = false; druecke(p); } }
   else if (p.phase === 'schrei') {
     if (p.schreit) { p.laut = Math.min(1, p.laut + dt / S.schrei); if (p.laut >= 1) lasse(p); }
     else if (p.t >= S.geduld) { p.noten[2] = 0; werte(p); }

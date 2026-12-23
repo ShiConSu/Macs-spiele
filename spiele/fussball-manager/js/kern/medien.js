@@ -3,7 +3,7 @@
 // Ereignis und Presse wirkt aufs Spiel → nach dem Spiel löst sich die Presse nach dem Ergebnis auf, die Zeitung
 // schreibt Schlagzeilen, eventuell kommen ein neues Ereignis und eine Pressefrage fürs nächste Spiel.
 import { EREIGNISSE, PRESSE_FRAGEN, PRESSE_ANTWORTEN, PRESSE_MEDIEN, ZEITUNG, ZEITUNG_SPIEL, ZEITUNG_LIGA } from '../daten/medien.js';
-import { gebuehr, rundeGeld } from './geld.js';
+import { betragNach, gebuehr, rundeGeld } from './geld.js';
 import { MEDIEN, WERTE } from '../daten.js';
 import { vereinsDaten, eigenerVerein, platz, tabelleSortiert, naechstesSpiel, buche, euro, stufeVon, schnittStaerke, saisonVorbei, ligaIds } from './liga.js';
 import { staerke } from './spieler.js';
@@ -22,6 +22,8 @@ export const ereignisDaten = id => EREIGNISSE.find(e => e.id === id);
 
 // Geldbeträge stehen in daten/medien.js für die Kreisliga und wachsen mit der Liga.
 export const geldWert = (stand, betrag) => gebuehr(stufeVon(stand), betrag * MEDIEN.geld);
+// kasse wächst mit den Preisen der Liga, umsatz (Krisen) mit ihren Einnahmen: So ist ein Mini-Game in jeder Liga gleich viel wert.
+const geldVon = (stand, w) => (w.kasse ? geldWert(stand, w.kasse) : 0) + (w.umsatz ? betragNach(stufeVon(stand), w.umsatz * MEDIEN.geld) : 0);
 
 function spielerName(stand, id) { const s = eigenerVerein(stand).kader.find(x => x.id === id); return s ? s.name : 'ein Spieler'; }
 function werteFuer(stand, e, spielerId) {
@@ -37,7 +39,7 @@ export function wirkungText(stand, w, wagnis) {
     return (vorab !== 'keine Folgen' ? vorab + '; ' : '') + `${Math.round(wagnis.chance * 100)} %: ${g}, sonst ${sc}`;
   }
   const teile = [], zahl = n => (n > 0 ? '+' : '−') + Math.abs(n);
-  if (w.kasse) teile.push((w.kasse > 0 ? '+' : '−') + euro(Math.abs(geldWert(stand, w.kasse))));
+  const geld = geldVon(stand, w); if (geld) teile.push((geld > 0 ? '+' : '−') + euro(Math.abs(geld)));
   if (w.fans) teile.push('Fans ' + zahl(w.fans));
   if (w.vertrauen) teile.push('Vorstand ' + zahl(w.vertrauen));
   if (w.ruf) teile.push('Ruf ' + zahl(w.ruf));
@@ -69,7 +71,7 @@ function verschenke(stand, g) {
 
 export function wirkeAus(stand, w, spielerId = 0) {
   const m = medien(stand), k = karriere(stand), v = eigenerVerein(stand);
-  if (w.kasse) buche(stand, 'sonstiges', geldWert(stand, w.kasse));
+  const geld = geldVon(stand, w); if (geld) buche(stand, 'sonstiges', geld);
   if (w.fans && stand.verein) stand.verein.fans = Math.round(begrenze(stand.verein.fans + w.fans, 0, 100) * 10) / 10;
   if (w.vertrauen) k.vertrauen = begrenze(Math.round(k.vertrauen + w.vertrauen), 0, 100);
   if (w.ruf) k.ruf = begrenze(Math.round(k.ruf + w.ruf), 0, 100);
