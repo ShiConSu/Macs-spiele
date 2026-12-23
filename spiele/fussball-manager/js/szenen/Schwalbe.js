@@ -11,6 +11,8 @@ const SCHREIE = ['AAAAAHHH!', 'AAAUUUAAA!', 'AAAAARGH!'];
 const FEIN = 1.5, WEG = { von: 70, bis: 640 }, STEHT = 552, LIEGT = 580, MATTE = 925, RING = 122, JURY = [906, 1041, 1176], TAFEL = { x: 290, y: 118 };
 const TITEL = { held: 'Oscarreif gefallen!', glimpflich: 'Halbwegs glaubwürdig', abgebrannt: 'Durchschaut!' };
 const AUFGABE = { lauf: ['Abheben!', 'Klick im grünen Feld'], flug: ['Haltung!', 'Klick, wenn der Ring passt'], gleich: ['Gleich schreien!', 'Erst drücken, wenn sie liegt'], schrei: ['Jetzt schreien!', 'Halten, im Grünen loslassen'] };
+// Rückmeldung zu jedem Tastendruck: ab dieser Note, Wort, Farbe
+const TREFFER = [[10, 'Perfekt!', FF.mint], [7, 'Gut!', FF.senf], [4, 'Knapp!', FF.creme], [0, '', FF.rot]];
 const URTEIL = { elfer: ['Elfmeter!', FF.mint], weiter: ['Weiterspielen!', FF.papier], karte: ['Gelbe Karte!', FF.senf] };
 
 export class Schwalbe extends Phaser.Scene {
@@ -21,7 +23,7 @@ export class Schwalbe extends Phaser.Scene {
   create() {
     if (this.ladefehler) { this.daten.zurueck(); return; } // Bilder fehlen (kein Netz): zurück zur Post, nichts ist entschieden
     filmfenster(this);
-    this.p = neueSchule(this.daten.seed ?? 1); this.uhr = 0; this.laeuft = false; this.karte = null; this.ausgang = ''; this.absprung = null; this.tafel = null; this.elfer = 0;
+    this.p = neueSchule(this.daten.seed ?? 1); this.uhr = 0; this.laeuft = false; this.karte = null; this.ausgang = ''; this.absprung = null; this.tafel = null; this.elfer = 0; this.serie = 0;
     this.welt = this.add.container(0, 0);
     this.welt.add(this.add.image(-6, -4, `schwalbe_${this.ort}_hintergrund`).setOrigin(0).setDisplaySize(BREITE + 12, HOEHE + 8));
     this.jury = JURY.map((x, i) => this.teil(`jury${i}_streng`, x, 402).setOrigin(0.5, 1)); this.teil('jurytisch', 0, 0);
@@ -55,6 +57,24 @@ export class Schwalbe extends Phaser.Scene {
     c.add([papier(this, 0, 0, 500, 132, { schief: 5, farbe }), filmtitel(this, 0, -24, gross, 48).setOrigin(0.5), text(this, 0, 32, klein, 28, FT.tinte).setFontSize(31).setOrigin(0.5)]);
     this.welt.add(c); if (!ruhig()) { c.setScale(0.85); this.tweens.add({ targets: c, scale: 1, duration: 140, ease: 'Back.Out' }); }
   }
+  // Wort zum Treffer, bei „Perfekt“ mit Sternen; mehrere perfekte Treffer hintereinander zählen hoch und klingen höher
+  treffer(x, y, note, frueh, wort = '') {
+    const [, name, farbe] = TREFFER.find(([ab]) => note >= ab), perfekt = note >= 10; this.serie = perfekt ? this.serie + 1 : 0;
+    const satz = wort || (perfekt && this.serie > 1 ? `${this.serie}× perfekt!` : name || (frueh ? 'Zu früh!' : 'Zu spät!')), t = filmtitel(this, 0, -2, satz, 40).setOrigin(0.5);
+    if (farbe === FF.rot) t.setColor('#f3e7c6');
+    const c = this.add.container(x, y, [papier(this, 0, 0, t.width + 44, 66, { schief: 5, farbe }), t]).setAngle(-4); this.welt.add(c);
+    ton(this, perfekt ? 'erfolg' : note >= 7 ? 'kasse' : note >= 4 ? 'wechsel' : 'fehler', perfekt ? 0.5 : 0.3, { rate: perfekt ? Math.min(1.5, 1 + (this.serie - 1) * 0.07) : 1 });
+    if (!ruhig()) {
+      c.setScale(0.3); this.tweens.add({ targets: c, scale: perfekt ? 1.15 : 1, duration: 130, ease: 'Back.Out' });
+      if (perfekt) for (let i = 0; i < 10; i++) { const w = i * 0.628, st = this.add.star(x, y, 5, 7, 17, i % 2 ? FF.senf : FF.creme).setStrokeStyle(3, FF.tinte); this.welt.add(st); this.tweens.add({ targets: st, x: x + Math.cos(w) * 175, y: y + Math.sin(w) * 105, angle: 200, scale: 0.8, duration: 480, ease: 'Cubic.Out', onComplete: () => st.destroy() }); }
+    }
+    this.tweens.add({ targets: c, y: y - 26, alpha: 0, delay: 520, duration: 220, onComplete: () => c.destroy() });
+  }
+  // Farbige Welle am Druckpunkt; still = 1 lässt den Kreis dort stehen, wo er beim Klick war
+  welle(x, y, r, note, flach = 1, still = 0) {
+    const farbe = still ? FF.rot : TREFFER.find(([ab]) => note >= ab)[2], k = this.add.circle(x, y, r).setStrokeStyle(still ? 7 : 13, farbe).setScale(1, flach); this.welt.add(k);
+    this.tweens.add({ targets: k, alpha: 0, scaleX: still || ruhig() ? 1 : 1.55, scaleY: (still || ruhig() ? 1 : 1.55) * flach, duration: 420, ease: 'Cubic.Out', onComplete: () => k.destroy() });
+  }
   zeigeNote(i, n) {
     const c = this.noten[i]; c.zahl.setText(String(n)).setColor(n >= 8 ? FT.petrol : n <= 3 ? FT.rot : FT.tinte); c.setVisible(true).setY(300); this.tweens.add({ targets: c, y: 214, duration: 150, ease: 'Back.Out' });
     this.jury[i].setFrame(`jury${i}_${n >= 8 ? 'froh' : n <= 3 ? 'boese' : 'streng'}`);
@@ -67,17 +87,22 @@ export class Schwalbe extends Phaser.Scene {
     this.zeichne();
   }
   melde({ art, note, frueh, urteil, summe, zuLaut }) {
-    const sag = (t, d = 1.2) => this.blase.zeige(t, this.uhr + d), er = (t, d = 1.7) => this.blaseJ.zeige(t, this.uhr + d), n = this.p.nr;
+    const er = (t, d = 1.7) => this.blaseJ.zeige(t, this.uhr + d), n = this.p.nr;
     if (art === 'absprung' || art === 'gestolpert') {
-      this.absprung = this.held.x; this.zeigeNote(0, note ?? 0); this.zeigeTafel('flug'); ton(this, 'schwalbe_flug', 0.5);
-      if (art === 'gestolpert') { ton(this, 'pfosten', 0.4); sag('Hoppla!'); } else if (note <= 3 && frueh) sag('Ups, zu früh!'); else if (note >= 9) sag('Berührung!');
+      this.treffer(WEG.von + (WEG.bis - WEG.von) * SCHWALBE.ziel - 150, 600, note ?? 0, frueh, art === 'gestolpert' ? 'Gestolpert!' : '');
+      if (note) this.welle(this.held.x, 664, 50, note, 0.3);
+      this.blase.bis = 0; this.absprung = this.held.x; this.zeigeNote(0, note ?? 0); this.zeigeTafel('flug'); ton(this, 'schwalbe_flug', 0.5);
+      if (art === 'gestolpert') { ton(this, 'pfosten', 0.4); }
     }
-    if (art === 'pose') { this.zeigeNote(1, note); ton(this, note >= 8 ? 'erfolg' : 'wechsel', 0.35); this.zeigeTafel('gleich'); }
+    if (art === 'pose') {
+      const rest = flugDauer(this.p) * plan(this.p).pose - this.p.t;
+      this.zeigeNote(1, note); this.welle(this.held.x, this.held.y, RING, note); this.welle(this.held.x, this.held.y, Math.max(24, RING * (1 + rest / 0.62)), note, 1, 1); this.treffer(Math.min(650, this.held.x - 190), this.held.y + 30, note, frueh); // links vom Vogel, damit „JETZT!“ frei bleibt
+      this.zeigeTafel('gleich'); }
     if (art === 'gelandet') { if (!this.noten[1].visible) this.zeigeNote(1, 0); ton(this, 'schwalbe_plumps', 0.7); this.zeigeTafel('schrei'); if (!ruhig()) this.cameras.main.shake(120, 0.003); }
     if (art === 'schrei') { const k = n % SCHREIE.length; this.blase.zeige(SCHREIE[k], this.uhr + 1.2); this.schrei?.stop(); this.schrei = this.schreie[k]; this.tonlage = n < SCHREIE.length ? 1 : 0.95 + (n * 0.37 % 1) * 0.1; this.schrei?.play({ volume: 0.75 * lautstaerke('effekte'), rate: this.tonlage }); }
     if (art === 'urteil') {
       if (this.schrei?.isPlaying) { this.schrei.stop(); ton(this, `schwalbe_schrei${n % SCHREIE.length + 1}_b`, 0.75, { rate: this.tonlage }); } this.blase.bis = 0; // Loslassen: der Schrei fällt ab, statt abzureißen
-      const letzte = this.p.zeugnis[this.p.zeugnis.length - 1]; this.zeigeNote(2, letzte.noten[2]); this.zeigeTafel(urteil, zuLaut ? 'Zu laut! Das war Theater.' : `${summe} von 30 Punkten`);
+      const letzte = this.p.zeugnis[this.p.zeugnis.length - 1]; this.zeigeNote(2, letzte.noten[2]); if (letzte.noten[2] || zuLaut) this.treffer(TAFEL.x, 312, letzte.noten[2], this.p.laut < plan(this.p).zone, zuLaut ? 'Zu laut!' : letzte.noten[2] >= 4 ? '' : this.p.laut < plan(this.p).zone ? 'Zu leise!' : 'Zu laut!'); this.zeigeTafel(urteil, zuLaut ? 'Zu laut! Das war Theater.' : `${summe} von 30 Punkten`);
       if (urteil === 'elfer') { this.elfer++; ton(this, 'foulpfiff', 0.6); ton(this, 'applaus_klein', 0.4); er(['Ich habe geweint!', 'Glasklar!', 'Arzt! Schnell!', 'Das tat ja mir weh!', 'Zugabe!'][n % 5]); }
       else if (urteil === 'karte') { ton(this, 'pfiffe_klein', 0.4); this.jury.forEach((j, i) => j.setFrame(`jury${i}_boese`)); er(zuLaut ? 'Wir sind hier nicht in der Oper!' : letzte.noten[2] === 0 ? 'Hat da wer was gesagt?' : ['Schwalbe!', 'Aufstehen!', 'Netter Versuch!'][n % 3]); }
       else er(['Na ja.', 'Hm. Weiter.', 'Gesehen haben wir schon Besseres.'][n % 3]);

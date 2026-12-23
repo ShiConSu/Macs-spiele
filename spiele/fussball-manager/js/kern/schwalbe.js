@@ -5,24 +5,24 @@ import { zufall } from './zufall.js';
 
 export const SCHWALBE = {
   spruenge: 7,
-  lauf: [1.6, 1.4, 1.25, 1.1, 1.0, 0.9, 0.8], ziel: 0.86, // Sekunden Anlauf je Sprung, Absprungpunkt (Anteil des Wegs)
-  flug: [1.2, 1.12, 1.05, 1.0, 0.95, 0.9, 0.85], pose: [0.45, 0.74], // Sekunden in der Luft, wann der Ring passt (Anteil)
-  genau: 0.03, daneben: 0.24,                     // Sekunden: bis hier 10 Punkte, ab hier 0 (zweimal verschärft nach Proben)
-  schrei: 0.8, zone: [0.5, 0.86], breite: 0.055, rand: 0.28, // Sekunden bis voll aufgedreht, Mitte des grünen Bereichs, halbe Breite, Abfall bis 0
+  lauf: [1.4, 1.2, 1.05, 0.95, 0.85, 0.78, 0.72], tempo: 0.12, ziel: 0.86, // Sekunden Anlauf je Sprung, Schwankung (± Anteil, kein fester Rhythmus), Absprungpunkt (Anteil des Wegs)
+  flug: [1.1, 1.02, 0.95, 0.9, 0.85, 0.8, 0.76], pose: [0.45, 0.74], // Sekunden in der Luft, wann der Ring passt (Anteil)
+  genau: 0.02, daneben: 0.17,                     // Sekunden: bis hier 10 Punkte, ab hier 0 (mehrmals verschärft nach Proben)
+  schrei: 0.7, zone: [0.45, 0.86], breite: 0.05, rand: 0.24, // Sekunden bis voll aufgedreht, Mitte des grünen Bereichs, halbe Breite, Abfall bis 0
   geduld: 1.3, wertung: 1.35,                     // so lange wartet die Jury auf den Schrei, so lange zeigt sie die Noten
   elfer: 23, karte: 12,                           // Punkte von 30
-  stufen: { held: 0.78, glimpflich: 0.48 }
+  stufen: { held: 0.8, glimpflich: 0.48 }
 };
 
 export function neueSchule(seed) {
   const r = zufall((seed ^ 0x5c4a) >>> 0), zwischen = ([a, b]) => a + r.zahl() * (b - a);
   return { nr: 0, phase: 'lauf', t: 0, gesamt: 0, noten: [0, 0, 0], laut: 0, schreit: false, gedrueckt: null, vorab: false, zeugnis: [], meldungen: [], fertig: false,
-    plan: [...Array(SCHWALBE.spruenge)].map(() => ({ pose: zwischen(SCHWALBE.pose), zone: zwischen(SCHWALBE.zone) })) };
+    plan: [...Array(SCHWALBE.spruenge)].map(() => ({ pose: zwischen(SCHWALBE.pose), zone: zwischen(SCHWALBE.zone), tempo: zwischen([1 - SCHWALBE.tempo, 1 + SCHWALBE.tempo]) })) };
 }
 const note = (fehler, genau, daneben) => Math.max(0, Math.min(10, Math.round(10 * (daneben - Math.abs(fehler)) / (daneben - genau))));
 export const plan = p => p.plan[Math.min(p.nr, p.plan.length - 1)];
 export const flugDauer = p => SCHWALBE.flug[Math.min(p.nr, SCHWALBE.flug.length - 1)];
-export const laufDauer = p => SCHWALBE.lauf[Math.min(p.nr, SCHWALBE.lauf.length - 1)];
+export const laufDauer = p => SCHWALBE.lauf[Math.min(p.nr, SCHWALBE.lauf.length - 1)] * plan(p).tempo;
 const melde = (p, art, mehr) => p.meldungen.push({ art, ...mehr });
 function phase(p, name) { p.phase = name; p.t = 0; p.gedrueckt = null; }
 
@@ -36,7 +36,7 @@ export function druecke(p) {
     if (p.t < laufDauer(p) * 0.35) return false; // zu früh, sicher ein Versehen
     p.noten[0] = note(p.t - laufDauer(p) * S.ziel, S.genau, S.daneben); melde(p, 'absprung', { note: p.noten[0], frueh: p.t < laufDauer(p) * S.ziel }); phase(p, 'flug'); return true;
   }
-  if (p.phase === 'flug') { p.gedrueckt = p.t; p.noten[1] = note(p.t - flugDauer(p) * plan(p).pose, S.genau, S.daneben); melde(p, 'pose', { note: p.noten[1] }); return true; }
+  if (p.phase === 'flug') { p.gedrueckt = p.t; p.noten[1] = note(p.t - flugDauer(p) * plan(p).pose, S.genau, S.daneben); melde(p, 'pose', { note: p.noten[1], frueh: p.t < flugDauer(p) * plan(p).pose }); return true; }
   if (p.phase === 'schrei') { p.gedrueckt = p.t; p.schreit = true; melde(p, 'schrei'); return true; }
   return false;
 }
