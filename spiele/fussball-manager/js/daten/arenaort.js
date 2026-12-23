@@ -1,7 +1,9 @@
 // Die Arena (nach dem zweiten Umzug, ab 25.000 Plätzen) als Comic: je Bildstufe ein ganzes Bild, darüber gefärbte Sitze, Zuschauer und das Dach.
 // Lage der Teile im Grundbild (1440 × 810): x, y, Breite, Höhe. Bilder: assets/bilder/arena2/<name>.webp
 export const ARENA_TEILE = { sitze1: [175, 286, 1091, 310], sitze2: [175, 286, 1091, 310], sitze3: [175, 286, 1091, 310], dach: [159, 244, 1122, 183] };
-export const ARENA_BILDER = ['arena1', 'arena2', 'arena3', ...Object.keys(ARENA_TEILE)];
+// Top-Gebäude (dritte Stufe) und Parkhaus. Gebäude gibt es je Bildstufe einmal (heim3_1 bis heim3_3), weil Oberrang und Dach sie verdecken.
+export const ARENA_TOP = { internat: [1065, 222, 106, 161], shop: [1115, 232, 136, 182], heim: [188, 220, 192, 183] }, ARENA_PARKHAUS = [1267, 375, 173, 210];
+export const ARENA_BILDER = ['arena1', 'arena2', 'arena3', ...Object.keys(ARENA_TEILE), ...Object.keys(ARENA_TOP).flatMap(k => [1, 2, 3].map(n => `${k}3_${n}`)), 'parkhaus'];
 
 // Sitzblöcke in den Maßen der Vorlage (2720 × 1530), nur die linke Hälfte, rechts gespiegelt.
 // hinten/vorn: Linie der obersten und der untersten Reihe (Füße der Leute), plaetze: Sitze je Reihe hinten.
@@ -22,5 +24,6 @@ export const LUKEN = [[513, 790, 32], [620, 714, 28], [703, 656, 24], [820, 612,
 export const BALKON = [[300, 800], [400, 880], [474, 936], [560, 868], [700, 752], [790, 676], [850, 652], [920, 643], [1360, 641]];
 export const ARENA_BAUPLATZ = {
   steh: [[[455, 948], [552, 866], [706, 938], [604, 1046]], [[2265, 948], [2168, 866], [2014, 938], [2116, 1046]]], tribuene: [[[1022, 643], [1698, 643], [1718, 734], [1002, 734]]],
-  heizung: [[[1000, 830], [1720, 830], [1830, 1080], [890, 1080]]]
+  heizung: [[[1000, 830], [1720, 830], [1830, 1080], [890, 1080]]],
+  heim: [[[400, 590], [640, 590], [640, 660], [400, 660]]], internat: [[[2015, 560], [2170, 560], [2170, 610], [2015, 610]]], shop: [[[2140, 640], [2340, 640], [2340, 700], [2140, 700]]], parkplatz: [[[2430, 860], [2690, 860], [2690, 980], [2430, 980]]]
 };

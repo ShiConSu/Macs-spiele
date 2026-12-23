@@ -15,8 +15,8 @@ import { POSITIONEN } from '../daten/inhalte.js';
 const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
 export const leereJugend = saison => ({ spieler: [], jahrgang: saison, spiele: [], bilanz: [0, 0, 0] });
 export const jugend = stand => stand.jugend ?? (stand.jugend = leereJugend(stand.saison));
-const internat = stand => stand.verein?.stadion.internat ?? 0; // 0 bis 2
-export const internatPlus = stand => [0, 1, 1.5][internat(stand)]; // Stärkepunkte für neue Talente
+const internat = stand => stand.verein?.stadion.internat ?? 0; // 0 bis 3
+export const internatPlus = stand => VEREIN.internat[internat(stand)]; // Stärkepunkte für neue Talente
 
 export function jahrgangsGroesse(stand) {
   return TRAINING.jahrgang + Math.min(1, internat(stand)) + (personal(stand, 'jugend') >= 2 ? 1 : 0);

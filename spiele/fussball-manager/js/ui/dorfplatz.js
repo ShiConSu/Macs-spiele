@@ -106,7 +106,7 @@ export function maleDorfplatz(s, c, B, H, o) {
     for (let i = 1; i < 12; i++) { const y = zwischen(320, 651, (i / 12) ** 1.35), t = (y - 320) / 331; c.beginPath(); c.moveTo(zwischen(366, 142, t), y); c.lineTo(zwischen(1078, 1300, t), y); c.stroke(); }
     c.restore();
   }
-  for (const id of ['heim', 'internat', 'shop']) if (!a[id] && o.bau !== id) { pfad(c, BAUPLATZ[id][0]); c.save(); c.setLineDash([8, 9]); c.lineWidth = 2.4; c.strokeStyle = 'rgba(225,232,245,0.5)'; c.stroke(); c.restore(); }
+  for (const id of ['heim', 'internat', 'shop']) if (o.umrisse !== false && !a[id] && o.bau !== id) { pfad(c, BAUPLATZ[id][0]); c.save(); c.setLineDash([8, 9]); c.lineWidth = 2.4; c.strokeStyle = 'rgba(225,232,245,0.5)'; c.stroke(); c.restore(); }
   const tribuene = a.tribuene || a.dach;
   let steht = false;
   for (const t of teileFuer(a)) {
@@ -128,11 +128,11 @@ export function maleDorfplatz(s, c, B, H, o) {
 }
 
 // Als Phaser-Textur, nur neu gezeichnet, wenn sich etwas ändert.
-export function comicTextur(s, name, B, H, o, { radius = 0, male = maleDorfplatz } = {}) {
+export function comicTextur(s, name, B, H, o, { radius = 0, male = maleDorfplatz, danach = null } = {}) {
   const stand = male.name + JSON.stringify([B, H, o]), alt = s.textures.exists(name) ? s.textures.get(name) : null;
   if (alt?.arenaStand === stand) return;
   if (alt) s.textures.remove(name);
   const t = s.textures.createCanvas(name, B * SCHAERFE, H * SCHAERFE), c = t.getContext();
   c.scale(SCHAERFE, SCHAERFE); c.beginPath(); c.roundRect(0, 0, B, H, radius); c.clip();
-  male(s, c, B, H, o); t.arenaStand = stand; t.refresh();
+  male(s, c, B, H, o); danach?.(c); t.arenaStand = stand; t.refresh();
 }
