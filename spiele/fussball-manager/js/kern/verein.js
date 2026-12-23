@@ -16,9 +16,10 @@ export const aktionDef = id => AKTIONEN.find(a => a.id === id);
 export function neuerVerein(stand) {
   const r = zufall((stand.seed ^ 0x5eed) >>> 0), st = stufeVon(stand), vd = vereinsDaten(stand.eigen);
   const anhang = vd.stufe === st ? vd.zuschauer : mische(vd.zuschauer, ligaDaten(st).zuschauer, 0.5), plaetze = startPlaetze(anhang, st);
-  const schon = { ...startAusbau(st), umzug: plaetze.steh + plaetze.sitz >= VEREIN.dorfplatzMax };
+  const schon = { ...startAusbau(st), umzug: ortFuer(plaetze.steh + plaetze.sitz) };
+  if (schon.umzug) moderner(schon, schon.umzug);
   const v = {
-    stadion: Object.fromEntries(STADION.map(a => [a.id, schon[a.id] ? 1 : 0])), plaetze, anhang, bau: null, investiert: 0,
+    stadion: Object.fromEntries(STADION.map(a => [a.id, Number(schon[a.id] ?? 0)])), plaetze, anhang, bau: null, investiert: 0,
     preise: uebliche(stand), lager: bestellMenge(st), autoBestellen: true,
     fans: VEREIN.fansStart, aktion: '', aktionZuletzt: Object.fromEntries(AKTIONEN.map(a => [a.id, -99])),
     sponsoren: { haupt: null, bande1: null, bande2: null }, sponsorAngebote: { haupt: [], bande1: [], bande2: [] }, sponsorLeer: { haupt: 0, bande1: 0, bande2: 0 },
@@ -44,7 +45,7 @@ export function startPlaetze(anhang, stufe) {
 const startAusbau = stufe => ({ flutlicht: stufe >= 3, heim: stufe >= 3, dach: stufe >= 4, shop: stufe >= 4, heizung: stufe >= 5, internat: stufe >= 5 });
 export const kapazitaet = stand => ({ steh: stand.verein.plaetze.steh, sitz: stand.verein.plaetze.sitz });
 // Was die Stadiongrafik zeigt: Ränge nach Zahl der Plätze. gross = 1 ab 5.000, 2 ab 25.000 Plätzen (ui/arena.js),
-// rang = Stufe 1 bis 3 im Stadion (ui/stadionort.js)
+// rang = Stufe 1 bis 3 im Stadion (ui/stadionort.js), arenaRang in der Arena (ui/arenaort.js)
 const stufeNach = (n, grenzen) => grenzen.filter(g => n >= g).length;
 export function stadionBild(stand) {
   return bildStufen(stand.verein.stadion, kapazitaet(stand));
@@ -54,7 +55,7 @@ export function fremdesStadion(stand, id) {
   return bildStufen({ ...startAusbau(st), heim: true }, startPlaetze(vereinsDaten(id).zuschauer, st));
 }
 function bildStufen(bauten, { steh, sitz }) {
-  return { ...bauten, steh: stufeNach(steh, [200, 600, 2000]), tribuene: stufeNach(sitz, [100, 500]), gross: stufeNach(steh + sitz, [5000, 25000]), rang: 1 + stufeNach(steh + sitz, [10000, 18000]) };
+  return { ...bauten, steh: stufeNach(steh, [200, 600, 2000]), tribuene: stufeNach(sitz, [100, 500]), gross: stufeNach(steh + sitz, [5000, 25000]), rang: 1 + stufeNach(steh + sitz, [10000, 18000]), arenaRang: 1 + stufeNach(steh + sitz, [35000, 50000]) };
 }
 export const fansFaktor = stand => 0.7 + 0.6 * stand.verein.fans / 100;
 const preisFaktor = (preis, ref, e) => begrenze(Math.pow(ref / Math.max(1, preis), e), 0.05, 1.8);
@@ -94,7 +95,7 @@ function bauFortschritt(stand) {
   const a = ausbauDef(v.bau.id), plus = v.bau.plus, name = ausbauName(stand, a.id);
   v.bau = null;
   ausbauFertig(stand, a.id, plus);
-  if (a.id === 'umzug') schreibePost(stand, 'umzugFertig', { plaetze: (v.plaetze.steh + v.plaetze.sitz).toLocaleString('de-DE') });
+  if (a.id === 'umzug') schreibePost(stand, v.stadion.umzug > 1 ? 'arenaFertig' : 'umzugFertig', { plaetze: (v.plaetze.steh + v.plaetze.sitz).toLocaleString('de-DE') });
   else schreibePost(stand, 'bauFertig', { name, text: plus ? `${plus.toLocaleString('de-DE')} neue Plätze` : v.stadion[a.id] > 1 && a.text2 ? a.text2 : a.text });
 }
 export function ausbauFertig(stand, id, plus = 0) {
@@ -103,11 +104,16 @@ export function ausbauFertig(stand, id, plus = 0) {
   if (art) v.plaetze[art] += plus;
   if (id === 'umzug') { // alles zieht mit um, was fehlt, ist im Neubau dabei
     v.plaetze.steh += plus;
-    for (const k of UMZUG_DABEI) v.stadion[k] = Math.max(1, v.stadion[k]);
+    moderner(v.stadion, v.stadion.umzug);
     v.fans = begrenze(v.fans + VEREIN.umzugFans, 0, 100);
   }
 }
-export const UMZUG_DABEI = ['dach', 'flutlicht', 'heim', 'shop', 'internat'];
+export const UMZUG_DABEI = [{}, { dach: 1, flutlicht: 1, heim: 1, shop: 1, internat: 1 }, { dach: 1, flutlicht: 1, heim: 2, shop: 2, internat: 2, parkplatz: 1 }];
+// Ergänzt, was im neuen Ort (1 = Stadion, 2 = Arena) dabei ist. ausser: Ausbau, der gerade läuft und noch fertig wird
+export function moderner(stadion, ort, ausser) {
+  for (const [k, n] of Object.entries(UMZUG_DABEI[ort])) if (k !== ausser) stadion[k] = Math.max(n, Number(stadion[k] ?? 0));
+}
+export const ortFuer = plaetze => VEREIN.ortMax.filter(n => plaetze >= n).length; // 0 = Dorfplatz, 1 = Stadion, 2 = Arena
 // Name des nächsten, laufenden oder letzten Ausbaus: Aus dem Vereinsheim wird nach dem Umzug das Klubhaus.
 export function ausbauName(stand, id) {
   const a = ausbauDef(id), s = stand.verein.stadion;
@@ -312,7 +318,8 @@ export function ausbauNutzen(stand, id) {
   if (id === 'heizung') return { euro: null, kurz: 'Stärkerer Heimvorteil', lang: 'Die Rasenheizung macht den Heimvorteil größer, auch im Winter.' + extra };
   if (id === 'internat') return zwei ? { euro: null, kurz: 'Noch bessere Talente', lang: 'Die Akademie ersetzt das alte Internat und bringt noch bessere Talente in die eigene Jugend.' + extra }
     : { euro: null, kurz: 'Bessere Talente aus der Jugend', lang: 'Das Internat bringt jedes Jahr bessere Talente in die eigene Jugend.' + extra };
-  if (id === 'umzug') return { euro: null, kurz: 'Neues Stadion, Platz zum Wachsen', lang: `Auf den Dorfplatz passen höchstens ${VEREIN.dorfplatzMax.toLocaleString('de-DE')} Plätze. Alles zieht mit um, fehlende Gebäude und ${viel} neue Plätze sind dabei. Bis zur Einweihung wird am alten Ort gespielt.` + extra };
+  if (id === 'umzug' && zwei) return { euro: null, kurz: 'Arena am Stadtrand, alles modern', lang: `Ins Stadion passen höchstens ${VEREIN.ortMax[1].toLocaleString('de-DE')} Plätze. Mit der Arena kommen ${viel} neue Plätze, dazu Klubhaus, Akademie, großer Fanshop und Parkplatz, falls sie noch fehlen. Bis zur Einweihung wird am alten Ort gespielt.` + extra };
+  if (id === 'umzug') return { euro: null, kurz: 'Neues Stadion, Platz zum Wachsen', lang: `Auf den Dorfplatz passen höchstens ${VEREIN.ortMax[0].toLocaleString('de-DE')} Plätze. Alles zieht mit um, fehlende Gebäude und ${viel} neue Plätze sind dabei. Bis zur Einweihung wird am alten Ort gespielt.` + extra };
   const kurz = { steh: 'Preiswert, gute Stimmung', tribuene: 'Teurere Karten, mehr je Besucher', dach: '+8 % Zuschauer', flutlicht: '+4 % Zuschauer', heim: zwei ? 'Mehr Imbiss, Fans' : 'Imbiss, Fans', shop: zwei ? 'Noch ein Drittel mehr Fanartikel' : '+50 % Fanartikel', parkplatz: '+5 % Zuschauer' }[id] ?? a.text;
   if (!hs.length) return { euro: null, kurz: `${kurz} · noch kein Heimspiel`, lang: 'Nach dem ersten Heimspiel steht hier, was der Ausbau ungefähr bringt.' + extra };
   const kap = kapazitaet(stand), p = v.preise, n = hs.length;
@@ -338,14 +345,15 @@ export function naechsteStufe(stand, id) {
   if (v.stadion[id] >= a.max || gesperrt(stand, id)) return null;
   const plus = art ? platzSchritt(st, id) : id === 'umzug' ? platzSchritt(st, 'steh') : 0;
   if (art && v.plaetze.steh + v.plaetze.sitz + plus > VEREIN.platzGrenze) return null;
-  return { stufe: v.stadion[id] + 1, kosten: id === 'umzug' ? rundeGeld(bauKosten(st, id) + bauKosten(st, 'steh')) : !art && v.stadion[id] ? rundeGeld(bauKosten(st, id) * VEREIN.stufe2) : bauKosten(st, id), bau: a.bau, plus };
+  return { stufe: v.stadion[id] + 1, kosten: id === 'umzug' ? rundeGeld(bauKosten(st, id) * VEREIN.umzugFaktor[v.stadion.umzug] + bauKosten(st, 'steh')) : !art && v.stadion[id] ? rundeGeld(bauKosten(st, id) * VEREIN.stufe2) : bauKosten(st, id), bau: a.bau, plus };
 }
 // Warum ein Ausbau gerade nicht geht, obwohl er noch nicht fertig ist. Leerer Text = geht.
 export function gesperrt(stand, id) {
-  const v = stand.verein, st = stufeVon(stand), alle = v.plaetze.steh + v.plaetze.sitz, zuGross = art => alle + platzSchritt(st, art) > VEREIN.dorfplatzMax;
-  if (v.stadion.umzug) return '';
-  if (id === 'umzug') return alle >= VEREIN.umzugAb || zuGross('steh') || zuGross('tribuene') ? '' : `ab ${VEREIN.umzugAb.toLocaleString('de-DE')} Plätzen`;
-  return id === 'parkplatz' || (PLATZ_ART[id] ? zuGross(id) : ausbauDef(id).name2 && v.stadion[id]) ? 'erst nach dem Umzug' : '';
+  const v = stand.verein, st = stufeVon(stand), ort = v.stadion.umzug, alle = v.plaetze.steh + v.plaetze.sitz, zuGross = art => alle + platzSchritt(st, art) > VEREIN.ortMax[ort];
+  if (ort > 1) return '';
+  if (id === 'umzug') return alle >= VEREIN.umzugAb[ort] || zuGross('steh') || zuGross('tribuene') ? '' : `ab ${VEREIN.umzugAb[ort].toLocaleString('de-DE')} Plätzen`;
+  if (PLATZ_ART[id]) return zuGross(id) ? 'erst nach dem Umzug' : '';
+  return !ort && (id === 'parkplatz' || (ausbauDef(id).name2 && v.stadion[id])) ? 'erst nach dem Umzug' : '';
 }
 // Laune des Buchhalters: Bilanz der letzten vier Spieltage, gemessen an den festen Kosten. Im Minus ist er immer verzweifelt.
 export function buchhalterLage(stand) {

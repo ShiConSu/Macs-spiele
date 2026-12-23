@@ -75,3 +75,4 @@ Gefühl: Ein fröhlicher Lehrfilm erklärt völlig gelassen, was gerade schiefge
 - 2026-12-23 · Comic-Bilder von Vorstand und Buchhalter (KI, Gemini): kühler, etwas dunkler, Ränder laufen ins Nachtblau aus · so passen sie zur Oberfläche und zu den Kabinenbildern
 - 2026-12-23 · Stadionseite bis 5.000 Plätze als Comic-Bild (KI, Gemini), Ausbauten als Einzelteile darüber, Zuschauer und Licht per Code · jeder Ausbau ist sofort sichtbar, ohne ein Bild je Kombination
 - 2026-12-23 · Stadion nach dem Umzug (bis 25.000 Plätze) als Comic: Ränge wachsen in drei Bildstufen nach der Platzzahl, moderne Gebäude und Parkplatz als Einzelteile · drei Orte statt eines Bilds je Kombination, der Aufstieg bleibt trotzdem sichtbar
+- 2026-12-23 · Arena ab 25.000 Plätzen als Comic am Stadtrand (Straßenbahn, Gewerbehallen, Skyline), drei ganze Bilder statt Einzelteile · die Umgebung wächst mit dem Verein: Dorf, Ortsrand, Stadtrand

@@ -1,5 +1,5 @@
 // Zeichnet den Dorfplatz als Comic: Grundbild, gebaute Teile, Zuschauer, Flutlichtschein, Baustelle.
-// Alles in den Maßen des Grundbilds (1440 × 810), einmal als Textur. Das Stadion nach dem Umzug: ui/stadionort.js, die Arena: ui/arena.js.
+// Alles in den Maßen des Grundbilds (1440 × 810), einmal als Textur. Das Stadion nach dem Umzug: ui/stadionort.js, die Arena: ui/arenaort.js.
 import { SCHAERFE } from './thema.js';
 import { BILD_B, BILD_H, STADION_BILDER, teileFuer, lage, bauplatz, BAUPLATZ } from '../daten/stadionbild.js';
 

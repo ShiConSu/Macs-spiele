@@ -16,7 +16,7 @@ import { EREIGNISSE, PRESSE_FRAGEN } from '../daten/medien.js';
 import { MEDIEN } from '../daten.js';
 import { WERTE_LISTE } from './spieler.js';
 import { leererMarkt } from './transfer.js';
-import { neuerVerein, PLAETZE, UMZUG_DABEI } from './verein.js';
+import { neuerVerein, PLAETZE, moderner, ortFuer } from './verein.js';
 import { neuesTraining, merkeSaisonstart, SCHWERPUNKTE, INTENSITAETEN } from './training.js';
 import { leereJugend, neuerJahrgang } from './jugend.js';
 import { zufall } from './zufall.js';
@@ -184,8 +184,9 @@ function pruefeVerein(v, stand, alt) {
   if (!zahl(v.investiert, 0, 1e10) || !p || !['steh', 'sitz', 'shirt'].every(k => ganz(p[k], ...preisGrenzen(stufe, k)))) return null;
   const vd = vereinsDaten(stand.eigen), anhang = alt ? Math.round(Math.sqrt(vd.zuschauer * l.zuschauer)) : v.anhang, pl = alt ? altePlaetze(anhang, stufe, st) : v.plaetze;
   if (!pl || !ganz(pl.steh, 0, VEREIN.platzGrenze) || !ganz(pl.sitz, 0, VEREIN.platzGrenze) || !ganz(anhang, 1, 1e6)) return null;
-  // Spielstand von vor dem Umzug: Wer schon 5.000 Plätze hat, ist umgezogen, fehlende Gebäude sind dabei (außer sie werden gerade gebaut)
-  if (v.stadion.umzug === undefined && pl.steh + pl.sitz >= VEREIN.dorfplatzMax) { st.umzug = 1; for (const k of UMZUG_DABEI) if (v.bau?.id !== k) st[k] = Math.max(1, st[k]); }
+  // Spielstand von vor den Umzügen: Wer schon 5.000 oder 25.000 Plätze hat, ist umgezogen, fehlende Gebäude sind dabei (außer sie werden gerade gebaut)
+  const alle = pl.steh + pl.sitz, ort = v.stadion.umzug === undefined ? ortFuer(alle) : alle > VEREIN.ortMax[1] ? 2 : 0;
+  if (ort > st.umzug && v.bau?.id !== 'umzug') { st.umzug = ort; moderner(st, ort, v.bau?.id); }
   if (!ganz(v.lager, 0, 1e7) || typeof v.autoBestellen !== 'boolean' || !zahl(v.fans, 0, 100)) return null;
   if (!(v.aktion === '' || AKTIONEN.some(a => a.id === v.aktion)) || !v.aktionZuletzt || !AKTIONEN.every(a => ganz(v.aktionZuletzt[a.id], -99, 1e6))) return null;
   if (!v.personal || !PERSONAL.every(x => ganz(v.personal[x.id], 0, 3))) return null;

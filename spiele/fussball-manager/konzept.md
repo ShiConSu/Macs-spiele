@@ -57,7 +57,7 @@ Was wir aus Tests der Vorbilder lernen: Spieler lieben die Breite (Sport und Wir
 - Fanzufriedenheit aus Erfolg, Preisen und Aktionen (Familientag, Autogrammstunde, Freibier).
 
 ### 8. Stadion und Verein
-- Ausbaustufen: Stehplätze, Tribünen, Überdachung, Flutlicht, Rasenheizung, Vereinsheim, Fanshop, Jugendinternat, Parkplatz. Auf den Dorfplatz passen höchstens 5.000 Plätze, dann kommt der Umzug ins Stadion: Alles zieht mit, fehlende Gebäude sind dabei. Danach gibt es für Vereinsheim, Fanshop und Internat eine zweite Stufe. Jede Stufe hat Kosten, Bauzeit und Nutzen. Manche Ligen verlangen Mindestausbau.
+- Ausbaustufen: Stehplätze, Tribünen, Überdachung, Flutlicht, Rasenheizung, Vereinsheim, Fanshop, Jugendinternat, Parkplatz. Auf den Dorfplatz passen höchstens 5.000 Plätze, dann kommt der Umzug ins Stadion: Alles zieht mit, fehlende Gebäude sind dabei. Danach gibt es für Vereinsheim, Fanshop und Internat eine zweite Stufe. Bei höchstens 25.000 Plätzen folgt der Umzug in die Arena, dort ist alles modern. Jede Stufe hat Kosten, Bauzeit und Nutzen. Manche Ligen verlangen Mindestausbau.
 - Personal: Co-Trainer, Torwarttrainer, Physio, Scout und Jugendtrainer, alle mit Qualität und Gehalt.
 
 ### 9. Vorstand, Presse und Ereignisse
