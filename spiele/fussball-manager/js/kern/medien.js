@@ -103,11 +103,11 @@ export function schlagzeile(stand, titel) {
 const lage = stand => [stand.kasse, stand.verein?.fans ?? 0, karriere(stand).vertrauen];
 export const AUSGAENGE = ['held', 'glimpflich', 'abgebrannt'];
 // Knopftext einer Wahl mit Mini-Game: bester und schlechtester Ausgang
-export const spielText = (stand, sp) => `Mini-Game, etwa 30 Sekunden. Gut: ${wirkungText(stand, sp.held.wirkung)}. Schlecht: ${wirkungText(stand, sp.abgebrannt.wirkung)}`;
-// Termine der Krisen: fester Zufall je Karriere und Saison, eine in der ersten und eine in der zweiten Saisonhälfte
+export const spielText = (stand, sp) => `Mini-Game. Gut: ${wirkungText(stand, sp.held.wirkung)}. Schlecht: ${wirkungText(stand, sp.abgebrannt.wirkung)}`;
+// Termine der Krisen: fester Zufall je Karriere und Saison, gleichmäßig über die Saison verteilt
 export function krisenTermine(stand) {
   const r = zufall((stand.seed ^ (stand.saison * 48271) ^ 0x3c1b) >>> 0), ids = EREIGNISSE.filter(e => e.krise).map(e => e.id), n = stand.plan.length;
-  if (r.zahl() < 0.5) ids.reverse();
+  for (let i = ids.length - 1; i > 0; i--) { const k = Math.floor(r.zahl() * (i + 1)); [ids[i], ids[k]] = [ids[k], ids[i]]; }
   return ids.map((id, i) => ({ id, tag: Math.max(2, Math.floor(n * (i + 0.2 + r.zahl() * 0.5) / ids.length)) }));
 }
 function moeglich(stand, e) {

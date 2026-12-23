@@ -324,3 +324,8 @@ export function naechsteStufe(stand, id) {
   if (art && v.plaetze.steh + v.plaetze.sitz + plus > VEREIN.platzGrenze) return null;
   return { stufe: v.stadion[id] + 1, kosten: bauKosten(st, id), bau: a.bau, plus };
 }
+// Laune des Buchhalters: Bilanz der letzten vier Spieltage, gemessen an den festen Kosten. Im Minus ist er immer verzweifelt.
+export function buchhalterLage(stand) {
+  const l = stand.verein.verlauf.filter(x => x.saison === stand.saison).slice(-4), summe = l.reduce((a, x) => a + x.saldo, 0), fix = (wochenGehaelter(eigenerVerein(stand)) + personalKosten(stand)) * l.length;
+  return { spieltage: l.length, summe, laune: stand.kasse < 0 || summe < fix * -0.12 ? 'schlecht' : l.length && summe > fix * 0.3 ? 'gut' : 'mittel' };
+}

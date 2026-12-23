@@ -1,3 +1,4 @@
+import { LEUTE_BILDER } from './leute.js';
 import {
   text, fett, zahl, knopf, hauptknopf, auswahlKnopf, auswahlBlatt, umschalter, wappen, tafel, zeile, position, blaettern, passend, abdunkeln, fensterRahmen,
   ton, stummKnopf, frische, hintergrund, hd, vergleich, runde1, FENSTER, KNOPF_H, T, F, K
@@ -522,6 +523,7 @@ export class Spiel extends Phaser.Scene {
   async selbsttest() {
     const t = regelTests(), ok = (name, b, info) => t.push({ name, ok: !!b, ...(info !== undefined ? { info } : {}) });
     ok('Ticker: Anzeige zeigt den echten Spielstand', this.anzeige.text === `${this.sp.tore[0]} : ${this.sp.tore[1]}`);
+    ok('Verein: alle 12 Bilder von Vorstand und Buchhalter geladen', LEUTE_BILDER.length === 12 && LEUTE_BILDER.every(n => this.textures.exists('vorstand_' + n)));
     ok('Halbzeit: alle 9 Kabinenbilder geladen', ['kreis', 'profi', 'bundes'].every(st => ['gut', 'mittel', 'schlecht'].every(g => this.textures.exists(`kabine_${st}_${g}`))));
     if (this.fertig || !this.stand.lauf) return t;
     const sicherung = JSON.stringify(this.stand.lauf), war = { pause: this.pause, auswahl: this.auswahlPlatz };

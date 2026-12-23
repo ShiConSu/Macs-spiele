@@ -6,10 +6,11 @@ import { STADION, PERSONAL, AKTIONEN, STUFEN } from '../daten/inhalte.js';
 import { VEREIN } from '../daten.js';
 import { shirtEinkauf, bestellMenge, personalLohn } from '../kern/geld.js';
 import { zeichneVorstand } from './vorstand.js';
+import { leuteBild, buchhalterBild, spruch } from './leute.js';
 import { vereinsDaten, eigenerVerein, wochenGehaelter, saisonFinanzen, euro, stufeVon } from '../kern/liga.js';
 import {
   PLAETZE, platzName, kapazitaet, zuschauer, bauen, naechsteStufe, setzePreis, bestellen, aktionPlanen, aktionMoeglich,
-  sponsorAnnehmen, setzePersonal, personalKosten, ausbauDef, auslastung, ausbauNutzen, stadionBild, aktionKosten
+  buchhalterLage, sponsorAnnehmen, setzePersonal, personalKosten, ausbauDef, auslastung, ausbauNutzen, stadionBild, aktionKosten
 } from '../kern/verein.js';
 
 const { x: X, y: Y, b: B, h: H, r: R } = INHALT, HB = (B - 16) / 2, X2 = X + HB + 16;
@@ -50,12 +51,14 @@ function finanzen(sz) {
   sz.rein(text(sz, X + 24, Y + 352, 'Fest je Spieltag', 28, T.text2).setOrigin(0, 0.5), text(sz, X + 720, Y + 352, `Gehälter ${euro(wochenGehaelter(v))}, Personal ${euro(personalKosten(s))}`, 28).setOrigin(1, 0.5));
   if (s.kasse < 0) sz.rein(text(sz, X + 24, Y + 388, `Im Minus kostet jeder Spieltag ${String(VEREIN.zins * 100).replace('.', ',')} % Zinsen.`, 24, T.schlecht).setOrigin(0, 0.5));
   else sz.rein(text(sz, X + 24, Y + 388, 'Eintritt gibt es nur bei Heimspielen.', 24, T.leise).setOrigin(0, 0.5));
-  // Rechts: Ergebnis der letzten Spieltage als Balken
-  const verlauf = s.verein.verlauf.slice(-12), max = Math.max(1000, ...verlauf.map(x => Math.abs(x.saldo))), x0 = X + 784, bb = (b2 - 48) / 12, mitte = Y + 290;
-  sz.rein(fett(sz, x0, Y + 32, 'Letzte Spieltage', 36).setOrigin(0, 0.5));
+  // Rechts: Buchhalter mit Laune, darunter das Ergebnis der letzten Spieltage als Balken
+  const lage = buchhalterLage(s); leuteBild(sz, buchhalterBild(lage.laune), X + 768, Y + 8, b2 - 16, (b2 - 16) * 9 / 16, spruch(s, 'buchhalter', lage.laune));
+  const verlauf = s.verein.verlauf.slice(-12), max = Math.max(1000, ...verlauf.map(x => Math.abs(x.saldo))), x0 = X + 784, bb = (b2 - 48) / 12, mitte = Y + 442;
+  sz.rein(fett(sz, x0, Y + 304, lage.spieltage ? `Letzte${lage.spieltage === 1 ? 'r Spieltag' : ' ' + lage.spieltage + ' Spieltage'}` : 'Letzte Spieltage', 36).setOrigin(0, 0.5));
+  if (lage.spieltage) sz.rein(zahl(sz, x0 + b2 - 48, Y + 304, plus(lage.summe), 36, farbe(lage.summe)).setOrigin(1, 0.5));
   sz.rein(sz.add.rectangle(x0, mitte, b2 - 48, 2, 0xffffff, 0.4).setOrigin(0, 0.5));
   verlauf.forEach((x, i) => {
-    const hh = Math.max(4, Math.abs(x.saldo) / max * 180);
+    const hh = Math.max(4, Math.abs(x.saldo) / max * 106);
     sz.rein(sz.add.rectangle(x0 + i * bb + 3, mitte, bb - 6, hh, x.saldo >= 0 ? F.gut : F.schlecht).setOrigin(0, x.saldo >= 0 ? 1 : 0).setRounded(3));
     sz.rein(text(sz, x0 + (i + 0.5) * bb, Y + H - 28, `${x.spieltag}.`, 24, T.leise).setOrigin(0.5));
   });

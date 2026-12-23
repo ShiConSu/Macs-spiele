@@ -3,6 +3,7 @@ import { text, fett, tafel, zeile, passend, schriftGroesse, INHALT, T, F } from 
 import { zeichneZeitung } from './zeitung.js';
 import { PRESSE_ANTWORTEN } from '../daten/medien.js';
 import { medien, ereignisDaten, entscheide, antworte, wirkungText, spielText, PRESSE_ARTEN } from '../kern/medien.js';
+import { leuteBild, vorstandsBild } from './leute.js';
 import { plakat, starteFilm, zeichneFilmrahmen, zeichneErgebnis } from './krisenpost.js';
 
 const { x: X, y: Y, b: B, h: H, r: R, u: U } = INHALT;
@@ -45,6 +46,10 @@ function briefe(sz) {
   if (60 + titel.height + brief.height > platz) brief.setFontSize(schriftGroesse(24)).setLineSpacing(4);
   if (60 + titel.height + brief.height > platz) { titel.setFontSize(schriftGroesse(28)); brief.setY(Y + 54 + titel.height); }
   sz.rein(von, titel, brief);
+  if (p.laune) { // Brief vom Vorstand: sein Gesicht zeigt, wie er es meint
+    const oben = brief.y + brief.height + 20, h = Math.min(U - 16 - oben, 340), bb = Math.min(b - 56, h * 16 / 9);
+    if (h > 150) leuteBild(sz, vorstandsBild(sz.stand, p.laune), x + 28, oben, bb, bb * 9 / 16);
+  }
   if (p.film) zeichneErgebnis(sz, p.film, x + 16, brief.y + brief.height + 14, b - 32);
   if (frage === 'ereignis') plakat(sz, x + 16, brief.y + brief.height + 16, b - 32, U - 12 - wahl.length * (hz + 8) - 8, id => waehle(sz, frage, id));
   wahl.forEach((w, i) => {

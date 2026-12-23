@@ -414,7 +414,7 @@ export const EREIGNISSE = [
       { name: 'Stehplätze zum halben Preis', wirkung: { geschenk: { id: 'steh', anteil: 0.5 } }, folge: 'Der Vertrag ist unterschrieben. Bald gibt es mehr Stehplätze.' },
       { name: 'Danke, später', wirkung: { vertrauen: 1 }, folge: 'Der Unternehmer lässt seine Karte da. Der Vorstand lobt die Sparsamkeit.' }
     ] },
-  // Krisen mit Mini-Game: beide kommen einmal je Saison (Termin in kern/medien.js)
+  // Krisen mit Mini-Game: jede kommt einmal je Saison (Termin in kern/medien.js)
   { id: 'grillbrand', titel: 'Es brennt am Grillstand!', krise: true, nur: 'heim',
     text: 'Beim Vorglühen für das Heimspiel hat sich der Grill selbstständig gemacht. Die Riesenwurst auf dem Dach schwitzt schon. Der Metzger sucht den Schlauch und findet nur Senf.',
     standard: 1, wahl: [
@@ -434,6 +434,16 @@ export const EREIGNISSE = [
         abgebrannt: { wirkung: { vertrauen: -3, kasse: -2000 }, folge: 'Der Prüfer hat genug gesehen. Es wird teuer, und der Vorstand möchte wissen, was ein „Beratungsgrillen“ ist.', schlagzeile: 'Ärger mit dem Finanzamt: {verein} muss nachzahlen' } } },
       { name: 'Steuerberater schicken', wirkung: { kasse: -700 }, folge: 'Der Steuerberater redet zwei Stunden, bis der Prüfer freiwillig geht. Die Rechnung ist pünktlich.' },
       { name: 'Alles offen zugeben', wirkung: { vertrauen: -3 }, folge: 'Der Prüfer ist gerührt, der Vorstand nicht.' }
+    ] },
+  { id: 'schwalbenschule', titel: 'Nachhilfe im Hinfallen', krise: true,
+    text: 'Unsere Stürmer fallen im Strafraum um wie nasse Säcke, kein Schiri glaubt ihnen mehr. Eine echte Schwalbe bietet Nachhilfe an. Drei strenge Trillerpfeifen sitzen in der Jury.',
+    standard: 1, wahl: [
+      { name: 'Selbst vormachen', wirkung: {}, folge: 'Sie schicken die Schwalbe auf den Rasen.', spiel: { szene: 'Schwalbe', wert: 'glaubwürdig', zahlen: [['Elfmeter bekommen', 1], ['Weiterspielen', 0], ['Gelbe Karten', -1], ['Bestnoten der Jury', 1], ['Zu laut geschrien', -1]],
+        held: { wirkung: { fans: 3, vertrauen: 1, kasse: 900 }, folge: 'Die Jury weint vor Rührung. Das Stadttheater zahlt sogar eine Gage.', schlagzeile: 'Großes Theater: {verein} fällt am schönsten' },
+        glimpflich: { wirkung: { fans: 1 }, folge: 'Zwei Pfeifen klatschen, eine schüttelt den Kopf.' },
+        abgebrannt: { wirkung: { fans: -3, vertrauen: -1, kasse: -700 }, folge: 'Alle haben es durchschaut. Der Verband schickt eine Strafe für schlechtes Schauspiel.', schlagzeile: 'Peinliche Schwalbe: Ganz Deutschland lacht über {verein}' } } },
+      { name: 'Fair bleiben', wirkung: { fans: -1, vertrauen: 1 }, folge: 'Ab sofort bleiben alle stehen. Der Vorstand ist stolz, die Fans gähnen.' },
+      { name: 'Theaterkurs bezahlen', wirkung: { kasse: -500, fans: 1 }, folge: 'Die Stürmer sterben jetzt sehr überzeugend, leider auch beim Abendessen.' }
     ] }
 ];
 // Pressekonferenz vor dem nächsten Spiel. Die Lage bestimmt die Frage.

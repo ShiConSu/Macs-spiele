@@ -37,8 +37,8 @@ Gefühl: Ein fröhlicher Lehrfilm erklärt völlig gelassen, was gerade schiefge
 - Kulissen: Jedes Mini-Game hat einen eigenen Ort in zwei Fassungen, Dorfplatz (Stufe 1 bis 4: Holz, geflickt, Bier) und Arena (Stufe 5 bis 8: Schwarz-Weiß-Gold, Sekt, übertriebener Luxus). Alles Spielrelevante steht in beiden an derselben Stelle. Jede Kulisse zeigt auf den ersten Blick Fußball (Tor, Linien, Anzeigetafel, Eckfahne, Ball), keine beliebige Landschaft
 - Humor: Die Hauptfigur bleibt höflich und heiter. Höchstens drei Schilderwitze je Bild. Jeder Witz muss ohne Erklärung verständlich sein
 - Ort im Spiel: Der Film läuft im Mailfenster, nie bildschirmfüllend, das Büro bleibt leicht abgedunkelt sichtbar. Anzeigen stehen über dem Film, Karten und Anzeigen in Büro-Schriftgröße. Danach zeigt die Mail Bild, Note, Zahlen und die Folgen für den Verein
-- Hauptfigur: Jedes Mini-Game hat eine eigene, die erkennbar an diesen Ort gehört (Wurst am Grillstand, Sparschwein mit Vereinsschal beim Steuerprüfer). Keine Figur wandert ohne Grund in ein anderes Mini-Game
-- Gegenspieler: Jedes Mini-Game hat eine eigene Figur mit einfacher Grundform (Flamme beim Brand, Bleistift beim Steuerprüfer). Ihre Haltung kündigt an, was gleich passiert, dazu gehört immer ein kurzer Ton
+- Hauptfigur: Jedes Mini-Game hat eine eigene, die erkennbar an diesen Ort gehört (Wurst am Grillstand, Sparschwein mit Vereinsschal beim Steuerprüfer, Schwalbe in kurzer Hose in der Schwalbenschule). Keine Figur wandert ohne Grund in ein anderes Mini-Game
+- Gegenspieler: Jedes Mini-Game hat eine eigene Figur mit einfacher Grundform (Flamme beim Brand, Bleistift beim Steuerprüfer, drei Trillerpfeifen als Jury). Ihre Haltung kündigt an, was gleich passiert, dazu gehört immer ein kurzer Ton
 - Nie: Maskottchen, Posen oder Farben bekannter Spiele (kein Werbemännchen mit gehobenem Daumen oder Zwinkern, kein blau-gelber Anzug), echte Marken; spielwichtiger Text nur im Bild
 
 ## Oberfläche (Vorgaben für ui-design)
@@ -72,3 +72,4 @@ Gefühl: Ein fröhlicher Lehrfilm erklärt völlig gelassen, was gerade schiefge
 - 2026-12-23 · Schlafender Torwart aus allen Kulissen entfernt, Sparschwein statt Wurst beim Steuerprüfer · beides war ohne Erklärung nicht verständlich
 - 2026-12-23 · Mini-Games laufen im Mailfenster statt im Vollbild, ausführliches Ergebnis in der Mail · der Spieler bleibt gefühlt im eigentlichen Spiel
 - 2026-12-23 · „Film ab“ und Lektionsnummern entfernt · der Stil ist Lehrfilm, die Handlung ist Vereinsalltag
+- 2026-12-23 · Comic-Bilder von Vorstand und Buchhalter (KI, Gemini): kühler, etwas dunkler, Ränder laufen ins Nachtblau aus · so passen sie zur Oberfläche und zu den Kabinenbildern
