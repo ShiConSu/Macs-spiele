@@ -4,7 +4,6 @@ import { AUFTRAEGE, STAB_LEUTE, WIRKUNGEN, STAB_ZEICHEN, STAB } from '../daten/s
 import { POKAL } from '../daten.js';
 import { zufall } from './zufall.js';
 import { neuesSpiel, eigenerVerein, stufeVon } from './liga.js';
-import { analyse } from './halbzeit.js';
 import { spieltagSpielen, testSpiel, starteSpieltag, naechsteMinute, istHalbzeit } from './spieltag.js';
 import { elfmeterSchiessen } from './pokal.js';
 import { scoutTipp } from './transfer.js';
@@ -13,7 +12,7 @@ import { trainingsWoche } from './training.js';
 import { exportText, importText } from './speicher.js';
 import {
   personal, personVon, personDaten, auftragVon, eingearbeitet, stabWert, wirkungListe, eigenschaft, lohnVon, personalKosten, abfindung, bewerber, einstellen, trennen, setzeAuftrag,
-  setzePersonal, dauerMitPhysio, verletzungsFaktor, abwehrHilfe, kenntSchwaeche
+  setzePersonal, dauerMitPhysio, verletzungsFaktor, abwehrHilfe, scoutHilft
 } from './stab.js';
 
 const kopie = s => JSON.parse(JSON.stringify(s)), ROLLEN = PERSONAL.map(p => p.id);
@@ -69,8 +68,8 @@ export function stabTests(ok) {
   // Scout
   const Sc = neuesSpiel(4200); setze(Sc, 'scout', 'adler', 'gegner'); starteSpieltag(Sc); for (let i = 0; i < 70 && !istHalbzeit(Sc); i++) naechsteMinute(Sc);
   const Oh = kopie(Sc); setzePersonal(Oh, 'scout', 0);
-  ok('Scout „Gegner ausspähen“: Schwäche ist sicher bekannt, ohne Scout nicht', kenntSchwaeche(Sc) && !kenntSchwaeche(Oh) && analyse(Sc) && analyse(Oh));
-  let kennt = 0; const Ha = kopie(S); setze(Ha, 'scout', 'spaetling', 'gegner'); for (let i = 0; i < 200; i++) { Ha.spieltag = i; kennt += kenntSchwaeche(Ha); }
+  ok('Scout „Gegner ausspähen“: hilft zur Halbzeit sicher, ohne Scout nicht', scoutHilft(Sc) && !scoutHilft(Oh));
+  let kennt = 0; const Ha = kopie(S); setze(Ha, 'scout', 'spaetling', 'gegner'); for (let i = 0; i < 200; i++) { Ha.spieltag = i; kennt += scoutHilft(Ha); }
   ok('Scout Anfänger: kennt die Schwäche in etwa der Hälfte der Spiele', kennt > 75 && kennt < 125, kennt);
   const Ma = kopie(S); setze(Ma, 'scout', 'guckert', 'markt'); Ma.kasse = 20000; const vorPost = Ma.post.length; let tipps = 0; for (let i = 0; i < 12; i++) { Ma.verein.zaehler++; if (scoutTipp(Ma)) tipps++; }
   const Mg = kopie(Ma); setze(Mg, 'scout', 'guckert', 'gegner');
@@ -84,7 +83,7 @@ export function stabTests(ok) {
   const R = importText(exportText(N)); setzeAuftrag(N, 'co', 'extra'); const R2 = importText(exportText(N));
   ok('Speichern: Stab samt laufendem Wechsel übersteht Export und Import', R.ok && R2.ok && JSON.stringify(R2.stand.verein.stab) === JSON.stringify(N.verein.stab));
   const Al = kopie(S); delete Al.verein.stab; Al.verein.personal = { co: 3, tw: 2, physio: 0, scout: 2, jugend: 1 }; const al = importText(exportText(Al));
-  ok('Alter Spielstand: jede besetzte Stelle bekommt eine Person mit gleichem Können und wirkt sofort', al.ok && ROLLEN.every(r => (personVon(al.stand, r)?.k ?? 0) === Al.verein.personal[r] && (!personal(al.stand, r) || eingearbeitet(al.stand, r))) && kenntSchwaeche(al.stand));
+  ok('Alter Spielstand: jede besetzte Stelle bekommt eine Person mit gleichem Können und wirkt sofort', al.ok && ROLLEN.every(r => (personVon(al.stand, r)?.k ?? 0) === Al.verein.personal[r] && (!personal(al.stand, r) || eingearbeitet(al.stand, r))) && scoutHilft(al.stand));
   const schlecht = f => { const Q = kopie(S); f(Q.verein.stab); return !importText(exportText(Q)).ok; };
   ok('Speichern (Gegenprobe): falsche Person, falscher Auftrag, falsche Zahlen werden abgelehnt', schlecht(s => { s.co.wer = 'eisenhut'; }) && schlecht(s => { s.co.auftrag = 'zaubern'; }) && schlecht(s => { s.co.nutzen = -5; }) && schlecht(s => { s.co.seit = 99; }) && schlecht(s => { delete s.tw; }) && !schlecht(() => {}));
 }

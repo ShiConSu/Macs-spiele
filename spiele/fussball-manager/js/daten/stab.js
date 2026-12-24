@@ -15,7 +15,7 @@ export const WIRKUNGEN = {
   heilen: x => mehr(x, 'kürzere Verletzungen', 'längere Verletzungen'),
   vorbeugen: x => mehr(x, 'weniger Verletzungen', 'mehr Verletzungen'),
   lockern: x => `${punkte(x)} Frische ${x > 0 ? 'mehr' : 'weniger'} für alle, die gespielt haben`,
-  spicken: x => (x >= 1 ? 'Verrät zur Halbzeit, welcher Beobachter sich irrt' : `Chance ${pz(x)}: verrät den falschen Beobachter`),
+  spicken: x => (x >= 1 ? 'Streicht zur Halbzeit eine falsche Antwort' : `Chance ${pz(x)}: streicht eine falsche Antwort`),
   tipp: x => (x > 0 ? `Meldet alle ${tippAbstand(x)} Spieltage einen Spieler, der euch hilft` : ''),
   berichte: x => mehr(x, 'günstigere Scout-Berichte', 'teurere Scout-Berichte'),
   sichtungPreis: x => mehr(x, 'günstigerer Sichtungstag', 'teurerer Sichtungstag'),
@@ -65,7 +65,7 @@ export const AUFTRAEGE = {
   scout: {
     grund: () => ({}),
     liste: [
-      { id: 'gegner', name: 'Gegner ausspähen', text: 'Verrät zur Halbzeit, welcher Beobachter sich beim Gegner irrt.', wirkung: k => ({ spicken: [0, 0.5, 1, 1][k] }) },
+      { id: 'gegner', name: 'Gegner ausspähen', text: 'Streicht zur Halbzeit eine falsche Antwort beim Bericht des Co-Trainers.', wirkung: k => ({ spicken: [0, 0.5, 1, 1][k] }) },
       { id: 'markt', name: 'Markt beobachten', text: 'Meldet Spieler, die euch helfen und bezahlbar sind.', wirkung: k => ({ tipp: k }) },
       { id: 'talente', name: 'Dorfplätze', text: 'Bessere Kandidaten am Sichtungstag, für weniger Geld.', wirkung: k => ({ sichtung: 0.4 * k, sichtungPreis: 0.15 * k }) }
     ]
