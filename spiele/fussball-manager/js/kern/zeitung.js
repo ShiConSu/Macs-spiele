@@ -35,7 +35,7 @@ export function artikel(stand, a) {
   const naechste = stand.plan[a.spieltag]?.find(x => x.includes(stand.eigen));
   const w = { verein: vereinsDaten(stand.eigen).name, gegner: vereinsDaten(zuhause ? e.gast : e.heim).name, ich, du, platz: p, punkte: z.pkt, tore: `${z.tf}:${z.tg}`,
     naechster: naechste ? vereinsDaten(naechste.find(id => id !== stand.eigen)).name : '', wo: naechste?.[0] === stand.eigen ? 'zu Hause' : 'auswärts' };
-  const f = t => t.replace(/\{(\w+)\}/g, (_, k) => w[k] ?? '');
+  const f = t => t.replace(/\{(\w+)\}/g, (_, k) => w[k] ?? '').replace(/(?<!\d)1 Punkten?\b/g, '1 Punkt').replace('Erst 1 Punkt stehen', 'Erst 1 Punkt steht');
   const satz = [wahl(ZEITUNG_TEXT[art]), wahl(p === 1 ? ZEITUNG_TEXT.erster : p <= n / 3 ? ZEITUNG_TEXT.oben : p > n - n / 4 ? ZEITUNG_TEXT.unten : ZEITUNG_TEXT.mitte, 1), naechste ? wahl(ZEITUNG_TEXT.ausblick, 2) : ZEITUNG_TEXT.ende, wahl(ZEITUNG_TEXT.stimme, 3)].map(f);
   if (a.bild) satz.splice(1, 0, EIGEN_ARTIKEL[nr % EIGEN_ARTIKEL.length].replace('{voll}', a.bild.wer)); // Eigengewächs auf dem Foto
   return { art, satz, tabelle: tab, partien: tag, platz: p, stimme: (nr + 3) % ZEITUNG_TEXT.stimme.length, naechster: naechste ? { id: naechste.find(id => id !== stand.eigen), zuhause: naechste[0] === stand.eigen } : null };

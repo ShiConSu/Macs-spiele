@@ -51,11 +51,11 @@ function ausschnitt(sz, c, w, h, quelle, rand = 0, oben = 0.5) {
 }
 // Aufmacher: gemalte Szene zum Ergebnis, jede dritte Ausgabe das eigene Stadion, ohne Szene die Kabine. Liefert die Bildzeile.
 function foto(sz, x, y, b, h, art, nr) {
-  const st = sz.stand, stadion = art === 'archiv' || nr % 3 === 0, szene = !stadion && sz.textures.exists('zeitung_' + art), vd = vereinsDaten(st.eigen);
+  const st = sz.stand, stadion = art === 'archiv' || nr % 3 === 0, bild = `zeitung_${art}_${krisenOrt(stufeVon(st))}`, szene = !stadion && sz.textures.exists(bild), vd = vereinsDaten(st.eigen);
   const kabine = `kabine_${kabinenStufe(st)}_${{ kantersieg: 'gut', sieg: 'gut', remis: 'mittel' }[art] ?? 'schlecht'}`;
-  const key = JSON.stringify([Math.round(b), Math.round(h), stadion ? [stadionBild(st), st.eigen, bandenFirmen(st)] : szene ? art : kabine]);
+  const key = JSON.stringify([Math.round(b), Math.round(h), stadion ? [stadionBild(st), st.eigen, bandenFirmen(st)] : szene ? bild : kabine]);
   druck(sz, 'zeitungsfoto', x, y, b, h, key, (c, w, hh) => {
-    if (!stadion) return ausschnitt(sz, c, w, hh, szene ? 'zeitung_' + art : kabine, szene ? 0 : 0.18);
+    if (!stadion) return ausschnitt(sz, c, w, hh, szene ? bild : kabine, szene ? 0.1 : 0.18, szene ? 0.62 : 0.5);
     const o = { ausbau: stadionBild(st), farbe1: vd.farbe1, farbe2: vd.farbe2, voll: { steh: 0.8, sitz: 0.8 }, firmen: bandenFirmen(st) }, male = comicOrt(sz, o.ausbau);
     if (male) maleAusschnitt(male, 'foto')(sz, c, w, hh, o); else maleArena(c, w, hh, { kamera: 'foto', ...o });
   });
@@ -110,7 +110,7 @@ export function zeichneZeitung(sz) {
   passend(satz(sz, links, oben + fh + 3, zeile, 15, { fontStyle: 'italic', color: GRAU }), fb);
   // Stimme des Tages unter dem Bild
   if (stimmeH) {
-    const sy = unten - 78, bild = sz.textures.exists('zeitungsteile') ? 76 : 0;
+    const sy = unten - 78, bild = sz.textures.exists('zeitungsteile') ? 88 : 0;
     g.fillStyle(GRUEN, 0.1).fillRect(links, sy, fb, 78); g.fillStyle(GRUEN, 1).fillRect(links, sy, 4, 78);
     if (bild) { const f = sz.rein(sz.add.image(links + 52, unten, 'zeitungsteile', STIMMENBILD[art.stimme]).setOrigin(0.5, 1)); f.setScale(Math.min(84 / f.height, 84 / f.width)); }
     satz(sz, links + 18 + bild, sy + 8, 'Am Spielfeldrand', 15, { fontStyle: 'bold', color: ROT });

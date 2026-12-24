@@ -1,6 +1,7 @@
 // Bilder der Zeitung (assets/bilder/zeitung/). Was hier fehlt, ersetzt die Zeitung durch vorhandene Bilder.
-export const ZEITUNGSBILDER = []; // Aufmacherfotos je Spielausgang: 'kantersieg', 'sieg', 'remis', 'niederlage', 'debakel'
-export const ZEITUNGSTEILE = false; // true: Atlas teile.webp/json mit den kleinen Bildern unten
+// Aufmacher je Ort (Kreisliga, Profi, Bundesliga wie bei den Mini-Games) und Spielausgang; fehlt ein Ort, zeigt die Zeitung die Kabine
+const SZENEN = ['kantersieg', 'sieg', 'remis', 'niederlage', 'debakel'];
+export const ZEITUNGSBILDER = ['kreisliga'].flatMap(ort => SZENEN.map(art => `${art}_${ort}`));
 // Kleines Bild zu einer Meldung: Ereignis (Kennung aus daten/medien.js und daten/nachwuchs.js) → Bild im Atlas
 export const MELDUNGSBILD = {
   hund: 'hund', erbe: 'hund', maskottchen: 'maskottchen', fernsehen: 'kamera', reporter: 'kamera', influencer: 'kamera', phrasenschwein: 'kamera',
