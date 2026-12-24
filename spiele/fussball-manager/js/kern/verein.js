@@ -371,7 +371,10 @@ export function naechsteStufe(stand, id) {
 export function gesperrt(stand, id) {
   const v = stand.verein, st = stufeVon(stand), ort = v.stadion.umzug, alle = v.plaetze.steh + v.plaetze.sitz, zuGross = art => alle + platzSchritt(st, art) > VEREIN.ortMax[ort];
   if (ort > 1 || (!PLATZ_ART[id] && id !== 'umzug' && v.stadion[id] >= ausbauDef(id).max)) return '';
-  if (id === 'umzug') return alle >= VEREIN.umzugAb[ort] || zuGross('steh') || zuGross('tribuene') ? '' : `ab ${VEREIN.umzugAb[ort].toLocaleString('de-DE')} Plätzen`;
+  if (id === 'umzug') {
+    if ((!ort && st >= VEREIN.umzugLiga) || alle >= VEREIN.umzugAb[ort] || zuGross('steh') || zuGross('tribuene')) return '';
+    return ort ? `ab ${VEREIN.umzugAb[ort].toLocaleString('de-DE')} Plätzen` : `ab der ${ligaDaten(VEREIN.umzugLiga).kurz}`;
+  }
   if (PLATZ_ART[id]) return zuGross(id) ? 'erst nach dem Umzug' : '';
   return ortNoetig(id, v.stadion[id] + 1) > ort ? (ort ? 'erst in der Arena' : 'erst nach dem Umzug') : '';
 }

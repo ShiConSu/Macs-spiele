@@ -79,6 +79,8 @@ export function zentraleTests(ok) {
   ok('Umzug: auf dem kleinen Dorfplatz gesperrt, ebenso Parkplatz und zweite Stufen', ['umzug', 'parkplatz', 'heim'].every(id => gesperrt(U, id) && !naechsteStufe(U, id) && !bauen(U, id).ok) && !gesperrt(U, 'shop'));
   uv.plaetze = { steh: VEREIN.ortMax[0] - 200, sitz: 200 };
   ok('Umzug: Bei 5.000 Plätzen ist der Dorfplatz voll, der Umzug geht', gesperrt(U, 'steh') && gesperrt(U, 'tribuene') && !gesperrt(U, 'umzug') && ausbauName(U, 'heim') === 'Vereinsheim');
+  const klein = stufe => { const K = neuesSpiel(780, VEREINE.find(v => v.stufe === stufe).id); K.verein.stadion.umzug = 0; K.verein.plaetze = { steh: 400, sitz: 100 }; return K; };
+  ok('Umzug: ab der Regionalliga auch mit kleinem Platz, darunter nicht', !gesperrt(klein(4), 'umzug') && naechsteStufe(klein(4), 'umzug').kosten > 0 && gesperrt(klein(3), 'umzug') === 'ab der Regionalliga');
   const fans = uv.fans, n0 = naechsteStufe(U, 'umzug'), geld = U.kasse, b = bauen(U, 'umzug');
   ok('Umzug: kostet den genannten Preis und bringt neue Plätze', b.ok && geld - U.kasse === n0.kosten && uv.bau.plus === n0.plus && n0.plus > 0);
   uv.bau = null; ausbauFertig(U, 'umzug', n0.plus);
