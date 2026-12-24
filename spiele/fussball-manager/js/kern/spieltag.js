@@ -13,7 +13,7 @@ import { jugendWoche } from './jugend.js';
 import { spieltagFinanzen } from './verein.js';
 import { stabWert, abwehrHilfe, verletzungsFaktor, dauerMitPhysio, scoutHilft, merkeNutzen } from './stab.js';
 import { zufall } from './zufall.js';
-import { fensterPruefen, angeboteErzeugen, scoutTipp } from './transfer.js';
+import { fensterPruefen, angeboteErzeugen, scoutTipp, vertragsWarnung } from './transfer.js';
 import { positionsStaerke } from './spieler.js';
 import { eigenSpieltag } from './eigengewaechs.js';
 import { medien, vorDemSpiel, nachDemSpiel, neueMedienFragen } from './medien.js';
@@ -453,6 +453,7 @@ export function beendeSpieltag(stand) {
   if (pokalFaellig(stand) && !imPokal(stand)) pokalRunde(stand);
   fensterPruefen(stand);
   angeboteErzeugen(stand);
+  vertragsWarnung(stand); // rechtzeitig vor teuren automatischen Verlängerungen
   if (saisonVorbei(stand)) saisonAbschluss(stand);
   else {
     const ausfaelle = ersetzeAusfaelle(eigen);

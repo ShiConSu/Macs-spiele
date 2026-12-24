@@ -8,7 +8,7 @@ import { erzeugeSpieler, staerke, gehalt, marktwert, WERTE_LISTE } from './spiel
 import { scoutKosten, scoutFehler } from './verein.js';
 import { personal, tippFaellig, merkeNutzen } from './stab.js';
 import { VEREIN } from '../daten.js';
-import { vereinsDaten, eigenerVerein, spielerVon, besteElf, plaetze, schnittStaerke, buche, schreibePost, euro, verfuegbar, ligaIds, basisStaerke, stufeVon } from './liga.js';
+import { vereinsDaten, eigenerVerein, spielerVon, besteElf, plaetze, schnittStaerke, buche, schreibePost, euro, verfuegbar, ligaIds, basisStaerke, stufeVon, wochenGehaelter } from './liga.js';
 import { eigenAbschied, eigenHeimkehr, gehaltsTreue } from './eigengewaechs.js';
 import { rekordeTransfer } from './rekorde.js';
 import { niveau, rundeGeld } from './geld.js';
@@ -370,6 +370,30 @@ function kiListen(stand, r) {
 
 // ---------- Saisonwechsel ----------
 // Auslaufende Verträge: eigene Spieler ohne Verlängerung gehen (außer der Kader würde zu klein), Computer-Vereine verlängern meist.
+// Wen das Spiel am Saisonende automatisch zum üblichen Gehalt verlängert, weil der Kader sonst zu klein wird (gleiche Reihenfolge wie unten).
+export function autoVerlaengert(stand) {
+  const v = eigenerVerein(stand), liste = [];
+  let n = v.kader.length;
+  for (const s of [...v.kader].sort((a, b) => staerke(a) - staerke(b))) {
+    const aus = s.vertrag.bis <= stand.saison, alter = s.alter + 1; // zum Saisonwechsel sind alle ein Jahr älter
+    if ((aus && alter >= TRANSFER.karriereEnde) || alter >= TRANSFER.karriereEndeSpaet) n--;
+    else if (!aus) continue;
+    else if (n <= TRANSFER.kaderMin) liste.push({ s, jetzt: s.vertrag.gehalt, neu: gehalt(staerke(s), niv(stand)) });
+    else n--;
+  }
+  return liste;
+}
+// Brief zur Winterpause (dann lässt sich noch einkaufen) und kurz vor Schluss, wenn das spürbar teurer wird.
+export function vertragsWarnung(stand) {
+  const tage = stand.plan.length;
+  if (stand.spieltag !== tage / 2 && stand.spieltag !== tage - TRANSFER.warnungVorEnde) return false;
+  const liste = autoVerlaengert(stand).filter(x => x.neu > x.jetzt).sort((a, b) => (b.neu - b.jetzt) - (a.neu - a.jetzt)), mehr = liste.reduce((a, x) => a + x.neu - x.jetzt, 0);
+  if (!liste.length || mehr < TRANSFER.warnungAb * wochenGehaelter(eigenerVerein(stand))) return false;
+  const rest = liste.length - 3;
+  schreibePost(stand, 'vertragWarnung', { namen: liste.slice(0, 3).map(x => `${x.s.name} (von ${euro(x.jetzt)} auf ${euro(x.neu)})`).join(', ') + (rest > 1 ? ` und ${rest} weitere` : rest ? ' und einen weiteren' : ''), mehr: euro(mehr), anzahl: TRANSFER.kaderMin });
+  return true;
+}
+
 export function vertraegeZumSaisonende(stand, r, alteSaison) {
   if (!stand.markt) stand.markt = leererMarkt();
   const eigeneAbgaenge = [], eigeneJugend = [], m = stand.markt;
