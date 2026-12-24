@@ -15,7 +15,6 @@ export const TRANSFER = {
   wechselAufschlag: 1.15, verlaengerungAufschlag: 1.05,          // Gehaltswunsch = Gehalt nach Stärke × Aufschlag
   gegenangebotAb: 0.8,      // ab so viel vom Wunsch gibt es ein Gegenangebot statt einer Absage
   maxVersuche: 3,           // gescheiterte Angebote je Spieler und Fenster
-  zuGutAbstand: 3.5,        // so viel stärker als dein Schnitt: „Verein zu klein“
   rolleMax: 3,              // so viele Bessere auf seiner Position: „keine Rolle“
   angebotChance: 0.75, ungefragtChance: 0.12, kiKaufChance: 0.3, kiVerlaengert: 0.7, karriereEnde: 34, karriereEndeSpaet: 36, karriereEndeFrei: 33, jugendAbstand: 4
 };
@@ -161,6 +160,21 @@ export const KARRIERE = {
   pleite: 7000,                            // so tief darf die Kasse in der Kreisliga ins Minus (höhere Ligen: LIGEN.geld)
   angeboteEntlassen: 3, rufFuerAngebot: 50
 };
+// Prestige des Vereins (kern/prestige.js): 0 bis 100, je Liga ein üblicher Wert. Alle Wirkungen hängen vom Abstand dazu ab.
+export const PRESTIGE = {
+  grund: 10, jeLiga: 10,                   // übliches Prestige: Kreisliga 10 bis 1. Liga 80
+  abstand: [-10, 20],                      // so weit unter und über dem Üblichen kann ein Verein liegen
+  groesse: 5, groesseMax: 5,               // Start: doppelt so viele Zuschauer wie üblich = +5, höchstens ±5
+  tempo: 0.5,                              // je Saisonwechsel die Hälfte des Wegs zum Zielwert
+  vorschauAb: 5,                           // ab diesem Spieltag zählt der jetzige Tabellenplatz in der Vorschau
+  erfolg: { gewichte: [0.5, 0.3, 0.2], platz: 6, meister: 5, pokal: 4, aufstieg: 3, abstieg: -4, min: -6, max: 10 }, // letzte drei Saisons, neueste zuerst
+  gebaeude: { punkte: { umzug: 2, dach: 0.5, flutlicht: 1, heizung: 0.5, heim: 0.5, shop: 0.5, internat: 0.75, parkplatz: 0.5 }, max: 6 }, // je Stufe über dem in der Liga Üblichen
+  herz: { fansMitte: 55, fans: 3, eigen: { eigen: 0.2, liebling: 0.7, ikone: 1.5 }, eigenMax: 2, zwielicht: 1, min: -4, max: 4 },
+  transferGrenze: 3, transferJePunkt: 20,  // Spieler sagen zu, wenn sie höchstens 3 Punkte stärker sind als dein Schnitt; je 20 Prestige ein Punkt mehr
+  gehaltJePunkt: 0.0025, sponsorJePunkt: 0.005, // höchstens 5 % weniger Gehaltswunsch, 10 % mehr Sponsorengeld
+  erwartungAb: 10                          // so weit über dem Üblichen erwartet der Vorstand einen Platz mehr
+};
+export const PRESTIGE_STUFEN = [{ ab: 0, name: 'Dorfverein' }, { ab: 15, name: 'Ortsgröße' }, { ab: 30, name: 'Stolz der Region' }, { ab: 45, name: 'Bekannter Name' }, { ab: 60, name: 'Traditionsklub' }, { ab: 75, name: 'Spitzenklub' }, { ab: 90, name: 'Legende' }];
 // Vorstand: Saisonziel verhandeln, Wünsche während der Saison, Anträge (je Saison einmal).
 export const VORSTAND = {
   ziele: {

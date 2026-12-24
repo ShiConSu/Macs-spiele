@@ -6,6 +6,7 @@ import { zufall } from './zufall.js';
 import { ligaDaten, rundeGeld, bauKosten, platzSchritt, aktionPreis, gebuehr, shirtEinkauf, bestellMenge, lagerMax, preisGrenzen } from './geld.js';
 import { personal, personalKosten, stabWert, neuerStab, nutzenNeueSaison } from './stab.js';
 import { vereinsDaten, eigenerVerein, wochenGehaelter, buche, schreibePost, euro, platz, stufeVon, ligaIds } from './liga.js';
+import { startPrestige } from './prestige.js';
 import { PLAETZE, offenePlaetze, jePlatz, angebote, vertragAus, sponsorenPruefen, sponsorenGeld, sponsorenFans, vertragsEnde } from './sponsoren.js';
 
 const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -26,6 +27,7 @@ export function neuerVerein(stand) {
     sponsoren: jePlatz(() => null), sponsorAngebote: jePlatz(() => []), sponsorLeer: jePlatz(() => 0),
     personal: START_PERSONAL(), stab: neuerStab(START_PERSONAL()), verlauf: [], sponsorNr: 0, zaehler: 0, heimspiele: []
   };
+  v.prestige = startPrestige(stand); v.prestigeVor = v.prestige;
   stand.verein = v;
   // Der alte Hauptsponsor bleibt eine Saison, für die anderen Plätze gibt es gleich Angebote
   v.sponsoren.haupt = vertragAus(angebote(stand, r, 'haupt')[1], stand.saison);
@@ -43,6 +45,12 @@ export function startPlaetze(anhang, stufe) {
 }
 // Größere Vereine haben Flutlicht, Vereinsheim, Dach und mehr schon von Anfang an.
 const startAusbau = stufe => ({ flutlicht: stufe >= 3, heim: stufe >= 3, dach: stufe >= 4, shop: stufe >= 4, heizung: stufe >= 5, internat: stufe >= 5 });
+// Gebäude, die ein durchschnittlicher Verein einer Liga hat (Vergleich fürs Prestige)
+export function ueblicherAusbau(stufe) {
+  const p = startPlaetze(ligaDaten(stufe).zuschauer, stufe), ort = ortFuer(p.steh + p.sitz), bauten = { ...startAusbau(stufe), umzug: ort };
+  if (ort) moderner(bauten, ort);
+  return bauten;
+}
 export const kapazitaet = stand => ({ steh: stand.verein.plaetze.steh, sitz: stand.verein.plaetze.sitz });
 // Was die Stadiongrafik zeigt: Ränge nach Zahl der Plätze. gross = 1 ab 5.000, 2 ab 25.000 Plätzen (ui/arena.js),
 // rang = Stufe 1 bis 3 im Stadion (ui/stadionort.js), arenaRang in der Arena (ui/arenaort.js)
