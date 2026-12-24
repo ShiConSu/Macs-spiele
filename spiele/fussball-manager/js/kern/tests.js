@@ -5,6 +5,7 @@ import { stabTests } from './tests-stab.js';
 import { weltTests } from './tests-welt.js';
 import { zentraleTests } from './tests-zentrale.js';
 import { zeitungTests } from './tests-zeitung.js';
+import { nachwuchsTests } from './tests-nachwuchs.js';
 import { tickerTests } from './tests-ticker.js';
 import { minispielTests } from './tests-minispiele.js';
 import { VEREINE, FORMATIONEN, SPERRE } from '../daten/inhalte.js';
@@ -630,7 +631,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   ok('Ereignis: Bedingungen werden beachtet (Bus nur vor Auswärtsspielen, Regen nur vor Heimspielen)', (() => { const B = neuesSpiel(712), z = naechstesSpielTest(B).zuhause; return z ? neuesEreignis(B, rr, 'bus') === null && !!neuesEreignis(B, rr, 'regen') : neuesEreignis(B, rr, 'regen') === null && !!neuesEreignis(B, rr, 'bus'); })());
   ok('Ereignis: Flutlicht-Ereignis nur mit Flutlicht', (() => { const F = neuesSpiel(713); if (F.verein.stadion.flutlicht) return true; return neuesEreignis(F, rr, 'flutlicht') === null; })());
   ok('Ereignis: Spielername wird eingesetzt', (() => { const F = neuesSpiel(714), e = neuesEreignis(F, rr, 'fernsehen'), s = eigenerVerein(F).kader.find(x => x.id === e.spieler); return s && F.post[0].titel === `${s.name} soll ins Fernsehen` && !F.post[0].text.includes('{'); })());
-  ok('Ereignis: alle Ereignisse haben eine gültige Standardwahl und Wirkungen', EREIGNISSE.every(e => e.wahl.length >= 2 && e.wahl[e.standard] && e.wahl.every(w => w.name && w.folge && Object.keys(w.wirkung).every(k => ['kasse', 'umsatz', 'fans', 'vertrauen', 'ruf', 'moral', 'frische', 'spielerFrische', 'heilen', 'geschenk', 'laune'].includes(k)) && (!w.wagnis || (w.wagnis.chance > 0 && w.wagnis.chance < 1 && w.wagnis.gut && w.wagnis.schlecht && w.wagnis.folgeGut && w.wagnis.folgeSchlecht)))));
+  ok('Ereignis: alle Ereignisse haben eine gültige Standardwahl und Wirkungen', EREIGNISSE.every(e => e.wahl.length >= 2 && e.wahl[e.standard] && e.wahl.every(w => w.name && w.folge && Object.keys(w.wirkung).every(k => ['kasse', 'umsatz', 'fans', 'vertrauen', 'ruf', 'moral', 'frische', 'spielerFrische', 'heilen', 'geschenk', 'laune', ...(e.talent ? ['monate', 'verkauf'] : [])].includes(k)) && (!w.wagnis || (w.wagnis.chance > 0 && w.wagnis.chance < 1 && w.wagnis.gut && w.wagnis.schlecht && w.wagnis.folgeGut && w.wagnis.folgeSchlecht)))));
   // Pressekonferenz
   const P7 = neuesSpiel(715), immer = { zahl: () => 0, wahl: a => a[0] };
   const pr = neuePresse(P7, immer);
@@ -917,7 +918,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
     const m = mentorKandidaten(A, ta)[0];
     if (!ta || !m) continue;
     pf++; const r1 = setzeMentor(A, ta.id, m.id);
-    const tb = jugend(B).spieler.find(x => x.id === ta.id), vor = staerke(ta);
+    const tb = jugend(B).spieler.find(x => x.id === ta.id), vor = staerke(ta); ta.talent = tb.talent = 5;
     for (let w = 0; w < 30; w++) { jugendWoche(A, zufall(800 + w)); jugendWoche(B, zufall(800 + w)); }
     if (r1.ok && staerke(ta) - vor > staerke(tb) - vor) pm++;
   }
@@ -1191,6 +1192,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   teil(21, () => stabTests(ok)); // Trainerstab
   zentraleTests(ok);
   zeitungTests(ok);
+  nachwuchsTests(ok);
   return t;
 }
 

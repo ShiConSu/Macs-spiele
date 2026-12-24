@@ -9,7 +9,7 @@ import { testSpiel } from './spieltag.js';
 import { neueMedien, medienNeueSaison, sonderZustellen } from './medien.js';
 import { neueKarriere, karriereSaisonende, anfragenVerteilen } from './karriere.js';
 import { neuesTraining, merkeSaisonstart, veraenderung } from './training.js';
-import { leereJugend, neuerJahrgang, jugendSaisonwechsel } from './jugend.js';
+import { leereJugend, neuerJahrgang, jugendSaisonwechsel, jahrgangsUrteil, eigenheit } from './jugend.js';
 import { zufall } from './zufall.js';
 import { fensterPruefen, vertraegeZumSaisonende, leererMarkt, angeboteErzeugen } from './transfer.js';
 import { neuerVerein, saisonwechselVerein, ligawechselVerein } from './verein.js';
@@ -97,12 +97,12 @@ export function neuesSpiel(seed = Math.floor(Math.random() * 1e9), eigen = VEREI
 // ---------- Aufstellung ----------
 export const plaetze = v => FORMATIONEN[v.formation];
 // Belastbarkeit: Tempo und Kraft entscheiden, wie viel Frische ein Spiel kostet (0,7 bis 1,3, kleiner = robuster).
-export const belastung = s => 1.3 - 0.6 * (((s.werte.tmp + s.werte.kra) / 2) - 1) / 19;
+export const belastung = s => (1.3 - 0.6 * (((s.werte.tmp + s.werte.kra) / 2) - 1) / 19) * (eigenheit(s)?.muede ?? 1);
 export const belastbarkeit = s => (belastung(s) <= 0.9 ? 'hoch' : belastung(s) <= 1.1 ? 'mittel' : 'gering');
 // Frische nach einem Einsatz (minuten) und Erholung über die Woche (quote = Anteil der fehlenden Frische, extra = ohne Einsatz)
 export function nachEinsatz(s, minuten, faktor = 1) { s.frische = Math.max(WERTE.frischeMin, Math.round(s.frische - WERTE.frischeVerlust * belastung(s) * faktor * minuten / 90)); }
 export function erholen(s, quote = WERTE.erholung, extra = 0) { s.frische = Math.min(100, Math.round(s.frische + (100 - s.frische) * quote + extra)); }
-export const wertAuf = (s, pos, frische = s.frische) => positionsStaerke(s, pos) * (0.75 + 0.25 * frische / 100);
+export const wertAuf = (s, pos, frische = s.frische) => positionsStaerke(s, pos) * (eigenheit(s)?.spiel ?? 1) * (0.75 + 0.25 * frische / 100);
 export const verfuegbar = s => !(s.verletzt > 0) && !(s.sperre > 0);
 export const ausfallGrund = s => (s.verletzt > 0 ? `verletzt (${s.verletzt} Sp.)` : s.sperre > 0 ? `gesperrt (${s.sperre} Sp.)` : '');
 
@@ -317,7 +317,7 @@ export function naechsteSaison(stand) {
   const ausAlter = aelter.filter(([s]) => eigenerVerein(stand).kader.includes(s)).sort((a, b) => a[1] - b[1]).slice(0, 4);
   if (ausAlter.length) schreibePost(stand, 'vorbereitung', { aelter: ausAlter.map(([s, d]) => `${s.name} (${String(d).replace('.', ',')})`).join(', ') });
   const { weg, neu } = jugendSaisonwechsel(stand, r);
-  schreibePost(stand, 'jugendJahrgang', { anzahl: neu.length, namen: neu.map(s => `${s.vorname} ${s.name} (${s.pos}, ${s.alter})`).join(', ') || 'niemand, die Jugend ist voll', weg: weg.length ? `Ohne Profivertrag verlassen uns: ${weg.join(', ')}. ` : '' });
+  schreibePost(stand, 'jugendJahrgang', { urteil: jahrgangsUrteil(neu), anzahl: neu.length, namen: neu.map(s => `${s.vorname} ${s.name} (${s.pos}, ${s.alter})`).join(', ') || 'niemand, die Jugend ist voll', weg: weg.length ? `Ohne Profivertrag verlassen uns: ${weg.join(', ')}. ` : '' });
   stand.statistik = {};
   if (stand.training) stand.training.teamgeist = 0;
   merkeSaisonstart(stand);

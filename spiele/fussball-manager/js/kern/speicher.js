@@ -20,7 +20,8 @@ import { pruefeStab } from './stab.js';
 import { neuerVerein, moderner, ortFuer } from './verein.js';
 import { PLAETZE } from './sponsoren.js';
 import { neuesTraining, merkeSaisonstart, SCHWERPUNKTE, INTENSITAETEN } from './training.js';
-import { leereJugend, neuerJahrgang } from './jugend.js';
+import { KOEPFE } from '../daten/nachwuchs.js';
+import { leereJugend, neuerJahrgang, koepfeErgaenzen } from './jugend.js';
 import { zufall } from './zufall.js';
 import { pruefeGesagt } from './ticker.js';
 import { neueRekorde, pruefeRekorde, pruefeAkte } from './rekorde.js';
@@ -112,6 +113,7 @@ function pruefeSpieler(s, ids) {
     && s.werte && WERTE_LISTE.every(k => ganz(s.werte[k], 1, 20))
     && s.vertrag && ganz(s.vertrag.gehalt, 0, 1e7) && ganz(s.vertrag.bis, 2000, 2200) && ganz(s.marktwert, 0, 1e9)
     && (s.fort === undefined || (s.fort && typeof s.fort === 'object' && Object.entries(s.fort).every(([k, f]) => WERTE_LISTE.includes(k) && zahl(f, 0, 1))))
+    && (s.kopf === undefined || ganz(s.kopf, 0, KOEPFE - 1)) && (s.pause === undefined || ganz(s.pause, 1, 40)) // Talente: Porträt und Eigenheit, Trainingspause
     && pruefeAkte(s.akte); // Spielerakte (fehlt bei älteren Spielständen)
 }
 
@@ -333,6 +335,7 @@ export function pruefeStand(s) {
     if (!Array.isArray(s.post) || s.post.length > WERTE.postMax || !s.post.every(p => p && ganz(p.nr, 1, 1e9) && textOk(p.von, 40) && textOk(p.titel, 200) && textOk(p.text, 1000) && typeof p.gelesen === 'boolean')) return null;
     for (const p of s.post) if (p.film !== undefined && !filmOk(p.film)) delete p.film; // Ergebnis eines Mini-Games, nur Anzeige
     for (const p of s.post) if (p.laune !== undefined && !['gut', 'mittel', 'schlecht'].includes(p.laune)) delete p.laune; // Gesicht des Vorstands, nur Anzeige
+    for (const p of s.post) if (p.kopf !== undefined && !ganz(p.kopf, 0, KOEPFE - 1)) delete p.kopf; // Porträt eines Talents, nur Anzeige
     if (!Array.isArray(s.buchungen) || s.buchungen.length > BUCHUNGEN_MAX || !s.buchungen.every(b => b && textOk(b.art, 20) && zahl(b.betrag, -1e10, 1e10) && ganz(b.saison, 2000, 2200))) return null;
     if (!Array.isArray(s.ergebnisse) || s.ergebnisse.length !== s.spieltag) return null;
     if (!s.ergebnisse.every((tag, k) => Array.isArray(tag) && tag.length <= nah.reduce((a, i) => a + (spielplan(ligen[i])[k]?.length ?? 0), 0) && tag.every(e => e && vids.includes(e.heim) && vids.includes(e.gast) && ganz(e.th, 0, 99) && ganz(e.tg, 0, 99)))) return null;
@@ -363,6 +366,7 @@ export function pruefeStand(s) {
     if (!(Array.isArray(s.letzteFortschritte) && s.letzteFortschritte.length <= 40 && s.letzteFortschritte.every(x => Array.isArray(x) && x.length === 2 && ganz(x[0], 1, 1e6) && WERTE_LISTE.includes(x[1])))) delete stand.letzteFortschritte;
     if (verein) stand.verein = verein; else { delete stand.verein; neuerVerein(stand); }
     if (jugend) stand.jugend = jugend; else { stand.jugend = leereJugend(stand.saison); neuerJahrgang(stand, zufall((stand.seed ^ 0x7a9e) >>> 0)); }
+    koepfeErgaenzen(stand);
     if (saisonstart) stand.saisonstart = saisonstart; else merkeSaisonstart(stand);
     if (karriere) stand.karriere = karriere; else neueKarriere(stand);
     if (rek) stand.rekorde = rek; else { delete stand.rekorde; neueRekorde(stand); }
