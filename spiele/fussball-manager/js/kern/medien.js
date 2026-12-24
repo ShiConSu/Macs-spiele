@@ -103,7 +103,7 @@ function post(stand, von, titel, text) {
   return stand.postNr;
 }
 const postVon = (stand, nr) => stand.post.find(p => p.nr === nr);
-// bild: { kopf, wer } zeigt statt des üblichen Fotos das Porträt eines Eigengewächses
+// bild: was neben der Meldung zu sehen ist: { kopf, wer } Porträt eines Eigengewächses, { thema } Ereignis, { club } Wappen
 export function schlagzeile(stand, titel, bild) {
   const z = medien(stand).zeitung;
   z.unshift({ saison: stand.saison, spieltag: stand.spieltag, titel, ...bild });
@@ -192,7 +192,7 @@ export function entscheide(stand, wahl, automatisch = false, ausgang = '', bilan
   const folge = fuelle(text, werte), p = postVon(stand, o.nr);
   if (p) p.text = `${p.text.replace(/ Entscheiden Sie bis zum Anpfiff.*$/, '')} ${automatisch ? 'Keine Entscheidung, also' : 'Entschieden'}: ${w.name}. ${folge}`.slice(0, 1000);
   if (p && sp && bilanz) p.film = { krise: e.id, art: ausgang, anteil: bilanz.anteil, zahlen: [...bilanz.zahlen], vor, nach: lage(stand) };
-  if (titel) schlagzeile(stand, fuelle(titel, werte));
+  if (titel) schlagzeile(stand, fuelle(titel, werte), { thema: sp ? `${e.id}_${ausgang}` : e.id });
   m.ereignis = null;
   return { ok: true, folge, wahl: w.name, geklappt };
 }
@@ -250,12 +250,12 @@ export function nachDemSpiel(stand, sp, r) {
   if (!m.zeitung.some(z => z.saison === stand.saison && z.spieltag === stand.spieltag)) schlagzeile(stand, fuelle(r.wahl(ZEITUNG_SPIEL[art]), werte));
   // Zeitung: Wechsel an der Tabellenspitze der eigenen Liga
   const vorne = tabelleSortiert(stand)[0]?.id;
-  if (stand.spieltag >= 2 && m.fuehrer && vorne !== m.fuehrer) schlagzeile(stand, fuelle(ZEITUNG_LIGA.tabellenfuehrer, { verein: vereinsDaten(vorne).name }));
+  if (stand.spieltag >= 2 && m.fuehrer && vorne !== m.fuehrer) schlagzeile(stand, fuelle(ZEITUNG_LIGA.tabellenfuehrer, { verein: vereinsDaten(vorne).name }), { club: vorne });
   m.fuehrer = vorne;
   // Zeitung: Torjäger der Liga zur Saisonmitte und am Ende
   if (stand.spieltag === stand.plan.length / 2 || stand.spieltag === stand.plan.length) {
     const t = torjaeger(stand);
-    if (t) schlagzeile(stand, fuelle(ZEITUNG_LIGA.torjaeger, t));
+    if (t) schlagzeile(stand, fuelle(ZEITUNG_LIGA.torjaeger, t), { thema: 'torjaeger' });
   }
 }
 // Neue Ereignisse und Pressekonferenzen fürs nächste Spiel (ganz am Ende des Spieltags).

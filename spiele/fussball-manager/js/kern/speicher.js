@@ -275,14 +275,14 @@ function pruefeMedien(m, vids) {
   const e = m.ereignis;
   if (!(e === null || (e && ganz(e.nr, 1, 1e9) && EREIGNISSE.some(x => x.id === e.id) && ganz(e.spieler, 0, 1e6)))) return null;
   if (!Array.isArray(m.gesehen) || m.gesehen.length > EREIGNISSE.length || !m.gesehen.every(id => EREIGNISSE.some(x => x.id === id))) return null;
-  if (!Array.isArray(m.zeitung) || m.zeitung.length > MEDIEN.zeitungMax || !m.zeitung.every(z => z && ganz(z.saison, 2000, 2200) && ganz(z.spieltag, 0, SPIELTAGE_MAX) && textOk(z.titel, 200) && (z.kopf === undefined || (ganz(z.kopf, 0, KOEPFE - 1) && textOk(z.wer, 82))))) return null;
+  if (!Array.isArray(m.zeitung) || m.zeitung.length > MEDIEN.zeitungMax || !m.zeitung.every(z => z && ganz(z.saison, 2000, 2200) && ganz(z.spieltag, 0, SPIELTAGE_MAX) && textOk(z.titel, 200) && (z.kopf === undefined || (ganz(z.kopf, 0, KOEPFE - 1) && textOk(z.wer, 82))) && (z.thema === undefined || (typeof z.thema === 'string' && /^[a-z_]{1,40}$/i.test(z.thema))) && (z.club === undefined || !!vereinsDaten(z.club)))) return null;
   if (!(m.fuehrer === undefined || vids.includes(m.fuehrer))) return null;
   const presseZuletzt = ganz(m.presseZuletzt, -99, SPIELTAGE_MAX) ? m.presseZuletzt : -99, presseFrage = textOk(m.presseFrage, 300) ? m.presseFrage : ''; // fehlen bei älteren Spielständen
   const sonder = id => EREIGNISSE.some(x => x.id === id && x.sonder);
   const warte = Array.isArray(m.warte) && m.warte.length <= 20 && m.warte.every(sonder) ? [...m.warte] : [];
   return {
     ereignis: e && { nr: e.nr, id: e.id, spieler: e.spieler }, // die alte Pressefrage mit drei Antworten (bis Dezember 2026) fällt weg
-    moral: m.moral, gesehen: [...m.gesehen], zeitung: m.zeitung.map(z => ({ saison: z.saison, spieltag: z.spieltag, titel: z.titel, ...(z.kopf === undefined ? {} : { kopf: z.kopf, wer: z.wer }) })),
+    moral: m.moral, gesehen: [...m.gesehen], zeitung: m.zeitung.map(z => ({ saison: z.saison, spieltag: z.spieltag, titel: z.titel, ...(z.kopf === undefined ? {} : { kopf: z.kopf, wer: z.wer }), ...(z.thema === undefined ? {} : { thema: z.thema }), ...(z.club === undefined ? {} : { club: z.club }) })),
     presseZuletzt, presseFrage, warte, ...(m.fuehrer !== undefined ? { fuehrer: m.fuehrer } : {})
   };
 }
