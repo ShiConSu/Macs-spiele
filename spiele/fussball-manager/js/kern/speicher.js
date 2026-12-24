@@ -29,6 +29,7 @@ import { zufall } from './zufall.js';
 import { pruefeGesagt } from './ticker.js';
 import { neueRekorde, pruefeRekorde, pruefeAkte } from './rekorde.js';
 import { WUNSCH_ARTEN } from './vorstand.js';
+import { erspielteLiga, merkeLiga } from './freischaltung.js';
 
 export const EXPORT_FORMAT = 'macs-tabellenfuehrer';
 const ALT_GROESSE = 8; // Vereine je Liga in alten Spielständen
@@ -37,7 +38,7 @@ const schluessel = nr => SPEICHER_PRAEFIX + nr;
 const speicherOk = s => s ?? globalThis.localStorage;
 
 export function speichern(stand, nr, speicher) {
-  try { speicherOk(speicher).setItem(schluessel(nr), JSON.stringify(stand)); return true; } catch { return false; }
+  try { speicherOk(speicher).setItem(schluessel(nr), JSON.stringify(stand)); merkeLiga(erspielteLiga(stand), speicher); return true; } catch { return false; }
 }
 export function laden(nr, speicher) {
   try { return pruefeStand(JSON.parse(speicherOk(speicher).getItem(schluessel(nr)))); } catch { return null; }
@@ -48,7 +49,7 @@ export function loeschen(nr, speicher) { try { speicherOk(speicher).removeItem(s
 export function platzInfo(nr, speicher) {
   const s = laden(nr, speicher);
   if (!s) return null;
-  return { verein: vereinsDaten(s.eigen).name, saison: s.saison, spieltag: s.spieltag, spieltage: s.plan.length, platz: s.spieltag ? platz(s) : null, laeuft: s.lauf ? s.lauf.minute : null };
+  return { verein: vereinsDaten(s.eigen).name, saison: s.saison, spieltag: s.spieltag, spieltage: s.plan.length, platz: s.spieltag ? platz(s) : null, laeuft: s.lauf ? s.lauf.minute : null, erspielt: erspielteLiga(s) };
 }
 export const alleplaetze = speicher => Array.from({ length: SPEICHERPLAETZE }, (_, i) => platzInfo(i + 1, speicher));
 

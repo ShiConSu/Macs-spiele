@@ -41,7 +41,7 @@ export function zeichneVorstand(sz) {
     sz.rein(text(sz, x, Y + 452, `${z.name}. Geschafft: +${z.erreicht} Vertrauen` + (z.praemie ? ` und ${euro(zielGeld(st, art, 'praemie'))}` : '') + `.\nVerfehlt: −${z.verfehlt} Vertrauen je Platz.`, 28, T.text2, { wordWrap: { width: b }, lineSpacing: 6 }));
   }
   // Rechts: Angebote (wenn es welche gibt), sonst Wunsch und Anträge; darunter Ruf und Laufbahn
-  const ruf = y => wert(X2 + 24, y, 'Dein Ruf als Trainer', k.ruf, T.text, `Ab ${KARRIERE.rufFuerAngebot} fragen größere Vereine an.`);
+  const ruf = y => wert(X2 + 24, y, 'Dein Ruf als Trainer', k.ruf, T.text, `Ab ${KARRIERE.rufFuerAngebot} fragen stärkere Vereine deiner Liga an.`);
   if (k.entlassen || k.angebote.length) { angebote(sz, k); linie(X2 + 24, Y + 430); return ruf(Y + 462); }
   const x2 = X2 + 24, w = k.wunsch;
   sz.rein(fett(sz, x2, Y + 30, w ? `Wunsch: ${wunschKurz(w)}` : 'Kein Wunsch des Vorstands', 36).setOrigin(0, 0.5));

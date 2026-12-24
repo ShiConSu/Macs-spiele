@@ -3,6 +3,7 @@ export const BREITE = 1280;
 export const HOEHE = 720;
 export const SPEICHER_PRAEFIX = 'macs-fussball-manager-v2-platz'; // + 1, 2 oder 3
 export const SPEICHERPLAETZE = 3;
+export const FREI_SCHLUESSEL = 'macs-fussball-manager-v2-frei';   // höchste Liga, in der eine neue Karriere beginnen darf
 export const ALTER_SCHLUESSEL = 'macs-fussball-manager-v1';      // Spielstand der ersten Version (wird nicht mehr gelesen)
 export const TRANSFER = {
   fensterSpieltage: 3,      // so viele Spieltage bleibt ein Fenster offen (Sommer ab Saisonstart, Winter ab der Rückrunde; bei 14 Spieltagen nur 2)
