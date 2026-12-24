@@ -5,6 +5,10 @@ import { neuesSpiel, spielplan, saisonVorbei, naechsteSaison, eigenerVerein, stu
 import { lohnFuer, niveau, startKasse, pokalPraemie, bauKosten, platzSchritt } from './geld.js';
 import { aktiveStufen } from './welt.js';
 import { spieltagSpielen } from './spieltag.js';
+import { autoVerlaengert, vertragsWarnung, vertraegeZumSaisonende } from './transfer.js';
+import { zufall } from './zufall.js';
+import { staerke } from './spieler.js';
+import { TRANSFER } from '../daten.js';
 import { kapazitaet, zuschauer } from './verein.js';
 import { wechsleVerein } from './karriere.js';
 import { exportText, importText, speichern, loeschen, platzInfo } from './speicher.js';
@@ -100,6 +104,16 @@ export function weltTests(ok) {
     speichern(A5, 2, mem); const nachher = freieLiga(mem); loeschen(2, mem);
     ok('Startliga: der Aufstieg in die 3. Liga schaltet sie frei, auch nach dem Löschen des Spielstands', erspielteLiga(A5) === 5 && nachher === 5 && freieLiga(mem) === 5 && merkeLiga(2, mem) === 5 && erspielteLiga(U) === 0);
     ok('Startliga: ein verdrehter Eintrag im Speicher zählt nicht', ['99', '-1', 'x', '2.5'].every(x => { daten[FREI_SCHLUESSEL] = x; return freieLiga(mem) === 0; }));
+  }
+  { // Brief vor teuren automatischen Verlängerungen
+    const V = neuesSpiel(2196, startLigen()[4][5]), e = eigenerVerein(V); e.kader.sort((a, b) => staerke(b) - staerke(a)); e.kader.length = 17;
+    e.kader.forEach(s => { s.alter = Math.min(s.alter, 28); s.vertrag = { gehalt: 100, bis: V.saison + 2 }; }); e.kader.slice(0, 5).forEach(s => { s.vertrag.bis = V.saison; });
+    V.spieltag = 12; const frueh = vertragsWarnung(V); V.spieltag = V.plan.length - TRANSFER.warnungVorEnde;
+    const liste = autoVerlaengert(V), da = vertragsWarnung(V), brief = V.post[0], W2 = kopie(V);
+    ok('Vertragswarnung: Brief kurz vor Saisonende nennt Namen und Mehrkosten, sonst kommt keiner', !frueh && da && liste.length === 4 && brief.von === 'Kassenwart' && liste.some(x => brief.text.includes(x.s.name)) && !/[{}]|undefined|NaN/.test(brief.text), [frueh, da, liste.length, brief.text]);
+    eigenerVerein(W2).kader.forEach(s => { s.alter++; }); vertraegeZumSaisonende(W2, zufall(5), W2.saison);
+    ok('Vertragswarnung: genau diese Spieler verlängert das Spiel danach zum angekündigten Gehalt', liste.every(x => eigenerVerein(W2).kader.find(s => s.id === x.s.id)?.vertrag.gehalt === x.neu) && !eigenerVerein(W2).kader.some(s => s.id === e.kader.filter(q => q.vertrag.bis === V.saison && !liste.some(x => x.s.id === q.id))[0].id));
+    e.kader.forEach(s => { s.vertrag.bis = V.saison + 2; }); ok('Vertragswarnung (Gegenprobe): ohne auslaufende Verträge kein Brief', !vertragsWarnung(V));
   }
   // Kaputte Spielstände
   const kaputt = f => { const s = kopie(K); f(s); return importText(exportText(s)).ok; };

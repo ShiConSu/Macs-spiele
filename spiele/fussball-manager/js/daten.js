@@ -9,6 +9,7 @@ export const TRANSFER = {
   fensterSpieltage: 3,      // so viele Spieltage bleibt ein Fenster offen (Sommer ab Saisonstart, Winter ab der Rückrunde; bei 14 Spieltagen nur 2)
   poolGroesse: 18, poolMax: 45, // vereinslose Spieler auf dem Markt
   kaderMin: 16, kaderMax: 25,
+  warnungVorEnde: 5, warnungAb: 0.1, // Brief vor automatischen Verlängerungen: so viele Spieltage vor Saisonende, ab diesem Anteil an allen Gehältern
   scoutFehler: 1.5,         // Schätzung fremder Spieler: ± so viele Stärkepunkte
   stammFaktor: 1.6, ergaenzungFaktor: 1.15, listenFaktor: 0.9, // Ablöse = Marktwert × Faktor
   wechselAufschlag: 1.15, verlaengerungAufschlag: 1.05,          // Gehaltswunsch = Gehalt nach Stärke × Aufschlag
@@ -49,7 +50,7 @@ export const VEREIN = {
   basisSteh: 150, basisSitz: 20,        // so viele Plätze hat jedes Stadion mindestens
   reserve: [1.5, 1.15],                 // Stadion zu Beginn: Zuschauerschnitt mal Reserve (Amateurligen, Profiligen ab der 3. Liga)
   nachfrage: 1.02,                      // Interesse an Steh- und Sitzplätzen zusammen (übliche Preise je Liga: LIGEN)
-  anhangAufstieg: 0.45, anhangSaison: 0.2, // Zuschauerstamm wächst nach Aufstieg und jede Saison Richtung Ligaschnitt
+  anhangAufstieg: 0.65, anhangSaison: 0.35, // Zuschauerstamm wächst nach Aufstieg und jede Saison Richtung Ligaschnitt (Probespiel: stil/zahlen.md)
   platzGrenze: 80000,                   // größer wird kein Stadion
   elastizitaet: 1.5, shirtElastizitaet: 1.8,
   lagerKosten: 0.008, nachbestellenUnter: 0.2, // je Stück und Woche Anteil des Einkaufspreises; Anteil einer Bestellung
