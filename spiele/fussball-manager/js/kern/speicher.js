@@ -31,6 +31,7 @@ import { KOEPFE } from '../daten/nachwuchs.js';
 import { leereJugend, neuerJahrgang, koepfeErgaenzen } from './jugend.js';
 import { zufall } from './zufall.js';
 import { pruefeGesagt } from './ticker.js';
+import { SPIELZUEGE, ZUG } from '../daten/spielzuege.js';
 import { pruefeDerby, derbyPruefen } from './derby.js';
 import { neueRekorde, pruefeRekorde, pruefeAkte } from './rekorde.js';
 import { WUNSCH_ARTEN } from './vorstand.js';
@@ -70,6 +71,8 @@ export function importText(text) {
 
 // ---------- Prüfung ----------
 // Laufender Spieltag: Struktur und Wertebereiche prüfen. Ist er kaputt, wird er verworfen (Spieltag beginnt neu).
+const szeneOk = ({ szene: z, heim, gast }, s, ende) => !!z && ganz(z.minute, 1, ende) && ganz(z.plus, 0, 10) && ganz(z.seite, 0, 1) && [heim, gast][z.seite] === s.eigen && ganz(z.seed, 1, 2 ** 31)
+  && s.vereine[s.eigen].kader.some(x => x.id === z.id) && (z.begonnen === undefined || z.begonnen === true);
 function pruefeLauf(l, s) {
   try {
     const idListe = x => Array.isArray(x) && x.length <= 40 && x.every(id => ganz(id, 1, 1e6));
@@ -82,10 +85,11 @@ function pruefeLauf(l, s) {
     const nachOk = n => n === undefined || (Array.isArray(n) && n.length === 2 && n.every(x => ganz(x, -1, 10)));
     if (!(l.plus === undefined || ganz(l.plus, 0, 10)) || !nachOk(l.nach)) return false;
     if (!textOk(l.ansprache, 12) || !Array.isArray(l.ticker) || l.ticker.length > 60 || !l.ticker.every(t => t && textOk(t.text, 300) && textOk(t.farbe, 10) && (t.m === undefined || textOk(t.m, 8)) && (t.art === undefined || textOk(t.art, 16)))) return false;
+    if (l.szenen !== undefined && !ganz(l.szenen, 0, ZUG.jeSpiel)) return false; // Szenen zum Selberspielen
     if (!verlaufOk(l.druck)) return false; // Verlaufsleiste (fehlt bei älteren Spielständen)
     if (!Array.isArray(l.spiele) || l.spiele.length !== n / 2) return false;
     return l.spiele.every(sp => sp && vids.includes(sp.heim) && vids.includes(sp.gast) && Array.isArray(sp.tore) && sp.tore.every(t => ganz(t, 0, 99))
-      && (sp.nv === undefined || typeof sp.nv === 'boolean') && (sp.hitze === undefined || zahl(sp.hitze, 0.5, 2))
+      && (sp.nv === undefined || typeof sp.nv === 'boolean') && (sp.hitze === undefined || zahl(sp.hitze, 0.5, 2)) && (sp.szene === undefined || szeneOk(sp, s, ende))
       && Array.isArray(sp.tore_liste) && sp.tore_liste.length <= 99 && sp.tore_liste.every(t => t && ganz(t.minute, 1, ende) && (t.plus === undefined || ganz(t.plus, 1, 10)) && ganz(t.seite, 0, 1) && textOk(t.name, 40)) && nachOk(sp.nach)
       && (sp.karten === undefined || (Array.isArray(sp.karten) && sp.karten.length <= 40 && sp.karten.every(k => k && ganz(k.minute, 1, ende) && ganz(k.seite, 0, 1) && ['gelb', 'rot', 'gelbrot'].includes(k.art))))
       && Array.isArray(sp.stat) && sp.stat.length === 2 && sp.stat.every(st => st && ['schuesse', 'aufsTor', 'ecken', 'gelb', 'rot'].every(k => ganz(st[k], 0, 999)) && zahl(st.besitz, 0, ende + 20))
@@ -379,6 +383,8 @@ export function pruefeStand(s) {
     const hoechste = Math.max(0, ...spielerIds);
     // Spielplan wird nie aus der Datei übernommen, sondern neu berechnet
     const stand = { ...s, markt, naechsteId: Math.max(s.naechsteId, hoechste), plan, warnungKasse: ganz(s.warnungKasse, -99, 99) ? s.warnungKasse : -99, abschluss, training, statistik, chronik, medien };
+    if (typeof s.ohneSzenen !== 'boolean') delete stand.ohneSzenen; // „Der letzte Pass“ abgeschaltet
+    if (!SPIELZUEGE.some(z => z.id === s.letzterZug)) delete stand.letzterZug;
     if (s.gesagt !== undefined) stand.gesagt = pruefeGesagt(s.gesagt); // schon gehörte Tickersätze
     if (!abschluss) delete stand.abschluss;
     if (!(Array.isArray(s.reden) && s.reden.length <= REDE.gemerkt && s.reden.every(satzOk))) delete stand.reden; // zuletzt gehörte Sätze in der Kabine
