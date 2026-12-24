@@ -25,6 +25,7 @@ import { neuerVerein, moderner, ortFuer } from './verein.js';
 import { PLAETZE } from './sponsoren.js';
 const ALTE_PLAETZE = ['haupt', 'bande1', 'bande2']; // Ärmel, Bus und Stadionname fehlen in älteren Spielständen
 import { neuesTraining, merkeSaisonstart, SCHWERPUNKTE, INTENSITAETEN } from './training.js';
+import { prestigeErgaenzen } from './prestige.js';
 import { heimatErgaenzen } from './eigengewaechs.js';
 import { KOEPFE } from '../daten/nachwuchs.js';
 import { leereJugend, neuerJahrgang, koepfeErgaenzen } from './jugend.js';
@@ -218,6 +219,7 @@ function pruefeVerein(v, stand, alt) {
   if (!v.sponsorLeer || !PLAETZE.every(k => (v.sponsorLeer[k] === undefined && !ALTE_PLAETZE.includes(k)) || ganz(v.sponsorLeer[k], 0, 99))) return null;
   if (!Array.isArray(v.verlauf) || v.verlauf.length > VEREIN.verlaufMax || !v.verlauf.every(x => x && ganz(x.saison, 2000, 2200) && ganz(x.spieltag, 0, 99) && zahl(x.saldo, -1e10, 1e10))) return null;
   if (!ganz(v.sponsorNr, 0, 1e9) || !ganz(v.zaehler, 0, 1e6)) return null;
+  if (![v.prestige, v.prestigeVor].every(x => x === undefined || zahl(x, 0, 100))) return null; // fehlt bei älteren Spielständen
   const heimOk = x => x && ['steh', 'sitz', 'wunschSteh', 'wunschSitz', 'kapSteh', 'kapSitz', 'shirts'].every(k => ganz(x[k], 0, 1e6)) && x.steh <= x.kapSteh && x.sitz <= x.kapSitz;
   if (!(v.heimspiele === undefined || (Array.isArray(v.heimspiele) && v.heimspiele.length <= VEREIN.heimspieleMax && v.heimspiele.every(heimOk)))) return null; // fehlt bei älteren Spielständen
   const kopie = x => x && { nr: x.nr, name: x.name, betrag: x.betrag, praemie: x.praemie, bis: x.bis, laune: x.laune ?? VEREIN.sponsorLaune.start, gekuerzt: x.gekuerzt ?? false, zuletzt: x.zuletzt ?? '' };
@@ -231,7 +233,8 @@ function pruefeVerein(v, stand, alt) {
     sponsorLeer: Object.fromEntries(PLAETZE.map(k => [k, v.sponsorLeer[k] ?? 0])),
     personal: Object.fromEntries(PERSONAL.map(x => [x.id, v.personal[x.id]])), stab, verlauf: alt ? [] : v.verlauf.map(x => ({ saison: x.saison, spieltag: x.spieltag, saldo: x.saldo })),
     sponsorNr: v.sponsorNr, zaehler: v.zaehler,
-    heimspiele: (alt ? [] : v.heimspiele ?? []).map(x => ({ steh: x.steh, sitz: x.sitz, wunschSteh: x.wunschSteh, wunschSitz: x.wunschSitz, kapSteh: x.kapSteh, kapSitz: x.kapSitz, shirts: x.shirts }))
+    heimspiele: (alt ? [] : v.heimspiele ?? []).map(x => ({ steh: x.steh, sitz: x.sitz, wunschSteh: x.wunschSteh, wunschSitz: x.wunschSitz, kapSteh: x.kapSteh, kapSitz: x.kapSitz, shirts: x.shirts })),
+    ...(v.prestige === undefined ? {} : { prestige: v.prestige, prestigeVor: v.prestigeVor ?? v.prestige })
   };
 }
 
@@ -385,6 +388,7 @@ export function pruefeStand(s) {
     if (jugend) stand.jugend = jugend; else { stand.jugend = leereJugend(stand.saison); neuerJahrgang(stand, zufall((stand.seed ^ 0x7a9e) >>> 0)); }
     koepfeErgaenzen(stand);
     heimatErgaenzen(stand);
+    prestigeErgaenzen(stand);
     if (saisonstart) stand.saisonstart = saisonstart; else merkeSaisonstart(stand);
     if (karriere) stand.karriere = karriere; else neueKarriere(stand);
     if (rek) stand.rekorde = rek; else { delete stand.rekorde; neueRekorde(stand); }
