@@ -9,6 +9,7 @@ import { scoutKosten, scoutFehler } from './verein.js';
 import { personal, tippFaellig, merkeNutzen } from './stab.js';
 import { VEREIN } from '../daten.js';
 import { vereinsDaten, eigenerVerein, spielerVon, besteElf, plaetze, schnittStaerke, buche, schreibePost, euro, verfuegbar, ligaIds, basisStaerke, stufeVon } from './liga.js';
+import { eigenAbschied, eigenHeimkehr, gehaltsTreue } from './eigengewaechs.js';
 import { rekordeTransfer } from './rekorde.js';
 import { niveau, rundeGeld } from './geld.js';
 
@@ -154,6 +155,7 @@ export function gehaltsWunsch(stand, s, neu, laufzeit = wunschLaufzeit(s)) {
   const st = stufeVon(stand), dort = besitzer(stand, s), hoch = dort && dort.id !== stand.eigen && stufeVon(stand, dort.id) > st ? gehalt(staerke(s), niv(stand, dort.id)) : 0, hier = gehalt(staerke(s), niv(stand));
   let w = (hoch ? Math.sqrt(hier * hoch) : hier) * (neu ? TRANSFER.wechselAufschlag : TRANSFER.verlaengerungAufschlag);
   if (s.alter >= 31) w *= 0.9;
+  w *= gehaltsTreue(stand, s); // wer aus der eigenen Jugend kommt, bleibt gern
   if (laufzeit !== wunschLaufzeit(s)) w *= 1.1;
   return rundeGeld(w);
 }
@@ -203,7 +205,7 @@ export function bieten(stand, s, { betrag = 0, gehalt: lohn, laufzeit }) {
   s.frische = Math.min(s.frische, 100);
   eigen.kader.push(s);
   if (!stand.markt.gescoutet.includes(s.id)) stand.markt.gescoutet.push(s.id);
-  merke(stand, s, v?.id ?? '', stand.eigen, betrag);
+  merke(stand, s, v?.id ?? '', stand.eigen, betrag); eigenHeimkehr(stand, s);
   return { ok: true, grund: `${s.vorname} ${s.name} unterschreibt bis ${s.vertrag.bis}!` };
 }
 
@@ -294,7 +296,7 @@ export function angebotAnnehmen(stand, nr) {
   buche(stand, 'transfers', a.betrag);
   m.angebote = m.angebote.filter(x => x.spieler !== s.id);
   m.eigeneListe = m.eigeneListe.filter(l => l.id !== s.id);
-  merke(stand, s, stand.eigen, a.von, a.betrag);
+  merke(stand, s, stand.eigen, a.von, a.betrag); eigenAbschied(stand, s, 'verkauf');
   return { ok: true, grund: `${s.name} wechselt für ${euro(a.betrag)} zu ${vereinsDaten(a.von).name}.` };
 }
 export function angebotAblehnen(stand, nr) { const m = stand.markt, vorher = m.angebote.length; m.angebote = m.angebote.filter(x => x.nr !== nr); return m.angebote.length < vorher; }
@@ -379,7 +381,7 @@ export function vertraegeZumSaisonende(stand, r, alteSaison) {
       // Karriereende: alte Spieler hören auf, wenn ihr Vertrag ausläuft (spätestens mit 36)
       if ((s.vertrag.bis <= alteSaison && s.alter >= TRANSFER.karriereEnde) || s.alter >= TRANSFER.karriereEndeSpaet) {
         v.kader = v.kader.filter(x => x !== s);
-        if (meins) eigeneAbgaenge.push(s.name + ' (Karriereende)');
+        if (meins) { eigeneAbgaenge.push(s.name + ' (Karriereende)'); eigenAbschied(stand, s, 'ende'); }
         continue;
       }
       if (s.vertrag.bis > alteSaison) continue;
@@ -388,7 +390,7 @@ export function vertraegeZumSaisonende(stand, r, alteSaison) {
       v.kader = v.kader.filter(x => x !== s);
       s.vertrag = { gehalt: s.vertrag.gehalt, bis: alteSaison + 1 };
       m.vereinslos.push(s);
-      if (meins) eigeneAbgaenge.push(s.name);
+      if (meins) { eigeneAbgaenge.push(s.name); eigenAbschied(stand, s, 'ablauf'); }
     }
     const jugend = nachwuchs(stand, v, r, vergeben);
     if (meins) eigeneJugend.push(...jugend.map(s => `${s.name} (${s.pos})`));

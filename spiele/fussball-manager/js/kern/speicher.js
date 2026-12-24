@@ -21,6 +21,7 @@ import { pruefeStab } from './stab.js';
 import { neuerVerein, moderner, ortFuer } from './verein.js';
 import { PLAETZE } from './sponsoren.js';
 import { neuesTraining, merkeSaisonstart, SCHWERPUNKTE, INTENSITAETEN } from './training.js';
+import { heimatErgaenzen } from './eigengewaechs.js';
 import { KOEPFE } from '../daten/nachwuchs.js';
 import { leereJugend, neuerJahrgang, koepfeErgaenzen } from './jugend.js';
 import { zufall } from './zufall.js';
@@ -115,6 +116,7 @@ function pruefeSpieler(s, ids) {
     && s.vertrag && ganz(s.vertrag.gehalt, 0, 1e7) && ganz(s.vertrag.bis, 2000, 2200) && ganz(s.marktwert, 0, 1e9)
     && (s.fort === undefined || (s.fort && typeof s.fort === 'object' && Object.entries(s.fort).every(([k, f]) => WERTE_LISTE.includes(k) && zahl(f, 0, 1))))
     && (s.kopf === undefined || ganz(s.kopf, 0, KOEPFE - 1)) && (s.pause === undefined || ganz(s.pause, 1, 40)) // Talente: Porträt und Eigenheit, Trainingspause
+    && (s.heimat === undefined || (s.heimat && VEREINE.some(v => v.id === s.heimat.v) && ganz(s.heimat.seit, 2000, 2200) && ganz(s.heimat.sp, 0, 2000) && (s.heimat.tor === undefined || s.heimat.tor === 1))) // Eigengewächs
     && pruefeAkte(s.akte); // Spielerakte (fehlt bei älteren Spielständen)
 }
 
@@ -266,14 +268,14 @@ function pruefeMedien(m, vids) {
   if (!(e === null || (e && ganz(e.nr, 1, 1e9) && EREIGNISSE.some(x => x.id === e.id) && ganz(e.spieler, 0, 1e6)))) return null;
   if (!(p === null || (p && ganz(p.nr, 1, 1e9) && p.lage in PRESSE_FRAGEN && vids.includes(p.gegner) && (p.antwort === '' || PRESSE_ARTEN.includes(p.antwort))))) return null;
   if (!Array.isArray(m.gesehen) || m.gesehen.length > EREIGNISSE.length || !m.gesehen.every(id => EREIGNISSE.some(x => x.id === id))) return null;
-  if (!Array.isArray(m.zeitung) || m.zeitung.length > MEDIEN.zeitungMax || !m.zeitung.every(z => z && ganz(z.saison, 2000, 2200) && ganz(z.spieltag, 0, SPIELTAGE_MAX) && textOk(z.titel, 200))) return null;
+  if (!Array.isArray(m.zeitung) || m.zeitung.length > MEDIEN.zeitungMax || !m.zeitung.every(z => z && ganz(z.saison, 2000, 2200) && ganz(z.spieltag, 0, SPIELTAGE_MAX) && textOk(z.titel, 200) && (z.kopf === undefined || (ganz(z.kopf, 0, KOEPFE - 1) && textOk(z.wer, 82))))) return null;
   if (!(m.fuehrer === undefined || vids.includes(m.fuehrer))) return null;
   const presseZuletzt = ganz(m.presseZuletzt, -99, SPIELTAGE_MAX) ? m.presseZuletzt : -99, presseFrage = textOk(m.presseFrage, 300) ? m.presseFrage : ''; // fehlen bei älteren Spielständen
   const sonder = id => EREIGNISSE.some(x => x.id === id && x.sonder);
   const warte = Array.isArray(m.warte) && m.warte.length <= 20 && m.warte.every(sonder) ? [...m.warte] : [];
   return {
     ereignis: e && { nr: e.nr, id: e.id, spieler: e.spieler }, presse: p && { nr: p.nr, lage: p.lage, gegner: p.gegner, antwort: p.antwort },
-    moral: m.moral, gegnerMoral: m.gegnerMoral, gesehen: [...m.gesehen], zeitung: m.zeitung.map(z => ({ saison: z.saison, spieltag: z.spieltag, titel: z.titel })),
+    moral: m.moral, gegnerMoral: m.gegnerMoral, gesehen: [...m.gesehen], zeitung: m.zeitung.map(z => ({ saison: z.saison, spieltag: z.spieltag, titel: z.titel, ...(z.kopf === undefined ? {} : { kopf: z.kopf, wer: z.wer }) })),
     presseZuletzt, presseFrage, warte, ...(m.fuehrer !== undefined ? { fuehrer: m.fuehrer } : {})
   };
 }
@@ -369,6 +371,7 @@ export function pruefeStand(s) {
     if (verein) stand.verein = verein; else { delete stand.verein; neuerVerein(stand); }
     if (jugend) stand.jugend = jugend; else { stand.jugend = leereJugend(stand.saison); neuerJahrgang(stand, zufall((stand.seed ^ 0x7a9e) >>> 0)); }
     koepfeErgaenzen(stand);
+    heimatErgaenzen(stand);
     if (saisonstart) stand.saisonstart = saisonstart; else merkeSaisonstart(stand);
     if (karriere) stand.karriere = karriere; else neueKarriere(stand);
     if (rek) stand.rekorde = rek; else { delete stand.rekorde; neueRekorde(stand); }

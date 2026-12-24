@@ -7,6 +7,8 @@ import {
 import { LAUTSTAERKEN, lautstaerke, setzeLautstaerke } from '../ui/klang.js';
 import { zeichneFeld } from '../ui/feld.js';
 import { spielsymbol } from '../ui/symbole.js';
+import { talentBild } from '../ui/talentkopf.js';
+import { eigenStufe, naechsteEigenStufe, verkaufsAerger } from '../kern/eigengewaechs.js';
 import { SCHAERFE } from '../ui/thema.js';
 import { POSITIONEN, TAKTIKEN, FORMATIONEN, WERTNAMEN } from '../daten/inhalte.js';
 import {
@@ -317,8 +319,9 @@ export class Buero extends Phaser.Scene {
       this.rein(position(this, X + 18, m, sp.pos));
       const da = sp.verletzt > 0 || sp.sperre > 0 || sp.gelb > 0;
       if (v.aufstellung.includes(sp.id)) this.rein(spielsymbol(this, X + 66, m, 'trikot', 18)); // steht in der Startelf
-      const n = this.rein(passend(fett(this, X + 80, m, `${sp.vorname} ${sp.name}`, 28).setOrigin(0, 0.5), da ? 130 : 166));
-      this.rein(zeichen(this, X + 80 + n.width + 14, m, sp));
+      const n = this.rein(passend(fett(this, X + 80, m, `${sp.vorname} ${sp.name}`, 28).setOrigin(0, 0.5), (da ? 130 : 166) - (eigenStufe(st, sp) ? 16 : 0)));
+      const eig = eigenStufe(st, sp); if (eig) this.rein(spielsymbol(this, X + 90 + n.displayWidth, m, 'herz', 13));
+      this.rein(zeichen(this, X + 80 + n.displayWidth + 14 + (eig ? 16 : 0), m, sp));
       spalten.forEach(([k, , r, inhalt, , farbe]) => { if (k !== 'frische' && k !== 'staerke') this.rein(text(this, X + r, m, inhalt(sp), 24, farbe?.(sp) ?? T.text).setOrigin(1, 0.5)); });
       this.rein(frische(this, X + 500, m, 36, sp.frische));
       this.rein(zahl(this, X + lb - 16, m, runde1(staerke(sp)), 28).setOrigin(1, 0.5));
@@ -345,7 +348,15 @@ export class Buero extends Phaser.Scene {
     info('Vertrag', `bis ${sp.vertrag.bis}`, sp.vertrag.bis <= st.saison ? T.gelb : T.text);
     info('Gehalt', `${euro(sp.vertrag.gehalt)} pro Woche`);
     info(l ? 'Auf der Liste' : 'Marktwert', euro(l ? l.preis : sp.marktwert), l ? T.gelb : T.text);
-    const h = (b - 48) / 2, ky = Y + H - 72;
+    const h = (b - 48) / 2, ky = Y + H - 72, ei = eigenStufe(st, sp);
+    if (ei) { // Eigengewächs: Porträt, Stufe und was ein Verkauf kosten würde
+      const n = naechsteEigenStufe(sp), g = 72, oy = ky - 32 - g, aerger = verkaufsAerger(st, sp), sn = sp.heimat.sp;
+      this.rein(talentBild(this, sp.kopf, x + 20, oy, g, g));
+      const tx = x + 32 + g, tb = b - 52 - g;
+      this.rein(passend(fett(this, tx, oy + 12, ei.name, 28).setOrigin(0, 0.5), tb));
+      this.rein(passend(text(this, tx, oy + 36, `${sn} ${sn === 1 ? 'Ligaspiel' : 'Ligaspiele'}` + (n ? `, ab ${n.ab}: ${n.id === 'ikone' ? 'Ikone' : 'Liebling'}` : ''), 24, T.text2).setOrigin(0, 0.5), tb));
+      this.rein(passend(text(this, tx, oy + 59, aerger ? `Verkauf: Fans −${aerger}` : 'Wartet aufs Ligadebüt', 24, aerger ? T.gelb : T.akzent).setOrigin(0, 0.5), tb));
+    }
     this.rein(knopf(this, x + b / 2, ky, b - 40, KNOPF_H, 'Vertrag verlängern', () => oeffneProfil(this, sp.id, 'vertrag'), { farbe: K.flaeche }));
     this.rein(knopf(this, x + 20 + h / 2, ky + 48, h, KNOPF_H, l ? 'Verkauf' : 'Verkaufen', () => oeffneProfil(this, sp.id, 'verkauf'), { farbe: K.flaeche }), knopf(this, x + b - 20 - h / 2, ky + 48, h, KNOPF_H, 'Laufbahn', () => oeffneAkte(this, sp.id), { farbe: K.flaeche }));
   }

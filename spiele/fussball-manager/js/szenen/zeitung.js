@@ -5,6 +5,7 @@ import { SCHAERFE } from '../ui/thema.js';
 import { maleArena } from '../ui/arena.js';
 import { comicOrt, maleAusschnitt } from '../ui/comicstadion.js';
 import { ZEITUNG } from '../daten/medien.js';
+import { talentName } from '../ui/talentkopf.js';
 import { ausgaben, artikel } from '../kern/zeitung.js';
 import { kabinenStufe } from '../kern/spieltag.js';
 import { stadionBild } from '../kern/verein.js';
@@ -27,13 +28,18 @@ function papier(sz) {
   t.refresh();
 }
 // Zeitungsfoto im Druckraster: Kabine passend zum Ergebnis oder das eigene Stadion
-function foto(sz, b, h, art, nr) {
-  const st = sz.stand, stadion = art === 'archiv' || nr % 3 === 0, stufe = stufeVon(st), key = JSON.stringify([Math.round(h), art, stadion, stufe, st.eigen, stadionBild(st), bandenFirmen(st)]);
+// bild: Porträt eines Eigengewächses statt Kabine oder Stadion
+function foto(sz, b, h, art, nr, bild) {
+  const st = sz.stand, stadion = !bild && (art === 'archiv' || nr % 3 === 0), stufe = stufeVon(st), key = JSON.stringify([Math.round(h), art, stadion, stufe, st.eigen, stadionBild(st), bandenFirmen(st), bild?.kopf ?? '']);
   const alt = sz.textures.exists('zeitungsfoto') ? sz.textures.get('zeitungsfoto') : null;
   if (alt?.fotoStand === key) return stadion;
   if (alt) sz.textures.remove('zeitungsfoto');
   const q = 2, w = Math.round(b * q), hh = Math.round(h * q), t = sz.textures.createCanvas('zeitungsfoto', w, hh), c = t.getContext(), vd = vereinsDaten(st.eigen);
-  if (stadion) {
+  if (bild) {
+    const q = sz.textures.get(talentName(bild.kopf)).getSourceImage(), m = Math.max(w / q.width, hh / q.height), aw = w / m, ah = hh / m;
+    c.drawImage(q, (q.width - aw) / 2, (q.height - ah) * 0.35, aw, ah, 0, 0, w, hh);
+  }
+  else if (stadion) {
     const o = { ausbau: stadionBild(st), farbe1: vd.farbe1, farbe2: vd.farbe2, voll: { steh: 0.8, sitz: 0.8 }, firmen: bandenFirmen(st) }, male = comicOrt(sz, o.ausbau);
     if (male) maleAusschnitt(male, 'foto')(sz, c, w, hh, o); else maleArena(c, w, hh, { kamera: 'foto', ...o });
   }
@@ -66,9 +72,9 @@ export function zeichneZeitung(sz) {
   // Aufmacher
   const art = artikel(sz.stand, a), x = X + 24, lb = 820, rx = x + lb + 40, rb = R - 24 - rx;
   const titel = satz(sz, x, Y + 84, a.titel[0], 34, { fontStyle: 'bold', wordWrap: { width: lb }, lineSpacing: -4 }), oben = titel.y + titel.height + 12, fb = 400, fh = U - 44 - oben;
-  const stadion = foto(sz, fb, fh, art.art, a.spieltag);
+  const stadion = foto(sz, fb, fh, art.art, a.spieltag, a.bild);
   sz.rein(sz.add.image(x, oben, 'zeitungsfoto').setOrigin(0).setDisplaySize(fb, fh)); g.lineStyle(1.5, 0x1d1a14, 0.9).strokeRect(x, oben, fb, fh);
-  passend(satz(sz, x, U - 36, stadion ? `Das Stadion: ${vereinsDaten(sz.stand.eigen).name}` : { kantersieg: 'Beste Laune in der Kabine', sieg: 'Zufriedene Gesichter in der Kabine', remis: 'Gemischte Gefühle in der Kabine' }[art.art] ?? 'Lange Gesichter in der Kabine', 17, { fontStyle: 'italic', color: GRAU }), fb);
+  passend(satz(sz, x, U - 36, a.bild ? `Aus der eigenen Jugend: ${a.bild.wer}` : stadion ? `Das Stadion: ${vereinsDaten(sz.stand.eigen).name}` : { kantersieg: 'Beste Laune in der Kabine', sieg: 'Zufriedene Gesichter in der Kabine', remis: 'Gemischte Gefühle in der Kabine' }[art.art] ?? 'Lange Gesichter in der Kabine', 17, { fontStyle: 'italic', color: GRAU }), fb);
   const tb = lb - fb - 24, saetze = [...art.satz], tx = satz(sz, x + fb + 24, oben - 4, saetze.join(' '), 18, { wordWrap: { width: tb }, lineSpacing: 5 });
   while (tx.height > U - 12 - oben && saetze.length > 1) { saetze.pop(); tx.setText(saetze.join(' ')); }
   // Rechte Spalte: weitere Meldungen, Tabelle, Anzeige

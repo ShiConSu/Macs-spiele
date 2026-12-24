@@ -2,14 +2,15 @@
 import { vereinsDaten, ligaIds, leereTabelle, eintragen } from './liga.js';
 import { medien } from './medien.js';
 import { ZEITUNG_TEXT } from '../daten/medien.js';
+import { EIGEN_ARTIKEL } from '../daten/eigengewaechs.js';
 
-// Alle Ausgaben, neueste zuerst: { saison, spieltag, titel: [Schlagzeilen, die wichtigste zuerst] }
+// Alle Ausgaben, neueste zuerst: { saison, spieltag, titel: [Schlagzeilen, die wichtigste zuerst], bild?: { kopf, wer } }
 export function ausgaben(stand) {
   const l = [], eigen = vereinsDaten(stand.eigen).name;
   for (const e of medien(stand).zeitung) {
     let a = l.find(x => x.saison === e.saison && x.spieltag === e.spieltag);
     if (!a) l.push(a = { saison: e.saison, spieltag: e.spieltag, titel: [] });
-    a.titel.push(e.titel);
+    a.titel.push(e.titel); if (e.kopf !== undefined) a.bild ??= { kopf: e.kopf, wer: e.wer };
   }
   // Aufmacher ist das eigene Spiel (die Schlagzeile mit Vereinsname und Ergebnis), sonst die jüngste Meldung
   for (const a of l) a.titel.sort((p, q) => rang(q, eigen) - rang(p, eigen));
@@ -36,5 +37,6 @@ export function artikel(stand, a) {
     naechster: naechste ? vereinsDaten(naechste.find(id => id !== stand.eigen)).name : '', wo: naechste?.[0] === stand.eigen ? 'zu Hause' : 'auswärts' };
   const f = t => t.replace(/\{(\w+)\}/g, (_, k) => w[k] ?? '');
   const satz = [wahl(ZEITUNG_TEXT[art]), wahl(p === 1 ? ZEITUNG_TEXT.erster : p <= n / 3 ? ZEITUNG_TEXT.oben : p > n - n / 4 ? ZEITUNG_TEXT.unten : ZEITUNG_TEXT.mitte, 1), naechste ? wahl(ZEITUNG_TEXT.ausblick, 2) : ZEITUNG_TEXT.ende, wahl(ZEITUNG_TEXT.stimme, 3)].map(f);
+  if (a.bild) satz.splice(1, 0, EIGEN_ARTIKEL[nr % EIGEN_ARTIKEL.length].replace('{voll}', a.bild.wer)); // Eigengewächs auf dem Foto
   return { art, satz, tabelle: tab, partien: tag, platz: p };
 }
