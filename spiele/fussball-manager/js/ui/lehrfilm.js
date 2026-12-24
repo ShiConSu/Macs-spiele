@@ -31,12 +31,14 @@ export function filmknopf(s, x, y, b, h, beschriftung, aktion, { haupt = true } 
   c.on('pointerup', () => { if (!unten) return; druck(false); ton(s, 'klick', 0.5); aktion(); });
   return c;
 }
-export function sprechblase(s) {
+// seite: 'links' setzt die Spitze an die linke, 'rechts' an die rechte Kante statt nach unten
+export function sprechblase(s, seite = '') {
   const c = s.add.container(0, 0).setVisible(false), g = s.add.graphics(), t = filmtitel(s, 0, 0, '', 20).setOrigin(0.5); c.add([g, t]);
   return { c, bis: 0, b: 0, zeige(inhalt, bis) {
     t.setText(inhalt); const b = t.width + 34, h = 46; this.b = b * GROSS; this.bis = bis;
     g.clear().fillStyle(FF.creme, 1).lineStyle(4, FF.tinte, 1).fillRoundedRect(-b / 2, -h / 2, b, h, 20).strokeRoundedRect(-b / 2, -h / 2, b, h, 20);
-    g.fillTriangle(-10, h / 2 - 3, 12, h / 2 - 3, 4, h / 2 + 14); g.beginPath(); g.moveTo(-10, h / 2); g.lineTo(4, h / 2 + 14); g.lineTo(12, h / 2); g.strokePath();
+    if (seite) { const v = seite === 'links' ? -1 : 1, k = v * b / 2; g.fillTriangle(k - v * 4, -9, k - v * 4, 9, k + v * 16, 3); g.beginPath(); g.moveTo(k, -9); g.lineTo(k + v * 16, 3); g.lineTo(k, 9); g.strokePath(); }
+    else { g.fillTriangle(-10, h / 2 - 3, 12, h / 2 - 3, 4, h / 2 + 14); g.beginPath(); g.moveTo(-10, h / 2); g.lineTo(4, h / 2 + 14); g.lineTo(12, h / 2); g.strokePath(); }
     c.setVisible(true).setScale(0.8); s.tweens.add({ targets: c, scale: GROSS, duration: 160, ease: 'Back.Out' });
   } };
 }

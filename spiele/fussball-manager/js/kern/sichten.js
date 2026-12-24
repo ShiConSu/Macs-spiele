@@ -44,7 +44,7 @@ export function schritt(p, dt) {
     k.u += dt / dauer(k.h);
     if (k.u < 1) continue;
     k.gipfel.push(k.h); if (k.gipfel.length > 9) k.gipfel.shift(); k.kontakt = 0; p.meldungen.push({ art: 'kontakt', kind: p.kinder.indexOf(k) });
-    if (!k.talent && p.phase === 'zeigen' && p.t > 1 && p.r.zahl() < S.faellt[p.nr]) { k.unten = S.holen; k.u = 0; p.meldungen.push({ art: 'faellt', kind: p.kinder.indexOf(k) }); continue; }
+    if (!k.talent && p.phase === 'zeigen' && p.t > 1 && p.r.zahl() < S.faellt[p.nr]) { k.unten = S.holen; k.u = 0; k.kontakt = 0; p.meldungen.push({ art: 'faellt', kind: p.kinder.indexOf(k) }); continue; }
     k.u = (k.u - 1) * dauer(k.h) / dauer(k.h = naechste(p, k));
   }
   if (p.phase === 'zeigen' && p.t >= S.zeit[p.nr]) { p.meldungen.push({ art: 'zeit' }); werte(p, 0); }
@@ -59,7 +59,7 @@ function werte(p, punkte) { p.punkte.push(punkte); p.phase = 'aufloesung'; p.t =
 export function waehle(p, i) {
   const k = p.kinder[i]; if (p.fertig || p.phase !== 'zeigen' || !k || k.raus) return false;
   if (k.talent) { const n = wert(p); p.gefunden.push(k.kopf); p.meldungen.push({ art: 'talent', kind: i, punkte: n }); werte(p, n); return true; }
-  k.raus = true; p.daneben++; p.versuche++; p.meldungen.push({ art: 'daneben', kind: i, letzter: p.versuche >= 2 });
+  k.raus = true; k.kontakt = 0; p.daneben++; p.versuche++; p.meldungen.push({ art: 'daneben', kind: i, letzter: p.versuche >= 2 });
   if (p.versuche >= 2) werte(p, 0);
   return true;
 }
