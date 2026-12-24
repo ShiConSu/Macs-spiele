@@ -2,8 +2,9 @@
 // Jeder Spieler: dunkler Kreis mit seiner Stärke heute, der Ring zeigt die Frische, darunter der Name.
 import { T, F } from './thema.js';
 import { zahl, fett, passend, frischeFarbe, runde1, tippflaeche, karte } from '../ui.js';
+import { binde } from './eigenart.js';
 
-// leute: je Platz { x, y (0–1, y = 0 ist das gegnerische Tor), pos, name, wert, frische, fremd, gelb, rot, gewaehlt }
+// leute: je Platz { x, y (0–1, y = 0 ist das gegnerische Tor), pos, name, wert, frische, fremd, gelb, rot, gewaehlt, kapitaen }
 export function zeichneFeld(s, x, y, b, h, leute, tippe) {
   const o = [], g = s.add.graphics(); o.push(g);
   g.fillStyle(F.rasen1).fillRoundedRect(x, y, b, h, 12);
@@ -31,6 +32,7 @@ export function zeichneFeld(s, x, y, b, h, leute, tippe) {
     if (px + name.width / 2 > x + b - 6) name.setX(x + b - 6 - name.width / 2);
     if (px - name.width / 2 < x + 6) name.setX(x + 6 + name.width / 2);
     o.push(name);
+    if (p.kapitaen) o.push(...binde(s, px - r - 4, py - r + 4));
     if (p.gelb) o.push(...karte(s, px + r + 4, py - r + 4, 'gelb'));
     if (p.rot) o.push(...karte(s, px + r + 4, py - r + 4, 'rot'));
     o.push(tippflaeche(s, px - 40, py - r - 6, 80, r * 2 + 28, () => tippe(i)));

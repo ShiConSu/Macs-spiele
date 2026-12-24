@@ -10,13 +10,16 @@ import { TAKTIKEN, PRESSING, HAERTE, POSITIONEN, FORMATIONEN } from '../daten/in
 import { HALBZEIT } from '../daten/halbzeit.js';
 import { zeigeHalbzeit } from './halbzeit.js';
 import { WERTE, BREITE, HOEHE } from '../daten.js';
-import { vereinsDaten, stufeVon, saisonVorbei, wertAuf } from '../kern/liga.js';
+import { vereinsDaten, stufeVon, saisonVorbei } from '../kern/liga.js';
+import { charakter, kapitaenVon } from '../kern/charakter.js';
+import { eigenartSymbol } from '../ui/eigenart.js';
 import {
-  istHalbzeit, spielAus, minutenText, istPokal, maxWechselJetzt, verlaengerungSteht, beendePokal, tauschePlaetze, stelleUm, setzePressing, setzeHaerte,
+  istHalbzeit, spielAus, minutenText, istPokal, maxWechselJetzt, verlaengerungSteht, beendePokal, tauschePlaetze, stelleUm, setzePressing, setzeHaerte, wertJetzt,
   setzeSchluss, naechsteMinute, beendeSpieltag, meinSpiel, meineSeite, bankVon, wechsle, setzeLaufTaktik,
   tabelleLive, spielerAufPlatz
 } from '../kern/spieltag.js';
 import { merkeVerlauf, VERLAUF_SCHRITT } from '../kern/zentrale.js';
+import { TICKER } from '../daten/ticker.js';
 import { waehleSatz, fuelleSatz, lagen, torLagen } from '../kern/ticker.js';
 import { rundenName } from '../kern/pokal.js';
 import { speichern } from '../kern/speicher.js';
@@ -109,6 +112,7 @@ export class Spiel extends Phaser.Scene {
     else if (art === 'gelb' && this.karten >= 3) l = ['hart'];
     else if (art === 'abpfiff') l = [tore[this.ich] > tore[1 - this.ich] ? 'sieg' : tore[this.ich] < tore[1 - this.ich] ? 'niederlage' : 'remis'];
     else if (art === 'chance' && e.alu) return this.fuelle(waehleSatz(this.stand, this.r, 'chance', ['alu'], true), ids, seite, minute, e);
+    if (e.typ && TICKER[gruppe][e.typ] && this.r.zahl() < 0.5) return this.fuelle(waehleSatz(this.stand, this.r, gruppe, [e.typ], true), ids, seite, minute, e); // sein Charakter zeigt sich
     return this.fuelle(waehleSatz(this.stand, this.r, gruppe, e.lagen ?? l), ids, seite, minute, e);
   }
   fuelle(vorlage, ids, seite, minute, e) {
@@ -399,22 +403,24 @@ export class Spiel extends Phaser.Scene {
       wieder();
     }, wieder))));
     f.add(hauptknopf(this, 1256 - 120, 40, 240, 48, 'Fertig', () => { this.auswahlPlatz = -1; this.bankSeite = 0; this.zu(zurueck); }));
-    // Stärke = Wert auf der Position mit der aktuellen Kondition (so zählt er gerade im Spiel)
-    const kond = s => se.kond[s.id] ?? s.frische, leute = spielerAufPlatz(this.stand, se), pos = this.auswahlPlatz >= 0 ? leute[this.auswahlPlatz].pos : null;
+    // Stärke = Wert auf der Position mit Kondition und Charakter in dieser Lage (so zählt er gerade im Spiel)
+    const kond = s => se.kond[s.id] ?? s.frische, leute = spielerAufPlatz(this.stand, se), kap = kapitaenVon(this.stand.vereine[se.id], leute.map(k => k.s)), pos = this.auswahlPlatz >= 0 ? leute[this.auswahlPlatz].pos : null;
     f.add(zeichneFeld(this, 24, 80, 616, 616, leute.map((k, i) => ({
       x: FORMATIONEN[se.formation][i].x, y: FORMATIONEN[se.formation][i].y, pos: k.pos, gewaehlt: this.auswahlPlatz === i, rot: se.gesperrt.includes(i),
-      name: k.s ? k.s.name : se.gesperrt.includes(i) ? 'Rot' : 'leer', ...(k.s ? { wert: wertAuf(k.s, k.pos, kond(k.s)), frische: kond(k.s), fremd: k.s.pos !== k.pos, gelb: se.gelb.includes(k.s.id) } : {})
+      name: k.s ? k.s.name : se.gesperrt.includes(i) ? 'Rot' : 'leer', ...(k.s ? { kapitaen: k.s === kap, wert: wertJetzt(this.sp, this.ich, k.s, k.pos), frische: kond(k.s), fremd: k.s.pos !== k.pos, gelb: se.gelb.includes(k.s.id) } : {})
     })), i => this.platzAntippen(i)));
-    const wert = s => wertAuf(s, pos ?? s.pos, kond(s)), bank = bankVon(this.stand, se).sort((a, z) => wert(z) - wert(a)), pro = 10, seiten = Math.max(1, Math.ceil(bank.length / pro));
+    const wert = s => wertJetzt(this.sp, this.ich, s, pos ?? s.pos), bank = bankVon(this.stand, se).sort((a, z) => wert(z) - wert(a)), pro = 10, seiten = Math.max(1, Math.ceil(bank.length / pro));
     this.bankSeite = Math.min(this.bankSeite, seiten - 1);
     const breit = seiten > 1 ? b - 250 : b;
     f.add(passend(fett(this, x, 104, pos ? `Wer kommt für ${leute[this.auswahlPlatz].s?.name ?? 'den freien Platz'}?` : 'Bank', 28).setOrigin(0, 0.5), breit));
-    this.wechselMeldung = text(this, x, 136, hinweis || (pos ? `Stärke als ${POSITIONEN[pos].name}` : 'Erst links einen Platz antippen'), 24, hinweis ? T.gelb : T.text2, { wordWrap: { width: breit }, maxLines: 2 }).setOrigin(0, 0.5);
+    this.wechselMeldung = text(this, x, 136, hinweis || (pos ? `Stärke als ${POSITIONEN[pos].name}.${leute[this.auswahlPlatz].s ? ` Er ist ${charakter(leute[this.auswahlPlatz].s).name}: ${charakter(leute[this.auswahlPlatz].s).wirkung}.` : ''}` : 'Erst links einen Platz antippen'), 24, hinweis ? T.gelb : T.text2, { wordWrap: { width: breit }, maxLines: 2 }).setOrigin(0, 0.5);
     f.add([this.wechselMeldung, ...blaettern(this, x + b, 120, this.bankSeite, seiten, n => { this.bankSeite = n; wieder(); })]);
     bank.slice(this.bankSeite * pro, (this.bankSeite + 1) * pro).forEach((s, i) => {
       const y = 168 + i * 52, m = y + 24;
-      f.add([zeile(this, x, y, b, 48, { hell: !!pos, aktion: () => this.einwechseln(s.id) }), position(this, x + 18, m, s.pos), passend(fett(this, x + 74, m, s.name, 28).setOrigin(0, 0.5), 270)]);
-      f.add([...frische(this, x + 366, m, 100, kond(s)), zahl(this, x + b - 18, m, runde1(wert(s)), 28, i === 0 && !this.bankSeite && pos ? T.gut : T.text).setOrigin(1, 0.5)]);
+      f.add([zeile(this, x, y, b, 48, { hell: !!pos, aktion: () => this.einwechseln(s.id) }), position(this, x + 18, m, s.pos), passend(text(this, x + 74, m + 12, charakter(s).wirkung, 24, T.text2).setOrigin(0, 0.5), 450)]);
+      const n = passend(fett(this, x + 74, m - 10, s.name, 28).setOrigin(0, 0.5), 140);
+      f.add([n, eigenartSymbol(this, x + 92 + n.width, m - 10, s, 16), passend(text(this, x + 106 + n.width, m - 10, charakter(s).name, 24, T.text2).setOrigin(0, 0.5), 252 - n.width)]);
+      f.add([...frische(this, x + 366, m - 10, 100, kond(s)), zahl(this, x + b - 18, m, runde1(wert(s)), 28, i === 0 && !this.bankSeite && pos ? T.gut : T.text).setOrigin(1, 0.5)]);
     });
     if (!bank.length) f.add(text(this, x + b / 2, 360, 'Keine Ersatzspieler mehr.', 28, T.text2).setOrigin(0.5));
   }

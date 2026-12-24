@@ -6,6 +6,7 @@ import { stabWert, dauerMitPhysio } from './stab.js';
 import { POKAL, WERTE } from '../daten.js';
 import { zufall } from './zufall.js';
 import { testSpiel, verlaengerung } from './spieltag.js';
+import { charakter, kapitaenDerElf } from './charakter.js';
 import { vereinsDaten, eigenerVerein, stufeVon, buche, schreibePost, euro, ersetzeAusfaelle, besteElf, pruefeAufstellung, spielerVon, ligaIds, nachEinsatz } from './liga.js';
 import { FAZIT, LIGEN } from '../daten/inhalte.js';
 import { pokalPraemie } from './geld.js';
@@ -83,10 +84,10 @@ export function pokalAuslosung(stand, r) {
 // Karten gelten nur im Pokal und verfallen danach (wie im echten Verbandspokal: keine Sperre in der Liga).
 function pokalFolgen(stand, sp) {
   for (const seite of sp.seiten) {
-    const v = stand.vereine[seite.id];
+    const v = stand.vereine[seite.id], binde = charakter(kapitaenDerElf(v))?.kapitaen?.muede ?? 1;
     for (const [id, e] of Object.entries(seite.einsatz)) {
       const s = spielerVon(v, Number(id));
-      if (s && e[1] > e[0]) nachEinsatz(s, e[1] - e[0], WERTE.pokalMuedigkeit);
+      if (s && e[1] > e[0]) nachEinsatz(s, e[1] - e[0], WERTE.pokalMuedigkeit * binde);
     }
     for (const x of seite.neueVerletzte) { const s = spielerVon(v, x.id); if (s) s.verletzt = Math.max(s.verletzt || 0, seite.id === stand.eigen ? dauerMitPhysio(stand, x.dauer) : x.dauer); }
   }

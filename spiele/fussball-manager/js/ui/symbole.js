@@ -78,7 +78,7 @@ function zeichne(c, art, px) {
   else if (art === 'pfiff') pfeife(c, px);
   else if (art === 'trikot') trikot(c, px);
   else if (art === 'herz') herz(c, px);
-  else { const p = new Path2D(), m = new DOMMatrix().scale(0.42).translate(-128, -128); p.addPath(new Path2D(SYMBOLPFADE[art]), m); koerper(c, px, p, FARBEN[FARBE_VON[art]], 4, 2); }
+  else { const p = new Path2D(), m = new DOMMatrix().scale(0.42).translate(-128, -128); p.addPath(new Path2D(SYMBOLPFADE[art]), m); koerper(c, px, p, FARBEN[FARBE_VON[art] ?? 'silber'], 4, 2); }
 }
 export const SYMBOLE = ['ball', 'gelb', 'rot', 'gelbrot', 'wechsel', 'pfiff', 'trikot', 'herz', ...Object.keys(SYMBOLPFADE)];
 

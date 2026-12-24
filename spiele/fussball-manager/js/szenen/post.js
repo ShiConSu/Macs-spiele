@@ -6,6 +6,7 @@ import { eigenerVerein, euro } from '../kern/liga.js';
 import { staerke } from '../kern/spieler.js';
 import { talentSchaetzung } from '../kern/jugend.js';
 import { medien, briefSpieler, ereignisDaten, entscheide, wirkungText, spielText } from '../kern/medien.js';
+import { eigenartName, eigenartSymbol } from '../ui/eigenart.js';
 import { talentBild } from '../ui/talentkopf.js';
 import { leuteBild, vorstandsBild } from './leute.js';
 import { plakat, starteFilm, zeichneFilmrahmen, zeichneErgebnis } from './krisenpost.js';
@@ -68,9 +69,13 @@ function briefe(sz) {
 // Talente: geschätztes Talent und bester eigener Profi. Profis: Frische, Vertrag, Marktwert und wer ihn ersetzen könnte.
 function steckbrief(sz, { sp, talent }, x, y, rechts) {
   const st = sz.stand, v = eigenerVerein(st), mx = Math.max(x + 236, rechts - 330), elf = v.aufstellung.includes(sp.id), lw = talent ? 60 : 90;
-  const angabe = (m, name, wert, farbe = T.text) => sz.rein(text(sz, x, m, name, 24, T.text2).setOrigin(0, 0.5), text(sz, x + lw, m, wert, 24, farbe).setOrigin(0, 0.5));
+  const angabe = (m, name, wert, farbe = T.text) => sz.rein(text(sz, x, m, name, 24, T.text2).setOrigin(0, 0.5), passend(text(sz, x + lw, m, wert, 24, farbe).setOrigin(0, 0.5), mx - 12 - x - lw));
   const kopf = sz.rein(passend(fett(sz, x, y + 12, `${POSITIONEN[sp.pos].name}, ${sp.alter} Jahre`, 28).setOrigin(0, 0.5), 200));
   if (elf) sz.rein(spielsymbol(sz, x + kopf.displayWidth + 18, y + 12, 'trikot', 18)); // steht in der Startelf
+  if (!talent) { // Charakter: mit Namen, wenn neben Position und Trikot genug Platz ist
+    const cx = x + kopf.displayWidth + (elf ? 38 : 12), platz = mx - 16 - cx;
+    sz.rein(platz > 110 ? eigenartName(sz, cx, y + 12, sp, platz) : eigenartSymbol(sz, cx + 9, y + 12, sp));
+  }
   sz.rein(text(sz, x, y + 40, 'Stärke', 24, T.text2).setOrigin(0, 0.5), zahl(sz, x + lw, y + 39, runde1(staerke(sp)), 36).setOrigin(0, 0.5));
   if (talent) {
     const t = talentSchaetzung(st, sp);

@@ -8,6 +8,8 @@ import { LAUTSTAERKEN, lautstaerke, setzeLautstaerke } from '../ui/klang.js';
 import { zeichneFeld } from '../ui/feld.js';
 import { spielsymbol } from '../ui/symbole.js';
 import { talentBild } from '../ui/talentkopf.js';
+import { eigenartSymbol, eigenartName, binde } from '../ui/eigenart.js';
+import { charakter, bindeText, kapitaenDerElf, setzeKapitaen } from '../kern/charakter.js';
 import { eigenStufe, naechsteEigenStufe, verkaufsAerger } from '../kern/eigengewaechs.js';
 import { SCHAERFE } from '../ui/thema.js';
 import { POSITIONEN, TAKTIKEN, FORMATIONEN, WERTNAMEN } from '../daten/inhalte.js';
@@ -225,39 +227,48 @@ export class Buero extends Phaser.Scene {
 
   // ---------- Aufstellung ----------
   zeichneAufstellung() {
-    const v = eigenerVerein(this.stand), slots = plaetze(v);
+    const v = eigenerVerein(this.stand), slots = plaetze(v), kap = kapitaenDerElf(v);
     const leute = slots.map((sl, i) => {
       const sp = spielerVon(v, v.aufstellung[i]);
-      return { x: sl.x, y: sl.y, pos: sl.pos, name: sp ? sp.name : 'leer', gewaehlt: this.auswahl.platz === i, ...(sp ? { wert: wertAuf(sp, sl.pos), frische: sp.frische, fremd: sp.pos !== sl.pos, rot: !verfuegbar(sp) } : {}) };
+      return { x: sl.x, y: sl.y, pos: sl.pos, name: sp ? sp.name : 'leer', gewaehlt: this.auswahl.platz === i, ...(sp ? { wert: wertAuf(sp, sl.pos), frische: sp.frische, fremd: sp.pos !== sl.pos, rot: !verfuegbar(sp), kapitaen: sp === kap } : {}) };
     });
     this.rein(zeichneFeld(this, X, Y, 560, H, leute, i => this.tippePlatz(i)));
 
-    // Rechts: Formation, Ausrichtung, beste Elf, Lage der Elf, darunter der ganze Kader
+    // Rechts: Formation, Ausrichtung, Kapitän, beste Elf, Lage der Elf, darunter der ganze Kader
     const x = X + 576, b = R - x, t = TAKTIKEN.find(z => z.id === v.taktik) ?? TAKTIKEN[1];
     const prozent = w => `${w > 1 ? '+' : '−'}${Math.round(Math.abs(w - 1) * 100)} %`;
-    this.rein(auswahlKnopf(this, x, Y, 150, 'Formation', v.formation, () => this.waehleAus('Formation', Object.keys(FORMATIONEN).map(f => ({ id: f, name: f })), v.formation, f => { setzeFormation(v, f); this.auswahl.platz = -1; this.sichern(); this.neu(); })));
-    this.rein(auswahlKnopf(this, x + 158, Y, 190, 'Ausrichtung', t.name, () => this.waehleAus('Ausrichtung', TAKTIKEN.map(z => ({ id: z.id, name: z.name, info: z.angriff === 1 ? 'Angriff und Abwehr gleich stark' : `Angriff ${prozent(z.angriff)}, Abwehr ${prozent(z.abwehr)}` })), v.taktik, id => { v.taktik = id; this.sichern(); this.neu(); })));
-    this.rein(knopf(this, x + 356 + 60, Y + 24, 120, 48, 'Beste Elf', () => { besteElf(v); this.auswahl.platz = -1; this.sichern(); this.neu(); }, { farbe: K.flaeche }));
+    this.rein(auswahlKnopf(this, x, Y, 140, 'Formation', v.formation, () => this.waehleAus('Formation', Object.keys(FORMATIONEN).map(f => ({ id: f, name: f })), v.formation, f => { setzeFormation(v, f); this.auswahl.platz = -1; this.sichern(); this.neu(); })));
+    this.rein(auswahlKnopf(this, x + 148, Y, 170, 'Ausrichtung', t.name, () => this.waehleAus('Ausrichtung', TAKTIKEN.map(z => ({ id: z.id, name: z.name, info: z.angriff === 1 ? 'Angriff und Abwehr gleich stark' : `Angriff ${prozent(z.angriff)}, Abwehr ${prozent(z.abwehr)}` })), v.taktik, id => { v.taktik = id; this.sichern(); this.neu(); })));
+    this.rein(auswahlKnopf(this, x + 326, Y, 210, 'Kapitän', kap?.name ?? 'keiner', () => this.waehleKapitaen()));
+    this.rein(knopf(this, x + 544 + (b - 544) / 2, Y + 24, b - 544, 48, 'Beste Elf', () => { besteElf(v); this.auswahl.platz = -1; this.sichern(); this.neu(); }, { farbe: K.flaeche }));
 
     const p = pruefeAufstellung(v), sl = slots[this.auswahl.platz], gew = this.auswahl.spieler && spielerVon(v, this.auswahl.spieler);
     const muede = v.aufstellung.map(id => spielerVon(v, id)).filter(s => s && s.frische < 60).length;
     const [status, farbe] = !p.ok ? [p.grund, T.schlecht] : p.warnung ? [p.grund.replace('Elf steht · ', ''), T.gelb] : muede >= 3 ? [`${muede} Spieler sind müde`, T.gelb] : ['Elf ist bereit', T.gut];
-    this.rein(passend(fett(this, x + 496, Y + 13, sl ? `${POSITIONEN[sl.pos].name}: wer spielt?` : gew ? `${gew.name}: wohin?` : 'Spieler wechseln', 28).setOrigin(0, 0.5), b - 496));
-    this.rein(passend(text(this, x + 496, Y + 36, sl || gew ? 'Stärke mit heutiger Frische' : status, 24, sl || gew ? T.text2 : farbe).setOrigin(0, 0.5), b - 496));
-    const liste = this.sortierteListe(v, sl?.pos), ty = Y + 60, rh = Math.min(28, Math.floor((H - 60 - 40) / Math.max(1, liste.length)));
-    this.rein(tafel(this, x, ty, b, H - 60));
-    this.rein(text(this, x + 16, ty + 18, 'Pos', 24, T.leise).setOrigin(0, 0.5), text(this, x + 52, ty + 18, 'Spieler', 24, T.leise).setOrigin(0, 0.5), text(this, x + 380, ty + 18, 'Frische', 24, T.leise).setOrigin(0, 0.5), spielsymbol(this, x + 340, ty + 18, 'trikot', 16),
-      text(this, x + b - 16, ty + 18, sl ? `Stärke als ${sl.pos}` : 'Stärke', 24, T.leise).setOrigin(1, 0.5));
+    this.rein(passend(fett(this, x + 4, Y + 68, sl ? `${POSITIONEN[sl.pos].name}: wer spielt?` : gew ? `${gew.name}: wohin?` : 'Spieler wechseln', 28).setOrigin(0, 0.5), b / 2));
+    this.rein(passend(text(this, x + b - 4, Y + 68, sl || gew ? 'Stärke mit heutiger Frische' : status, 24, sl || gew ? T.text2 : farbe).setOrigin(1, 0.5), b / 2 - 16));
+    const liste = this.sortierteListe(v, sl?.pos), ty = Y + 86, rh = Math.min(28, Math.floor((H - 86 - 40) / Math.max(1, liste.length)));
+    this.rein(tafel(this, x, ty, b, H - 86));
+    this.rein(text(this, x + 16, ty + 18, 'Pos', 24, T.leise).setOrigin(0, 0.5), text(this, x + 52, ty + 18, 'Spieler', 24, T.leise).setOrigin(0, 0.5), text(this, x + 334, ty + 18, 'Frische', 24, T.leise).setOrigin(0, 0.5), spielsymbol(this, x + 308, ty + 18, 'trikot', 16), text(this, x + 444, ty + 18, 'Charakter', 24, T.leise).setOrigin(0, 0.5),
+      text(this, x + b - 16, ty + 18, sl ? `Als ${sl.pos}` : 'Stärke', 24, T.leise).setOrigin(1, 0.5));
     liste.forEach((sp, i) => {
       const y = ty + 34 + i * rh, imTeam = v.aufstellung.includes(sp.id), m = y + rh / 2;
       this.rein(zeile(this, x + 8, y, b - 16, rh, { gewaehlt: this.auswahl.spieler === sp.id, hell: imTeam, blank: !imTeam, aktion: () => this.tippeSpieler(sp.id) })).spieler = sp.id;
       this.rein(position(this, x + 16, m, sp.pos));
-      const n = this.rein(passend(fett(this, x + 52, m, `${sp.vorname} ${sp.name}`, 24).setOrigin(0, 0.5), 220));
+      const n = this.rein(passend(fett(this, x + 52, m, `${sp.vorname} ${sp.name}`, 24).setOrigin(0, 0.5), 200));
       this.rein(zeichen(this, x + 52 + n.width + 14, m, { ...sp, gelb: 0 }));
-      if (imTeam) this.rein(spielsymbol(this, x + 340, m, 'trikot', 20)); // steht in der Startelf
-      this.rein(frische(this, x + 380, m, 80, sp.frische));
+      if (sp === kap) this.rein(binde(this, x + 308, m)); else if (imTeam) this.rein(spielsymbol(this, x + 308, m, 'trikot', 20)); // Kapitän oder in der Startelf
+      this.rein(frische(this, x + 334, m, 64, sp.frische), eigenartName(this, x + 444, m, sp, 172));
       this.rein(zahl(this, x + b - 16, m, runde1(wertAuf(sp, sl?.pos ?? sp.pos)), 28).setOrigin(1, 0.5));
     });
+  }
+
+  // Kapitän wählen: die Elf mit dem, was jeder mit der Binde bewirkt. Wer wirkt, steht oben.
+  waehleKapitaen() {
+    const v = eigenerVerein(this.stand), elf = v.aufstellung.map(id => spielerVon(v, id)).filter(Boolean), auto = kapitaenDerElf({ ...v, kapitaen: 0 });
+    const rang = s => (charakter(s).id === 'nerven' ? 2 : charakter(s).kapitaen ? 0 : 1);
+    const liste = [...elf].sort((a, b) => rang(a) - rang(b) || staerke(b) - staerke(a)).map(s => ({ id: s.id, name: `${s.name}, ${charakter(s).name}`, info: bindeText(s) }));
+    this.waehleAus('Wer trägt die Binde?', [{ id: 0, name: 'Automatisch', info: `Der Passendste auf dem Platz, gerade ${auto?.name ?? 'keiner'}` }, ...liste], elf.some(s => s.id === v.kapitaen) ? v.kapitaen : 0, id => { setzeKapitaen(v, id); this.sichern(); this.neu(); });
   }
 
   sortierteListe(v, pos) {
@@ -286,42 +297,44 @@ export class Buero extends Phaser.Scene {
   // ---------- Kader: der ganze Kader als Tabelle links, der gewählte Spieler rechts ----------
   // Spaltenköpfe sortieren die Tabelle (nochmal antippen dreht die Reihenfolge um).
   zeichneKader() {
-    const st = this.stand, v = eigenerVerein(st), lb = 880, sort = this.kaderSort ??= { nach: 'pos', ab: true };
+    const st = this.stand, v = eigenerVerein(st), lb = 904, kap = kapitaenDerElf(v), sort = this.kaderSort ??= { nach: 'pos', ab: true };
     const stat = sp => st.statistik[sp.id] ?? [0, 0];
     // Spalten: [Schlüssel, Überschrift, rechter Rand, Inhalt(sp), Sortierwert(sp), Farbe(sp)]
     const wert = (k, r) => [k, WERTNAMEN[k].slice(0, 3), r, sp => String(sp.werte[k]), sp => sp.werte[k], sp => (sp.werte[k] >= 14 ? T.gut : T.text)];
     const spalten = [
-      ['alter', 'Alter', 282, sp => String(sp.alter), sp => -sp.alter],
-      wert('tec', 326), wert('tmp', 364), wert('kra', 402), wert('ueb', 440), wert('tor', 478),
-      ['frische', 'Frische', 566, () => '', sp => sp.frische],
-      ['spiele', 'Sp.', 614, sp => String(stat(sp)[0]), sp => stat(sp)[0]],
-      ['tore', 'Tore', 654, sp => String(stat(sp)[1]), sp => stat(sp)[1]],
-      ['marktwert', 'Marktwert', 754, sp => euro(sp.marktwert), sp => sp.marktwert],
-      ['bis', 'bis', 806, sp => String(sp.vertrag.bis), sp => -sp.vertrag.bis, sp => (sp.vertrag.bis <= st.saison ? T.gelb : T.text)],
+      ['alter', 'Alter', 306, sp => String(sp.alter), sp => -sp.alter],
+      wert('tec', 350), wert('tmp', 388), wert('kra', 426), wert('ueb', 464), wert('tor', 502),
+      ['frische', 'Frische', 590, () => '', sp => sp.frische],
+      ['spiele', 'Sp.', 638, sp => String(stat(sp)[0]), sp => stat(sp)[0]],
+      ['tore', 'Tore', 678, sp => String(stat(sp)[1]), sp => stat(sp)[1]],
+      ['marktwert', 'Marktwert', 778, sp => euro(sp.marktwert), sp => sp.marktwert],
+      ['bis', 'bis', 830, sp => String(sp.vertrag.bis), sp => -sp.vertrag.bis, sp => (sp.vertrag.bis <= st.saison ? T.gelb : T.text)],
       ['staerke', 'Stärke', lb - 16, sp => runde1(staerke(sp)), sp => staerke(sp)]
     ];
     const liste = this.sortierteListe(v);
     const s = spalten.find(z => z[0] === sort.nach);
     if (s) liste.sort((a, b) => s[4](b) - s[4](a));
     else if (sort.nach === 'name') liste.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    else if (sort.nach === 'charakter') liste.sort((a, b) => charakter(a).name.localeCompare(charakter(b).name, 'de'));
     if (!sort.ab) liste.reverse();
     if (!spielerVon(v, this.kaderWahl)) this.kaderWahl = liste[0]?.id ?? 0;
     this.rein(tafel(this, X, Y, lb, H));
     const ky = Y + 22, rh = Math.min(26, Math.floor((H - 48) / Math.max(1, liste.length)));
     const kopf = (schluessel, name, x, origin) => this.rein(sortierKopf(this, x, ky, name, schluessel, sort, neu => { this.kaderSort = neu; this.neu(); }, origin));
-    kopf('pos', 'Pos', X + 18, 0); kopf('name', 'Spieler', X + 80, 0); this.rein(spielsymbol(this, X + 66, ky, 'trikot', 16));
+    kopf('pos', 'Pos', X + 18, 0); kopf('name', 'Spieler', X + 80, 0); this.rein(spielsymbol(this, X + 66, ky, 'trikot', 16)); kopf('charakter', 'Typ', X + 268, 1);
     spalten.forEach(([k, n, r]) => kopf(k, n, X + r, 1));
     liste.forEach((sp, i) => {
       const y = Y + 40 + i * rh, m = y + rh / 2;
       this.rein(zeile(this, X + 8, y, lb - 16, rh, { gewaehlt: sp.id === this.kaderWahl, blank: i % 2 === 1, aktion: () => { this.kaderWahl = sp.id; this.neu(); } })).spieler = sp.id;
       this.rein(position(this, X + 18, m, sp.pos));
       const da = sp.verletzt > 0 || sp.sperre > 0 || sp.gelb > 0;
-      if (v.aufstellung.includes(sp.id)) this.rein(spielsymbol(this, X + 66, m, 'trikot', 18)); // steht in der Startelf
-      const n = this.rein(passend(fett(this, X + 80, m, `${sp.vorname} ${sp.name}`, 28).setOrigin(0, 0.5), (da ? 130 : 166) - (eigenStufe(st, sp) ? 16 : 0)));
+      if (sp === kap) this.rein(binde(this, X + 66, m)); else if (v.aufstellung.includes(sp.id)) this.rein(spielsymbol(this, X + 66, m, 'trikot', 18)); // Kapitän oder in der Startelf
+      this.rein(eigenartSymbol(this, X + 260, m, sp));
+      const n = this.rein(passend(fett(this, X + 80, m, `${sp.vorname} ${sp.name}`, 28).setOrigin(0, 0.5), (da ? 134 : 166) - (eigenStufe(st, sp) ? 16 : 0)));
       const eig = eigenStufe(st, sp); if (eig) this.rein(spielsymbol(this, X + 90 + n.displayWidth, m, 'herz', 13));
       this.rein(zeichen(this, X + 80 + n.displayWidth + 14 + (eig ? 16 : 0), m, sp));
       spalten.forEach(([k, , r, inhalt, , farbe]) => { if (k !== 'frische' && k !== 'staerke') this.rein(text(this, X + r, m, inhalt(sp), 24, farbe?.(sp) ?? T.text).setOrigin(1, 0.5)); });
-      this.rein(frische(this, X + 500, m, 36, sp.frische));
+      this.rein(frische(this, X + 524, m, 36, sp.frische));
       this.rein(zahl(this, X + lb - 16, m, runde1(staerke(sp)), 28).setOrigin(1, 0.5));
     });
     this.zeichneSpieler(spielerVon(v, this.kaderWahl), X + lb + 12);
@@ -335,16 +348,20 @@ export class Buero extends Phaser.Scene {
     const lage = sp.verletzt > 0 ? `, verletzt (${sp.verletzt} Sp.)` : sp.sperre > 0 ? `, gesperrt (${sp.sperre} Sp.)` : sp.gelb > 0 ? `, ${sp.gelb} Gelbe` : '';
     this.rein(text(this, x + 20, Y + 80, `${POSITIONEN[sp.pos].name}, ${sp.alter} Jahre${lage}`, 24, sp.verletzt > 0 || sp.sperre > 0 ? T.schlecht : T.text2).setOrigin(0, 0.5));
     const werte = [...Object.keys(POSITIONEN[sp.pos].gewichte)].sort((a, c) => POSITIONEN[sp.pos].gewichte[c] - POSITIONEN[sp.pos].gewichte[a]);
-    werte.forEach((k, i) => { const y = Y + 118 + i * 28; this.rein(text(this, x + 20, y, WERTNAMEN[k], 24, T.text2).setOrigin(0, 0.5), balken(this, x + 116, y, b - 168, 8, sp.werte[k] / 20), fett(this, x + b - 20, y, String(sp.werte[k]), 24).setOrigin(1, 0.5)); });
-    let y = Y + 118 + werte.length * 28 + 12;
+    werte.forEach((k, i) => { const y = Y + 112 + i * 24; this.rein(text(this, x + 20, y, WERTNAMEN[k], 24, T.text2).setOrigin(0, 0.5), balken(this, x + 116, y, b - 168, 8, sp.werte[k] / 20), fett(this, x + b - 20, y, String(sp.werte[k]), 24).setOrigin(1, 0.5)); });
+    let y = Y + 112 + werte.length * 24 + 8;
     const info = (links, rechts, farbe = T.text) => { this.rein(text(this, x + 20, y, links, 24, T.text2).setOrigin(0, 0.5), passend(fett(this, x + b - 20, y, rechts, 24, farbe).setOrigin(1, 0.5), b - 150)); y += 26; };
     this.rein(this.add.rectangle(x + 20, y - 8, b - 40, 1, 0xffffff, 0.08).setOrigin(0));
     y += 8;
-    info('Frische', `${Math.round(sp.frische)} %`, sp.frische >= 60 ? T.gut : T.schlecht);
-    info('Belastbarkeit', belastbarkeit(sp), { hoch: T.gut, mittel: T.text, gering: T.gelb }[belastbarkeit(sp)]);
+    // Charakter: Name, Spruch, Wirkung und was er mit der Binde bewirkt
+    const c = charakter(sp), satz = (inhalt, farbe) => { const t = text(this, x + 20, y, inhalt, 24, farbe, { wordWrap: { width: b - 40 } }); this.rein(t); y += t.height + 2; };
+    y += 6; this.rein(eigenartSymbol(this, x + 30, y, sp, 22), fett(this, x + 48, y, c.name, 28).setOrigin(0, 0.5));
+    if (sp === kapitaenDerElf(eigenerVerein(st))) this.rein(binde(this, x + b - 30, y));
+    y += 14; satz(c.wirkung + '.', T.text); satz(`Als Kapitän: ${bindeText(sp)}.`, T.text2);
+    y += 6; this.rein(this.add.rectangle(x + 20, y, b - 40, 1, 0xffffff, 0.08).setOrigin(0)); y += 18;
+    info('Frische', `${Math.round(sp.frische)} %, belastbar: ${belastbarkeit(sp)}`, sp.frische >= 60 ? T.gut : T.schlecht);
     info('Saison', `${stat[0]} Spiele, ${stat[1]} Tore`);
-    info('Vertrag', `bis ${sp.vertrag.bis}`, sp.vertrag.bis <= st.saison ? T.gelb : T.text);
-    info('Gehalt', `${euro(sp.vertrag.gehalt)} pro Woche`);
+    info('Vertrag', `bis ${sp.vertrag.bis}, ${euro(sp.vertrag.gehalt)} pro Woche`, sp.vertrag.bis <= st.saison ? T.gelb : T.text);
     info(l ? 'Auf der Liste' : 'Marktwert', euro(l ? l.preis : sp.marktwert), l ? T.gelb : T.text);
     const h = (b - 48) / 2, ky = Y + H - 72, ei = eigenStufe(st, sp);
     if (ei) { // Eigengewächs: Porträt, Stufe und was ein Verkauf kosten würde
@@ -438,6 +455,9 @@ export class Buero extends Phaser.Scene {
       const muede = aufgaben(this.stand).find(a => a.id === 'muede'), plan = rotation(v).length;
       if (muede) erledige(this, muede);
       ok('Oberfläche: Zentrale meldet die müde Elf, Rotieren stellt frische Spieler auf', !!muede && plan > 0 && this.bereich === 'Aufstellung' && v.kader.filter(s => v.aufstellung.includes(s.id) && s.frische === 100).length === plan && pruefeAufstellung(v).ok, { plan });
+      this.zeige('Aufstellung'); this.waehleKapitaen();
+      const kf = this.fenster, neuK = kf?.optionen.at(-1).id; kf?.wahl(neuK); this.fenster = null; this.neu();
+      ok('Oberfläche: Kapitän aus der Elf wählen, zwölf Möglichkeiten mit Wirkung', kf?.optionen.length === 12 && kf.optionen.every(o => o.info) && kapitaenDerElf(v)?.id === neuK && v.kapitaen === neuK);
       this.kaderAnsicht = 'werte'; this.zeige('Kader'); this.kaderAnsicht = 'form'; this.neu();
       this.zeige('Aufstellung'); setzeFormation(v, '4-3-3'); this.neu();
       ok('Oberfläche: Formation 4-3-3 hat 3 Stürmer auf dem Feld', plaetze(v).filter(p => p.pos === 'ST').length === 3 && pruefeAufstellung(v).ok);

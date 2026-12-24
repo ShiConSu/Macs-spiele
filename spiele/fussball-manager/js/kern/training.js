@@ -5,6 +5,7 @@ import { niveau, lagerPreis } from './geld.js';
 import { POSITIONEN, WERTNAMEN } from '../daten/inhalte.js';
 import { TRAINING } from '../daten.js';
 import { lernFaktor } from './jugend.js';
+import { charakter, kapitaenDerElf } from './charakter.js';
 import { marktwert, staerke, lerne, wachstum } from './spieler.js';
 import { stabWert, dauerMitPhysio, verletzungsFaktor } from './stab.js';
 import { STAB } from '../daten/stab.js';
@@ -70,7 +71,7 @@ export function fokus(schwerpunkt, s, k) {
 export function trainingsWoche(stand, r, minuten = null, { einheiten = 1, ohneRisiko = false } = {}) {
   const t = training(stand), v = eigenerVerein(stand), texte = [], fortschritte = [];
   const co = 1 + stabWert(stand, 'training'), jung = 1 + stabWert(stand, 'jungprofi'), twPlus = 1 + stabWert(stand, 'twTalent'), heil = verletzungsFaktor(stand), E = TRAINING.einzel, ez = einzel(stand);
-  const twJung = jungerTorwart(stand);
+  const twJung = jungerTorwart(stand), binde = charakter(kapitaenDerElf(v))?.kapitaen?.lernen ?? 1;
   for (const s of v.kader) {
     if (s.verletzt > 0) continue;
     const gespielt = minuten !== null && (minuten[s.id] ?? 0) >= 45, int = TRAINING.intensitaeten[gespielt ? stammIntensitaet(t) : t.intensitaet];
@@ -78,7 +79,7 @@ export function trainingsWoche(stand, r, minuten = null, { einheiten = 1, ohneRi
     if (t.schwerpunkt === 'erholung') s.frische = Math.min(100, s.frische + TRAINING.erholungFrische * einheiten);
     s.frische = Math.max(0, Math.min(100, s.frische + int.frische * einheiten - (eigen ? E.frische * einheiten : 0)));
     const einsatz = minuten === null ? 1 : gespielt ? TRAINING.einsatzBonus : TRAINING.bankFaktor;
-    const basis = jahresPlus(s) / stand.plan.length * int.fortschritt * co * (s.alter <= STAB.jungprofiAlter ? jung : 1) * (s === twJung ? twPlus : 1) * einsatz * einheiten;
+    const basis = jahresPlus(s) / stand.plan.length * int.fortschritt * co * binde * (s.alter <= STAB.jungprofiAlter ? jung : 1) * (s === twJung ? twPlus : 1) * einsatz * einheiten;
     let plus = 0;
     if (basis > 0) for (const k of Object.keys(POSITIONEN[s.pos].gewichte)) {
       const f = eigen ? (k === eigen.wert ? E.fokus : E.rest) : fokus(t.schwerpunkt, s, k);

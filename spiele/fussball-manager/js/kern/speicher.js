@@ -339,6 +339,7 @@ export function pruefeStand(s) {
       if (!v || v.id !== id || !FORMATIONEN[v.formation] || !TAKTIKEN.some(x => x.id === v.taktik)) return null;
       if (!Array.isArray(v.kader) || v.kader.length < 11 || v.kader.length > 40 || !v.kader.every(sp => pruefeSpieler(sp, spielerIds))) return null;
       if (!Array.isArray(v.aufstellung) || v.aufstellung.length !== 11 || !v.aufstellung.every(x => x === null || v.kader.some(sp => sp.id === x))) return null;
+      if (v.kapitaen !== undefined && !v.kader.some(sp => sp.id === v.kapitaen)) delete v.kapitaen; // Kapitän hat den Verein verlassen
     }
     for (const id of alleIds) {
       const t = s.tabelle?.[id], tage = 2 * (ligen.find(l => l.includes(id)).length - 1);
