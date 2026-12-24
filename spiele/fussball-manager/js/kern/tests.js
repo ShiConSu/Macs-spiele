@@ -8,6 +8,7 @@ import { zeitungTests } from './tests-zeitung.js';
 import { nachwuchsTests } from './tests-nachwuchs.js';
 import { eigengewaechsTests } from './tests-eigengewaechs.js';
 import { charakterTests } from './tests-charakter.js';
+import { prestigeTests } from './tests-prestige.js';
 import { tickerTests } from './tests-ticker.js';
 import { minispielTests } from './tests-minispiele.js';
 import { halbzeitTests } from './tests-halbzeit.js';
@@ -1152,6 +1153,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   teil(21, () => stabTests(ok)); // Trainerstab
   teil(22, () => eigengewaechsTests(ok)); // Spieler aus der eigenen Jugend
   teil(23, () => charakterTests(ok)); // Eigenarten der Profis, Kapitän
+  teil(24, () => prestigeTests(ok)); // Prestige des Vereins
   zentraleTests(ok);
   zeitungTests(ok);
   nachwuchsTests(ok);

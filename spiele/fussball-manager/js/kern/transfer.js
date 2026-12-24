@@ -10,6 +10,7 @@ import { personal, tippFaellig, merkeNutzen } from './stab.js';
 import { VEREIN } from '../daten.js';
 import { vereinsDaten, eigenerVerein, spielerVon, besteElf, plaetze, schnittStaerke, buche, schreibePost, euro, verfuegbar, ligaIds, basisStaerke, stufeVon, wochenGehaelter } from './liga.js';
 import { eigenAbschied, eigenHeimkehr, gehaltsTreue } from './eigengewaechs.js';
+import { staerkeGrenze, noetigesPrestige, gehaltsFaktor } from './prestige.js';
 import { rekordeTransfer } from './rekorde.js';
 import { niveau, rundeGeld } from './geld.js';
 
@@ -156,6 +157,7 @@ export function gehaltsWunsch(stand, s, neu, laufzeit = wunschLaufzeit(s)) {
   let w = (hoch ? Math.sqrt(hier * hoch) : hier) * (neu ? TRANSFER.wechselAufschlag : TRANSFER.verlaengerungAufschlag);
   if (s.alter >= 31) w *= 0.9;
   w *= gehaltsTreue(stand, s); // wer aus der eigenen Jugend kommt, bleibt gern
+  w *= gehaltsFaktor(stand); // zu einem Verein mit gutem Namen kommt man auch für etwas weniger
   if (laufzeit !== wunschLaufzeit(s)) w *= 1.1;
   return rundeGeld(w);
 }
@@ -165,7 +167,11 @@ export const versuche = (stand, s) => stand.markt.versuche[s.id] || 0;
 export function absageGrund(stand, s) {
   const eigen = eigenerVerein(stand);
   if (versuche(stand, s) >= TRANSFER.maxVersuche) return `${s.name} hat die Gespräche abgebrochen`;
-  if (staerke(s) >= schnittStaerke(eigen) + TRANSFER.zuGutAbstand) return `${s.name} sagt: „Der Verein ist mir zu klein.“`;
+  const vorsprung = staerke(s) - schnittStaerke(eigen);
+  if (vorsprung >= staerkeGrenze(stand)) {
+    const ab = noetigesPrestige(stand, vorsprung);
+    return `${s.name} sagt: „Der Verein ist mir zu klein.${ab ? ` Ab Prestige ${ab} würde ich kommen.` : ''}“`;
+  }
   const besser = eigen.kader.filter(x => x.pos === s.pos && staerke(x) > staerke(s) + 0.5).length;
   if (besser >= TRANSFER.rolleMax) return `${s.name} sagt: „Bei euch sehe ich keine Rolle für mich.“`;
   return '';

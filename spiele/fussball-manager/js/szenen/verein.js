@@ -11,6 +11,7 @@ import { VEREIN } from '../daten.js';
 import { shirtEinkauf, bestellMenge } from '../kern/geld.js';
 import { zeichneVorstand } from './vorstand.js';
 import { zeichneStab } from './stab.js';
+import { zeichnePrestige } from './prestige.js';
 import { leuteBild, buchhalterBild, spruch } from './leute.js';
 import { vereinsDaten, eigenerVerein, wochenGehaelter, saisonFinanzen, euro, stufeVon } from '../kern/liga.js';
 import { oeffneSponsorfenster, ART } from './sponsorfenster.js';
@@ -25,7 +26,7 @@ import {
 } from '../kern/verein.js';
 
 const { x: X, y: Y, b: B, h: H, r: R } = INHALT, HB = (B - 16) / 2, X2 = X + HB + 16;
-export const ANSICHTEN = [['finanzen', 'Finanzen'], ['sponsoren', 'Sponsoren'], ['stadion', 'Stadion'], ['fans', 'Fans'], ['personal', 'Personal'], ['vorstand', 'Vorstand']];
+export const ANSICHTEN = [['finanzen', 'Finanzen'], ['sponsoren', 'Sponsoren'], ['stadion', 'Stadion'], ['fans', 'Fans'], ['personal', 'Personal'], ['prestige', 'Prestige'], ['vorstand', 'Vorstand']];
 const plus = w => (w > 0 ? '+' : '') + euro(w);
 const farbe = w => (w < 0 ? T.schlecht : w > 0 ? T.gut : T.text2);
 const tausend = n => n.toLocaleString('de-DE');
@@ -40,7 +41,7 @@ export function naechstesHeimspiel(stand) {
 }
 
 export function zeichneVerein(sz) {
-  ({ sponsoren, stadion, fans, personal: zeichneStab, vorstand: zeichneVorstand }[sz.vereinAnsicht] ?? finanzen)(sz);
+  ({ sponsoren, stadion, fans, personal: zeichneStab, prestige: zeichnePrestige, vorstand: zeichneVorstand }[sz.vereinAnsicht] ?? finanzen)(sz);
 }
 const aktion = (sz, fn) => () => { const e = fn(); if (e && typeof e === 'object') sz.meldung = e.grund; sz.sichern(); sz.neu(); };
 

@@ -13,6 +13,7 @@ import { leereJugend, neuerJahrgang, jugendSaisonwechsel, jahrgangsUrteil } from
 import { charakter } from './charakter.js';
 import { zufall } from './zufall.js';
 import { fensterPruefen, vertraegeZumSaisonende, leererMarkt, angeboteErzeugen } from './transfer.js';
+import { bausteine, prestigeSaisonwechsel, hoheErwartung } from './prestige.js';
 import { neuerVerein, saisonwechselVerein, ligawechselVerein } from './verein.js';
 import { neueRekorde, rekordeSaison, akteSchreiben } from './rekorde.js';
 import { erzeugeKader, positionsStaerke, frischeFaktor, staerke, gehalt, entwickle } from './spieler.js';
@@ -52,7 +53,7 @@ export const leereTabelle = ids => Object.fromEntries(ids.map(id => [id, { sp: 0
 export function vorstandsZiel(stand) {
   const st = id => schnittStaerke(stand.vereine[id]), ids = ligaIds(stand);
   const rang = [...ids].sort((a, b) => st(b) - st(a)).indexOf(stand.eigen) + 1;
-  return Math.min(ids.length, rang + 1);
+  return Math.max(1, Math.min(ids.length, rang + (hoheErwartung(stand) ? 0 : 1))); // ein guter Name weckt Erwartungen
 }
 
 // ---------- Ligapyramide (Meilenstein 6) ----------
@@ -302,7 +303,8 @@ export function naechsteSaison(stand) {
   const a = stand.abschluss ?? { platz: platz(stand), praemie: 0, ziel: stand.ziel };
   schreibePost(stand, 'saisonende', { laune: a.platz <= a.ziel ? 'gut' : a.platz <= a.ziel + 2 ? 'mittel' : 'schlecht', saison: alt, platz: a.platz, abschluss: abschlussSatz(a.platz, stand.plan.length / 2 + 1, a.bewegung), ziel: a.ziel, praemie: euro(a.praemie), abgaenge: abgaenge.join(', ') || 'keine', jugend: jugend.length ? ` Aus der eigenen Jugend rücken auf: ${jugend.join(', ')}.` : '' });
   // Auf- und Abstieg für alle Ligen, Kader rund um die neue Liga, danach neuer Spielplan und neuer Pokal
-  const vorher = stufeVon(stand); ligenWechsel(stand); const jetzt = stufeVon(stand);
+  const vorher = stufeVon(stand), name = stand.verein && bausteine(stand); ligenWechsel(stand); const jetzt = stufeVon(stand);
+  if (name) prestigeSaisonwechsel(stand, name);
   if (weltErweitern(stand)) schreibePost(stand, 'grosseWelt', { liga: LIGEN[jetzt].name, anzahl: ligaIds(stand).length, spieltage: 2 * (ligaIds(stand).length - 1) });
   fernEntwickeln(stand, r); weltFenster(stand, r, alt + 1); marktwerteNeu(stand);
   if (jetzt !== vorher) ligawechselVerein(stand, vorher, jetzt);

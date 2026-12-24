@@ -150,6 +150,8 @@ export const POST = {
   pokal: { von: 'Co-Trainer', titel: 'Pokal: {heimKurz} {th}:{tg} {gastKurz}{nv}', text: '{runde} im Verbandspokal: {heim} gegen {gast} {th}:{tg}{elf}. {fazit}' },
   pokalSieg: { von: 'Vorstand', laune: 'gut', titel: 'Pokalsieger!', text: 'Der Verbandspokal gehört uns! {gegner} im Finale geschlagen. Prämie: {praemie}. Die Vitrine wird umgeräumt.' },
   erfolg: { von: 'Vereinschronist', titel: 'Erfolg: {name}', text: 'Neuer Eintrag in der Ruhmeshalle: {name} ({text}). Belohnung: {lohn}. Alle Erfolge und Rekorde finden Sie unter Tabelle → Erfolge und Rekorde.' },
+  prestigeAuf: { von: 'Vorstand', laune: 'gut', titel: 'Unser Name wächst: {stufe}', text: 'Man spricht über uns! {verein} gilt jetzt als „{stufe}“, das Prestige steht bei {wert}. Bessere Spieler hören zu und Sponsoren zahlen mehr. Was unseren Namen hebt, sehen Sie unter Verein, Prestige.' },
+  prestigeAb: { von: 'Vorstand', laune: 'schlecht', titel: 'Unser Name verblasst', text: 'Früher waren wir „{alt}“, heute nur noch „{stufe}“. Das Prestige steht bei {wert}. Was uns fehlt, sehen Sie unter Verein, Prestige.' },
   vorstandZiel: { von: 'Vorstand', laune: 'mittel', titel: 'Saisonziel: Platz {ziel}', text: 'Abgemacht: {text}' },
   zielPraemie: { von: 'Vorstand', laune: 'gut', titel: 'Prämie für das Saisonziel', text: 'Sie haben das ehrgeizige Ziel geschafft. Wie versprochen gibt es {geld}.' },
   vorstandWunsch: { von: 'Vorstand', laune: 'mittel', titel: 'Wunsch: {kurz}', text: '{text} Schaffen Sie das, gibt es {geld} und mehr Vertrauen. Den Stand sehen Sie unter Verein → Vorstand.' },
