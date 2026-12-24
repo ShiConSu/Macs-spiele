@@ -12,7 +12,7 @@ export const EIGENHEITEN = [
   { id: 'schnitzel', name: 'Schnitzelfreund', text: 'Der Wirt im Vereinsheim nennt ihn „Stammkunde“. Im Zweikampf fällt nur der andere um.', wirkung: 'Lernt Kraft 60 % schneller, ermüdet 15 % schneller', wert: { kra: 1.6 }, muede: 1.15 },
   { id: 'handy', name: 'Handy-Star', text: 'Filmt jeden Trick. Auch die, die nicht klappen.', wirkung: 'Lernt 10 % langsamer, gewinnt in der Jugend neue Fans', lernen: 0.9, fans: 0.1 }
 ];
-export const KOEPFE = 24; // drei Porträts je Eigenheit
+export const KOEPFE = 16; // zwei Porträts je Eigenheit, Bilder in assets/bilder/talente/
 
 // Briefe über ein Talent, gleicher Aufbau wie EREIGNISSE in daten/medien.js. Sie kommen an festen Tagen, nie zufällig.
 // talent: 'stark' (eines der zwei besten) oder 'alle'; art: nur bei dieser Eigenheit. Platzhalter: {talent}, {abloese}.

@@ -29,6 +29,7 @@ export const eigenheit = s => (s?.kopf === undefined ? null : EIGENHEITEN[s.kopf
 function gibKopf(stand, s, neben = []) {
   const j = jugend(stand), belegt = new Set([...j.spieler, ...(j.sichtung?.kandidaten ?? []), ...neben].map(x => x.kopf)), frei = [];
   for (let i = 0; i < KOEPFE; i++) if (!belegt.has(i)) frei.push(i);
+  if (!frei.length) for (let i = 0; i < KOEPFE; i++) frei.push(i); // mehr Talente als Porträts: dann kommt eines doppelt vor
   s.kopf = zufall((s.id * 2654435761 ^ stand.seed ^ 0x4b0f) >>> 0).wahl(frei);
 }
 // Ältere Spielstände: Talente ohne Kopf bekommen einen
