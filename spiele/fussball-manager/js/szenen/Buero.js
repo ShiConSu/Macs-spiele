@@ -2,7 +2,7 @@ import { lagerPreis } from '../kern/geld.js';
 import { BREITE, HOEHE } from '../daten.js';
 import {
   text, fett, zahl, knopf, hauptknopf, auswahlKnopf, auswahlBlatt, wappen, tafel, stummKnopf, hintergrund, ton, hd, zeile, position, blaettern, balken, frische,
-  umschalter, marke, zeichen, passend, runde1, INHALT, KNOPF_H, T, F, K
+  umschalter, marke, zeichen, passend, runde1, sortierKopf, INHALT, KNOPF_H, T, F, K
 } from '../ui.js';
 import { LAUTSTAERKEN, lautstaerke, setzeLautstaerke } from '../ui/klang.js';
 import { zeichneFeld } from '../ui/feld.js';
@@ -31,7 +31,7 @@ import { zeichneSponsorfenster } from './sponsorfenster.js';
 import { setzePreis, setzePersonal, aktionPlanen, kapazitaet } from '../kern/verein.js';
 import { personal, personVon, einstellen, trennen } from '../kern/stab.js';
 import { sichtungFragen, sichtungStarten } from './sichtungstag.js';
-import { zeichneTraining, TRAINING_ANSICHTEN, waehleTraining, lagerBuchen, jugendHoch, jugendWeg } from './training.js';
+import { zeichneTraining, TRAINING_ANSICHTEN, waehleTraining, lagerBuchen, jugendHoch, jugendWeg, sortiereEinzel } from './training.js';
 import { zeichneTabelle, TABELLEN_ANSICHTEN } from './ligen.js';
 import { zeichneAkte, oeffneAkte, schliesseAkte } from './akte.js';
 import { annehmen as jobAnnehmen, ablehnen as jobAblehnen } from './vorstand.js';
@@ -308,10 +308,7 @@ export class Buero extends Phaser.Scene {
     if (!spielerVon(v, this.kaderWahl)) this.kaderWahl = liste[0]?.id ?? 0;
     this.rein(tafel(this, X, Y, lb, H));
     const ky = Y + 22, rh = Math.min(26, Math.floor((H - 48) / Math.max(1, liste.length)));
-    const kopf = (schluessel, name, x, origin) => {
-      const an = sort.nach === schluessel, t = this.rein(text(this, x, ky, name + (an ? (sort.ab ? '▾' : '▴') : ''), 24, an ? T.text : T.leise).setOrigin(origin, 0.5));
-      t.setInteractive({ useHandCursor: true }).on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => { this.kaderSort = { nach: schluessel, ab: an ? !sort.ab : true }; ton(this, 'klick', 0.5); this.neu(); });
-    };
+    const kopf = (schluessel, name, x, origin) => this.rein(sortierKopf(this, x, ky, name, schluessel, sort, neu => { this.kaderSort = neu; this.neu(); }, origin));
     kopf('pos', 'Pos', X + 18, 0); kopf('name', 'Spieler', X + 80, 0); this.rein(spielsymbol(this, X + 66, ky, 'trikot', 16));
     spalten.forEach(([k, n, r]) => kopf(k, n, X + r, 1));
     liste.forEach((sp, i) => {
@@ -490,6 +487,16 @@ export class Buero extends Phaser.Scene {
       let trfehler = '';
       for (const [id] of TRAINING_ANSICHTEN) { try { this.trainingAnsicht = id; this.zeige('Training'); } catch (e) { trfehler += id + ': ' + e.message + ' '; } }
       ok('Oberfläche: Training mit Trainingsplan und Jugend zeichnet', !trfehler, trfehler || undefined);
+      // Einzeltraining: jede Spalte sortiert, Trikots zeigen genau die Startelf
+      const est = sp => v.aufstellung.includes(sp.id), sortAlt = this.einzelSort; let ezf = '';
+      for (const nach of ['pos', 'elf', 'name', 'alter', 'fortschritt', 'staerke']) for (const ab of [true, false]) {
+        try { this.einzelSort = { nach, ab }; this.trainingAnsicht = 'einzel'; this.zeige('Training'); } catch (e) { ezf += nach + ': ' + e.message + ' '; }
+        if (new Set(sortiereEinzel(v, { nach, ab })).size !== v.kader.length) ezf += nach + ': Spieler fehlen ';
+      }
+      const nachElf = sortiereEinzel(v, { nach: 'elf', ab: true }), nachSt = sortiereEinzel(v, { nach: 'staerke', ab: true }), elfZahl = v.kader.filter(est).length;
+      if (!nachElf.slice(0, elfZahl).every(est) || nachSt.some((sp, i) => i && staerke(sp) > staerke(nachSt[i - 1]))) ezf += 'Reihenfolge falsch';
+      this.einzelSort = sortAlt;
+      ok('Oberfläche: Einzeltraining lässt sich nach jeder Spalte sortieren', !ezf, ezf || undefined);
       this.trainingAnsicht = 'plan'; waehleTraining(this, { schwerpunkt: 'technik', intensitaet: 'hart' });
       this.stand.spieltag = 0; this.stand.training.lager = ''; this.stand.kasse = Math.max(this.stand.kasse, 50000); const kv = this.stand.kasse, lg = lagerBuchen(this);
       ok('Oberfläche: Trainingsplan wählen und Trainingslager buchen', this.stand.training.schwerpunkt === 'technik' && this.stand.training.intensitaet === 'hart' && lg.ok && this.stand.kasse === kv - lagerPreis(stufeVon(this.stand)));

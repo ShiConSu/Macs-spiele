@@ -1,6 +1,6 @@
 // Oberfläche für Training, Einzeltraining und Jugend (Bereich „Team“).
 // Alle Funktionen bekommen die Büro-Szene (sz) und zeichnen in deren Inhaltsbereich.
-import { text, fett, zahl, knopf, tafel, zeile, position, umschalter, balken, passend, fensterRahmen, runde1, FENSTER, INHALT, KNOPF_H, T, F, K } from '../ui.js';
+import { text, fett, zahl, knopf, tafel, zeile, position, umschalter, balken, passend, fensterRahmen, runde1, sortierKopf, FENSTER, INHALT, KNOPF_H, T, F, K } from '../ui.js';
 import { POSITIONEN, WERTNAMEN } from '../daten/inhalte.js';
 import { TRAINING, TRANSFER } from '../daten.js';
 import { eigenerVerein, euro, spielerVon } from '../kern/liga.js';
@@ -8,11 +8,13 @@ import { staerke } from '../kern/spieler.js';
 import { personal, personVon } from '../kern/stab.js';
 import { training, stammIntensitaet, setzeTraining, trainingslager, lagerMoeglich, lagerKosten, fortschritt, veraenderung, einzel, einzelWerte, setzeEinzel, entferneEinzel } from '../kern/training.js';
 import { jugend, hochziehen, entlassen, talentSchaetzung, mentorKandidaten, setzeMentor, sichtungMoeglich, sichtungsKosten, eigenheit } from '../kern/jugend.js';
+import { spielsymbol } from '../ui/symbole.js';
 import { talentBild } from '../ui/talentkopf.js';
 import { zufall } from '../kern/zufall.js';
 import { sichtungFragen, sichtungFenster, zeichneKandidaten } from './sichtungstag.js';
 
 const { x: X, y: Y, b: B, h: H, r: R } = INHALT, LINKS = 560, RX = X + LINKS + 16, RB = R - RX;
+const POS_REIHE = Object.keys(POSITIONEN);
 const zeilenHoehe = n => Math.min(30, Math.floor((H - 104) / Math.max(1, n)));
 export const TRAINING_ANSICHTEN = [['plan', 'Training'], ['einzel', 'Einzeltraining'], ['jugend', 'Jugend']];
 export const SCHWERPUNKT_TEXT = {
@@ -107,25 +109,42 @@ function einzelAnsicht(sz) {
   liste.forEach((e, i) => {
     const sp = spielerVon(v, e.id), y = Y + 84 + i * 100, werte = einzelWerte(sp), b = (LINKS - 48 - 52 - (werte.length - 1) * 6) / werte.length;
     sz.rein(sz.add.rectangle(X + 12, y, LINKS - 24, 92, F.flaeche).setOrigin(0).setRounded(10));
-    sz.rein(position(sz, X + 28, y + 22, sp.pos), passend(fett(sz, X + 68, y + 22, `${sp.vorname} ${sp.name}, ${sp.alter}`, 28).setOrigin(0, 0.5), 380), zahl(sz, X + LINKS - 28, y + 22, runde1(staerke(sp)), 36).setOrigin(1, 0.5));
+    sz.rein(position(sz, X + 28, y + 22, sp.pos), passend(fett(sz, X + 96, y + 22, `${sp.vorname} ${sp.name}, ${sp.alter}`, 28).setOrigin(0, 0.5), 350), zahl(sz, X + LINKS - 28, y + 22, runde1(staerke(sp)), 36).setOrigin(1, 0.5));
+    if (v.aufstellung.includes(sp.id)) sz.rein(spielsymbol(sz, X + 78, y + 22, 'trikot', 18)); // steht in der Startelf
     werte.forEach((k, j) => sz.rein(knopf(sz, X + 24 + b / 2 + j * (b + 6), y + 64, b, KNOPF_H, `${WERTNAMEN[k]} ${sp.werte[k]}`, () => einzelWahl(sz, e.id, k), { farbe: e.wert === k ? K.wahl : K.flaeche, groesse: 24 })));
     const weg = knopf(sz, X + LINKS - 24 - 20, y + 64, KNOPF_H, KNOPF_H, '', () => einzelRaus(sz, e.id), { farbe: K.flaeche });
     weg.add(sz.add.graphics().lineStyle(3, 0xeef3ff, 1).lineBetween(-7, -7, 7, 7).lineBetween(7, -7, -7, 7));
     sz.rein(weg);
   });
-  // Rechts: Kader zum Auswählen (jüngste zuerst)
-  const kader = [...v.kader].sort((a, b) => a.alter - b.alter || staerke(b) - staerke(a));
+  // Rechts: Kader zum Auswählen. Spaltenköpfe sortieren (nochmal antippen dreht um), das Trikot zeigt die Startelf.
+  const sort = sz.einzelSort ??= { nach: 'alter', ab: true }, kader = sortiereEinzel(v, sort);
   sz.rein(tafel(sz, RX, Y, RB, H));
   sz.rein(fett(sz, RX + 24, Y + 30, 'Wer trainiert extra?', 36).setOrigin(0, 0.5));
-  sz.rein(text(sz, RX + 24, Y + 68, 'Spieler', 24, T.leise).setOrigin(0, 0.5), text(sz, RX + 330, Y + 68, 'Alter', 24, T.leise).setOrigin(0, 0.5), text(sz, RX + 400, Y + 68, 'Fortschritt', 24, T.leise).setOrigin(0, 0.5), text(sz, RX + RB - 24, Y + 68, 'Stärke', 24, T.leise).setOrigin(1, 0.5));
+  sz.rein(spielsymbol(sz, RX + RB - 104, Y + 30, 'trikot', 18), text(sz, RX + RB - 24, Y + 30, 'Startelf', 24, T.text2).setOrigin(1, 0.5));
+  const kopf = (nach, name, x, origin) => sz.rein(sortierKopf(sz, x, Y + 68, name, nach, sort, neu => { sz.einzelSort = neu; sz.neu(); }, origin));
+  kopf('pos', 'Pos', RX + 24, 0); kopf('elf', 'Elf', RX + 74, 0.5); kopf('name', 'Spieler', RX + 96, 0); kopf('alter', 'Alter', RX + 346, 0); kopf('fortschritt', 'Fortschritt', RX + 416, 0); kopf('staerke', 'Stärke', RX + RB - 24, 1);
   const rh = zeilenHoehe(kader.length);
   kader.forEach((sp, i) => {
     const y = Y + 84 + i * rh, m = y + rh / 2, drin = liste.some(e => e.id === sp.id);
     const bester = einzelWerte(sp).sort((a, b) => POSITIONEN[sp.pos].gewichte[b] - POSITIONEN[sp.pos].gewichte[a])[0];
     sz.rein(zeile(sz, RX + 10, y, RB - 20, rh, { gewaehlt: drin, blank: i % 2 === 1, aktion: () => (drin ? einzelRaus(sz, sp.id) : einzelWahl(sz, sp.id, bester)) })).spieler = sp.id;
-    sz.rein(position(sz, RX + 24, m, sp.pos), passend(fett(sz, RX + 64, m, `${sp.vorname} ${sp.name}`, 28).setOrigin(0, 0.5), 250), text(sz, RX + 330, m, `${sp.alter} J.`, 28, T.text2).setOrigin(0, 0.5));
-    sz.rein(balken(sz, RX + 400, m, 120, 8, Math.max(0.02, Math.min(1, fortschritt(sp)))), zahl(sz, RX + RB - 24, m, runde1(staerke(sp)), 28).setOrigin(1, 0.5));
+    if (v.aufstellung.includes(sp.id)) sz.rein(spielsymbol(sz, RX + 74, m, 'trikot', 18));
+    sz.rein(position(sz, RX + 24, m, sp.pos), passend(fett(sz, RX + 96, m, `${sp.vorname} ${sp.name}`, 28).setOrigin(0, 0.5), 236), text(sz, RX + 346, m, `${sp.alter} J.`, 28, T.text2).setOrigin(0, 0.5));
+    sz.rein(balken(sz, RX + 416, m, 120, 8, Math.max(0.02, Math.min(1, fortschritt(sp)))), zahl(sz, RX + RB - 24, m, runde1(staerke(sp)), 28).setOrigin(1, 0.5));
   });
+}
+// Bei Gleichstand steht immer der Stärkere oben, auch in umgedrehter Reihenfolge.
+const EINZEL_ORDNUNG = {
+  pos: () => (a, b) => POS_REIHE.indexOf(a.pos) - POS_REIHE.indexOf(b.pos),
+  elf: v => (a, b) => v.aufstellung.includes(b.id) - v.aufstellung.includes(a.id),
+  name: () => (a, b) => a.name.localeCompare(b.name, 'de'),
+  alter: () => (a, b) => a.alter - b.alter,
+  fortschritt: () => (a, b) => fortschritt(b) - fortschritt(a),
+  staerke: () => (a, b) => staerke(b) - staerke(a)
+};
+export function sortiereEinzel(v, { nach, ab }) {
+  const ordnung = EINZEL_ORDNUNG[nach](v), richtung = ab ? 1 : -1;
+  return [...v.kader].sort((a, b) => richtung * ordnung(a, b) || staerke(b) - staerke(a));
 }
 
 // ---------- Jugend: Talente, Paten, Sichtungstag, A-Jugend ----------
