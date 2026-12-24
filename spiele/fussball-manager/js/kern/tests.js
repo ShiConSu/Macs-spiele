@@ -64,7 +64,7 @@ function altesSpiel(seed, tage) {
   s.markt = leererMarkt(); s.tabelle = Object.fromEntries(alt.flat().map(id => [id, { sp: 0, s: 0, u: 0, n: 0, tf: 0, tg: 0, pkt: 0 }]));
   s.plan = spielplan(alt[0]); neuerPokal(s);
   for (let i = 0; i < tage; i++) spieltagSpielen(s);
-  delete s.fern; delete s.modell; delete s.verein.plaetze; delete s.verein.anhang; if (s.verein.bau) s.verein.bau = null;
+  delete s.fern; delete s.modell; delete s.verein.plaetze; delete s.verein.anhang; s.verein.bau = null; delete s.verein.baustellen;
   return kopie(s);
 }
 const naechstesSpielTest = s => { const p = s.plan[s.spieltag].find(x => x.includes(s.eigen)); return { zuhause: p[0] === s.eigen }; };
@@ -327,10 +327,10 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   const voll = zuschauerVon(V, gegner);
   ok('Stadion: Zuschauer nie mehr als Plätze, „ausverkauft“ wird erkannt', voll.gesamt === VEREIN.basisSteh + VEREIN.basisSitz && voll.ausverkauft && voll.wunsch > voll.gesamt);
   setzePreis(V, 'steh', LIGEN[0].steh); setzePreis(V, 'sitz', LIGEN[0].sitz); vv.fans = VEREIN.fansStart; vv.anhang = 90;
-  const k0 = V.kasse, b1 = bauen(V, 'steh'), b2 = bauen(V, 'shop');
-  ok('Ausbau: kostet sofort, nur eine Baustelle gleichzeitig', b1.ok && V.kasse === k0 - bauKosten(0, 'steh') && vv.bau.id === 'steh' && !b2.ok);
-  const tage = vv.bau.rest; for (let i = 1; i < tage; i++) spieltagSpielen(V); const halb = vv.stadion.steh; spieltagSpielen(V);
-  ok('Ausbau: nach der Bauzeit fertig, 50 Plätze mehr, Post vom Platzwart', halb === 0 && vv.stadion.steh === 1 && kapazitaet(V).steh === VEREIN.basisSteh + 50 && !vv.bau && V.post.some(p => p.titel.startsWith('Stehplätze')));
+  const k0 = V.kasse, b1 = bauen(V, 'steh'), b2 = bauen(V, 'steh');
+  ok('Ausbau: kostet sofort, derselbe Ausbau läuft nicht doppelt', b1.ok && V.kasse === k0 - bauKosten(0, 'steh') && vv.baustellen[0].id === 'steh' && vv.baustellen.length === 1 && !b2.ok);
+  const tage = vv.baustellen[0].rest; for (let i = 1; i < tage; i++) spieltagSpielen(V); const halb = vv.stadion.steh; spieltagSpielen(V);
+  ok('Ausbau: nach der Bauzeit fertig, 50 Plätze mehr, Post vom Platzwart', halb === 0 && vv.stadion.steh === 1 && kapazitaet(V).steh === VEREIN.basisSteh + 50 && !vv.baustellen.length && V.post.some(p => p.titel.startsWith('Stehplätze')));
   const arm = kopie(V); arm.kasse = 100;
   ok('Ausbau: ohne Geld kein Bau', !bauen(arm, 'tribuene').ok && arm.kasse === 100);
   // Fanartikel
@@ -445,7 +445,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   // Speichern
   const Sv = kopie(V), si = importText(exportText(Sv));
   ok('Speichern: Vereinsdaten überstehen Export und Import', si.ok && JSON.stringify(si.stand.verein) === JSON.stringify(Sv.verein));
-  const X1 = kopie(V); X1.verein.personal.co = 7; const X2 = kopie(V); X2.verein.preise.steh = 999; const X3 = kopie(V); X3.verein.stadion.dach = 1; X3.verein.bau = { id: 'dach', rest: 2, kosten: 1, plus: 0 };
+  const X1 = kopie(V); X1.verein.personal.co = 7; const X2 = kopie(V); X2.verein.preise.steh = 999; const X3 = kopie(V); X3.verein.stadion.dach = 1; X3.verein.baustellen = [{ id: 'dach', rest: 2, kosten: 1, plus: 0 }];
   ok('Speichern: manipulierte Vereinsdaten werden abgelehnt', !importText(exportText(X1)).ok && !importText(exportText(X2)).ok && !importText(exportText(X3)).ok);
   const alt3 = kopie(V); delete alt3.verein; const ai = importText(exportText(alt3));
   ok('Speichern: Spielstand ohne Vereinsdaten (Meilenstein 3) bekommt Stadion und Sponsoren', ai.ok && ai.stand.verein && ai.stand.verein.sponsoren.haupt && kapazitaet(ai.stand).steh === VEREIN.basisSteh);
@@ -1103,7 +1103,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   ok('Geschenk: Bauangebot baut die Tribüne zum halben Preis', G2.verein.stadion.tribuene === 1 && G2.kasse === g2k - rundeGeld(bauKosten(0, 'tribuene') / 2), G2.kasse - g2k);
   const G3 = neuesSpiel(1504); medien(G3).ereignis = null; G3.kasse = 1e6; bauen(G3, 'tribuene'); const g3k = G3.kasse;
   neuesEreignis(G3, zufall(1), 'bauangebot'); entscheide(G3, 0);
-  ok('Geschenk: laufender Ausbau derselben Art ist sofort fertig (nicht doppelt gebaut)', G3.verein.stadion.tribuene === 1 && G3.verein.bau === null && G3.kasse === g3k - rundeGeld(bauKosten(0, 'tribuene') / 2));
+  ok('Geschenk: laufender Ausbau derselben Art ist sofort fertig (nicht doppelt gebaut)', G3.verein.stadion.tribuene === 1 && !G3.verein.baustellen.length && G3.kasse === g3k - rundeGeld(bauKosten(0, 'tribuene') / 2));
   const G4 = neuesSpiel(1504); medien(G4).ereignis = null; G4.verein.stadion.flutlicht = 1; const g4i = G4.verein.investiert;
   neuesEreignis(G4, zufall(1), 'aufstiegsgeschenk'); entscheide(G4, 1);
   ok('Geschenk (Gegenprobe): schon voll ausgebaut → nichts passiert, Knopf sagt es vorher', G4.verein.stadion.flutlicht === 1 && G4.verein.investiert === g4i && wirkungText(G4, { geschenk: { id: 'flutlicht', anteil: 0 } }).includes('schon fertig'));

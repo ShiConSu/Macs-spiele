@@ -7,7 +7,7 @@ import { betragNach, gebuehr, rundeGeld } from './geld.js';
 import { MEDIEN, TRAINING, WERTE } from '../daten.js';
 import { vereinsDaten, eigenerVerein, platz, tabelleSortiert, naechstesSpiel, buche, euro, stufeVon, schnittStaerke, saisonVorbei, ligaIds } from './liga.js';
 import { staerke } from './spieler.js';
-import { ausbauDef, naechsteStufe, ausbauFertig, gesperrt } from './verein.js';
+import { ausbauDef, baustelle, naechsteStufe, ausbauFertig, gesperrt } from './verein.js';
 import { launeAendern, offenePlaetze } from './sponsoren.js';
 import { karriere } from './karriere.js';
 import { zufall } from './zufall.js';
@@ -26,6 +26,13 @@ export const geldWert = (stand, betrag) => gebuehr(stufeVon(stand), betrag * MED
 export const geldVon = (stand, w) => (w.kasse ? geldWert(stand, w.kasse) : 0) + (w.umsatz ? betragNach(stufeVon(stand), w.umsatz * MEDIEN.geld) : 0);
 
 const talentVon = (stand, id) => jugend(stand).spieler.find(x => x.id === id);
+// Um wen geht es in der offenen Entscheidung? { sp, talent } oder null, wenn der Brief keinen Spieler nennt.
+export function briefSpieler(stand) {
+  const o = medien(stand).ereignis, e = o && ereignisDaten(o.id);
+  if (!e) return null;
+  const sp = e.talent ? talentVon(stand, o.spieler) : (e.titel + e.text).includes('{spieler}') ? eigenerVerein(stand).kader.find(x => x.id === o.spieler) : null;
+  return sp ? { sp, talent: !!e.talent } : null;
+}
 function spielerName(stand, id) { const s = eigenerVerein(stand).kader.find(x => x.id === id); return s ? s.name : 'ein Spieler'; }
 function werteFuer(stand, e, spielerId) {
   const t = e.talent ? talentVon(stand, spielerId) : null;
@@ -66,11 +73,11 @@ function geschenkText(stand, g) {
 function verschenke(stand, g) {
   const a = ausbauDef(g.id), v = stand.verein;
   if (!a || !v || !naechsteStufe(stand, g.id)) return false;
-  const n = naechsteStufe(stand, g.id), laeuft = v.bau?.id === g.id, kosten = laeuft ? 0 : n.kosten, anteil = rundeGeld(n.kosten * g.anteil), plus = laeuft ? v.bau.plus : n.plus;
+  const n = naechsteStufe(stand, g.id), laeuft = baustelle(stand, g.id), kosten = laeuft ? 0 : n.kosten, anteil = rundeGeld(n.kosten * g.anteil), plus = laeuft ? laeuft.plus : n.plus;
   if (anteil) buche(stand, 'stadion', -anteil);
   v.investiert += kosten; // Unterhalt fällt für den ganzen Ausbau an
   // Läuft dieser Ausbau gerade, ist er sofort fertig; sonst wird die Stufe sofort gebaut
-  if (v.bau?.id === g.id) v.bau = null;
+  v.baustellen = v.baustellen.filter(b => b !== laeuft);
   ausbauFertig(stand, g.id, plus);
   return true;
 }

@@ -20,7 +20,7 @@ export function neuerVerein(stand) {
   const schon = { ...startAusbau(st), umzug: ortFuer(plaetze.steh + plaetze.sitz) };
   if (schon.umzug) moderner(schon, schon.umzug);
   const v = {
-    stadion: Object.fromEntries(STADION.map(a => [a.id, Number(schon[a.id] ?? 0)])), plaetze, anhang, bau: null, investiert: 0,
+    stadion: Object.fromEntries(STADION.map(a => [a.id, Number(schon[a.id] ?? 0)])), plaetze, anhang, baustellen: [], investiert: 0,
     preise: uebliche(stand), lager: bestellMenge(st), autoBestellen: true,
     fans: VEREIN.fansStart, aktion: '', aktionZuletzt: Object.fromEntries(AKTIONEN.map(a => [a.id, -99])),
     sponsoren: jePlatz(() => null), sponsorAngebote: jePlatz(() => []), sponsorLeer: jePlatz(() => 0),
@@ -50,12 +50,15 @@ const stufeNach = (n, grenzen) => grenzen.filter(g => n >= g).length;
 export function stadionBild(stand) {
   return bildStufen(stand.verein.stadion, kapazitaet(stand));
 }
-// Wie das Stadion nach der laufenden Baustelle aussieht. Beim Umzug null, dann ist am alten Ort nichts zu sehen.
-export function stadionNachher(stand) {
-  const v = stand.verein, b = v.bau;
-  if (!b || b.id === 'umzug') return null;
-  const plaetze = { ...v.plaetze }; if (PLATZ_ART[b.id]) plaetze[PLATZ_ART[b.id]] += b.plus ?? 0;
-  return bildStufen({ ...v.stadion, [b.id]: v.stadion[b.id] + 1 }, plaetze);
+// Laufende Baustelle für einen Ausbau, sonst undefined
+export const baustelle = (stand, id) => stand.verein.baustellen.find(b => b.id === id);
+// Wie das Stadion nach den laufenden Baustellen aussieht (id: nur nach dieser einen). Beim Umzug null, dann ist am alten Ort nichts zu sehen.
+export function stadionNachher(stand, id = '') {
+  const v = stand.verein, liste = v.baustellen.filter(b => b.id !== 'umzug' && (!id || b.id === id));
+  if (!liste.length) return null;
+  const plaetze = { ...v.plaetze }, bauten = { ...v.stadion };
+  for (const b of liste) { bauten[b.id]++; if (PLATZ_ART[b.id]) plaetze[PLATZ_ART[b.id]] += b.plus ?? 0; }
+  return bildStufen(bauten, plaetze);
 }
 export function fremdesStadion(stand, id) {
   const st = stufeVon(stand, id);
@@ -83,28 +86,38 @@ export function zuschauer(stand, gegnerId, r, faktor = 1) {
   return { steh, sitz, gesamt: steh + sitz, wunsch: wunschSteh + wunschSitz, wunschSteh, wunschSitz, ausverkauft: wunschSteh > kap.steh && wunschSitz > kap.sitz };
 }
 
+// Warum gerade nicht gebaut werden kann, obwohl die Stufe frei wäre. Leerer Text = geht. Beim Umzug zieht alles mit um, darum läuft er immer allein.
+export function bauSperre(stand, id) {
+  const l = stand.verein.baustellen;
+  if (baustelle(stand, id)) return 'Wird schon gebaut';
+  if (l.some(b => b.id === 'umzug')) return 'Erst nach dem Umzug';
+  return id === 'umzug' && l.length ? 'Erst, wenn alle Baustellen fertig sind' : '';
+}
 export function bauen(stand, id) {
   const v = stand.verein, a = ausbauDef(id);
   if (!a) return { ok: false, grund: 'Unbekannter Ausbau' };
-  if (v.bau) return { ok: false, grund: `Es wird schon gebaut: ${ausbauName(stand, v.bau.id)}` };
+  const sperre = bauSperre(stand, id);
+  if (sperre) return { ok: false, grund: `${ausbauName(stand, id)}: ${sperre}` };
   const n = naechsteStufe(stand, id);
   if (!n) return { ok: false, grund: gesperrt(stand, id) || 'Schon voll ausgebaut' };
   const kosten = n.kosten;
   if (stand.kasse < kosten) return { ok: false, grund: `Dafür fehlen ${euro(kosten - stand.kasse)}` };
   buche(stand, 'stadion', -kosten);
   v.investiert += kosten;
-  v.bau = { id, rest: a.bau, kosten, plus: n.plus };
+  v.baustellen.push({ id, rest: a.bau, kosten, plus: n.plus });
   return { ok: true, grund: `${ausbauName(stand, id)}: Es wird gebaut. Fertig in ${a.bau} Spieltagen.` };
 }
 const PLATZ_ART = { steh: 'steh', tribuene: 'sitz' };
 function bauFortschritt(stand) {
   const v = stand.verein;
-  if (!v.bau) return;
-  v.bau.rest--;
-  if (v.bau.rest > 0) return;
-  const a = ausbauDef(v.bau.id), plus = v.bau.plus, name = ausbauName(stand, a.id);
-  v.bau = null;
-  ausbauFertig(stand, a.id, plus);
+  for (const b of v.baustellen) b.rest--;
+  const fertig = v.baustellen.filter(b => b.rest <= 0);
+  v.baustellen = v.baustellen.filter(b => b.rest > 0);
+  for (const b of fertig) einweihen(stand, b);
+}
+function einweihen(stand, { id, plus }) {
+  const v = stand.verein, a = ausbauDef(id), name = ausbauName(stand, id);
+  ausbauFertig(stand, id, plus);
   if (a.id === 'umzug') schreibePost(stand, v.stadion.umzug > 1 ? 'arenaFertig' : 'umzugFertig', { plaetze: (v.plaetze.steh + v.plaetze.sitz).toLocaleString('de-DE') });
   else schreibePost(stand, 'bauFertig', { name, text: plus ? `${plus.toLocaleString('de-DE')} neue Plätze` : ausbauText(stand, a.id) });
 }
@@ -119,9 +132,9 @@ export function ausbauFertig(stand, id, plus = 0) {
   }
 }
 export const UMZUG_DABEI = [{}, { dach: 1, flutlicht: 1, heim: 1, shop: 1, internat: 1 }, { dach: 1, flutlicht: 1, heim: 2, shop: 2, internat: 2, parkplatz: 1 }];
-// Ergänzt, was im neuen Ort (1 = Stadion, 2 = Arena) dabei ist. ausser: Ausbau, der gerade läuft und noch fertig wird
-export function moderner(stadion, ort, ausser) {
-  for (const [k, n] of Object.entries(UMZUG_DABEI[ort])) if (k !== ausser) stadion[k] = Math.max(n, Number(stadion[k] ?? 0));
+// Ergänzt, was im neuen Ort (1 = Stadion, 2 = Arena) dabei ist. ausser: Ausbauten, die gerade laufen und noch fertig werden
+export function moderner(stadion, ort, ausser = []) {
+  for (const [k, n] of Object.entries(UMZUG_DABEI[ort])) if (!ausser.includes(k)) stadion[k] = Math.max(n, Number(stadion[k] ?? 0));
 }
 export const ortFuer = plaetze => VEREIN.ortMax.filter(n => plaetze >= n).length; // 0 = Dorfplatz, 1 = Stadion, 2 = Arena
 // Zweite und dritte Stufe der Gebäude brauchen den nächsten Ort, der Parkplatz schon für die erste. Ränge und Umzug zählen hier nicht.
@@ -308,17 +321,19 @@ export function ausbauNutzen(stand, id) {
   return { euro: e, kurz: `${kurz} · ${e >= 10 ? `≈ +${euro(e)} je Heimspiel` : 'bringt derzeit kaum etwas'}`, lang: `${warum} Geschätzt ${e >= 10 ? `+${euro(e)}` : 'kaum mehr'} je Heimspiel.${extra}` };
 }
 
+// Plätze samt denen, die gerade gebaut werden (ausser: diese Baustelle zählt nicht mit)
+const allePlaetze = (stand, ausser = '') => stand.verein.plaetze.steh + stand.verein.plaetze.sitz + stand.verein.baustellen.reduce((a, b) => a + (PLATZ_ART[b.id] && b.id !== ausser ? b.plus : 0), 0);
 // Für Anzeigen: was ein Ausbau als Nächstes kostet.
 export function naechsteStufe(stand, id) {
   const a = ausbauDef(id), v = stand.verein, st = stufeVon(stand), art = PLATZ_ART[id];
   if (v.stadion[id] >= a.max || gesperrt(stand, id)) return null;
   const plus = art ? platzSchritt(st, id) : id === 'umzug' ? platzSchritt(st, 'steh') : 0;
-  if (art && v.plaetze.steh + v.plaetze.sitz + plus > VEREIN.platzGrenze) return null;
+  if (art && allePlaetze(stand, id) + plus > VEREIN.platzGrenze) return null;
   return { stufe: v.stadion[id] + 1, kosten: id === 'umzug' ? rundeGeld(bauKosten(st, id) * VEREIN.umzugFaktor[v.stadion.umzug] + bauKosten(st, 'steh')) : !art && v.stadion[id] ? rundeGeld(bauKosten(st, id) * VEREIN.stufenKosten[id][v.stadion[id]]) : bauKosten(st, id), bau: a.bau, plus };
 }
 // Warum ein Ausbau gerade nicht geht, obwohl er noch nicht fertig ist. Leerer Text = geht.
 export function gesperrt(stand, id) {
-  const v = stand.verein, st = stufeVon(stand), ort = v.stadion.umzug, alle = v.plaetze.steh + v.plaetze.sitz, zuGross = art => alle + platzSchritt(st, art) > VEREIN.ortMax[ort];
+  const v = stand.verein, st = stufeVon(stand), ort = v.stadion.umzug, alle = allePlaetze(stand, id), zuGross = art => alle + platzSchritt(st, art) > VEREIN.ortMax[ort];
   if (ort > 1 || (!PLATZ_ART[id] && id !== 'umzug' && v.stadion[id] >= ausbauDef(id).max)) return '';
   if (id === 'umzug') {
     if ((!ort && st >= VEREIN.umzugLiga) || alle >= VEREIN.umzugAb[ort] || zuGross('steh') || zuGross('tribuene')) return '';

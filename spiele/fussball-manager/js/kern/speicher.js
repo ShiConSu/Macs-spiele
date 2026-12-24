@@ -195,13 +195,16 @@ function pruefeVerein(v, stand, alt) {
   if (!v || typeof v !== 'object') return null;
   const st = v.stadion && typeof v.stadion === 'object' ? { umzug: 0, parkplatz: 0, ...v.stadion } : null, stufe = stufeVon(stand), l = ligaDaten(stufe), p = alt ? { steh: l.steh, sitz: l.sitz, shirt: l.shirt } : v.preise;
   if (!st || !STADION.every(a => ganz(st[a.id], 0, a.max))) return null;
-  if (v.bau !== null && !(v.bau && STADION.some(a => a.id === v.bau.id && st[a.id] < a.max) && ganz(v.bau.rest, 1, 10) && (v.bau.kosten === undefined || ganz(v.bau.kosten, 0, 1e9)) && (v.bau.plus === undefined || ganz(v.bau.plus, 0, VEREIN.platzGrenze)))) return null;
+  // Ältere Spielstände kennen nur eine Baustelle (bau), neue eine Liste (baustellen)
+  const bs = v.baustellen ?? (v.bau ? [v.bau] : v.bau === null ? [] : null);
+  if (!Array.isArray(bs) || bs.length > STADION.length || new Set(bs.map(b => b?.id)).size !== bs.length || (bs.length > 1 && bs.some(b => b?.id === 'umzug'))) return null;
+  if (!bs.every(b => b && STADION.some(a => a.id === b.id && st[a.id] < a.max) && ganz(b.rest, 1, 10) && (b.kosten === undefined || ganz(b.kosten, 0, 1e9)) && (b.plus === undefined || ganz(b.plus, 0, VEREIN.platzGrenze)))) return null;
   if (!zahl(v.investiert, 0, 1e10) || !p || !['steh', 'sitz', 'shirt'].every(k => ganz(p[k], ...preisGrenzen(stufe, k)))) return null;
   const vd = vereinsDaten(stand.eigen), anhang = alt ? Math.round(Math.sqrt(vd.zuschauer * l.zuschauer)) : v.anhang, pl = alt ? altePlaetze(anhang, stufe, st) : v.plaetze;
   if (!pl || !ganz(pl.steh, 0, VEREIN.platzGrenze) || !ganz(pl.sitz, 0, VEREIN.platzGrenze) || !ganz(anhang, 1, 1e6)) return null;
   // Spielstand von vor den Umzügen: Wer schon 5.000 oder 25.000 Plätze hat, ist umgezogen, fehlende Gebäude sind dabei (außer sie werden gerade gebaut)
   const alle = pl.steh + pl.sitz, ort = v.stadion.umzug === undefined ? ortFuer(alle) : alle > VEREIN.ortMax[1] ? 2 : 0;
-  if (ort > st.umzug && v.bau?.id !== 'umzug') { st.umzug = ort; moderner(st, ort, v.bau?.id); }
+  if (ort > st.umzug && !bs.some(b => b.id === 'umzug')) { st.umzug = ort; moderner(st, ort, bs.map(b => b.id)); }
   if (!ganz(v.lager, 0, 1e7) || typeof v.autoBestellen !== 'boolean' || !zahl(v.fans, 0, 100)) return null;
   if (!(v.aktion === '' || AKTIONEN.some(a => a.id === v.aktion)) || !v.aktionZuletzt || !AKTIONEN.every(a => ganz(v.aktionZuletzt[a.id], -99, 1e6))) return null;
   if (!v.personal || !PERSONAL.every(x => ganz(v.personal[x.id], 0, 3))) return null;
@@ -219,7 +222,7 @@ function pruefeVerein(v, stand, alt) {
   const kopie = x => x && { nr: x.nr, name: x.name, betrag: x.betrag, praemie: x.praemie, bis: x.bis, laune: x.laune ?? VEREIN.sponsorLaune.start, gekuerzt: x.gekuerzt ?? false, zuletzt: x.zuletzt ?? '' };
   return {
     stadion: Object.fromEntries(STADION.map(a => [a.id, st[a.id]])), plaetze: { steh: pl.steh, sitz: pl.sitz }, anhang,
-    bau: v.bau && { id: v.bau.id, rest: v.bau.rest, kosten: v.bau.kosten ?? 0, plus: v.bau.plus ?? (['steh', 'tribuene'].includes(v.bau.id) ? 50 : 0) }, investiert: alt ? 0 : v.investiert,
+    baustellen: bs.map(b => ({ id: b.id, rest: b.rest, kosten: b.kosten ?? 0, plus: b.plus ?? (['steh', 'tribuene'].includes(b.id) ? 50 : 0) })), investiert: alt ? 0 : v.investiert,
     preise: { steh: p.steh, sitz: p.sitz, shirt: p.shirt }, lager: alt ? bestellMenge(stufe) : Math.min(v.lager, lagerMax(stufe)), autoBestellen: v.autoBestellen, fans: v.fans,
     aktion: v.aktion, aktionZuletzt: Object.fromEntries(AKTIONEN.map(a => [a.id, v.aktionZuletzt[a.id]])),
     sponsoren: Object.fromEntries(PLAETZE.map(k => [k, alt || !v.sponsoren[k] ? null : kopie(v.sponsoren[k])])),

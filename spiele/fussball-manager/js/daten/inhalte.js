@@ -65,7 +65,7 @@ export const ABSCHLUSS = [
 ];
 
 // Nachrichten im Posteingang. {platz}, {ziel}, {kasse} usw. werden ersetzt.
-// Stadion: jede Ausbaustufe kostet Geld und dauert einige Spieltage. Nur eine Baustelle gleichzeitig.
+// Stadion: jede Ausbaustufe kostet Geld und dauert einige Spieltage. Verschiedene Ausbauten laufen gleichzeitig, jeder nur einmal; der Umzug braucht den Bauhof für sich allein.
 // name2/text2, name3/text3: weitere Stufen, erst im Stadion und in der Arena zu haben (Kosten: VEREIN.stufenKosten).
 // kosten = Kreisliga-Grundwert × 2; je Liga gilt LIGEN.bau (kern/geld.js). Plätze und ihre Preise stehen je Liga in LIGEN.
 export const STADION = [

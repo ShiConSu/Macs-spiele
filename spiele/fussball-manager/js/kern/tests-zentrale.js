@@ -1,5 +1,6 @@
 // Selbsttest für die Zentrale: Form, Mannschaftsteile, Rotation, Aufgaben und Verlaufsleiste. Wird von tests.js mit ausgeführt.
-import { neuesSpiel, eigenerVerein, spielerVon, pruefeAufstellung, plaetze, besteElf, naechstesSpiel } from './liga.js';
+import { neuesSpiel, eigenerVerein, spielerVon, pruefeAufstellung, plaetze, besteElf, naechstesSpiel, stufeVon } from './liga.js';
+import { platzSchritt } from './geld.js';
 import { starteSpieltag, naechsteMinute, spieltagSpielen, laufVorbei, meinSpiel } from './spieltag.js';
 import { exportText, importText } from './speicher.js';
 import { TEILE, STADION_BILDER, teileFuer, bauplatz } from '../daten/stadionbild.js';
@@ -9,7 +10,7 @@ import { geplanteTeile, balkenOrt } from '../daten/baustelle.js';
 import { STADION } from '../daten/inhalte.js';
 import { VEREIN } from '../daten.js';
 import { VEREINE } from '../daten/vereine.js';
-import { bauen, ausbauFertig, ausbauName, ausbauText, ausbauNutzen, ausbauDef, gesperrt, naechsteStufe, fremdesStadion, stadionBild, stadionNachher, zuschauer, UMZUG_DABEI } from './verein.js';
+import { bauen, ausbauFertig, ausbauName, ausbauText, ausbauNutzen, ausbauDef, gesperrt, naechsteStufe, fremdesStadion, stadionBild, stadionNachher, bauSperre, zuschauer, UMZUG_DABEI } from './verein.js';
 import { MUEDE, formVon, mannschaftsteile, rotation, rotiere, aufgaben, merkeVerlauf, verlaufStelle, verlaufOk, VERLAUF_MAX } from './zentrale.js';
 
 const kopie = x => JSON.parse(JSON.stringify(x));
@@ -82,8 +83,8 @@ export function zentraleTests(ok) {
   const klein = stufe => { const K = neuesSpiel(780, VEREINE.find(v => v.stufe === stufe).id); K.verein.stadion.umzug = 0; K.verein.plaetze = { steh: 400, sitz: 100 }; return K; };
   ok('Umzug: ab der Regionalliga auch mit kleinem Platz, darunter nicht', !gesperrt(klein(4), 'umzug') && naechsteStufe(klein(4), 'umzug').kosten > 0 && gesperrt(klein(3), 'umzug') === 'ab der Regionalliga');
   const fans = uv.fans, n0 = naechsteStufe(U, 'umzug'), geld = U.kasse, b = bauen(U, 'umzug');
-  ok('Umzug: kostet den genannten Preis und bringt neue Plätze', b.ok && geld - U.kasse === n0.kosten && uv.bau.plus === n0.plus && n0.plus > 0);
-  uv.bau = null; ausbauFertig(U, 'umzug', n0.plus);
+  ok('Umzug: kostet den genannten Preis und bringt neue Plätze', b.ok && geld - U.kasse === n0.kosten && uv.baustellen[0].plus === n0.plus && n0.plus > 0);
+  uv.baustellen = []; ausbauFertig(U, 'umzug', n0.plus);
   ok('Umzug: Plätze ziehen mit, fehlende Gebäude sind dabei, Fans freuen sich', uv.plaetze.steh === VEREIN.ortMax[0] - 200 + n0.plus && uv.plaetze.sitz === 200 && Object.keys(UMZUG_DABEI[1]).every(k => uv.stadion[k] === 1) && uv.fans > fans);
   ok('Umzug: Danach gibt es zweite Stufen, Parkplatz und größere Ränge, die Arena braucht mehr Plätze', ['heim', 'shop', 'internat', 'parkplatz', 'steh', 'tribuene'].every(id => naechsteStufe(U, id)) && ausbauName(U, 'heim') === 'Klubhaus' && gesperrt(U, 'umzug') && !naechsteStufe(U, 'umzug') && ausbauName(U, 'umzug') === 'Umzug in die Arena');
   uv.plaetze = { steh: 90000, sitz: 90000 }; const gegner = naechstesSpiel(U).gast === U.eigen ? naechstesSpiel(U).heim : naechstesSpiel(U).gast, besucher = zuschauer(U, gegner).gesamt; uv.stadion.parkplatz = 1;
@@ -103,14 +104,32 @@ export function zentraleTests(ok) {
   ok('Arena: voll ausgebaut wird gespeichert und wieder geladen', (() => { const x = importText(exportText(U)); return (x.stand ?? x)?.verein?.stadion.heim === 3; })());
   ok('Arena: Top-Gebäude haben für jede Stufe der Ränge ein Bild und einen Bauplatz', Object.keys(ARENA_TOP).every(k => [1, 2, 3].every(n => ARENA_BILDER.includes(`${k}3_${n}`)) && ARENA_BAUPLATZ[k]) && ARENA_BAUPLATZ.parkplatz);
   // Baustellen: Das künftige Teil steht mit Umriss da, der Fortschrittsbalken hat immer einen Platz im Bild
-  const baue = (umzug, stadion, plaetze, id, plus = 0) => { Object.assign(uv.stadion, { heim: 0, shop: 0, internat: 0, dach: 0, flutlicht: 0, heizung: 0, parkplatz: 0, umzug }, stadion); uv.plaetze = { steh: plaetze[0], sitz: plaetze[1] }; uv.bau = { id, rest: 2, kosten: 1, plus }; return [stadionBild(U), stadionNachher(U)]; };
+  const baue = (umzug, stadion, plaetze, id, plus = 0) => { Object.assign(uv.stadion, { heim: 0, shop: 0, internat: 0, dach: 0, flutlicht: 0, heizung: 0, parkplatz: 0, umzug }, stadion); uv.plaetze = { steh: plaetze[0], sitz: plaetze[1] }; uv.baustellen = [{ id, rest: 2, kosten: 1, plus }]; return [stadionBild(U), stadionNachher(U)]; };
   const g1 = { heim: 1, shop: 1, internat: 1, dach: 1, flutlicht: 1 }, g2 = { ...g1, heim: 2, shop: 2, internat: 2, parkplatz: 1 };
   const faelle = [[0, {}, [150, 90], 'heim'], [0, {}, [150, 90], 'shop'], [0, {}, [150, 90], 'internat'], [0, {}, [150, 90], 'dach'], [0, {}, [150, 90], 'flutlicht'], [0, {}, [190, 90], 'steh', 50], [0, {}, [590, 90], 'steh', 50], [0, {}, [1990, 90], 'steh', 50], [0, {}, [150, 90], 'tribuene', 50], [0, { dach: 1 }, [150, 490], 'tribuene', 50],
     ...['heim', 'shop', 'internat', 'parkplatz'].flatMap(id => [[1, g1, [6000, 3000], id], [2, g2, [9000, 18000], id]]), [1, g1, [6000, 3900], 'tribuene', 500], [1, g1, [6000, 11900], 'steh', 500], [2, g2, [9000, 25900], 'tribuene', 500], [2, g2, [9000, 40900], 'tribuene', 500]];
   const imBild = p => p && p[0] > 0 && p[0] < 1440 && p[1] > -20 && p[1] < 810;
   ok('Baustelle: Jeder sichtbare Ausbau zeigt sein neues Teil mit Umriss und Platz für den Balken', faelle.every(f => { const [a, z] = baue(...f), t = geplanteTeile(a, z); return t.length > 0 && t.every(x => x.umriss?.length > 3 && x.umriss.every(q => q.every(Number.isFinite))) && imBild(balkenOrt(f[3], a, z)); }));
   ok('Baustelle: Ohne neues Teil steht der Balken am Bauplatz, beim Umzug gibt es keinen', [[0, {}, [300, 20], 'steh', 10], [1, g1, [6000, 1000], 'steh', 10], [2, g2, [9000, 18000], 'tribuene', 10], [0, {}, [150, 20], 'heizung'], [1, g1, [6000, 3000], 'heizung'], [2, g2, [9000, 18000], 'heizung']].every(f => { const [a, z] = baue(...f); return !geplanteTeile(a, z).length && imBild(balkenOrt(f[3], a, z)); }) && (() => { const [a, z] = baue(0, {}, [150, 20], 'umzug'); return z === null && !geplanteTeile(a, z).length && !balkenOrt('umzug', a, z); })());
-  uv.bau = null; ok('Baustelle: ohne Bau ist nichts geplant', stadionNachher(U) === null);
+  uv.baustellen = []; ok('Baustelle: ohne Bau ist nichts geplant', stadionNachher(U) === null);
+  // Mehrere Baustellen gleichzeitig
+  const M = neuesSpiel(790), mv = M.verein; M.kasse = 1e7;
+  const mk = M.kasse, start = ['steh', 'dach', 'heizung'].map(id => bauen(M, id).ok), kosten = mv.baustellen.reduce((x, b) => x + b.kosten, 0);
+  ok('Mehrere Baustellen: laufen gleichzeitig, jede kostet sofort, keine doppelt', start.every(Boolean) && !bauen(M, 'dach').ok && mv.baustellen.length === 3 && mk - M.kasse === kosten && kosten > 0);
+  const nur = stadionNachher(M, 'dach'), zusammen = stadionNachher(M);
+  ok('Mehrere Baustellen: das Bild zeigt alle zusammen oder eine einzelne', nur.dach === 1 && !nur.heizung && zusammen.dach === 1 && zusammen.heizung === 1);
+  const mi = importText(exportText(M)).stand?.verein.baustellen;
+  ok('Mehrere Baustellen: überstehen Speichern und Laden', JSON.stringify(mi) === JSON.stringify(mv.baustellen));
+  const altM = JSON.parse(exportText(M)); altM.stand.verein.bau = altM.stand.verein.baustellen[1]; delete altM.stand.verein.baustellen;
+  ok('Mehrere Baustellen: alter Spielstand mit einer Baustelle lädt weiter', importText(JSON.stringify(altM)).stand?.verein.baustellen.map(b => b.id).join() === 'dach');
+  const doppelt = JSON.parse(exportText(M)); doppelt.stand.verein.baustellen.push(doppelt.stand.verein.baustellen[0]);
+  ok('Mehrere Baustellen: doppelte Baustelle im Spielstand wird abgelehnt', !importText(JSON.stringify(doppelt)).ok);
+  for (let i = 0; i < 3; i++) spieltagSpielen(M); // Stehplätze und Rasenheizung brauchen drei Spieltage, das Dach vier
+  ok('Mehrere Baustellen: jede wird nach ihrer eigenen Bauzeit fertig', mv.stadion.steh === 1 && mv.stadion.heizung === 1 && mv.stadion.dach === 0 && mv.baustellen.map(b => b.id).join() === 'dach');
+  Object.assign(mv.stadion, { umzug: 0 }); mv.plaetze = { steh: 3000, sitz: 1500 };
+  ok('Umzug: wartet, bis alle Baustellen fertig sind, und läuft dann allein', !gesperrt(M, 'umzug') && bauSperre(M, 'umzug') && !bauen(M, 'umzug').ok && (mv.baustellen = [], bauen(M, 'umzug').ok) && !bauen(M, 'shop').ok);
+  mv.baustellen = []; mv.plaetze = { steh: 3000, sitz: VEREIN.ortMax[0] - 3000 - platzSchritt(stufeVon(M), 'steh') };
+  ok('Mehrere Baustellen: geplante Plätze zählen bei der Obergrenze mit', bauen(M, 'steh').ok && !bauen(M, 'tribuene').ok);
   // Spielstand von vor dem Umzug
   const altstand = (steh, stadion) => { const x = kopie(neuesSpiel(780)); x.verein.plaetze = { steh, sitz: 100 }; Object.assign(x.verein.stadion, { heim: 0, shop: 0, dach: 0 }, stadion); delete x.verein.stadion.umzug; delete x.verein.stadion.parkplatz; return importText(exportText(x)); };
   const grossAlt = altstand(6000), kleinAlt = altstand(900), g = (grossAlt.stand ?? grossAlt)?.verein, k = (kleinAlt.stand ?? kleinAlt)?.verein;
