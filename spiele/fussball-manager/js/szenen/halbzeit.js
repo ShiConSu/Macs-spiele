@@ -1,44 +1,82 @@
-// Halbzeitfenster im Spieltag, alles auf einer Seite: links Kabine und Ansprache, Mitte der Bericht des Co-Trainers, rechts eine von drei Kniff-Karten.
+// Halbzeitfenster im Spieltag, alles auf einer Seite: links Kabine mit Stimmungsbarometer, Mitte der Bericht des Co-Trainers, rechts eine von drei Kniff-Karten.
 // Regeln in kern/halbzeit.js. sz ist die Szene Spiel.
-import { text, fett, knopf, zeile, passend, ton, T, K } from '../ui.js';
+import { text, fett, zeile, passend, ton, T, F } from '../ui.js';
 import { spielsymbol } from '../ui/symbole.js';
-import { ANSPRACHE, HALBZEIT } from '../daten/halbzeit.js';
-import { ersteHaelfte, kabinenZitat, abgenutzt, halbzeitAnsprache, redeErgebnis, bericht, setzeMittel, kniffKarten, spieleKniff } from '../kern/halbzeit.js';
+import { HALBZEIT } from '../daten/halbzeit.js';
+import { REDE } from '../daten/ansprachen.js';
+import { BREITE, HOEHE } from '../daten.js';
+import { ersteHaelfte, kabine, sageSatz, bericht, setzeMittel, kniffKarten, spieleKniff } from '../kern/halbzeit.js';
 import { kabinenBild } from '../kern/spieltag.js';
 
 const OBEN = 100, prozent = f => `${f >= 1 ? '+' : '−'}${(Math.round(Math.abs(f - 1) * 1000) / 10).toString().replace('.', ',')} %`;
 const moral = f => (f === 1 ? 'keine Wirkung' : `Moral ${prozent(f)}`);
-const FARBEN = { gut: T.gut, schlecht: T.schlecht };
 
 export function zeigeHalbzeit(sz) {
   const wieder = () => zeigeHalbzeit(sz), e = ersteHaelfte(sz.stand), lage = e.d > 0 ? 'wir führen' : e.d < 0 ? 'wir liegen zurück' : 'unentschieden';
   const f = sz.pausenFenster(`Halbzeit, ${sz.sp.tore[0]} : ${sz.sp.tore[1]}, ${lage}`, 'Zweite Halbzeit', wieder), karten = [e.gelb ? `${e.gelb} × Gelb` : '', e.rot ? `${e.rot} × Rot` : ''].filter(Boolean).join(', ');
   f.add(text(sz, 1224, 56, `Schüsse ${e.schuesse}, Gegner ${e.gegner}   ·   Ballbesitz ${e.besitz} %   ·   Unsere Karten: ${karten || 'keine'}`, 28, T.text2).setOrigin(1, 0.5));
   const fertig = () => { sz.sichern(); wieder(); };
-  kabine(sz, f, 56, 420, fertig);
+  ansprache(sz, f, 56, 420, fertig);
   if (sz.seite.hz) { coTrainer(sz, f, 492, 392, fertig); kniffe(sz, f, 900, 324, fertig); sz.sichern(); }
 }
 
-// Links: Kabinenbild, Beobachtung, vier Ansprachen. Nach der Wahl steht da, wie die Mannschaft wirklich drauf war.
-function kabine(sz, f, x, b, fertig) {
-  const st = sz.stand, bild = kabinenBild(st), wahl = st.lauf.ansprache, e = redeErgebnis(st);
-  f.add(fett(sz, x, OBEN, 'Welchen Ton brauchen sie jetzt?', 36).setOrigin(0, 0.5));
-  if (bild && sz.textures.exists(bild)) f.add(sz.add.image(x, 122, bild).setOrigin(0).setDisplaySize(b, b * 9 / 16));
-  f.add(text(sz, x, 376, kabinenZitat(st), 28, T.text, { wordWrap: { width: b } }));
-  const kb = (b - 8) / 2;
-  Object.entries(ANSPRACHE).forEach(([art, a], i) => {
-    const k = knopf(sz, x + kb / 2 + (i % 2) * (kb + 8), 460 + Math.floor(i / 2) * 56, kb, 48, a.name, () => {
-      if (!halbzeitAnsprache(st, art)) return;
-      const r = redeErgebnis(st), gut = r.faktor > 1.01;
-      sz.schreibe(`Kabine: „${a.text}“ Die Mannschaft war ${r.laune}, ${moral(r.faktor)}.`, gut ? T.gut : r.faktor < 1 ? T.schlecht : T.text2, 'kabine');
-      ton(sz, gut ? 'sieg' : 'fehler', 0.5); fertig();
-    }, { farbe: K.flaeche });
-    if (!wahl && abgenutzt(st, art)) { k.t.setY(-9); k.add(text(sz, 0, 12, 'neulich gehört, wirkt halb', 24, T.gelb).setOrigin(0.5)); }
-    if (wahl) { if (art === wahl) k.setFarbe(K.wahl).disableInteractive(); else k.setAktiv(false); }
-    f.add(k);
+// Links: Kabinenbild, Reaktion der Mannschaft, Stimmungsbarometer und drei Sätze zur Wahl. Nach der Wahl läuft ein Zeiger durch die Spanne
+// des Satzes, ein Klick (oder die Leertaste) stoppt ihn. Grün ist das Ziel, aufhören geht jederzeit.
+const STUFENFARBE = [0x4f7fc9, 0x6fb6d6, F.gut, 0xf0a441, 0xe0524a], ARTFARBE = { kuehl: '#8fc4ff', warm: T.gelb, heiss: '#ff9a7a' };
+function ansprache(sz, f, x, b, fertig) {
+  const st = sz.stand, bild = kabinenBild(st), a = kabine(st), BY = 352, BH = 26, px = t => x + b * t / 100, von = sz.barometerVon ?? a.temp;
+  const zi = REDE.stufen.findIndex(s => s.ziel), ziel = { ab: REDE.stufen[zi - 1].bis, bis: REDE.stufen[zi].bis };
+  let hinweis = null;
+  sz.barometerVon = null;
+  f.add(fett(sz, x, OBEN, 'Triff den richtigen Ton', 36).setOrigin(0, 0.5));
+  if (bild && sz.textures.exists(bild)) {
+    const q = sz.textures.get(bild).getSourceImage(), sicht = 166, mass = b / q.width, oben = Math.round(q.height * 0.21);
+    f.add(sz.add.image(x, 122 - oben * mass, bild).setOrigin(0).setScale(mass).setCrop(0, oben, q.width, sicht / mass));
+  }
+  f.add(text(sz, x, 298, a.zitat, 28, T.text, { wordWrap: { width: b } }));
+  // Barometer
+  let links = 0;
+  REDE.stufen.forEach((s, i) => { const jetzt = s === a.stufe; f.add(sz.add.rectangle(px(links) + 1, BY, b * (s.bis - links) / 100 - 2, BH, STUFENFARBE[i], jetzt ? 1 : s.ziel ? 0.85 : 0.3).setOrigin(0)); links = s.bis; });
+  const vorschau = sz.add.rectangle(x, BY - 4, 10, BH + 8).setOrigin(0).setStrokeStyle(2, 0xffffff, 0.9).setVisible(false);
+  const zeiger = sz.add.rectangle(px(von), BY + BH / 2, 6, BH + 12, 0xffffff).setRounded(3);
+  f.add([vorschau, zeiger]);
+  if (von !== a.temp) sz.tweens.add({ targets: zeiger, x: px(a.temp), duration: 450, ease: 'Back.easeOut' });
+  const gut = a.moral > 1.02, wert = !a.moral ? 'noch keine Ansprache' : moral(a.moral);
+  f.add([fett(sz, x, BY + BH + 20, `Stimmung: ${a.stufe.name}`, 24).setOrigin(0, 0.5), fett(sz, x + b, BY + BH + 20, wert, 24, !a.moral ? T.leise : gut ? T.gut : a.moral < 1 ? T.schlecht : T.text2).setOrigin(1, 0.5)]);
+  // Sätze
+  a.saetze.forEach((s, i) => {
+    const y = 412 + i * 60, an = a.rest > 0, unten = Math.max(0, a.temp + s.spanne[0]), oben = Math.min(100, a.temp + s.spanne[1]);
+    const sage = anteil => {
+      const e = sageSatz(st, s.id, anteil);
+      if (!e.ok) return;
+      sz.barometerVon = e.temp; // der Zeiger steht schon dort, wo er gestoppt wurde
+      sz.schreibe(`Kabine: ${e.text} ${e.folge}`, e.stufe.ziel ? T.gut : e.stufe.moral < 1 ? T.schlecht : T.text2, 'kabine');
+      ton(sz, e.stufe.ziel ? 'sieg' : e.stufe.moral < 1 ? 'fehler' : 'klick', 0.5); fertig();
+    };
+    const grund = zeile(sz, x, y, b, 54, { hell: an, aktion: an ? () => {
+      vorschau.setPosition(px(unten), BY - 4).setSize(Math.max(6, b * (oben - unten) / 100), BH + 8).setVisible(true);
+      grund.setStrokeStyle(2, F.akzent, 1); hinweis.setText(unten <= ziel.bis && oben > ziel.ab ? 'Klick, sobald der Zeiger im Grünen ist!' : `Ins Grüne reicht es noch nicht. Klick so weit ${a.temp > ziel.bis ? 'links' : 'rechts'} wie möglich!`).setColor(T.gelb);
+      stoppeZeiger(sz, f, a.tempo, s.spanne, t => zeiger.setX(px(Math.max(0, Math.min(100, a.temp + t)))), sage);
+    } : null });
+    if (an) {
+      grund.on('pointerover', () => vorschau.setPosition(px(unten), BY - 4).setSize(Math.max(6, b * (oben - unten) / 100), BH + 8).setVisible(true));
+      grund.on('pointerout', () => vorschau.setVisible(false));
+    }
+    grund.satz = s.art;
+    f.add([grund, text(sz, x + 14, y + 27, s.text, 24, an ? T.text : T.leise, { wordWrap: { width: b - 116 } }).setOrigin(0, 0.5), fett(sz, x + b - 14, y + 27, s.wirkt, 24, an ? ARTFARBE[s.art] : T.leise).setOrigin(1, 0.5)]);
   });
-  f.add(text(sz, x, 552, e ? `Sie waren ${e.laune}. ${e.grund} Ergebnis: ${moral(e.faktor)}${e.muede ? ' (halbe Wirkung, kannten sie schon)' : ''}.` : 'Achte auf die Stimmung und die Zahlen oben. Der richtige Ton hebt die Moral, der falsche senkt sie.',
-    24, !e ? T.leise : e.faktor > 1.01 ? T.gut : e.faktor < 1 ? T.schlecht : T.text2, { wordWrap: { width: b } }));
+  hinweis = text(sz, x, 594, a.rest ? (!a.moral ? `${a.tipp} Du hast fünf Sätze, Ziel ist Grün.` : gut ? 'Genau richtig. Jetzt besser aufhören.' : `Noch ${a.rest === 1 ? 'ein Satz' : `${a.rest} Sätze`} möglich, aufhören geht jederzeit.`) : gut ? 'Perfekt. Genau so gehen sie wieder raus.' : 'Mehr hören sie nicht. So gehen sie wieder raus.', 24, gut ? T.gut : a.rest ? T.leise : T.text2, { wordWrap: { width: b } });
+  f.add(hinweis);
+}
+// Lässt den Zeiger zwischen den Enden der Spanne hin und her laufen. Der nächste Klick irgendwo stoppt ihn dort, wo er gerade zu sehen ist.
+function stoppeZeiger(sz, f, tempo, [von, bis], zeige, fertig) {
+  const start = performance.now(), weite = bis - von, tasten = sz.input.keyboard; let anteil = 0, vorbei = false;
+  const lauf = () => { const weg = ((performance.now() - start) / 1000 * tempo / weite) % 2; anteil = weg > 1 ? 2 - weg : weg; zeige(von + weite * anteil); };
+  const auf = () => { vorbei = true; sz.events.off('update', lauf); tasten?.off('keydown-SPACE', halt); };
+  const halt = () => { if (vorbei) return; auf(); fertig(anteil); };
+  const decke = sz.add.rectangle(0, 0, BREITE, HOEHE, 0x000000, 0.001).setOrigin(0).setInteractive({ useHandCursor: true });
+  decke.on('pointerdown', halt); decke.once('destroy', () => { if (!vorbei) auf(); });
+  f.add(decke); sz.events.on('update', lauf); tasten?.on('keydown-SPACE', halt);
 }
 
 // Mitte: Der Co-Trainer erzählt, was er gesehen hat. Daraus folgt genau eine der drei Antworten.

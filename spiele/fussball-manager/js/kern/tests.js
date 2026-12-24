@@ -10,7 +10,7 @@ import { eigengewaechsTests } from './tests-eigengewaechs.js';
 import { tickerTests } from './tests-ticker.js';
 import { minispielTests } from './tests-minispiele.js';
 import { halbzeitTests } from './tests-halbzeit.js';
-import { halbzeitAnsprache } from './halbzeit.js';
+import { kabine, sageSatz } from './halbzeit.js';
 import { VEREINE, FORMATIONEN, SPERRE } from '../daten/inhalte.js';
 import { zufall } from './zufall.js';
 import { erzeugeSpieler, positionsStaerke, staerke, gehalt, marktwert } from './spieler.js';
@@ -184,10 +184,10 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   ok('Wechsel: höchstens 5 pro Spiel', se.wechsel === WERTE.maxWechsel && !zuViel.ok);
   setzeLaufTaktik(se, 'off');
   ok('Taktik live änderbar', se.taktik === 'off');
-  ok('Halbzeitansprache geht nur zur Halbzeit', halbzeitAnsprache(L, 'lobend') === null);
+  ok('Halbzeitansprache geht nur zur Halbzeit', kabine(L) === null && !sageSatz(L, 'warm-0').ok);
   while (!istHalbzeit(L.lauf)) naechsteMinute(L);
-  const ans = halbzeitAnsprache(L, 'fordernd');
-  ok('Halbzeitansprache wirkt auf die Moral, nur einmal', ans && se.moral === ans.faktor && halbzeitAnsprache(L, 'wuetend') === null);
+  const ans = sageSatz(L, kabine(L).saetze[1].id);
+  ok('Halbzeitansprache wirkt sofort auf die Moral', ans.ok && se.moral === ans.stufe.moral);
   { // Kabinenbild: jede der 9 Kombinationen kommt vor und passt zu Stufe und Spielstand
     const sp = meinSpiel(L), i = sp.heim === L.eigen ? 0 : 1, altTore = [...sp.tore], altLigen = L.ligen, gesehen = new Set();
     let stimmt = true;
@@ -694,11 +694,11 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   bis(N, () => N.lauf.minute >= 45);
   const nach1 = N.lauf.spiele.map(x => x.nach[0]);
   ok('Nachspielzeit: nach der 45. Minute hat jede Partie 1 bis 5 Minuten, angezeigt wird die längste', nach1.every(n => n >= 1 && n <= 5) && N.lauf.nach[0] === Math.max(...nach1));
-  ok('Nachspielzeit (Gegenprobe): bei 45+0 ist noch keine Halbzeit, keine Ansprache möglich', N.lauf.plus === 0 && !istHalbzeit(N.lauf) && halbzeitAnsprache(N, 'lobend') === null);
+  ok('Nachspielzeit (Gegenprobe): bei 45+0 ist noch keine Halbzeit, keine Ansprache möglich', N.lauf.plus === 0 && !istHalbzeit(N.lauf) && kabine(N) === null);
   naechsteMinute(N);
   ok('Nachspielzeit: es geht mit 45+1 weiter', N.lauf.minute === 45 && N.lauf.plus === 1 && minutenText(N.lauf) === '45+1');
   bis(N, () => istHalbzeit(N.lauf));
-  ok('Nachspielzeit: Halbzeit nach 45+Nachspielzeit, danach Minute 46', N.lauf.plus === N.lauf.nach[0] && halbzeitAnsprache(N, 'lobend') !== null && (naechsteMinute(N), N.lauf.minute === 46 && N.lauf.plus === 0));
+  ok('Nachspielzeit: Halbzeit nach 45+Nachspielzeit, danach Minute 46', N.lauf.plus === N.lauf.nach[0] && sageSatz(N, kabine(N).saetze[1].id).ok && (naechsteMinute(N), N.lauf.minute === 46 && N.lauf.plus === 0));
   bis(N, () => N.lauf.minute >= 90);
   ok('Nachspielzeit: zweite Halbzeit 2 bis 8 Minuten, Spiel erst danach vorbei', N.lauf.spiele.every(x => x.nach[1] >= 2 && x.nach[1] <= 8) && !laufVorbei(N));
   const mem = speicherAttrappe(); naechsteMinute(N); speichern(N, 1, mem); const N2 = laden(1, mem);
