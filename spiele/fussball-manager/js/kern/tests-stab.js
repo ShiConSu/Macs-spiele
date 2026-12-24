@@ -4,7 +4,8 @@ import { AUFTRAEGE, STAB_LEUTE, WIRKUNGEN, STAB_ZEICHEN, STAB } from '../daten/s
 import { POKAL } from '../daten.js';
 import { zufall } from './zufall.js';
 import { neuesSpiel, eigenerVerein, stufeVon } from './liga.js';
-import { spieltagSpielen, testSpiel, analyse, starteSpieltag, naechsteMinute, istHalbzeit } from './spieltag.js';
+import { analyse } from './halbzeit.js';
+import { spieltagSpielen, testSpiel, starteSpieltag, naechsteMinute, istHalbzeit } from './spieltag.js';
 import { elfmeterSchiessen } from './pokal.js';
 import { scoutTipp } from './transfer.js';
 import { groesstesTalent, sichtungsKosten } from './jugend.js';

@@ -158,36 +158,7 @@ export const POST = {
   neuerVerein: { von: 'Vorstand', laune: 'mittel', titel: 'Willkommen im neuen Verein!', text: 'Schön, dass Sie bei {verein} unterschrieben haben. Wir spielen in der {liga}. Ziel für diese Saison: mindestens Platz {ziel}. Die Kasse: {kasse}.' },
   jugendJahrgang: { von: 'Jugendtrainer', titel: 'Jugend: {anzahl} neue Talente', text: '{urteil} Neu dabei: {namen}. {weg}Unter Training → Jugend können Sie Talente in den Profikader holen.' }
 };
-// Halbzeitansprache: Wirkung auf die zweite Hälfte hängt vom Spielstand ab (führend, remis, hinten).
-export const ANSPRACHE = {
-  lobend: { name: 'Loben', wirkung: { vorne: 1.05, remis: 1.02, hinten: 0.97 }, gut: 'Die Mannschaft geht mit breiter Brust raus.', schlecht: 'Loben beim Rückstand? Einige schauen ungläubig.' },
-  fordernd: { name: 'Fordern', wirkung: { vorne: 1.02, remis: 1.04, hinten: 1.04 }, gut: 'Klare Worte. Die Jungs nicken entschlossen.', schlecht: 'Die Ansage kommt an, aber ohne große Begeisterung.' },
-  wuetend: { name: 'Wütend werden', wirkung: { vorne: 0.95, remis: 1.0, hinten: 1.08 }, gut: 'Die Kabinentür knallt. Jetzt brennen alle!', schlecht: 'Wutrede trotz Führung? Die Stimmung ist im Keller.' }
-};
-// Halbzeit-Analyse: Entscheidungen für die zweite Hälfte (nur der eigene Verein). Alle Zahlen stehen auf den Knöpfen.
-// schwaechen: der Gegner hat eine verdeckte Schwäche. Der Co-Trainer notiert Beobachtungen (hinweise, {spieler} = ein Gegenspieler
-//             auf Position pos). Das passende Gegenmittel gibt treffer, ein falsches daneben (Angriff in der 2. Hälfte).
-// fokus: Gewicht des Fokus-Spielers bei der Torschützenwahl, tor = Moral, wenn er trifft.
-// joker: ein Bankspieler ist heute heiß; zur Halbzeit eingewechselt: angriff solange er spielt, gewicht als Torschütze.
-// praemie: Moral für die 2. Hälfte, kostet bei Sieg anteil × Wochengehälter.
-// schluss: Taktik „Schlussoffensive“, ab Minute ab alles nach vorn (jederzeit im Taktikfenster einstellbar).
-export const HALBZEIT = {
-  schwaechen: [
-    { id: 'tempo', name: 'langsame Abwehr', mittel: 'Steilpässe', pos: 'AB', hinweise: ['{spieler} dreht sich bei jedem Ball in die Tiefe viel zu spät um.', 'Ihre Abwehr steht hoch, aber hinten ist sie langsam wie ein Traktor.', 'Wenn wir den Ball schnell hinter die Kette spielen, laufen sie nur hinterher.'] },
-    { id: 'kondition', name: 'schlechte Kondition', mittel: 'Dauerdruck', pos: 'MF', hinweise: ['{spieler} schnauft schon seit der 30. Minute wie eine Dampflok.', 'Nach jedem Sprint stehen sie mit den Händen auf den Knien.', 'Ihr Mittelfeld läuft kaum noch zurück, wenn wir lange am Ball bleiben.'] },
-    { id: 'kopfball', name: 'schwach in der Luft', mittel: 'Flanken', pos: 'AB', hinweise: ['{spieler} ist groß, springt aber bei hohen Bällen nie richtig hoch.', 'Bei Bällen von außen in den Strafraum sind sie völlig unsortiert.', 'Jeder hohe Ball in ihren Sechzehner sorgt für Chaos.'] },
-    { id: 'torwart', name: 'unsicherer Torwart', mittel: 'Fernschüsse', pos: 'TW', hinweise: ['Ihr Torwart {spieler} lässt Bälle aus der Distanz nach vorne abprallen.', 'Der Keeper steht oft zwei Meter zu weit vor seinem Tor.', '{spieler} hat beim Warmmachen schon drei leichte Bälle fallen lassen.'] },
-    { id: 'aufbau', name: 'wackliger Spielaufbau', mittel: 'Hoch anlaufen', pos: 'AB', hinweise: ['Sobald man {spieler} unter Druck setzt, drischt er den Ball ins Aus.', 'Hinten spielen sie sich den Ball nervös hin und her.', 'Ihr Torwart weiß bei Rückpässen nie, wohin mit dem Ball.'] },
-    { id: 'zweikampf', name: 'stürmische Verteidiger', mittel: 'Ins Dribbling gehen', pos: 'AB', hinweise: ['{spieler} geht im Eins-gegen-eins jedes Mal zu früh in den Zweikampf.', 'Wer ihren Verteidiger einmal umspielt, hat danach freie Bahn.', 'Ihre Abwehr wirft sich in jeden Ball, aber steht danach auf dem falschen Fuß.'] },
-    { id: 'standards', name: 'Chaos bei Standards', mittel: 'Standards erzwingen', pos: 'MF', hinweise: ['Bei Ecken wissen sie nicht, wer wen decken soll.', 'Nach unserem letzten Freistoß standen zwei von uns völlig frei.', '{spieler} schreit bei jeder Ecke herum, aber keiner hört auf ihn.'] },
-    { id: 'seite', name: 'offene linke Seite', mittel: 'Über rechts angreifen', pos: 'AB', hinweise: ['{spieler} rückt auf links ständig mit nach vorn und fehlt dann hinten.', 'Auf ihrer linken Abwehrseite ist nach Ballverlusten oft niemand.', 'Fast alle ihre Gegentore der letzten Wochen kamen über ihre linke Seite.'] }
-  ],
-  treffer: 1.12, daneben: 0.97,
-  fokus: { gewicht: 3, tor: 1.03 },
-  joker: { angriff: 1.05, gewicht: 2 },
-  praemie: { moral: 1.05, anteil: 0.5 },
-  schluss: { ab: 75, angriff: 1.15, abwehr: 0.8 }
-};
+// Ansprachen, Gegner-Rätsel und Kniffe zur Halbzeit stehen in halbzeit.js
 export const FAZIT = { sieg: 'Starker Auftritt, Trainer!', remis: 'Ein Punkt, immerhin.', niederlage: 'Das war nichts. Mund abwischen, weiter.' };
 
 // Schlagzeilen im Saisonrückblick ({verein}, {platz})
