@@ -27,6 +27,7 @@ import { aufListe, fenster, fensterHinweis, gehaltsWunsch } from '../kern/transf
 import { zeichneVerein, ANSICHTEN } from './verein.js';
 import { zeichneSponsorfenster } from './sponsorfenster.js';
 import { setzePreis, setzePersonal, aktionPlanen, kapazitaet } from '../kern/verein.js';
+import { personal, personVon, einstellen, trennen } from '../kern/stab.js';
 import { zeichneTraining, TRAINING_ANSICHTEN, waehleTraining, lagerBuchen, jugendHoch, jugendWeg } from './training.js';
 import { zeichneTabelle, TABELLEN_ANSICHTEN } from './ligen.js';
 import { zeichneAkte, oeffneAkte, schliesseAkte } from './akte.js';
@@ -110,7 +111,7 @@ export class Buero extends Phaser.Scene {
   ansichtVon(bereich) { return bereich === 'Transfers' ? this.transfer.ansicht : ANSICHT_IN[bereich] ? this[ANSICHT_IN[bereich]] : undefined; }
   // Zu einem Bildschirm springen, z. B. gehe('Verein', 'stadion')
   gehe(bereich, ansicht) {
-    this.fenster = null; this.jugendFrage = 0; this.pateFuer = 0; this.wechselFrage = ''; this.antragFrage = ''; this.menueWunsch = ''; this.meldungText = '';
+    this.fenster = null; this.jugendFrage = 0; this.pateFuer = 0; this.wechselFrage = ''; this.antragFrage = ''; this.stabFrage = ''; this.stabSuche = false; this.menueWunsch = ''; this.meldungText = '';
     if (bereich === 'Post') ton(this, 'papier', 0.6);
     if (bereich === 'Transfers') this.transfer.ansicht = ansicht;
     else if (bereich === 'Kader' && ansicht) this.kaderAnsicht = ansicht;
@@ -516,7 +517,20 @@ export class Buero extends Phaser.Scene {
       m.zeitung = Array.from({ length: 30 }, (_, i) => ({ saison: this.stand.saison, spieltag: 1 + (i % 14), titel: 'Schlagzeile Nummer ' + i })); this.seite.zeitung = 3; this.postAnsicht = 'zeitung';
       try { this.zeige('Post'); } catch (e) { zfehler += 'voll: ' + e.message; }
       ok('Oberfläche: Briefe und Zeitung zeichnen (auch volle Zeitung mit Blättern)', !zfehler && this.seite.zeitung === 3, zfehler || undefined);
-      ok('Oberfläche: Eintrittspreis, Personal und Aktion lassen sich setzen', vs.preise.steh === preisVorher + 2 && vs.personal.physio === 2 && ap.ok && vs.aktion === 'autogramm' && kapazitaet(this.stand).steh > 0);
+      const persoOk = vs.personal.physio === 2; let sfehler = ''; this.vereinAnsicht = 'personal';
+      const suche = f => { let e = null; const geh = o => { if (!e && f(o)) e = o; o.list?.forEach(geh); }; geh(this.inhalt); return e; };
+      this.stand.kasse = Math.max(this.stand.kasse, 1e6);
+      for (const rolle of ['co', 'tw', 'physio', 'scout', 'jugend']) {
+        try {
+          if (personal(this.stand, rolle)) trennen(this.stand, rolle);
+          this.stabRolle = rolle; this.stabSuche = false; this.zeige('Verein');
+          const kn = suche(o => o.bewerber); if (!kn) { sfehler += rolle + ': keine Bewerber '; continue; }
+          einstellen(this.stand, rolle, kn.bewerber); this.neu();
+          if (!personVon(this.stand, rolle) || !suche(o => o.auftrag)) sfehler += rolle + ': Person fehlt ';
+        } catch (e) { sfehler += rolle + ': ' + e.message + ' '; }
+      }
+      ok('Oberfläche: Trainerstab zeigt Bewerber, stellt ein und zeigt Aufträge', !sfehler, sfehler || undefined);
+      ok('Oberfläche: Eintrittspreis, Personal und Aktion lassen sich setzen', vs.preise.steh === preisVorher + 2 && persoOk && ap.ok && vs.aktion === 'autogramm' && kapazitaet(this.stand).steh > 0);
     } finally {
       const alt = JSON.parse(sicherung);
       for (const k of Object.keys(this.stand)) if (!(k in alt)) delete this.stand[k];

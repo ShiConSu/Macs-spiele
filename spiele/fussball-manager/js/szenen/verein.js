@@ -1,4 +1,4 @@
-// Oberfläche für den Bereich „Verein“: Finanzen, Sponsoren, Stadion, Fans, Personal (Vorstand in vorstand.js).
+// Oberfläche für den Bereich „Verein“: Finanzen, Sponsoren, Stadion, Fans (Vorstand in vorstand.js, Personal in stab.js).
 // Alle Funktionen bekommen die Büro-Szene (sz) und zeichnen in deren Inhaltsbereich.
 import { arenaTextur } from '../ui/arena.js';
 import { comicTextur } from '../ui/dorfplatz.js';
@@ -6,10 +6,11 @@ import { comicOrt } from '../ui/comicstadion.js';
 import { balkenOrt } from '../daten/baustelle.js';
 import { BILD_B } from '../daten/stadionbild.js';
 import { text, fett, zahl, knopf, tafel, zeile, balken, umschalter, passend, INHALT, KNOPF_H, T, F, K } from '../ui.js';
-import { STADION, PERSONAL, AKTIONEN, STUFEN } from '../daten/inhalte.js';
+import { STADION, AKTIONEN } from '../daten/inhalte.js';
 import { VEREIN } from '../daten.js';
-import { shirtEinkauf, bestellMenge, personalLohn } from '../kern/geld.js';
+import { shirtEinkauf, bestellMenge } from '../kern/geld.js';
 import { zeichneVorstand } from './vorstand.js';
+import { zeichneStab } from './stab.js';
 import { leuteBild, buchhalterBild, spruch } from './leute.js';
 import { vereinsDaten, eigenerVerein, wochenGehaelter, saisonFinanzen, euro, stufeVon } from '../kern/liga.js';
 import { oeffneSponsorfenster, ART } from './sponsorfenster.js';
@@ -19,7 +20,7 @@ import {
 } from '../kern/sponsoren.js';
 import {
   kapazitaet, zuschauer, bauen, naechsteStufe, setzePreis, bestellen, aktionPlanen, aktionMoeglich,
-  buchhalterLage, setzePersonal, personalKosten, ausbauDef, auslastung, ausbauNutzen, ausbauName, ausbauText, gesperrt, stadionBild, stadionNachher, aktionKosten
+  buchhalterLage, personalKosten, ausbauDef, auslastung, ausbauNutzen, ausbauName, ausbauText, gesperrt, stadionBild, stadionNachher, aktionKosten
 } from '../kern/verein.js';
 
 const { x: X, y: Y, b: B, h: H, r: R } = INHALT, HB = (B - 16) / 2, X2 = X + HB + 16;
@@ -38,7 +39,7 @@ export function naechstesHeimspiel(stand) {
 }
 
 export function zeichneVerein(sz) {
-  ({ sponsoren, stadion, fans, personal, vorstand: zeichneVorstand }[sz.vereinAnsicht] ?? finanzen)(sz);
+  ({ sponsoren, stadion, fans, personal: zeichneStab, vorstand: zeichneVorstand }[sz.vereinAnsicht] ?? finanzen)(sz);
 }
 const aktion = (sz, fn) => () => { const e = fn(); if (e && typeof e === 'object') sz.meldung = e.grund; sz.sichern(); sz.neu(); };
 
@@ -258,14 +259,3 @@ function fans(sz) {
   });
 }
 
-// ---------- Personal ----------
-function personal(sz) {
-  const s = sz.stand, v = s.verein;
-  sz.rein(tafel(sz, X, Y, B, H));
-  sz.rein(fett(sz, X + 24, Y + 30, `Kostet zusammen ${euro(personalKosten(s))} je Spieltag`, 36).setOrigin(0, 0.5));
-  PERSONAL.forEach((p, i) => {
-    const yy = Y + 64 + i * 72;
-    sz.rein(fett(sz, X + 24, yy + 17, p.name, 28).setOrigin(0, 0.5), text(sz, X + 24, yy + 41, p.text, 24, T.text2).setOrigin(0, 0.5));
-    sz.rein(umschalter(sz, X + 508, yy, B - 520, 58, STUFEN.map((n, k) => [k, `${k ? n : 'Keiner'}\n${k ? euro(personalLohn(stufeVon(s), k)) : 'kostenlos'}`]), v.personal[p.id], k => { setzePersonal(s, p.id, k); sz.sichern(); sz.neu(); }, { groesse: 24 }));
-  });
-}

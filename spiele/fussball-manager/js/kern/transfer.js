@@ -5,7 +5,8 @@ import { besterAus, hochziehen } from './jugend.js';
 import { TRANSFER } from '../daten.js';
 import { zufall } from './zufall.js';
 import { erzeugeSpieler, staerke, gehalt, marktwert, WERTE_LISTE } from './spieler.js';
-import { scoutKosten, scoutFehler, personal } from './verein.js';
+import { scoutKosten, scoutFehler } from './verein.js';
+import { personal, tippFaellig, merkeNutzen } from './stab.js';
 import { VEREIN } from '../daten.js';
 import { vereinsDaten, eigenerVerein, spielerVon, besteElf, plaetze, schnittStaerke, buche, schreibePost, euro, verfuegbar, ligaIds, basisStaerke, stufeVon } from './liga.js';
 import { rekordeTransfer } from './rekorde.js';
@@ -93,6 +94,22 @@ export function scoute(stand, s) {
   stand.markt.gescoutet.push(s.id);
   if (stand.markt.gescoutet.length > 300) stand.markt.gescoutet.splice(0, stand.markt.gescoutet.length - 300);
   return { ok: true };
+}
+
+// Auftrag „Markt beobachten“: Der Scout meldet den besten bezahlbaren Spieler für die schwächste Position der Elf.
+export function scoutTipp(stand) {
+  if (!tippFaellig(stand)) return null;
+  const v = eigenerVerein(stand), elf = v.kader.filter(s => v.aufstellung.includes(s.id)), jePos = {};
+  for (const s of elf) (jePos[s.pos] ??= []).push(staerke(s));
+  const [pos, werte] = Object.entries(jePos).sort((a, b) => Math.min(...a[1]) - Math.min(...b[1]))[0] ?? [];
+  if (!pos) return null;
+  const schwach = Math.min(...werte), kann = marktListe(stand, { pos }).filter(e => e.preis <= Math.max(0, stand.kasse) * 0.9 && staerke(e.s) > schwach && !stand.markt.gescoutet.includes(e.s.id) && !unverkaeuflich(stand, e.s));
+  const e = kann.sort((a, b) => staerke(b.s) - staerke(a.s) || a.preis - b.preis)[0];
+  if (!e) return null;
+  stand.markt.gescoutet.push(e.s.id);
+  merkeNutzen(stand, 'scout', 1);
+  schreibePost(stand, 'scoutTipp', { spieler: `${e.s.vorname} ${e.s.name}`, pos, staerke: (Math.round(staerke(e.s) * 10) / 10).toFixed(1).replace('.', ','), alter: e.s.alter, preis: e.preis ? `Ablöse etwa ${euro(e.preis)}` : 'ablösefrei', wo: e.verein ? vereinsDaten(e.verein).name : 'ohne Verein' });
+  return e;
 }
 
 // ---------- Markt ----------
