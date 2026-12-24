@@ -37,7 +37,7 @@ import { zeichneAkte, oeffneAkte, schliesseAkte } from './akte.js';
 import { annehmen as jobAnnehmen, ablehnen as jobAblehnen } from './vorstand.js';
 import { karriere } from '../kern/karriere.js';
 import { zeichnePost, POST_ANSICHTEN, offeneEntscheidungen, entscheidungZu, optionen, waehle } from './post.js';
-import { medien, neuesEreignis, neuePresse } from '../kern/medien.js';
+import { medien, neuesEreignis } from '../kern/medien.js';
 import { zufall } from '../kern/zufall.js';
 
 // Alle Bildschirme des Büros. Fünf Hauptbereiche unten, ihre Ansichten als Reiter in der Kopfleiste.
@@ -517,18 +517,16 @@ export class Buero extends Phaser.Scene {
       ok('Oberfläche: nach der Entlassung führt alles zum Vorstand, Annehmen fragt nach', gesperrt && frage.frage && this.stand.eigen !== fremd);
       k.entlassen = false; k.angebote = []; this.wechselFrage = '';
       // Post: Ereignis entscheiden, Pressefrage beantworten, Zeitung
-      const m = medien(this.stand), rz = zufall(5); m.ereignis = null; m.presse = null; m.gesehen = [];
+      const m = medien(this.stand), rz = zufall(5); m.ereignis = null; m.gesehen = [];
       const ev = neuesEreignis(this.stand, rz, 'maskottchen'); this.postAnsicht = 'briefe'; this.postOffen = ev.nr; this.seite.post = 0; this.zeige('Post');
-      const knoepfe = optionen(this.stand, entscheidungZu(this.stand, ev.nr)), fansV = this.stand.verein.fans;
-      const ew = waehle(this, 'ereignis', 0);
+      const knoepfe = optionen(this.stand), fansV = this.stand.verein.fans;
+      const ew = waehle(this, 0);
       ok('Oberfläche: Ereignis im Posteingang zeigt Wahlmöglichkeiten und entscheidet', knoepfe.length === 3 && knoepfe[0].info.includes('Fans +4') && ew.ok && this.stand.verein.fans === Math.min(100, fansV + 4) && !m.ereignis && !offeneEntscheidungen(this.stand));
       const kr = neuesEreignis(this.stand, rz, 'steuerpruefer'); this.postOffen = kr.nr; this.neu();
-      const kk = optionen(this.stand, 'ereignis');
-      ok('Oberfläche: Krise bietet ein Mini-Game und zwei Antworten ohne', kk.length === 3 && kk[0].info.startsWith('Mini-Game') && waehle(this, 'ereignis', 1).ok && !m.ereignis);
-      delete m.presseZuletzt;
-      const pr = neuePresse(this.stand, { zahl: () => 0, wahl: a => a[0] }); this.postOffen = pr.nr; this.neu();
-      const pw = waehle(this, 'presse', 'selbstbewusst');
-      ok('Oberfläche: Pressefrage beantworten', pw.ok && m.presse.antwort === 'selbstbewusst' && entscheidungZu(this.stand, pr.nr) === '');
+      const kk = optionen(this.stand);
+      ok('Oberfläche: Krise bietet ein Mini-Game und zwei Antworten ohne', kk.length === 3 && kk[0].info.startsWith('Mini-Game') && waehle(this, 1).ok && !m.ereignis);
+      const pr = neuesEreignis(this.stand, rz, 'phrasenschwein'); this.postOffen = pr.nr; this.neu();
+      ok('Oberfläche: Pressekonferenz bietet das Mini-Game und den Pressesprecher', optionen(this.stand).length === 2 && waehle(this, 1).ok && entscheidungZu(this.stand, pr.nr) === '');
       let zfehler = '';
       for (const [id] of POST_ANSICHTEN) { try { this.postAnsicht = id; this.zeige('Post'); } catch (e) { zfehler += id + ': ' + e.message + ' '; } }
       m.zeitung = Array.from({ length: 30 }, (_, i) => ({ saison: this.stand.saison, spieltag: 1 + (i % 14), titel: 'Schlagzeile Nummer ' + i })); this.seite.zeitung = 3; this.postAnsicht = 'zeitung';

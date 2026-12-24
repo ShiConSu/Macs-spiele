@@ -97,7 +97,7 @@ export const AKTIONEN = [
 export const BRANCHEN_REGION = ['Stadtwerke', 'Brauerei', 'Möbelhaus', 'Baumarkt', 'Spedition', 'Autohaus', 'Regionalbank', 'Molkerei', 'Druckerei', 'Klinikgruppe', 'Bauträger', 'Busreisen'];
 export const BRANCHEN_LAND = ['Versicherung', 'Energie', 'Mobilfunk', 'Logistik', 'Software', 'Bank', 'Fluglinie', 'Chemie', 'Kaufhaus', 'Autowerke', 'Medizintechnik', 'Großbrauerei'];
 export const BRANCHEN = ['Bäckerei', 'Autohaus', 'Getränke', 'Metzgerei', 'Fliesen', 'Elektro', 'Gärtnerei', 'Brauerei', 'Sanitär', 'Optik', 'Holzbau', 'Reisebüro', 'Malerbetrieb', 'Landhandel', 'Fahrschule', 'Hofladen'];
-export const SPONSOR_PLAETZE = [['haupt', 'Trikot (Hauptsponsor)'], ['bande1', 'Bande Nord'], ['bande2', 'Bande Süd']];
+export const SPONSOR_PLAETZE = [['haupt', 'Trikot (Hauptsponsor)'], ['bande1', 'Bande Nord'], ['bande2', 'Bande Süd'], ['aermel', 'Ärmel'], ['bus', 'Mannschaftsbus'], ['name', 'Stadionname']];
 
 // Sätze zu den Bildern auf den Seiten Vorstand und Finanzen, je nach Laune
 export const SPRUECHE = {
@@ -120,6 +120,10 @@ export const POST = {
   halbzeitGut: { von: 'Vorstand', laune: 'gut', titel: 'Halbzeitbilanz: Weiter so!', text: 'Platz {platz} zur Winterpause, Ziel war Platz {ziel}. Der Vorstand ist zufrieden und hat sogar die Vereinsheim-Heizung reparieren lassen.' },
   halbzeitSchlecht: { von: 'Vorstand', laune: 'schlecht', titel: 'Halbzeitbilanz: Da geht mehr', text: 'Platz {platz} zur Winterpause, Ziel war Platz {ziel}. Der Vorstand erwartet in der Rückrunde eine Steigerung.' },
   sponsorAngebot: { von: 'Manager-Assistent', titel: 'Sponsorenangebote: {platz}', text: 'Für {platz} liegen neue Angebote vor. Unter Verein → Sponsoren können Sie wählen. Entscheiden Sie sich nicht, nehme ich in {tage} Spieltagen das ausgewogene Angebot.' },
+  sponsorViele: { von: 'Manager-Assistent', titel: 'Angebote für {anzahl} Werbeplätze', text: 'Neue Angebote liegen vor für: {plaetze}. Unter Verein → Sponsoren können Sie wählen. Entscheiden Sie sich nicht, nehme ich in {tage} Spieltagen jeweils das ausgewogene Angebot.' },
+  sponsorAutoViele: { von: 'Manager-Assistent', titel: 'Neue Sponsoren unterschrieben', text: 'Damit kein Geld verloren geht, habe ich unterschrieben: {liste}. Alle Verträge stehen unter Verein → Sponsoren.' },
+  sponsorName: { von: 'Manager-Assistent', titel: 'Stadionname zu verkaufen?', text: 'Drei Firmen möchten, dass unser Stadion ihren Namen trägt. Das bringt gutes Geld, kostet aber {fans} Fanpunkte. Hier unterschreibe ich nichts ohne Sie. Die Angebote liegen unter Verein → Sponsoren und laufen nicht ab.' },
+  sponsorNameTreue: { von: 'Manager-Assistent', titel: '{name} will Namensgeber bleiben', text: '{name} war mit uns zufrieden und bietet für den Stadionnamen einen neuen Vertrag mit {prozent} % Treuebonus. Der alte Name kostet keine Fans, ein neuer {fans} Punkte. Die Angebote liegen unter Verein → Sponsoren und laufen nicht ab.' },
   scoutTipp: { von: 'Scout', titel: 'Tipp: {spieler}', text: 'Den solltet ihr euch ansehen: {spieler}, {pos}, {alter} Jahre, Stärke {staerke}, {wo}. {preis}. Er wäre auf seiner Position eine Verstärkung.' },
   sponsorAuto: { von: 'Manager-Assistent', titel: 'Neuer Sponsor: {name}', text: 'Damit kein Geld verloren geht, habe ich für {platz} unterschrieben: {betrag} je Spieltag, {praemie} je Sieg, bis {bis}.' },
   sponsorTreue: { von: 'Manager-Assistent', titel: '{name} will verlängern', text: '{name} war mit uns zufrieden und bietet für {platz} einen neuen Vertrag mit {prozent} % Treuebonus. Die Angebote der Konkurrenz liegen daneben, unter Verein → Sponsoren. Entscheiden Sie sich nicht, verlängere ich in {tage} Spieltagen.' },
@@ -135,6 +139,7 @@ export const POST = {
   fensterAuf: { von: 'Sportdirektor', titel: 'Transferfenster {fenster} offen', text: 'Bis zum übernächsten Spieltag können wir Spieler holen und abgeben. Bei der Konkurrenz: {ticker}' },
   angebot: { von: 'Sportdirektor', titel: 'Angebot für {spieler}', text: '{verein} bietet {betrag} für {spieler} ({daten}). Unter Transfers → Angebote können Sie annehmen oder ablehnen.' },
   ausfall: { von: 'Co-Trainer', titel: 'Ausfälle für den {spieltag}. Spieltag', text: 'Nicht dabei: {namen}. Ich habe sie in der Aufstellung ersetzt. Schauen Sie gern noch einmal drüber.' },
+  vertragWarnung: { von: 'Kassenwart', titel: 'Teure Verträge zum Saisonende', text: 'Der Kader wird zu klein, darum müssten wir am Saisonende automatisch verlängern: {namen}. Das kostet zusammen {mehr} mehr je Spieltag. Wenn Sie vorher günstigere Spieler verlängern oder holen, laufen die teuren Verträge aus. Sobald {anzahl} andere Spieler länger gebunden sind, verlängern wir niemanden automatisch.' },
   saisonende: { von: 'Vorstand', titel: 'Saison {saison} beendet: Platz {platz}', text: '{abschluss} Ziel war Platz {ziel}. Prämie vom Verband: {praemie}. Abgänge: {abgaenge}.{jugend}' },
   saisonstart: { von: 'Vorstand', laune: 'mittel', titel: 'Auf in die Saison {saison}!', text: 'Neue Saison, neues Glück. Unser Ziel diesmal: mindestens Platz {ziel}. Die Spieler sind ein Jahr älter. Tipp: Vor dem ersten Spieltag lohnt sich ein Trainingslager (Bereich Training).' },
   vorbereitung: { von: 'Co-Trainer', titel: 'Wer hat nachgelassen?', text: 'Nach der Sommerpause merkt man das Alter: {aelter}. Unsere Jungen müssen jetzt im Training zulegen. Schwerpunkt und Intensität stellen Sie unter Training ein.' },

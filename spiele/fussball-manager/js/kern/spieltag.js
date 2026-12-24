@@ -11,9 +11,9 @@ import { vorstandSpieltag } from './vorstand.js';
 import { trainingsWoche } from './training.js';
 import { jugendWoche } from './jugend.js';
 import { spieltagFinanzen } from './verein.js';
-import { stabWert, abwehrHilfe, verletzungsFaktor, dauerMitPhysio, kenntSchwaeche, merkeNutzen } from './stab.js';
+import { stabWert, abwehrHilfe, verletzungsFaktor, dauerMitPhysio, scoutHilft, merkeNutzen } from './stab.js';
 import { zufall } from './zufall.js';
-import { fensterPruefen, angeboteErzeugen, scoutTipp } from './transfer.js';
+import { fensterPruefen, angeboteErzeugen, scoutTipp, vertragsWarnung } from './transfer.js';
 import { positionsStaerke } from './spieler.js';
 import { eigenSpieltag } from './eigengewaechs.js';
 import { medien, vorDemSpiel, nachDemSpiel, neueMedienFragen } from './medien.js';
@@ -51,7 +51,7 @@ export function starteSpieltag(stand) {
   for (const v of Object.values(stand.vereine)) if (v.id !== stand.eigen) besteElf(v);
   const eigen = eigenerVerein(stand);
   if (!pruefeAufstellung(eigen).ok) { ersetzeAusfaelle(eigen); if (!pruefeAufstellung(eigen).ok) besteElf(eigen); }
-  const presse = vorDemSpiel(stand); // offene Ereignisse bekommen ihre Standardwahl
+  vorDemSpiel(stand); // offene Ereignisse bekommen ihre Standardwahl
   const r = zufall(stand.zufall), seed = r.ganz(1, 2 ** 31);
   stand.zufall = r.s;
   stand.lauf = {
@@ -60,9 +60,8 @@ export function starteSpieltag(stand) {
   };
   const meine = meineSeite(stand);
   if (meine) meine.moral = grundMoral(stand); // Teamgeist aus dem Trainingslager, Ereignisse und Presse
-  if (meine) meine.hz = neuerPlan(stand);
+  if (meine) meine.hz = neuerPlan();
   const sp = meinSpiel(stand);
-  if (sp && presse.gegnerMoral !== 1) sp.seiten[sp.heim === stand.eigen ? 1 : 0].moral = presse.gegnerMoral; // der Gegner liest auch Zeitung
   return stand.lauf;
 }
 
@@ -77,7 +76,7 @@ export function startePokal(stand) {
     spiele: paare.map(([h, g]) => ({ heim: h, gast: g, tore: [0, 0], stat: [neueStatistik(), neueStatistik()], seiten: [neueSeite(stand.vereine[h]), neueSeite(stand.vereine[g])], tore_liste: [], nach: [-1, -1], nv: false }))
   };
   const meine = meineSeite(stand);
-  if (meine) { meine.moral = grundMoral(stand); meine.hz = neuerPlan(stand); }
+  if (meine) { meine.moral = grundMoral(stand); meine.hz = neuerPlan(); }
   return stand.lauf;
 }
 export const istPokal = l => l?.art === 'pokal';
@@ -378,7 +377,7 @@ export function beendeSpieltag(stand) {
   const lauf = stand.lauf;
   if (!lauf) return null;
   for (let i = 0; i < 200 && !laufVorbei(stand); i++) naechsteMinute(stand);
-  if (kenntSchwaeche(stand)) merkeNutzen(stand, 'scout', 1);
+  if (scoutHilft(stand)) merkeNutzen(stand, 'scout', 1);
   const r = zufall(lauf.zufall), naechstes = naechstesSpiel(stand), eigen = eigenerVerein(stand);
   const alle = [...lauf.spiele, ...andereLigen(stand, r)]; // die Nachbarligen spielen im Hintergrund
   for (const sp of alle) eintragen(stand.tabelle, { heim: sp.heim, gast: sp.gast, th: sp.tore[0], tg: sp.tore[1] });
@@ -453,6 +452,7 @@ export function beendeSpieltag(stand) {
   if (pokalFaellig(stand) && !imPokal(stand)) pokalRunde(stand);
   fensterPruefen(stand);
   angeboteErzeugen(stand);
+  vertragsWarnung(stand); // rechtzeitig vor teuren automatischen Verlängerungen
   if (saisonVorbei(stand)) saisonAbschluss(stand);
   else {
     const ausfaelle = ersetzeAusfaelle(eigen);

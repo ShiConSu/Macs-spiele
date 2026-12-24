@@ -1,7 +1,7 @@
 // Zeichnet das Stadion nach dem Umzug als Comic: Grundbild, größere Ränge, neue Gebäude, Zuschauer, Geplantes.
 // Figuren kommen aus ui/zuschauer.js, Lage der Teile und Reihen aus daten/stadionort.js.
 import { gefaerbt, zwischen } from './dorfplatz.js';
-import { maleBanden } from './werbung.js';
+import { maleBanden, maleVorplatz } from './werbung.js';
 import { mensch, zz } from './zuschauer.js';
 import { ORT_BILDER, ORT_TEILE, ortTeile, VORLAGE_B, SITZBLOECKE, TORSITZE, TORSTEHER, VORN } from '../daten/stadionort.js';
 import { BILD_B, BILD_H } from '../daten/stadionbild.js';
@@ -71,6 +71,7 @@ export function maleStadionort(s, c, B, H, o) {
     haupttribuene(c, a.rang, o.voll.sitz, f); hinterTor(c, a.rang, o.voll, f, false); hinterTor(c, a.rang, o.voll, f, true); vorn(c, a.rang, o.voll, f);
     c.restore();
   }
+  maleVorplatz(c, 1, o.firmen);
   maleGeplantes(c, geplanteTeile(a, o.nachher), (k, t) => k.drawImage(bild(t.name), ...ORT_TEILE[t.name]));
   c.restore();
 }

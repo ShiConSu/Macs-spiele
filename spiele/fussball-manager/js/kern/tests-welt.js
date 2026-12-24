@@ -5,9 +5,15 @@ import { neuesSpiel, spielplan, saisonVorbei, naechsteSaison, eigenerVerein, stu
 import { lohnFuer, niveau, startKasse, pokalPraemie, bauKosten, platzSchritt } from './geld.js';
 import { aktiveStufen } from './welt.js';
 import { spieltagSpielen } from './spieltag.js';
+import { autoVerlaengert, vertragsWarnung, vertraegeZumSaisonende } from './transfer.js';
+import { zufall } from './zufall.js';
+import { staerke } from './spieler.js';
+import { TRANSFER } from '../daten.js';
 import { kapazitaet, zuschauer } from './verein.js';
 import { wechsleVerein } from './karriere.js';
-import { exportText, importText } from './speicher.js';
+import { exportText, importText, speichern, loeschen, platzInfo } from './speicher.js';
+import { erspielteLiga, freieLiga, merkeLiga } from './freischaltung.js';
+import { FREI_SCHLUESSEL } from '../daten.js';
 
 const kopie = x => JSON.parse(JSON.stringify(x));
 const steigt = l => l.every((x, i) => !i || x > l[i - 1]);
@@ -69,6 +75,45 @@ export function weltTests(ok) {
     const E = neuesSpiel(2170, startLigen()[3][5]); for (let i = 0; i < 32; i++) spieltagSpielen(E);
     const neu = E.ligen[2][0]; E.karriere.entlassen = true; E.karriere.angebote = [neu]; wechsleVerein(E, neu);
     ok('Vereinswechsel: neue Liga ist schon fertig, dann endet die Saison ohne Prämie und ohne Urteil', saisonVorbei(E) && E.abschluss?.praemie === 0 && !E.karriere.entlassen && E.ligen.every(l => l.every(id => E.tabelle[id].sp === 2 * (l.length - 1))) && importText(exportText(E)).ok);
+  }
+  // Pokal nach dem Vereinswechsel: Vereine ohne Kader dürfen nicht mehr gelost werden
+  const wechselNach = (tage, nach, kaputt) => {
+    const E = neuesSpiel(2190 + tage + nach, startLigen()[2][5]); for (let i = 0; i < tage; i++) { spieltagSpielen(E); E.karriere.entlassen = false; }
+    const alt = kopie(E.pokal), neu = E.ligen[nach][0]; E.karriere.entlassen = true; E.karriere.angebote = [neu]; wechsleVerein(E, neu);
+    const luecke = alt.dabei.some(id => !E.vereine[id]), sauber = E.pokal.dabei.length === alt.dabei.length && new Set(E.pokal.dabei).size === alt.dabei.length && E.pokal.dabei.every(id => E.vereine[id]);
+    if (kaputt) E.pokal = alt; // Spielstand von vor der Korrektur
+    const S = importText(exportText(E)); if (!S.ok) return { luecke, sauber, sieger: 'Laden geht nicht' };
+    try { for (let i = 0; i < 40 && !saisonVorbei(S.stand); i++) { spieltagSpielen(S.stand); S.stand.karriere.entlassen = false; } } catch (e) { return { luecke, sauber, sieger: e.message }; }
+    return { luecke, sauber, ok: !!S.stand.vereine[S.stand.pokal.sieger], eigenDabei: tage > 0 || S.stand.pokal.spiele[0].some(x => x.heim === neu || x.gast === neu) };
+  };
+  for (const [tage, nach, wann] of [[0, 3, 'vor der Saison eine Liga höher'], [12, 4, 'mitten in der Saison zwei Ligen höher'], [12, 1, 'mitten in der Saison eine Liga tiefer']]) {
+    const a = wechselNach(tage, nach), b = wechselNach(tage, nach, true);
+    ok(`Pokal nach Vereinswechsel ${wann}: nur Vereine mit Kader, Pokal läuft bis zum Sieger, auch bei alten Spielständen`, a.luecke && a.sauber && a.ok && a.eigenDabei && b.luecke && b.ok, [a, b]);
+  }
+  { // Jobangebot nach dem Aufstieg annehmen: Auf der Transferliste stehen dann Spieler des neuen eigenen Vereins
+    const J = neuesSpiel(2193, startLigen()[2][5]), neu = J.ligen[3].find(id => J.vereine[id].kader.some(x => J.markt.liste.some(l => l.id === x.id))), liste = kopie(J.markt.liste);
+    J.karriere.angebote = [neu]; const w = wechsleVerein(J, neu), eigene = new Set(J.vereine[neu].kader.map(x => x.id)), A = kopie(J); A.markt.liste.push(...liste.filter(l => eigene.has(l.id)));
+    const alt = importText(exportText(A));
+    ok('Vereinswechsel vor der Saison: Spielstand lässt sich laden, auch einer von vor der Korrektur, eigene Spieler stehen nicht mehr auf der Transferliste', w.ok && importText(exportText(J)).ok && !J.markt.liste.some(l => eigene.has(l.id)) && A.markt.liste.some(l => eigene.has(l.id)) && alt.ok && !alt.stand.markt.liste.some(l => eigene.has(l.id)), [w, alt.grund]);
+  }
+  { // Startligen: frei wird nur, wohin man selbst aufgestiegen ist
+    const daten = {}, mem = { getItem: k => daten[k] ?? null, setItem: (k, v) => { daten[k] = v; }, removeItem: k => { delete daten[k]; } };
+    const O = neuesSpiel(2195, startLigen()[7][3]); speichern(O, 1, mem);
+    ok('Startliga: ohne Aufstieg ist nur die Kreisliga frei, auch wenn ein alter Spielstand oben begonnen hat', freieLiga(mem) === 0 && platzInfo(1, mem).erspielt === 0);
+    const A5 = kopie(A); A5.chronik.at(-1).bewegung = 'auf'; // setzeEnde ändert die Tabelle erst nach dem Saisonabschluss
+    speichern(A5, 2, mem); const nachher = freieLiga(mem); loeschen(2, mem);
+    ok('Startliga: der Aufstieg in die 3. Liga schaltet sie frei, auch nach dem Löschen des Spielstands', erspielteLiga(A5) === 5 && nachher === 5 && freieLiga(mem) === 5 && merkeLiga(2, mem) === 5 && erspielteLiga(U) === 0);
+    ok('Startliga: ein verdrehter Eintrag im Speicher zählt nicht', ['99', '-1', 'x', '2.5'].every(x => { daten[FREI_SCHLUESSEL] = x; return freieLiga(mem) === 0; }));
+  }
+  { // Brief vor teuren automatischen Verlängerungen
+    const V = neuesSpiel(2196, startLigen()[4][5]), e = eigenerVerein(V); e.kader.sort((a, b) => staerke(b) - staerke(a)); e.kader.length = 17;
+    e.kader.forEach(s => { s.alter = Math.min(s.alter, 28); s.vertrag = { gehalt: 100, bis: V.saison + 2 }; }); e.kader.slice(0, 5).forEach(s => { s.vertrag.bis = V.saison; });
+    V.spieltag = 12; const frueh = vertragsWarnung(V); V.spieltag = V.plan.length - TRANSFER.warnungVorEnde;
+    const liste = autoVerlaengert(V), da = vertragsWarnung(V), brief = V.post[0], W2 = kopie(V);
+    ok('Vertragswarnung: Brief kurz vor Saisonende nennt Namen und Mehrkosten, sonst kommt keiner', !frueh && da && liste.length === 4 && brief.von === 'Kassenwart' && liste.some(x => brief.text.includes(x.s.name)) && !/[{}]|undefined|NaN/.test(brief.text), [frueh, da, liste.length, brief.text]);
+    eigenerVerein(W2).kader.forEach(s => { s.alter++; }); vertraegeZumSaisonende(W2, zufall(5), W2.saison);
+    ok('Vertragswarnung: genau diese Spieler verlängert das Spiel danach zum angekündigten Gehalt', liste.every(x => eigenerVerein(W2).kader.find(s => s.id === x.s.id)?.vertrag.gehalt === x.neu) && !eigenerVerein(W2).kader.some(s => s.id === e.kader.filter(q => q.vertrag.bis === V.saison && !liste.some(x => x.s.id === q.id))[0].id));
+    e.kader.forEach(s => { s.vertrag.bis = V.saison + 2; }); ok('Vertragswarnung (Gegenprobe): ohne auslaufende Verträge kein Brief', !vertragsWarnung(V));
   }
   // Kaputte Spielstände
   const kaputt = f => { const s = kopie(K); f(s); return importText(exportText(s)).ok; };

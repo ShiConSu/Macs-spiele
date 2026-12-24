@@ -23,7 +23,7 @@ Großer Bildschirm ist führend (seit 22.12.2026), das Handy bleibt bedienbar, a
 - Anzeigetafel mit Torgefahr-Welle (oben wir, unten der Gegner, Minuten darunter, Fußbälle für Tore), Ticker links, Vergleichswerte und Konferenz rechts
 - Unten: Pause, Tempo, Ton, Wechseln, Taktik; rechts alle anderen Plätze untereinander
 - Wechseln im ganzen Bildschirm: Feld links, passende Ersatzspieler rechts
-- Halbzeit: eine Seite mit drei Spalten, links Kabinenbild, Stimmung und Ansprache, Mitte Gegner-Rätsel, rechts drei Kniff-Karten; Zahlen der ersten Hälfte in der Kopfzeile
+- Halbzeit: eine Seite mit drei Spalten, links Kabinenbild, Stimmung und Ansprache, Mitte Bericht des Co-Trainers mit drei Antworten, rechts drei Kniff-Karten; Zahlen der ersten Hälfte in der Kopfzeile
 - Taktik: Ausrichtung, Pressing, Härte, Schlussphase
 
 ## Saisonende
@@ -42,6 +42,7 @@ Großer Bildschirm ist führend (seit 22.12.2026), das Handy bleibt bedienbar, a
 - 2026-12-22 · Zentrale als Startbildschirm · vorher fehlten nächster Gegner und offene Aufgaben auf einen Blick
 - 2026-12-22 · Schrift mindestens 24 px (ersetzt 20 px vom 20.12.) · auf dem iPhone quer war Kleines schwer lesbar
 - 2026-12-22 · Neue Karriere fragt nach Liga und Verein (ein Bildschirm, Kreisliga vorgewählt) · Leertaste startet weiterhin direkt
+- 2026-12-24 · Startauswahl: noch nicht erspielte Ligen tragen ein Schloss, lassen sich ansehen, aber nicht starten
 - 2026-12-22 · Tabellen mit 16 oder 18 Vereinen auf zwei Seiten, die Seite mit dem eigenen Verein zuerst · Schrift bleibt groß genug fürs Handy
 - 2026-12-22 · Beträge ab einer Million als „1,2 Mio. €“ · lange Zahlen passen nicht in die Spalten
 - 2026-12-22 · Großer Bildschirm statt Handy führend: Schrift 16/18/24/56 statt 24/28/36/84, Knöpfe 40 statt 72, Bereiche oben statt unten, Kader, Aufstellung und Tabellen ohne Blättern · mehr Inhalt auf einmal; ersetzt die Handy-Regeln vom selben Tag, auf Probe
@@ -49,3 +50,4 @@ Großer Bildschirm ist führend (seit 22.12.2026), das Handy bleibt bedienbar, a
 - 2026-12-22 · Halbzeit-Reiter heißt „Analyse“, Kräfte entfallen, Schlussoffensive ist Teil der Taktik · Begriff passte nicht, Kräfte doppelten die Taktik
 - 2026-12-22 · Reiter „Spielplan“: alle Spieltage der Saison auf einer Seite, jeder Spieltag mit allen Partien per Pfeil oder Antippen erreichbar; „Meine Liga“ nutzt dieselbe Spieltagskarte · Wunsch nach einem Spielplan zum Durchklicken
 - 2026-12-24 · Halbzeit ohne Reiter, alles auf einer Seite · die Hälfte der Entscheidungen lag versteckt hinter „Analyse“
+- 2026-12-24 · Halbzeit: ein Absatz des Co-Trainers statt drei Beobachtern mit einem Irrtum · eine taktische Herleitung ist verständlicher als ein Logikrätsel

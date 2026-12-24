@@ -3,6 +3,7 @@
 import { verlaufOk } from './zentrale.js';
 import { VEREINE, LIGEN, FORMATIONEN, TAKTIKEN, PRESSING, HAERTE, POSITIONEN, STADION, PERSONAL, AKTIONEN } from '../daten/inhalte.js';
 import { ANSPRACHE, HALBZEIT, KNIFFE } from '../daten/halbzeit.js';
+import { LAGEN } from '../daten/spiellagen.js';
 import { SPEICHER_PRAEFIX, SPEICHERPLAETZE, WERTE, VEREIN, TRAINING, POKAL, KARRIERE, VORSTAND } from '../daten.js';
 import { STAND_VERSION, spielplan, platz, vereinsDaten, startLigen, ligaIds, besteElf, eintragen, schreibePost, stufeVon, LIGA_MAX, SPIELTAGE_MAX, BUCHUNGEN_MAX } from './liga.js';
 import { umrechnen, altePlaetze, grosseWelt, aktiveStufen, ALTE_LIGEN, MODELL } from './welt.js';
@@ -12,14 +13,15 @@ import { alleNamen } from './transfer.js';
 import { testSpiel } from './spieltag.js';
 import { neuerPokal, pokalRunde, pokalTage } from './pokal.js';
 import { neueKarriere } from './karriere.js';
-import { neueMedien, PRESSE_ARTEN, AUSGAENGE } from './medien.js';
-import { EREIGNISSE, PRESSE_FRAGEN } from '../daten/medien.js';
+import { neueMedien, AUSGAENGE } from './medien.js';
+import { EREIGNISSE } from '../daten/medien.js';
 import { MEDIEN } from '../daten.js';
 import { WERTE_LISTE } from './spieler.js';
 import { leererMarkt } from './transfer.js';
 import { pruefeStab } from './stab.js';
 import { neuerVerein, moderner, ortFuer } from './verein.js';
 import { PLAETZE } from './sponsoren.js';
+const ALTE_PLAETZE = ['haupt', 'bande1', 'bande2']; // Ärmel, Bus und Stadionname fehlen in älteren Spielständen
 import { neuesTraining, merkeSaisonstart, SCHWERPUNKTE, INTENSITAETEN } from './training.js';
 import { heimatErgaenzen } from './eigengewaechs.js';
 import { KOEPFE } from '../daten/nachwuchs.js';
@@ -28,6 +30,7 @@ import { zufall } from './zufall.js';
 import { pruefeGesagt } from './ticker.js';
 import { neueRekorde, pruefeRekorde, pruefeAkte } from './rekorde.js';
 import { WUNSCH_ARTEN } from './vorstand.js';
+import { erspielteLiga, merkeLiga } from './freischaltung.js';
 
 export const EXPORT_FORMAT = 'macs-tabellenfuehrer';
 const ALT_GROESSE = 8; // Vereine je Liga in alten Spielständen
@@ -36,7 +39,7 @@ const schluessel = nr => SPEICHER_PRAEFIX + nr;
 const speicherOk = s => s ?? globalThis.localStorage;
 
 export function speichern(stand, nr, speicher) {
-  try { speicherOk(speicher).setItem(schluessel(nr), JSON.stringify(stand)); return true; } catch { return false; }
+  try { speicherOk(speicher).setItem(schluessel(nr), JSON.stringify(stand)); merkeLiga(erspielteLiga(stand), speicher); return true; } catch { return false; }
 }
 export function laden(nr, speicher) {
   try { return pruefeStand(JSON.parse(speicherOk(speicher).getItem(schluessel(nr)))); } catch { return null; }
@@ -47,7 +50,7 @@ export function loeschen(nr, speicher) { try { speicherOk(speicher).removeItem(s
 export function platzInfo(nr, speicher) {
   const s = laden(nr, speicher);
   if (!s) return null;
-  return { verein: vereinsDaten(s.eigen).name, saison: s.saison, spieltag: s.spieltag, spieltage: s.plan.length, platz: s.spieltag ? platz(s) : null, laeuft: s.lauf ? s.lauf.minute : null };
+  return { verein: vereinsDaten(s.eigen).name, saison: s.saison, spieltag: s.spieltag, spieltage: s.plan.length, platz: s.spieltag ? platz(s) : null, laeuft: s.lauf ? s.lauf.minute : null, erspielt: erspielteLiga(s) };
 }
 export const alleplaetze = speicher => Array.from({ length: SPEICHERPLAETZE }, (_, i) => platzInfo(i + 1, speicher));
 
@@ -96,13 +99,14 @@ function pruefeLauf(l, s) {
   } catch { return false; }
 }
 
-// Halbzeit des eigenen Vereins (halbzeit.js). Spiele von vor dem Umbau haben tipp und kraefte, aber noch keine Karten.
+// Halbzeit des eigenen Vereins (halbzeit.js). Ältere Halbzeiten haben schwaeche statt lage; planJetzt gibt ihnen einen neuen Bericht.
 function planOk(hz, kader) {
-  const S = HALBZEIT.schwaechen, sid = id => S.some(x => x.id === id), idOk = id => id === 0 || kader.has(id), fehltOder = (k, ok) => hz[k] === undefined || ok(hz[k]), ja = x => typeof x === 'boolean', kniff = id => Object.hasOwn(KNIFFE, id);
-  return !!hz && sid(hz.schwaeche) && (hz.mittel === '' || S.some(x => x.mittel === hz.mittel)) && idOk(hz.fokus) && idOk(hz.joker) && ja(hz.jokerAktiv) && ja(hz.praemie)
+  const idOk = id => id === 0 || kader.has(id), fehltOder = (k, ok) => hz[k] === undefined || ok(hz[k]), ja = x => typeof x === 'boolean', kniff = id => Object.hasOwn(KNIFFE, id);
+  return !!hz && textOk(hz.mittel, 40) && fehltOder('lage', x => x === '' || lageOk(x)) && fehltOder('wer', w => w && typeof w === 'object' && Object.values(w).length <= 12 && Object.values(w).every(x => Number.isInteger(x))) && idOk(hz.fokus) && idOk(hz.joker) && ja(hz.jokerAktiv) && ja(hz.praemie)
     && ['schluss', 'kurve', 'socken', 'redeMuede', 'discoGut'].every(k => fehltOder(k, ja)) && fehltOder('rede', x => zahl(x, 0, 1.5)) && fehltOder('kniff', x => x === '' || kniff(x))
     && fehltOder('karten', l => Array.isArray(l) && l.length <= HALBZEIT.karten && l.every(k => k && kniff(k.id) && idOk(k.spieler)));
 }
+const lageOk = id => LAGEN.some(l => l.id === id);
 const ganz = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
 const zahl = (x, a, b) => typeof x === 'number' && Number.isFinite(x) && x >= a && x <= b;
 const textOk = (x, max = 400) => typeof x === 'string' && x.length <= max;
@@ -167,7 +171,9 @@ function pruefeMarkt(m, s, ids) {
   const vids = VEREINE.map(v => v.id), eigen = new Set(s.vereine[s.eigen].kader.map(x => x.id));
   const mitKader = Object.keys(s.vereine), fremd = new Set(mitKader.filter(id => id !== s.eigen).flatMap(id => s.vereine[id].kader.map(x => x.id)));
   if (!Array.isArray(m.vereinslos) || m.vereinslos.length > 60 || !m.vereinslos.every(sp => pruefeSpieler(sp, ids))) return null;
-  if (!Array.isArray(m.liste) || m.liste.length > 120 || !m.liste.every(l => l && fremd.has(l.id))) return null;
+  if (!Array.isArray(m.liste) || m.liste.length > 120) return null;
+  const liste = m.liste.filter(l => !eigen.has(l?.id)); // alte Spielstände: Nach einem Vereinswechsel standen die neuen eigenen Spieler noch auf der Liste
+  if (!liste.every(l => l && fremd.has(l.id))) return null;
   if (!Array.isArray(m.eigeneListe) || m.eigeneListe.length > 40 || !m.eigeneListe.every(l => l && eigen.has(l.id) && ganz(l.preis, 0, 1e9))) return null;
   if (!Array.isArray(m.angebote) || m.angebote.length > 40 || !m.angebote.every(a => a && ganz(a.nr, 1, 1e9) && eigen.has(a.spieler) && mitKader.includes(a.von) && a.von !== s.eigen && ganz(a.betrag, 0, 1e9))) return null;
   if (!Array.isArray(m.gescoutet) || m.gescoutet.length > 300 || !m.gescoutet.every(id => ganz(id, 1, 1e6))) return null;
@@ -175,7 +181,7 @@ function pruefeMarkt(m, s, ids) {
   const vereinOk = x => x === '' || vids.includes(x);
   if (!Array.isArray(m.transfers) || m.transfers.length > 40 || !m.transfers.every(t => t && ganz(t.saison, 2000, 2200) && ganz(t.spieltag, 0, 99) && textOk(t.name, 90) && vereinOk(t.von) && vereinOk(t.nach) && ganz(t.betrag, 0, 1e9))) return null;
   if (!textOk(m.fensterId, 20) || !ganz(m.angebotNr, 0, 1e9)) return null;
-  return { vereinslos: m.vereinslos, liste: m.liste.map(l => ({ id: l.id })), angebote: m.angebote.map(a => ({ nr: a.nr, spieler: a.spieler, von: a.von, betrag: a.betrag })),
+  return { vereinslos: m.vereinslos, liste: liste.map(l => ({ id: l.id })), angebote: m.angebote.map(a => ({ nr: a.nr, spieler: a.spieler, von: a.von, betrag: a.betrag })),
     eigeneListe: m.eigeneListe.map(l => ({ id: l.id, preis: l.preis })), gescoutet: [...m.gescoutet],
     versuche: Object.fromEntries(Object.entries(m.versuche)), transfers: m.transfers.map(t => ({ saison: t.saison, spieltag: t.spieltag, name: t.name, von: t.von, nach: t.nach, betrag: t.betrag })),
     fensterId: m.fensterId, angebotNr: m.angebotNr };
@@ -201,9 +207,9 @@ function pruefeVerein(v, stand, alt) {
   if (!stab) return null;
   const vertrag = x => x && ganz(x.nr, 1, 1e9) && textOk(x.name, 60) && ganz(x.betrag, 0, 1e8) && ganz(x.praemie, 0, 1e8)
     && (x.laune === undefined || zahl(x.laune, 0, 100)) && (x.zuletzt === undefined || ['', 'ja', 'nein'].includes(x.zuletzt)) && [x.gekuerzt, x.treu].every(b => b === undefined || typeof b === 'boolean'); // fehlt bei älteren Spielständen
-  if (!v.sponsoren || !PLAETZE.every(k => v.sponsoren[k] === null || (vertrag(v.sponsoren[k]) && ganz(v.sponsoren[k].bis, 2000, 2200)))) return null;
-  if (!v.sponsorAngebote || !PLAETZE.every(k => Array.isArray(v.sponsorAngebote[k]) && v.sponsorAngebote[k].length <= 3 && v.sponsorAngebote[k].every(a => vertrag(a) && ['sicher', 'ausgewogen', 'erfolg'].includes(a.art) && ganz(a.laufzeit, 1, 3) && (a.poker === undefined || ['', 'ja', 'nein'].includes(a.poker)) && (a.abzug === undefined || ganz(a.abzug, 0, VEREIN.sponsorLaune.start))))) return null;
-  if (!v.sponsorLeer || !PLAETZE.every(k => ganz(v.sponsorLeer[k], 0, 99))) return null;
+  if (!v.sponsoren || !PLAETZE.every(k => v.sponsoren[k] == null || (vertrag(v.sponsoren[k]) && ganz(v.sponsoren[k].bis, 2000, 2200)))) return null;
+  if (!v.sponsorAngebote || !PLAETZE.every(k => (v.sponsorAngebote[k] === undefined && !ALTE_PLAETZE.includes(k)) || Array.isArray(v.sponsorAngebote[k]) && v.sponsorAngebote[k].length <= 3 && v.sponsorAngebote[k].every(a => vertrag(a) && ['sicher', 'ausgewogen', 'erfolg'].includes(a.art) && ganz(a.laufzeit, 1, 3) && (a.poker === undefined || ['', 'ja', 'nein'].includes(a.poker)) && (a.abzug === undefined || ganz(a.abzug, 0, VEREIN.sponsorLaune.start))))) return null;
+  if (!v.sponsorLeer || !PLAETZE.every(k => (v.sponsorLeer[k] === undefined && !ALTE_PLAETZE.includes(k)) || ganz(v.sponsorLeer[k], 0, 99))) return null;
   if (!Array.isArray(v.verlauf) || v.verlauf.length > VEREIN.verlaufMax || !v.verlauf.every(x => x && ganz(x.saison, 2000, 2200) && ganz(x.spieltag, 0, 99) && zahl(x.saldo, -1e10, 1e10))) return null;
   if (!ganz(v.sponsorNr, 0, 1e9) || !ganz(v.zaehler, 0, 1e6)) return null;
   const heimOk = x => x && ['steh', 'sitz', 'wunschSteh', 'wunschSitz', 'kapSteh', 'kapSitz', 'shirts'].every(k => ganz(x[k], 0, 1e6)) && x.steh <= x.kapSteh && x.sitz <= x.kapSitz;
@@ -214,9 +220,9 @@ function pruefeVerein(v, stand, alt) {
     bau: v.bau && { id: v.bau.id, rest: v.bau.rest, kosten: v.bau.kosten ?? 0, plus: v.bau.plus ?? (['steh', 'tribuene'].includes(v.bau.id) ? 50 : 0) }, investiert: alt ? 0 : v.investiert,
     preise: { steh: p.steh, sitz: p.sitz, shirt: p.shirt }, lager: alt ? bestellMenge(stufe) : Math.min(v.lager, lagerMax(stufe)), autoBestellen: v.autoBestellen, fans: v.fans,
     aktion: v.aktion, aktionZuletzt: Object.fromEntries(AKTIONEN.map(a => [a.id, v.aktionZuletzt[a.id]])),
-    sponsoren: Object.fromEntries(PLAETZE.map(k => [k, alt ? null : v.sponsoren[k] && kopie(v.sponsoren[k])])),
-    sponsorAngebote: Object.fromEntries(PLAETZE.map(k => [k, alt ? [] : v.sponsorAngebote[k].map(a => ({ nr: a.nr, art: a.art, name: a.name, betrag: a.betrag, praemie: a.praemie, laufzeit: a.laufzeit, treu: a.treu ?? false, poker: a.poker ?? '', abzug: a.abzug ?? 0 }))])),
-    sponsorLeer: Object.fromEntries(PLAETZE.map(k => [k, v.sponsorLeer[k]])),
+    sponsoren: Object.fromEntries(PLAETZE.map(k => [k, alt || !v.sponsoren[k] ? null : kopie(v.sponsoren[k])])),
+    sponsorAngebote: Object.fromEntries(PLAETZE.map(k => [k, alt ? [] : (v.sponsorAngebote[k] ?? []).map(a => ({ nr: a.nr, art: a.art, name: a.name, betrag: a.betrag, praemie: a.praemie, laufzeit: a.laufzeit, treu: a.treu ?? false, poker: a.poker ?? '', abzug: a.abzug ?? 0 }))])),
+    sponsorLeer: Object.fromEntries(PLAETZE.map(k => [k, v.sponsorLeer[k] ?? 0])),
     personal: Object.fromEntries(PERSONAL.map(x => [x.id, v.personal[x.id]])), stab, verlauf: alt ? [] : v.verlauf.map(x => ({ saison: x.saison, spieltag: x.spieltag, saldo: x.saldo })),
     sponsorNr: v.sponsorNr, zaehler: v.zaehler,
     heimspiele: (alt ? [] : v.heimspiele ?? []).map(x => ({ steh: x.steh, sitz: x.sitz, wunschSteh: x.wunschSteh, wunschSitz: x.wunschSitz, kapSteh: x.kapSteh, kapSitz: x.kapSitz, shirts: x.shirts }))
@@ -263,10 +269,9 @@ const filmOk = f => {
   return !!sp && AUSGAENGE.includes(f.art) && ganz(f.anteil, 0, 100) && Array.isArray(f.zahlen) && f.zahlen.length === sp.zahlen.length && f.zahlen.every(n => ganz(n, 0, 99)) && werte(f.vor) && werte(f.nach);
 };
 function pruefeMedien(m, vids) {
-  if (!m || !zahl(m.moral, 0.8, 1.25) || !zahl(m.gegnerMoral, 0.8, 1.25)) return null;
-  const e = m.ereignis, p = m.presse;
+  if (!m || !zahl(m.moral, 0.8, 1.25)) return null;
+  const e = m.ereignis;
   if (!(e === null || (e && ganz(e.nr, 1, 1e9) && EREIGNISSE.some(x => x.id === e.id) && ganz(e.spieler, 0, 1e6)))) return null;
-  if (!(p === null || (p && ganz(p.nr, 1, 1e9) && p.lage in PRESSE_FRAGEN && vids.includes(p.gegner) && (p.antwort === '' || PRESSE_ARTEN.includes(p.antwort))))) return null;
   if (!Array.isArray(m.gesehen) || m.gesehen.length > EREIGNISSE.length || !m.gesehen.every(id => EREIGNISSE.some(x => x.id === id))) return null;
   if (!Array.isArray(m.zeitung) || m.zeitung.length > MEDIEN.zeitungMax || !m.zeitung.every(z => z && ganz(z.saison, 2000, 2200) && ganz(z.spieltag, 0, SPIELTAGE_MAX) && textOk(z.titel, 200) && (z.kopf === undefined || (ganz(z.kopf, 0, KOEPFE - 1) && textOk(z.wer, 82))))) return null;
   if (!(m.fuehrer === undefined || vids.includes(m.fuehrer))) return null;
@@ -274,8 +279,8 @@ function pruefeMedien(m, vids) {
   const sonder = id => EREIGNISSE.some(x => x.id === id && x.sonder);
   const warte = Array.isArray(m.warte) && m.warte.length <= 20 && m.warte.every(sonder) ? [...m.warte] : [];
   return {
-    ereignis: e && { nr: e.nr, id: e.id, spieler: e.spieler }, presse: p && { nr: p.nr, lage: p.lage, gegner: p.gegner, antwort: p.antwort },
-    moral: m.moral, gegnerMoral: m.gegnerMoral, gesehen: [...m.gesehen], zeitung: m.zeitung.map(z => ({ saison: z.saison, spieltag: z.spieltag, titel: z.titel, ...(z.kopf === undefined ? {} : { kopf: z.kopf, wer: z.wer }) })),
+    ereignis: e && { nr: e.nr, id: e.id, spieler: e.spieler }, // die alte Pressefrage mit drei Antworten (bis Dezember 2026) fällt weg
+    moral: m.moral, gesehen: [...m.gesehen], zeitung: m.zeitung.map(z => ({ saison: z.saison, spieltag: z.spieltag, titel: z.titel, ...(z.kopf === undefined ? {} : { kopf: z.kopf, wer: z.wer }) })),
     presseZuletzt, presseFrage, warte, ...(m.fuehrer !== undefined ? { fuehrer: m.fuehrer } : {})
   };
 }
@@ -367,6 +372,7 @@ export function pruefeStand(s) {
     if (s.gesagt !== undefined) stand.gesagt = pruefeGesagt(s.gesagt); // schon gehörte Tickersätze
     if (!abschluss) delete stand.abschluss;
     if (!(Array.isArray(s.reden) && s.reden.length <= HALBZEIT.gemerkt && s.reden.every(a => Object.hasOwn(ANSPRACHE, a)))) delete stand.reden; // letzte Halbzeitansprachen
+    if (!(Array.isArray(s.lagen) && s.lagen.length <= HALBZEIT.lagenGemerkt && s.lagen.every(lageOk))) delete stand.lagen; // letzte Berichte des Co-Trainers
     if (!(Array.isArray(s.letzteFortschritte) && s.letzteFortschritte.length <= 40 && s.letzteFortschritte.every(x => Array.isArray(x) && x.length === 2 && ganz(x[0], 1, 1e6) && WERTE_LISTE.includes(x[1])))) delete stand.letzteFortschritte;
     if (verein) stand.verein = verein; else { delete stand.verein; neuerVerein(stand); }
     if (jugend) stand.jugend = jugend; else { stand.jugend = leereJugend(stand.saison); neuerJahrgang(stand, zufall((stand.seed ^ 0x7a9e) >>> 0)); }

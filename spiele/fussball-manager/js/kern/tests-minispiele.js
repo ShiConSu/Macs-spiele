@@ -10,10 +10,12 @@ import { EREIGNISSE } from '../daten/medien.js';
 import { PRUEFER, BELEGE, neuePruefung, schritt, ablegen, beleg, ordnung, ergebnis, bilanz } from './pruefer.js';
 
 import { SCHWALBE, neueSchule, schritt as sprung, druecke, lasse, plan, laufDauer, flugDauer, anteil as glaubwuerdig, ergebnis as schulErgebnis, bilanz as schulBilanz } from './schwalbe.js';
-import { SICHTEN, neueSichtung, schritt as sichtSchritt, waehle, ballhoehe, anteil as sichtAnteil, ergebnis as sichtErgebnis, STOERUNG, neueStoerungen, verdeckt } from './sichten.js';
+import { SICHTEN, neueSichtung, schritt as sichtSchritt, waehle as sichtWaehle, ballhoehe, anteil as sichtAnteil, ergebnis as sichtErgebnis, STOERUNG, neueStoerungen, verdeckt } from './sichten.js';
 import { sichtung, freieKoepfe, neuerJahrgang, jugend } from './jugend.js';
 import { staerke } from './spieler.js';
 import { KOEPFE } from '../daten/nachwuchs.js';
+import { PHRASE, neueRunde, aufgabe, waehle, schritt as frage, ergebnis as phrasenErgebnis, bilanz as phrasenBilanz, satz } from './phrasen.js';
+import { PHRASEN, ZITATE, KETTEN, FRAGEN } from '../daten/phrasen.js';
 import { schreibePost } from './liga.js';
 import { startKasse } from './geld.js';
 import { vorstandsLaune } from './vorstand.js';
@@ -52,10 +54,21 @@ function schulSpieler(seed, fehler, schreien = 'gut') {
 const ALLE = [...Array(KOEPFE).keys()];
 function sichtSpieler(seed, warten, wahl) {
   const p = neueSichtung(seed, ALLE);
-  while (!p.fertig) { sichtSchritt(p, DT); if (p.phase === 'zeigen' && p.t >= warten) waehle(p, wahl(p)); }
+  while (!p.fertig) { sichtSchritt(p, DT); if (p.phase === 'zeigen' && p.t >= warten) sichtWaehle(p, wahl(p)); }
   return p;
 }
 const ruhigster = p => { const u = k => (k.raus || k.gipfel.length < 3 ? 9 : (Math.max(...k.gipfel) - Math.min(...k.gipfel)) / k.basis); return p.kinder.reduce((b, k, i) => (u(k) < u(p.kinder[b]) ? i : b), 0); };
+// Testspieler: liest start + karte Sekunden je Antwort und kennt so viele Phrasen; blind tippt sofort irgendwas
+function phrasenSpieler(seed, { start, karte = 0, kennt = 1, blind = false }) {
+  const p = neueRunde(seed), r = zufall(seed * 7 + 1); let nr = -1, zuege = [];
+  while (!p.fertig) {
+    const a = aufgabe(p);
+    if (p.nr !== nr && p.phase === 'frage') { nr = p.nr; const f = () => 0.75 + r.zahl() * 0.5; let t = (start + karte * a.karten.length) * f(); zuege = (a.art === 'kette' ? a.teile : [a.ende]).map((x, i) => { const k = blind || r.zahl() > kennt ? r.ganz(0, a.karten.length - 1) : a.karten.indexOf(x); if (i) t += 0.75 * f(); return [t, k]; }); }
+    if (p.phase === 'frage' && zuege.length && p.t >= zuege[0][0]) waehle(p, zuege.shift()[1]);
+    frage(p, DT); p.meldungen.length = 0;
+  }
+  return p;
+}
 const anteil = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1)).filter(Boolean).length / n;
 
 export function minispielTests(ok) {
@@ -87,7 +100,7 @@ export function minispielTests(ok) {
   ok('Sichtungstag: Raten bringt so gut wie nie die Bestnote', anteil(200, s => { const r = zufall(s); return sichtErgebnis(sichtSpieler(s, 1, p => r.ganz(0, p.kinder.length - 1))) === 'held'; }) <= 0.03);
   ok('Sichtungstag: Nichtstun läuft zu Ende und fällt durch', (() => { const p = sichtSpieler(1, 99, () => 0); return p.fertig && sichtErgebnis(p) === 'abgebrannt' && sichtAnteil(p) === 0 && p.punkte.length === SICHTEN.runden; })());
   ok('Sichtungstag: beim Talent fällt der Ball nie, die Höhe bleibt gleich', [1, 2, 3, 4, 5].every(s => { const p = neueSichtung(s, ALLE); for (let i = 0; i < 600; i++) { sichtSchritt(p, DT); const k = p.kinder.find(k => k.talent); if (k.unten || ballhoehe(k) > k.basis * 1.05 || k.gipfel.some(h => Math.abs(h / k.basis - 1) > SICHTEN.ruhig + 1e-9)) return false; } return true; }));
-  ok('Sichtungstag: zweiter Versuch zählt halb, zwei Fehlgriffe beenden die Runde', (() => { const los = n => { const p = neueSichtung(5, ALLE); sichtSchritt(p, DT); const f = p.kinder.map((k, i) => [k, i]).filter(([k]) => !k.talent).map(([, i]) => i); for (let i = 0; i < n; i++) waehle(p, f[i]); const w = waehle(p, p.kinder.findIndex(k => k.talent)); return [p.punkte[0], w]; }; return los(0)[0] === 10 && los(1)[0] === 5 && los(2)[0] === 0 && !los(2)[1]; })());
+  ok('Sichtungstag: zweiter Versuch zählt halb, zwei Fehlgriffe beenden die Runde', (() => { const los = n => { const p = neueSichtung(5, ALLE); sichtSchritt(p, DT); const f = p.kinder.map((k, i) => [k, i]).filter(([k]) => !k.talent).map(([, i]) => i); for (let i = 0; i < n; i++) sichtWaehle(p, f[i]); const w = sichtWaehle(p, p.kinder.findIndex(k => k.talent)); return [p.punkte[0], w]; }; return los(0)[0] === 10 && los(1)[0] === 5 && los(2)[0] === 0 && !los(2)[1]; })());
   ok('Sichtungstag: Störungen erst ab Runde 2, nie zwei gleiche oder gleichzeitig, alle fünf Arten kommen vor', [...Array(40).keys()].every(s => {
     const l = neueStoerungen(s); return l.every((x, i) => x.length === STOERUNG.runden[i] && x.every((a, k) => !k || (a.ab > x[k - 1].bis && a.art !== x[k - 1].art))) && new Set(l.flat().map(x => x.art)).size === 5;
   }));
@@ -99,6 +112,13 @@ export function minispielTests(ok) {
     const h = neu('held'), g = neu('glimpflich'), a = neu('abgebrannt'), t = neu(null); const pl = {}, la = { setItem: (k, v) => { pl[k] = v; }, getItem: k => pl[k] ?? null }; speichern(h.X, 1, la); const z = laden(1, la);
     return h.l.length === 3 && a.l.length === 2 && t.l.length === 3 && h.m > g.m && Math.abs(g.m - t.m) < 1e-9 && g.m > a.m && h.l.every((x, i) => x.kopf === h.k[i]) && z?.jugend.sichtung.art === 'held' && jugend(z).sichtung.kandidaten[0].kopf === h.k[0];
   })());
+  const phrasenNote = (n, art, spieler) => anteil(n, s => phrasenErgebnis(phrasenSpieler(s, spieler)) === art);
+  ok('Phrasenschwein: ein normaler Spieler schafft in etwa 70 von 100 Runden die Bestnote', (x => x >= 0.6 && x <= 0.85)(phrasenNote(150, 'held', { start: 1.1, karte: 0.4, kennt: 0.94 })));
+  ok('Phrasenschwein: blindes Tippen schafft nie die Bestnote und fällt meistens durch', phrasenNote(60, 'held', { start: 0.4, blind: true }) === 0 && phrasenNote(60, 'abgebrannt', { start: 0.4, blind: true }) >= 0.85);
+  ok('Phrasenschwein: Schweigen läuft von allein zu Ende und fällt durch', (() => { const p = phrasenSpieler(1, { start: 99 }), b = phrasenBilanz(p); return phrasenErgebnis(p) === 'abgebrannt' && b.anteil === 0 && b.zahlen.join() === `0,0,0,${PHRASE.fragen}` && b.titel.includes('verstummt'); })());
+  ok('Phrasenschwein: ein Versprecher wird wörtlich zur Schlagzeile', (() => { const p = neueRunde(3), a = aufgabe(p), i = a.karten.findIndex(k => k !== a.ende); waehle(p, i); return phrasenBilanz(p).titel === `Trainer: „${satz(a.anfang, a.karten[i])}“`; })());
+  ok('Phrasenschwein: zuletzt gespielte Phrasen kommen nicht gleich wieder', (() => { const eins = neueRunde(5).plan.map(a => a.id); return neueRunde(6, eins).plan.every(a => !eins.includes(a.id)); })());
+  ok('Phrasenschwein: jede Phrase nur einmal, richtiges Ende nie unter den falschen, alle Texte passen auf ihre Karte', (() => { const l = [...PHRASEN, ...ZITATE]; return new Set(l.map(x => x[0])).size === l.length && l.every(([a, e, f]) => a.endsWith('…') && f.length === 3 && !f.includes(e) && [e, ...f].every(x => x.length <= 24)) && KETTEN.every(([t, x]) => t.length === 3 && !t.includes(x)) && FRAGEN.every(x => x.length <= 32); })());
   ok('Vorstand und Buchhalter: Gesicht passt zu Vertrauen und Kasse', (() => { const X = neuesSpiel(2010), k = karriere(X), l = [80, 60, 40].map(v => { k.vertrauen = v; return vorstandsLaune(X); }), start = buchhalterLage(X).laune; X.verein.verlauf = [1, 2].map(t => ({ saison: X.saison, spieltag: t, saldo: 1e6 })); const plus = buchhalterLage(X).laune; X.kasse = -1; return l.join() === 'gut,mittel,schlecht' && start === 'mittel' && plus === 'gut' && buchhalterLage(X).laune === 'schlecht'; })());
   ok('Vorstand: sein Gesicht steht im Brief und übersteht das Speichern', (() => { const X = neuesSpiel(2011), pl = {}, la = { setItem: (k, v) => { pl[k] = v; }, getItem: k => pl[k] ?? null }; schreibePost(X, 'antragNein', { text: 'Nein.' }); speichern(X, 1, la); return X.post[0].laune === 'schlecht' && laden(1, la).post[0].laune === 'schlecht'; })());
 

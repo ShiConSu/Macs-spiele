@@ -6,11 +6,13 @@
 // standard: diese Wahl gilt, wenn bis zum nächsten Anpfiff nicht entschieden wurde.
 // heilen: Verletzung von {spieler} wird um so viele Spiele kürzer.
 // wagnis: Ausgang offen. { chance, gut, schlecht, folgeGut, folgeSchlecht, schlagzeileGut?, schlagzeileSchlecht? }
+// nur 'ohneNamen': nur in Ligen, in denen der Stadionname kein fester Werbeplatz ist
 // nur: 'heim' / 'auswaerts' (nächstes Spiel), 'flutlicht' (Stadion hat Flutlicht), 'verletzt' ({spieler} ist mind. 2 Spiele verletzt),
 //      'jugend' (mind. 3 Talente), 'spitze' (Platz 1–2), 'keller' (letzte zwei Plätze).
 // sponsor: true → nur mit Hauptsponsor, Absender ist der Sponsor, Platzhalter {sponsor}.
 // sonder: true → kommt nie zufällig, nur nach einem Erfolg (siehe daten/erfolge.js).
 // krise: true → kommt nie zufällig, sondern an einem festen Tag, höchstens einmal je Saison.
+// presse: true → Pressekonferenz, kommt an eigenen Terminen (kern/medien.js), mehrmals je Saison. {frage} passt zur Lage.
 // spiel: Mini-Game { szene, wert, zahlen, held, glimpflich, abgebrannt }. wert und zahlen beschriften das Ergebnis in der Mail
 //        (zahlen: [Text, 1 gut / 0 neutral / -1 schlecht], Reihenfolge wie bilanz() in kern/). Je Ausgang { wirkung, folge, schlagzeile? }. Nie als standard,
 //        es muss immer Antworten ohne Mini-Game geben.
@@ -362,7 +364,7 @@ export const EREIGNISSE = [
       { name: 'Den Trainer schicken', wirkung: { vertrauen: 1, laune: 5 }, folge: 'Sie geben selbst Autogramme. Erstaunlich viele Menschen wollen eins.' },
       { name: 'Absagen', wirkung: { vertrauen: -1, laune: -8 }, folge: 'Der Stand bleibt ohne Fußballer. {sponsor} verteilt Kugelschreiber.' }
     ] },
-  { id: 'stadionname', titel: 'Stadion umbenennen?', sponsor: true,
+  { id: 'stadionname', titel: 'Stadion umbenennen?', sponsor: true, nur: 'ohneNamen',
     text: '{sponsor} bietet {geld}, wenn das Stadion eine Saison lang den Firmennamen trägt. Die Traditionalisten sind schon empört.',
     standard: 1, wahl: [
       { name: 'Namen verkaufen', wirkung: { umsatz: 4000, fans: -5, laune: 15 }, folge: 'Das Stadion heißt jetzt anders. In der Kurve hängt ein Protestbanner.', schlagzeile: 'Stadionname verkauft: Fans von {verein} empört' },
@@ -449,6 +451,16 @@ export const EREIGNISSE = [
       { name: 'Fair bleiben', wirkung: { fans: -1, vertrauen: 1 }, folge: 'Ab sofort bleiben alle stehen. Der Vorstand ist stolz, die Fans gähnen.' },
       { name: 'Theaterkurs bezahlen', wirkung: { umsatz: -500, fans: 1 }, folge: 'Die Stürmer sterben jetzt sehr überzeugend, leider auch beim Abendessen.' }
     ] },
+  // ---------- Pressekonferenz: Text und Frage je nach Lage aus PRESSE_FRAGEN ----------
+  { id: 'phrasenschwein', titel: 'Pressekonferenz: Alle Mikros an!', presse: true,
+    text: 'Vor dem Spiel gegen {gegner} will die Presse etwas hören. Die erste Frage steht schon fest: „{frage}“ Jetzt bloß nichts Konkretes sagen! Für jede leere Phrase klimpert das Phrasenschwein, jeder Versprecher steht morgen in der Zeitung.',
+    standard: 1, wahl: [
+      { name: 'Selbst vors Mikrofon', wirkung: {}, folge: 'Sie setzen sich neben das Phrasenschwein.', spiel: { szene: 'Phrasen', wert: 'gefüllt', zahlen: [['Phrasen gesessen', 1], ['Davon blitzschnell', 1], ['Versprecher', -1], ['Verstummt', -1]],
+        held: { wirkung: { moral: 1.03, fans: 3, umsatz: 600 }, folge: 'Eine halbe Stunde geredet, nichts gesagt. Die Mannschaft feiert Sie (Moral +3 %), und das Schwein ist voll.' },
+        glimpflich: { wirkung: { moral: 1.01, umsatz: 200 }, folge: 'Fast nichts verraten. Die Mannschaft schmunzelt (Moral +1 %), im Schwein klimpert es ein wenig.' },
+        abgebrannt: { wirkung: { moral: 0.98, fans: -2, vertrauen: -1 }, folge: 'Um Kopf und Kragen geredet. Die Kabine liest es am nächsten Morgen (Moral −2 %).' } } },
+      { name: 'Pressesprecher schicken', wirkung: {}, folge: 'Er sagt zwanzig Minuten lang „Kein Kommentar“. Das Schwein schläft ein.' }
+    ] },
   // ---------- Briefe über Talente (daten/nachwuchs.js), immer am Ende der Liste ----------
   ...TALENTBRIEFE
 ];
@@ -472,19 +484,6 @@ export const PRESSE_FRAGEN = {
 };
 // Wer fragt: wechselt, damit es nicht immer gleich klingt (der erste ist die Lokalzeitung)
 export const PRESSE_MEDIEN = ['Grünland-Bote', 'Radio Kreiswelle', 'Sportblog Abseitsfalle', 'Wochenblatt am Sonntag', 'Kreisliga-Podcast'];
-// Antworten: moral wirkt aufs nächste Spiel, gegnerMoral auf den Gegner (der liest auch Zeitung).
-// sieg/niederlage: Wirkung nach dem Spiel, je nach Ergebnis (ein Remis zählt nur bei bescheiden als Erfolg).
-export const PRESSE_ANTWORTEN = {
-  bescheiden: { name: 'Bescheiden', antwort: ['Wir nehmen jeden Gegner ernst und schauen von Spiel zu Spiel.', 'Wir bleiben auf dem Boden. Abgerechnet wird am Ende.', 'Der Gegner hat Qualität, wir müssen hellwach sein.', 'Ich rede lieber nach dem Spiel.'], moral: 1, gegnerMoral: 1,
-    sieg: { fans: 1 }, niederlage: {}, hinweis: 'kein Risiko',
-    titelSieg: 'Bescheiden und erfolgreich: {verein} schlägt {gegner}', titelNiederlage: '{verein} verliert gegen {gegner}, der Trainer bleibt gelassen' },
-  selbstbewusst: { name: 'Selbstbewusst', antwort: ['Wir sind gut drauf und wollen die drei Punkte. Punkt.', 'Wir wissen, was wir können. Und das zeigen wir.', 'Wir haben einen Plan, und die Jungs ziehen mit.', 'Ich vertraue meiner Mannschaft voll und ganz.'], moral: 1.02, gegnerMoral: 1,
-    sieg: { fans: 2, ruf: 1 }, niederlage: { fans: -2, vertrauen: -1, ruf: -1 }, hinweis: 'Moral +2 %',
-    titelSieg: 'Gesagt, getan: {verein} hält Wort gegen {gegner}', titelNiederlage: 'Große Worte, keine Punkte: {verein} unterliegt {gegner}' },
-  angriffslustig: { name: 'Angriffslustig', antwort: ['Die sollen sich warm anziehen. Wir schießen die aus dem Stadion!', 'Ich habe die Kabine schon für die Siegerfeier gebucht.', 'Der Gegner kann froh sein, wenn er einstellig verliert.', 'Wir fahren da hin und holen uns, was uns gehört.'], moral: 1.04, gegnerMoral: 1.03,
-    sieg: { fans: 3, ruf: 2 }, niederlage: { fans: -3, vertrauen: -2, ruf: -2 }, hinweis: 'Moral +4 %, Gegner +3 %',
-    titelSieg: 'Kampfansage eingelöst! {verein} fegt {gegner} vom Platz', titelNiederlage: 'Großmaul-Alarm: {verein} blamiert sich gegen {gegner}' }
-};
 
 // Schlagzeilen nach dem eigenen Spiel ({verein}, {gegner}, {ich}, {du}).
 export const ZEITUNG_SPIEL = {
