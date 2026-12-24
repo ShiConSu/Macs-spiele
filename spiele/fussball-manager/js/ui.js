@@ -177,6 +177,12 @@ export function zeile(s, x, y, b, h, { gewaehlt = false, hell = false, aktion = 
   }
   return r;
 }
+// Spaltenkopf zum Sortieren: antippen sortiert, nochmal antippen dreht um. sort = { nach, ab }.
+export function sortierKopf(s, x, y, name, nach, sort, aktion, origin = 0) {
+  const an = sort.nach === nach, t = text(s, x, y, name + (an ? (sort.ab ? '▾' : '▴') : ''), 24, an ? T.text : T.leise, { padding: { y: 6 } }).setOrigin(origin, 0.5);
+  t.setInteractive({ useHandCursor: true }).on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => { ton(s, 'klick', 0.5); aktion({ nach, ab: an ? !sort.ab : true }); });
+  return t;
+}
 // Positionskürzel: ruhige schmale Schrift statt bunter Kreise.
 export const position = (s, x, y, pos) => zahl(s, x, y, pos, 28, T.leise).setOrigin(0, 0.5);
 
