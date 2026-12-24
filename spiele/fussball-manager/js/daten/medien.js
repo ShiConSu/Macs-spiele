@@ -16,6 +16,8 @@
 // kasse: Alltag (Pumpe, Schuhe, Taxis), wächst mit den Preisen der Liga. umsatz: Geschäfte (Sponsoren, Prämien, Krisen), wächst mit ihren Einnahmen.
 // geschenk: { id, anteil } → Ausbau-Stufe des Stadions, der Verein zahlt nur anteil der Kosten (0 = gratis).
 
+import { TALENTBRIEFE } from './nachwuchs.js';
+
 export const ZEITUNG = 'Grünland-Bote';
 
 export const EREIGNISSE = [
@@ -445,7 +447,9 @@ export const EREIGNISSE = [
         abgebrannt: { wirkung: { fans: -3, vertrauen: -1, umsatz: -700 }, folge: 'Alle haben es durchschaut. Der Verband schickt eine Strafe für schlechtes Schauspiel.', schlagzeile: 'Peinliche Schwalbe: Ganz Deutschland lacht über {verein}' } } },
       { name: 'Fair bleiben', wirkung: { fans: -1, vertrauen: 1 }, folge: 'Ab sofort bleiben alle stehen. Der Vorstand ist stolz, die Fans gähnen.' },
       { name: 'Theaterkurs bezahlen', wirkung: { umsatz: -500, fans: 1 }, folge: 'Die Stürmer sterben jetzt sehr überzeugend, leider auch beim Abendessen.' }
-    ] }
+    ] },
+  // ---------- Briefe über Talente (daten/nachwuchs.js), immer am Ende der Liste ----------
+  ...TALENTBRIEFE
 ];
 // Pressekonferenz vor dem nächsten Spiel. Die Lage bestimmt die Frage.
 export const PRESSE_FRAGEN = {

@@ -4,6 +4,7 @@
 import { niveau, lagerPreis } from './geld.js';
 import { POSITIONEN, WERTNAMEN } from '../daten/inhalte.js';
 import { TRAINING, VEREIN } from '../daten.js';
+import { lernFaktor } from './jugend.js';
 import { marktwert, staerke, lerne, wachstum } from './spieler.js';
 import { personal } from './verein.js';
 import { eigenerVerein, buche, schreibePost, spielerVon, stufeVon } from './liga.js';
@@ -77,7 +78,7 @@ export function trainingsWoche(stand, r, minuten = null, { einheiten = 1, ohneRi
     let plus = 0;
     if (basis > 0) for (const k of Object.keys(POSITIONEN[s.pos].gewichte)) {
       const f = eigen ? (k === eigen.wert ? E.fokus : E.rest) : fokus(t.schwerpunkt, s, k);
-      const p = lerne(s, k, basis * f * (0.6 + r.zahl() * 0.8));
+      const p = lerne(s, k, basis * f * lernFaktor(s, k) * (0.6 + r.zahl() * 0.8));
       if (p) fortschritte.push({ s, k });
       plus += p;
     }
