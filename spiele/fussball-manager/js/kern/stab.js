@@ -110,8 +110,8 @@ export const dauerMitPhysio = (stand, dauer) => {
 export const verletzungsFaktor = stand => Math.max(0.25, 1 - stabWert(stand, 'vorbeugen'));
 // Anteil der Gegentore, den der Stab verhindert
 export const abwehrHilfe = (stand, m, pokal) => stabWert(stand, 'gegentor') + (m >= STAB.spaet ? stabWert(stand, 'gegentorSpaet') : 0) + (pokal ? stabWert(stand, 'gegentorPokal') : 0);
-// Kennt der Scout die Schwäche des Gegners? Fester Zufall je Spieltag.
-export function kenntSchwaeche(stand) {
+// Streicht der Scout zur Halbzeit eine falsche Antwort? Fester Zufall je Spieltag.
+export function scoutHilft(stand) {
   const x = stabWert(stand, 'spicken');
   return x > 0 && zufall((stand.seed ^ Math.imul(stand.saison * 64 + stand.spieltag, 48271)) >>> 0).zahl() < x;
 }

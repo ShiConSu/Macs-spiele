@@ -1,25 +1,28 @@
-// Halbzeit des eigenen Vereins: Ansprache nach Stimmung, Gegner-Rätsel und ein Kniff aus drei Karten. Texte und Zahlen in daten/halbzeit.js.
-// hz = { schwaeche (verdeckt), mittel, rede (Wirkung der Ansprache, 0 = noch keine), karten [{ id, spieler }], kniff, praemie, fokus, joker, jokerAktiv, kurve, socken }
+// Halbzeit des eigenen Vereins: Ansprache nach Stimmung, Bericht des Co-Trainers mit taktischer Entscheidung und ein Kniff aus drei Karten.
+// Texte und Zahlen in daten/halbzeit.js und daten/spiellagen.js.
+// hz = { lage ('' = noch keine), wer (genannte Spieler, id je Rolle), mittel (gewählter Plan), rede (Wirkung der Ansprache, 0 = noch keine), karten [{ id, spieler }], kniff, praemie, fokus, joker, jokerAktiv, kurve, socken }
 // Alles kommt aus einem eigenen festen Zufall. Der Spielverlauf ohne Eingriffe bleibt gleich, und Neuladen ändert nichts.
-import { ANSPRACHE, LAUNEN, HALBZEIT, SCHWAECHEN, MUSTER, ZEUGEN, KNIFFE } from '../daten/halbzeit.js';
+import { ANSPRACHE, LAUNEN, HALBZEIT, KNIFFE } from '../daten/halbzeit.js';
+import { LAGEN, PLAENE, ANREDEN } from '../daten/spiellagen.js';
 import { zufall } from './zufall.js';
 import { rundeGeld } from './geld.js';
-import { kenntSchwaeche } from './stab.js';
+import { scoutHilft, personVon } from './stab.js';
 import { eigenerVerein, spielerVon, wochenGehaelter, buche, euro, wertAuf, stufeVon } from './liga.js';
 import { meinSpiel, meineSeite, istHalbzeit, bankVon, spielerAufPlatz, wechsle, maxWechselJetzt } from './spieltag.js';
 
 const wuerfel = (stand, salz) => zufall(((stand.lauf?.zufall ?? 1) ^ salz) >>> 0);
 const mische = (liste, r) => { const l = [...liste]; for (let i = l.length - 1; i > 0; i--) { const j = r.ganz(0, i); [l[i], l[j]] = [l[j], l[i]]; } return l; };
 const aendereMoral = (seite, f) => { seite.moral = Math.max(0.5, Math.min(1.45, Math.round(seite.moral * f * 1000) / 1000)); };
-const schwaecheVon = id => SCHWAECHEN.find(x => x.id === id);
+const lageVon = hz => LAGEN.find(x => x.id === hz?.lage) ?? null;
 
-export function neuerPlan(stand) {
-  return { schwaeche: wuerfel(stand, 0x4a12b).wahl(SCHWAECHEN).id, mittel: '', rede: 0, karten: [], kniff: '', praemie: false, fokus: 0, joker: 0, jokerAktiv: false, kurve: false, socken: false };
+export function neuerPlan() {
+  return { lage: '', wer: {}, mittel: '', rede: 0, karten: [], kniff: '', praemie: false, fokus: 0, joker: 0, jokerAktiv: false, kurve: false, socken: false };
 }
 // Plan in der Pause. Laufende Spiele von vor dem Umbau bekommen die fehlenden Felder.
 function planJetzt(stand) {
   const hz = meineSeite(stand)?.hz;
   if (!hz || !istHalbzeit(stand.lauf)) return null;
+  if (!lageVon(hz)) { hz.lage = ''; hz.wer = {}; hz.mittel = ''; delete hz.schwaeche; } // auch Halbzeiten aus der Zeit der drei Beobachter
   hz.rede ??= 0; hz.karten ??= []; hz.kniff ??= ''; hz.kurve ??= false; hz.socken ??= false;
   return hz;
 }
@@ -64,30 +67,55 @@ export function redeErgebnis(stand) {
   return { faktor: hz.rede, laune: l.name, grund: l.grund, muede: !!hz.redeMuede };
 }
 
-// ---------- Gegner-Rätsel ----------
-// Drei Aussagen, genau eine ist falsch. Hat der Scout den Gegner ausgespäht (stab.js), ist bekannt, wer sich irrt.
-export function analyse(stand) {
-  const seite = meineSeite(stand), hz = seite?.hz, sp = meinSpiel(stand);
-  if (!hz || !sp) return null;
-  const r = wuerfel(stand, 0x7a11e), gegner = sp.seiten.find(x => x !== seite), gv = stand.vereine[gegner.id];
-  const muster = r.wahl(stufeVon(stand) >= 3 ? MUSTER : MUSTER.slice(0, 4)), andere = mische(SCHWAECHEN.filter(x => x.id !== hz.schwaeche), r).slice(0, 2);
-  const rolle = Object.fromEntries([[muster.loesung, schwaecheVon(hz.schwaeche)], ...['A', 'B', 'C'].filter(x => x !== muster.loesung).map((x, i) => [x, andere[i]])]);
-  const name = pos => { const da = gegner.auf.map(id => id && spielerVon(gv, id)).filter(s => s?.pos === pos); return r.wahl(da.length ? da : gv.kader.filter(s => s.pos === pos)).name; };
-  const benutzt = [], zeugen = mische(muster.aussagen, r).map((a, i) => {
-    const s = rolle[a[0]], ja = a[1] === '+', satz = r.wahl(s[ja ? 'ja' : 'nein'].filter(t => !benutzt.includes(t)));
-    benutzt.push(satz);
-    return { wer: ZEUGEN[i].name, id: s.id, ja, text: satz.replace('{spieler}', name(s.pos)), irrt: ja !== (s.id === hz.schwaeche) };
-  });
-  const optionen = mische(Object.values(rolle), r).map(s => ({ mittel: s.mittel, gegen: s.name })), loesung = schwaecheVon(hz.schwaeche);
-  return { zeugen, optionen, sicher: kenntSchwaeche(stand), gewaehlt: hz.mittel, ...(hz.mittel ? { richtig: loesung.mittel, schwaeche: loesung.name } : {}) };
+// ---------- Bericht des Co-Trainers ----------
+// Zahlen, nach denen sich eine passende Lage richtet. fit und gfit = mittlere Frische der eigenen und der gegnerischen Elf
+export function lageZahlen(stand) {
+  const seite = meineSeite(stand), sp = meinSpiel(stand), gegner = sp.seiten.find(x => x !== seite), e = ersteHaelfte(stand);
+  const fit = se => { const l = feldspieler(stand, se).map(k => frischeVon(se, k.s)); return l.length ? l.reduce((a, x) => a + x, 0) / l.length : 0; };
+  return { ...e, gegentore: sp.tore[sp.seiten.indexOf(gegner)], fit: fit(seite), gfit: fit(gegner), taktik: gegner.taktik, pressing: gegner.pressing ?? 'normal' };
 }
-export function setzeMittel(stand, mittel) {
+// Steht der Gegner laut Taktikfenster anders, als die Lage behauptet, passt sie nicht.
+export const passtLage = (l, e) => (l.wie !== 'offensiv' || (e.taktik !== 'def' && e.pressing !== 'tief')) && (l.wie !== 'defensiv' || (e.taktik !== 'off' && e.pressing !== 'hoch')) && (!l.wenn || l.wenn(e));
+// Wer im Bericht genannt wird: immer der Spieler, dessen Werte dazu passen.
+function genannte(stand, seite, gegner) {
+  const elf = (se, pos) => { const l = spielerAufPlatz(stand, se).filter(k => k.s), p = l.filter(k => pos.includes(k.pos)); return (p.length ? p : l).map(k => k.s); };
+  const bester = (l, f) => l.reduce((a, z) => (f(z) > f(a) ? z : a)).id, vorn = elf(seite, ['ST']), feld = elf(seite, ['MF', 'ST']), sturm = elf(gegner, ['ST']);
+  return {
+    schnell: bester(feld, s => s.werte.tmp), kopf: bester(vorn, s => s.werte.kra), schuss: bester(feld, s => s.werte.tec + s.werte.kra), technik: bester(feld, s => s.werte.tec), pass: bester(elf(seite, ['MF']), s => s.werte.ueb),
+    lahm: bester(elf(gegner, ['AB']), s => -s.werte.tmp), star: bester(elf(gegner, ['MF']), s => s.werte.ueb + s.werte.tec), spitze: bester(sturm, s => s.werte.tec + s.werte.tmp), flink: bester(sturm, s => s.werte.tmp), turm: bester(sturm, s => s.werte.kra - s.werte.tmp), gtw: bester(elf(gegner, ['TW']), s => s.werte.tor)
+  };
+}
+// Sucht einmal je Halbzeit eine Lage aus, die zum Spiel passt und länger nicht dran war.
+function waehleLage(stand, hz) {
+  if (hz.lage) return;
+  const e = lageZahlen(stand), passend = LAGEN.filter(l => passtLage(l, e)), zuletzt = stand.lagen ?? [], neu = passend.filter(l => !zuletzt.includes(l.id));
+  const seite = meineSeite(stand);
+  hz.lage = wuerfel(stand, 0x4a12b).wahl(neu.length ? neu : passend).id;
+  hz.wer = genannte(stand, seite, meinSpiel(stand).seiten.find(x => x !== seite));
+  stand.lagen = [...zuletzt.filter(id => id !== hz.lage), hz.lage].slice(-HALBZEIT.lagenGemerkt);
+}
+// Bericht und Antworten fürs Fenster. Hat der Scout den Gegner ausgespäht (stab.js), ist eine falsche Antwort schon gestrichen.
+export function bericht(stand) {
   const hz = planJetzt(stand);
+  if (!hz) return null;
+  waehleLage(stand, hz);
+  const l = lageVon(hz), r = wuerfel(stand, 0x7a11e), leute = Object.values(stand.vereine).filter(v => meinSpiel(stand).seiten.some(s => s.id === v.id));
+  const name = id => leute.map(v => spielerVon(v, id)).find(Boolean)?.name ?? 'einer von ihnen', fuelle = t => t.replace(/\{(\w+)\}/g, (_, w) => name(hz.wer[w]));
+  const text = fuelle([r.wahl(ANREDEN), r.wahl(l.gegner), r.wahl(l.wir)].join(' ')), falsch = mische(Object.keys(l.falsch), r).slice(0, HALBZEIT.antworten - 1);
+  const weg = scoutHilft(stand) ? falsch[0] : '', antworten = mische([l.plan, ...falsch], r).map(id => ({ id, name: PLAENE[id].name, gestrichen: id === weg }));
+  const co = personVon(stand, 'co');
+  const kopf = { wer: co ? `${co.name}, Co-Trainer` : 'Dein Co-Trainer', text, antworten, gewaehlt: hz.mittel };
+  if (!hz.mittel) return kopf;
+  const treffer = hz.mittel === l.plan;
+  return { ...kopf, treffer, richtig: l.plan, grund: fuelle(l.grund), warum: treffer ? '' : fuelle(l.falsch[hz.mittel] ?? ''), teil: PLAENE[hz.mittel].teil };
+}
+export function setzeMittel(stand, id) {
+  const hz = planJetzt(stand), b = bericht(stand);
   if (!hz) return { ok: false, grund: 'Nur in der Halbzeit' };
-  if (hz.mittel) return { ok: false, grund: 'Das Gegenmittel steht schon' };
-  if (!SCHWAECHEN.some(x => x.mittel === mittel)) return { ok: false, grund: 'Diese Wahl gibt es nicht' };
-  hz.mittel = mittel;
-  return { ok: true, treffer: schwaecheVon(hz.schwaeche).mittel === mittel };
+  if (hz.mittel) return { ok: false, grund: 'Der Plan steht schon' };
+  if (!b.antworten.some(a => a.id === id && !a.gestrichen)) return { ok: false, grund: 'Diese Antwort gibt es nicht' };
+  hz.mittel = id;
+  return { ok: true, treffer: lageVon(hz).plan === id };
 }
 
 // ---------- Kniffe ----------
@@ -149,12 +177,13 @@ export function spieleKniff(stand, id) {
 }
 
 // ---------- Wirkung im Spiel ----------
-// Faktoren auf Angriff und Abwehr in Minute m (Analyse und Kniffe nur in der zweiten Hälfte, Schlussoffensive ist Taktik)
+// Faktoren auf Angriff und Abwehr in Minute m (Plan und Kniffe nur in der zweiten Hälfte, Schlussoffensive ist Taktik)
 export function planWirkung(seite, m) {
   const hz = seite.hz, H = HALBZEIT; let angriff = 1, abwehr = 1;
   if ((seite.schluss || hz?.schluss) && m >= H.schluss.ab) { angriff *= H.schluss.angriff; abwehr *= H.schluss.abwehr; }
   if (!hz || m <= 45) return { angriff, abwehr };
-  if (hz.mittel) angriff *= schwaecheVon(hz.schwaeche)?.mittel === hz.mittel ? H.treffer : H.daneben;
+  const lage = hz.mittel && lageVon(hz);
+  if (lage) { const f = lage.plan === hz.mittel ? H.treffer : H.daneben; if (PLAENE[hz.mittel].teil === 'abwehr') abwehr *= f; else angriff *= f; }
   if (hz.jokerAktiv && seite.auf.includes(hz.joker)) angriff *= H.joker.angriff;
   if (hz.kniff === 'fokus' && seite.auf.includes(hz.fokus)) angriff *= H.fokus.angriff;
   if (hz.kurve) angriff *= H.freibier.angriff;
@@ -182,7 +211,8 @@ export function planNachSpiel(stand, seite, sieg) {
   if (!hz) return texte;
   const pause = [];
   if (hz.rede) pause.push(hz.rede > 1.01 ? 'Ansprache saß' : hz.rede >= 1 ? 'Ansprache verpuffte' : 'Ansprache ging daneben');
-  if (hz.mittel) pause.push(schwaecheVon(hz.schwaeche).mittel === hz.mittel ? `${hz.mittel} war das richtige Mittel` : `${hz.mittel} war das falsche Mittel`);
+  const lage = hz.mittel && lageVon(hz);
+  if (lage) pause.push(`„${PLAENE[hz.mittel].name}“ war ${lage.plan === hz.mittel ? 'der richtige' : 'der falsche'} Plan`);
   if (hz.kniff) pause.push(`Kniff: ${KNIFFE[hz.kniff].name}`);
   if (pause.length) texte.push(`Zur Pause: ${pause.join(', ')}`);
   if (hz.praemie && sieg) { const b = praemieBetrag(stand); buche(stand, 'gehaelter', -b); texte.push(`Siegprämie ausgezahlt: ${euro(b)}`); }

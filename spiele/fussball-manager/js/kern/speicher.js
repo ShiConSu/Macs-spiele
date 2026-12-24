@@ -3,6 +3,7 @@
 import { verlaufOk } from './zentrale.js';
 import { VEREINE, LIGEN, FORMATIONEN, TAKTIKEN, PRESSING, HAERTE, POSITIONEN, STADION, PERSONAL, AKTIONEN } from '../daten/inhalte.js';
 import { ANSPRACHE, HALBZEIT, KNIFFE } from '../daten/halbzeit.js';
+import { LAGEN } from '../daten/spiellagen.js';
 import { SPEICHER_PRAEFIX, SPEICHERPLAETZE, WERTE, VEREIN, TRAINING, POKAL, KARRIERE, VORSTAND } from '../daten.js';
 import { STAND_VERSION, spielplan, platz, vereinsDaten, startLigen, ligaIds, besteElf, eintragen, schreibePost, stufeVon, LIGA_MAX, SPIELTAGE_MAX, BUCHUNGEN_MAX } from './liga.js';
 import { umrechnen, altePlaetze, grosseWelt, aktiveStufen, ALTE_LIGEN, MODELL } from './welt.js';
@@ -98,13 +99,14 @@ function pruefeLauf(l, s) {
   } catch { return false; }
 }
 
-// Halbzeit des eigenen Vereins (halbzeit.js). Spiele von vor dem Umbau haben tipp und kraefte, aber noch keine Karten.
+// Halbzeit des eigenen Vereins (halbzeit.js). Ältere Halbzeiten haben schwaeche statt lage; planJetzt gibt ihnen einen neuen Bericht.
 function planOk(hz, kader) {
-  const S = HALBZEIT.schwaechen, sid = id => S.some(x => x.id === id), idOk = id => id === 0 || kader.has(id), fehltOder = (k, ok) => hz[k] === undefined || ok(hz[k]), ja = x => typeof x === 'boolean', kniff = id => Object.hasOwn(KNIFFE, id);
-  return !!hz && sid(hz.schwaeche) && (hz.mittel === '' || S.some(x => x.mittel === hz.mittel)) && idOk(hz.fokus) && idOk(hz.joker) && ja(hz.jokerAktiv) && ja(hz.praemie)
+  const idOk = id => id === 0 || kader.has(id), fehltOder = (k, ok) => hz[k] === undefined || ok(hz[k]), ja = x => typeof x === 'boolean', kniff = id => Object.hasOwn(KNIFFE, id);
+  return !!hz && textOk(hz.mittel, 40) && fehltOder('lage', x => x === '' || lageOk(x)) && fehltOder('wer', w => w && typeof w === 'object' && Object.values(w).length <= 12 && Object.values(w).every(x => Number.isInteger(x))) && idOk(hz.fokus) && idOk(hz.joker) && ja(hz.jokerAktiv) && ja(hz.praemie)
     && ['schluss', 'kurve', 'socken', 'redeMuede', 'discoGut'].every(k => fehltOder(k, ja)) && fehltOder('rede', x => zahl(x, 0, 1.5)) && fehltOder('kniff', x => x === '' || kniff(x))
     && fehltOder('karten', l => Array.isArray(l) && l.length <= HALBZEIT.karten && l.every(k => k && kniff(k.id) && idOk(k.spieler)));
 }
+const lageOk = id => LAGEN.some(l => l.id === id);
 const ganz = (x, a, b) => Number.isInteger(x) && x >= a && x <= b;
 const zahl = (x, a, b) => typeof x === 'number' && Number.isFinite(x) && x >= a && x <= b;
 const textOk = (x, max = 400) => typeof x === 'string' && x.length <= max;
@@ -370,6 +372,7 @@ export function pruefeStand(s) {
     if (s.gesagt !== undefined) stand.gesagt = pruefeGesagt(s.gesagt); // schon gehörte Tickersätze
     if (!abschluss) delete stand.abschluss;
     if (!(Array.isArray(s.reden) && s.reden.length <= HALBZEIT.gemerkt && s.reden.every(a => Object.hasOwn(ANSPRACHE, a)))) delete stand.reden; // letzte Halbzeitansprachen
+    if (!(Array.isArray(s.lagen) && s.lagen.length <= HALBZEIT.lagenGemerkt && s.lagen.every(lageOk))) delete stand.lagen; // letzte Berichte des Co-Trainers
     if (!(Array.isArray(s.letzteFortschritte) && s.letzteFortschritte.length <= 40 && s.letzteFortschritte.every(x => Array.isArray(x) && x.length === 2 && ganz(x[0], 1, 1e6) && WERTE_LISTE.includes(x[1])))) delete stand.letzteFortschritte;
     if (verein) stand.verein = verein; else { delete stand.verein; neuerVerein(stand); }
     if (jugend) stand.jugend = jugend; else { stand.jugend = leereJugend(stand.saison); neuerJahrgang(stand, zufall((stand.seed ^ 0x7a9e) >>> 0)); }

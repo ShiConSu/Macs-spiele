@@ -1,9 +1,9 @@
-// Halbzeitfenster im Spieltag, alles auf einer Seite: links Kabine und Ansprache, Mitte Gegner-Rätsel, rechts eine von drei Kniff-Karten.
+// Halbzeitfenster im Spieltag, alles auf einer Seite: links Kabine und Ansprache, Mitte der Bericht des Co-Trainers, rechts eine von drei Kniff-Karten.
 // Regeln in kern/halbzeit.js. sz ist die Szene Spiel.
 import { text, fett, knopf, zeile, passend, ton, T, K } from '../ui.js';
 import { spielsymbol } from '../ui/symbole.js';
 import { ANSPRACHE, HALBZEIT } from '../daten/halbzeit.js';
-import { ersteHaelfte, kabinenZitat, abgenutzt, halbzeitAnsprache, redeErgebnis, analyse, setzeMittel, kniffKarten, spieleKniff } from '../kern/halbzeit.js';
+import { ersteHaelfte, kabinenZitat, abgenutzt, halbzeitAnsprache, redeErgebnis, bericht, setzeMittel, kniffKarten, spieleKniff } from '../kern/halbzeit.js';
 import { kabinenBild } from '../kern/spieltag.js';
 
 const OBEN = 100, prozent = f => `${f >= 1 ? '+' : '−'}${(Math.round(Math.abs(f - 1) * 1000) / 10).toString().replace('.', ',')} %`;
@@ -16,7 +16,7 @@ export function zeigeHalbzeit(sz) {
   f.add(text(sz, 1224, 56, `Schüsse ${e.schuesse}, Gegner ${e.gegner}   ·   Ballbesitz ${e.besitz} %   ·   Unsere Karten: ${karten || 'keine'}`, 28, T.text2).setOrigin(1, 0.5));
   const fertig = () => { sz.sichern(); wieder(); };
   kabine(sz, f, 56, 420, fertig);
-  if (sz.seite.hz) { raetsel(sz, f, 492, 392, fertig); kniffe(sz, f, 900, 324, fertig); sz.sichern(); }
+  if (sz.seite.hz) { coTrainer(sz, f, 492, 392, fertig); kniffe(sz, f, 900, 324, fertig); sz.sichern(); }
 }
 
 // Links: Kabinenbild, Beobachtung, vier Ansprachen. Nach der Wahl steht da, wie die Mannschaft wirklich drauf war.
@@ -41,29 +41,26 @@ function kabine(sz, f, x, b, fertig) {
     24, !e ? T.leise : e.faktor > 1.01 ? T.gut : e.faktor < 1 ? T.schlecht : T.text2, { wordWrap: { width: b } }));
 }
 
-// Mitte: drei Beobachter, einer irrt sich. Wer nachdenkt, findet die Schwäche immer.
-function raetsel(sz, f, x, b, fertig) {
-  const a = analyse(sz.stand), H = HALBZEIT, offen = !a.gewaehlt, richtig = a.gewaehlt === a.richtig;
-  f.add(fett(sz, x, OBEN, 'Was ist ihre Schwäche?', 36).setOrigin(0, 0.5));
-  f.add(text(sz, x, 122, 'Der Gegner hat genau eine Schwäche. Von diesen drei Beobachtern irrt sich genau einer.', 24, T.text2, { wordWrap: { width: b } }));
-  a.zeugen.forEach((z, i) => {
-    const y = 170 + i * 82, zeig = !offen || (a.sicher && z.irrt);
-    f.add([zeile(sz, x, y, b, 76, { hell: true }), text(sz, x + 14, y + 15, z.wer, 24, T.leise).setOrigin(0, 0.5), text(sz, x + 14, y + 27, `„${z.text}“`, 28, zeig && z.irrt ? T.leise : T.text, { wordWrap: { width: b - 28 }, maxLines: 2 })]);
-    if (zeig) f.add(fett(sz, x + b - 14, y + 15, z.irrt ? (offen ? 'Scout: irrt sich' : 'irrte sich') : 'hatte recht', 24, z.irrt ? T.schlecht : T.gut).setOrigin(1, 0.5));
-  });
-  f.add(fett(sz, x, 430, 'Welches Gegenmittel passt?', 24, T.text2).setOrigin(0, 0.5));
-  f.add(text(sz, x + b - 14, 430, 'hilft gegen', 24, T.leise).setOrigin(1, 0.5));
-  a.optionen.forEach((o, i) => {
-    const y = 446 + i * 48, ist = !offen && o.mittel === a.gewaehlt;
-    f.add([zeile(sz, x, y, b, 42, { hell: offen || ist, gewaehlt: ist, aktion: offen ? () => {
-      const e = setzeMittel(sz.stand, o.mittel);
+// Mitte: Der Co-Trainer erzählt, was er gesehen hat. Daraus folgt genau eine der drei Antworten.
+function coTrainer(sz, f, x, b, fertig) {
+  const a = bericht(sz.stand), H = HALBZEIT, offen = !a.gewaehlt;
+  f.add(fett(sz, x, OBEN, 'Was sagt der Co-Trainer?', 36).setOrigin(0, 0.5));
+  f.add([zeile(sz, x, 122, b, 170, { hell: true }), passend(text(sz, x + 14, 142, a.wer, 24, T.leise).setOrigin(0, 0.5), b - 28), text(sz, x + 14, 160, `„${a.text}“`, 28, T.text, { wordWrap: { width: b - 28 }, lineSpacing: 3 })]);
+  f.add(fett(sz, x, 320, offen ? 'Wie spielen wir weiter?' : a.treffer ? 'Richtig gelesen!' : 'Das war der falsche Plan.', 28, offen ? T.text : a.treffer ? T.gut : T.schlecht).setOrigin(0, 0.5));
+  a.antworten.forEach((o, i) => {
+    const y = 342 + i * 56, ist = o.id === a.gewaehlt, richtig = !offen && o.id === a.richtig, an = offen && !o.gestrichen;
+    f.add([zeile(sz, x, y, b, 48, { hell: an || ist, gewaehlt: ist, aktion: an ? () => {
+      const e = setzeMittel(sz.stand, o.id);
       if (!e.ok) return;
-      sz.schreibe(e.treffer ? `Kabine: ${o.mittel}! Genau da ist der Gegner schwach.` : `Kabine: ${o.mittel}. Leider die falsche Fährte.`, FARBEN[e.treffer ? 'gut' : 'schlecht'], 'kabine');
+      sz.schreibe(`Kabine: ${o.name}! ${e.treffer ? 'Genau der richtige Plan.' : 'Der Co-Trainer runzelt die Stirn.'}`, e.treffer ? T.gut : T.schlecht, 'kabine');
       ton(sz, e.treffer ? 'sieg' : 'fehler', 0.5); fertig();
-    } : null }), fett(sz, x + 14, y + 21, o.mittel, 28, offen || o.mittel === a.richtig || ist ? T.text : T.leise).setOrigin(0, 0.5), text(sz, x + b - 14, y + 21, o.gegen, 24, !offen && o.mittel === a.richtig ? T.gut : T.text2).setOrigin(1, 0.5)]);
+    } : null }), fett(sz, x + 14, y + 24, o.name, 28, an || ist || richtig ? T.text : T.leise).setOrigin(0, 0.5)]);
+    const marke = richtig ? ['richtig', T.gut] : ist ? ['falsch', T.schlecht] : o.gestrichen ? ['Scout: bringt nichts', T.leise] : null;
+    if (marke) f.add(fett(sz, x + b - 14, y + 24, marke[0], 24, marke[1]).setOrigin(1, 0.5));
   });
-  f.add(text(sz, x, 594, offen ? `Richtig: Angriff ${prozent(H.treffer)}, falsch: ${prozent(H.daneben)}.${a.sicher ? '' : ' Ein Scout mit dem Auftrag „Gegner ausspähen“ verrät den Irrtum.'}`
-    : richtig ? `Volltreffer! Angriff ${prozent(H.treffer)} in der 2. Halbzeit.` : `Falsche Fährte. Richtig war: ${a.richtig}. Angriff ${prozent(H.daneben)}.`, 24, offen ? T.leise : richtig ? T.gut : T.schlecht, { wordWrap: { width: b } }));
+  const wo = a.teil === 'abwehr' ? 'Abwehr' : 'Angriff';
+  f.add(text(sz, x, 516, offen ? `Richtig: Angriff oder Abwehr ${prozent(H.treffer)}, falsch: ${prozent(H.daneben)}.`
+    : `${a.treffer ? '' : `${a.warum} Besser: `}${a.grund} ${wo} ${prozent(a.treffer ? H.treffer : H.daneben)}.`, offen ? 24 : 28, offen ? T.leise : a.treffer ? T.gut : T.text2, { wordWrap: { width: b } }));
 }
 
 // Rechts: drei Karten, eine wird gespielt. Grün = Vorteil, Gelb = Preis.
