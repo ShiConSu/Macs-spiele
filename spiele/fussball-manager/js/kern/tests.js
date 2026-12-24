@@ -586,11 +586,13 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   // Saisonbewertung und Anfragen
   const Z = neuesSpiel(606); Z.spieltag = Z.plan.length; karriere(Z).vertrauen = 20;
   karriereSaisonende(Z, { platz: 16, ziel: 3, bewegung: '', pokalSieg: false });
+  const kommtHoch = [...Array(12)].some((_, i) => { const E = neuesSpiel(640 + i); E.spieltag = E.plan.length; const hoch = tabelleSortiert(E, 0).slice(0, aufsteiger(0)).map(z => z.id); trainerEntlassen(E, 'Test'); return karriere(E).angebote.some(id => hoch.includes(id)); });
+  ok('Entlassung nach dem letzten Spieltag: kein Angebot von einem Aufsteiger, der eine Liga schenken würde', !kommtHoch);
   ok('Saisonende: klar verfehltes Ziel führt zur Entlassung', karriere(Z).entlassen && karriere(Z).angebote.length === 3);
   const G = neuesSpiel(607); G.spieltag = G.plan.length; karriere(G).ruf = 60;
   karriereSaisonende(G, { platz: 1, ziel: 4, bewegung: 'auf', pokalSieg: true });
   naechsteSaison(G); const angebot = karriere(G).angebote[0];
-  ok('Saisonende: starke Saison bringt Ruf und Anfragen von Vereinen eine Liga höher', !karriere(G).entlassen && karriere(G).angebote.length >= 1 && karriere(G).ruf > 60 && G.post.some(p => p.titel.startsWith('Anfrage von')) && karriere(G).angebote.every(id => stufeVon(G, id) === Math.min(7, stufeVon(G) + 1)));
+  ok('Saisonende: starke Saison bringt Ruf und Anfragen von stärkeren Vereinen der neuen Liga, nie aus einer höheren', !karriere(G).entlassen && karriere(G).angebote.length >= 1 && karriere(G).ruf > 60 && G.post.some(p => p.titel.startsWith('Anfrage von')) && karriere(G).angebote.every(id => stufeVon(G, id) === stufeVon(G) && schnittStaerke(G.vereine[id]) > schnittStaerke(G.vereine[G.eigen])));
   ok('Anfragen: vor dem ersten Spieltag kann der Trainer ablehnen', jobAblehnen(G, angebot).ok && !karriere(G).angebote.includes(angebot));
   const G2 = neuesSpiel(607); G2.spieltag = G2.plan.length; karriere(G2).ruf = 80; karriereSaisonende(G2, { platz: 1, ziel: 4, bewegung: 'auf', pokalSieg: false }); naechsteSaison(G2); spieltagSpielen(G2);
   ok('Anfragen: nach dem ersten Spieltag sind sie verfallen', karriere(G2).angebote.length === 0);

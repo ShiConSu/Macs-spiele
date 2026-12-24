@@ -4,7 +4,11 @@ import { SPEICHERPLAETZE, ALTER_SCHLUESSEL, BREITE, HOEHE } from '../daten.js';
 import { neuesSpiel, euro } from '../kern/liga.js';
 import { startKasse } from '../kern/geld.js';
 import { laden, speichern, loeschen, alleplaetze, importText, MAX_DATEI } from '../kern/speicher.js';
+import { freieLiga, merkeLiga } from '../kern/freischaltung.js';
 import { dateiLaden } from '../datei.js';
+
+// Kleines Schloss an Ligen, die noch nicht erspielt sind
+const schloss = (s, x, y) => s.add.graphics().lineStyle(2, F.leise, 1).beginPath().arc(x, y - 1, 4, Math.PI, 0).strokePath().fillStyle(F.leise, 1).fillRoundedRect(x - 6, y - 1, 12, 9, 2);
 
 // Titelbild mit drei Speicherplätzen: Antippen setzt fort oder beginnt eine neue Karriere.
 export class Titel extends Phaser.Scene {
@@ -30,6 +34,7 @@ export class Titel extends Phaser.Scene {
     this.plaetzeGruppe?.destroy();
     const g = this.plaetzeGruppe = this.add.container(0, 0);
     const info = alleplaetze(), b = 400;
+    merkeLiga(Math.max(0, ...info.map(p => p?.erspielt ?? 0))); // Aufstiege aus älteren Spielständen zählen mit
     info.forEach((p, i) => {
       const nr = i + 1, x = 24 + i * (b + 16), y = 312, m = x + b / 2;
       g.add([tafel(this, x, y, b, 288), tippflaeche(this, x, y, b, p ? 196 : 288, () => (p ? this.starte(nr) : this.waehleStart(nr))), text(this, x + 24, y + 34, `Spielstand ${nr}`, 24, T.leise).setOrigin(0, 0.5)]);
@@ -45,20 +50,21 @@ export class Titel extends Phaser.Scene {
     });
   }
 
-  // Neue Karriere: Startliga und Verein aussuchen
+  // Neue Karriere: Verein aussuchen. Höhere Ligen kann man ansehen, starten erst nach einem Aufstieg dorthin.
   waehleStart(nr, stufe = 0, i = 0) {
     this.neu = { nr, stufe, i }; this.meldung.setText(''); this.dateiKnopf.setVisible(false);
     this.plaetzeGruppe?.destroy();
-    const g = this.plaetzeGruppe = this.add.container(0, 0), b = BREITE - 48, x = 24, y = 296, l = LIGEN[stufe];
+    const g = this.plaetzeGruppe = this.add.container(0, 0), b = BREITE - 48, x = 24, y = 296, l = LIGEN[stufe], frei = freieLiga(), zu = stufe > frei;
     const liste = VEREINE.filter(v => v.stufe === stufe).sort((p, q) => !!q.eigen - !!p.eigen || q.staerke - p.staerke), n = liste.length, vd = liste[(i + n) % n];
     const rang = [...liste].sort((p, q) => q.staerke - p.staerke).indexOf(vd) + 1, zurAuswahl = d => this.waehleStart(nr, stufe, (i + d + n) % n);
-    g.add([tafel(this, x, y, b, 312), fett(this, x + 24, y + 34, 'In welcher Liga fängst du an?', 28).setOrigin(0, 0.5), text(this, x + b - 24, y + 34, stufe < 3 ? 'gut zum Einsteigen' : stufe < 5 ? 'mittelschwer' : 'schwer, viel Geld und viel Druck', 24, stufe < 3 ? T.gut : stufe < 5 ? T.gelb : T.schlecht).setOrigin(1, 0.5)]);
+    g.add([tafel(this, x, y, b, 312), fett(this, x + 24, y + 34, frei ? 'In welcher Liga fängst du an?' : 'Mit welchem Verein fängst du an?', 28).setOrigin(0, 0.5), text(this, x + b - 24, y + 34, zu ? `Wird frei, sobald du in die ${l.kurz} aufsteigst` : stufe < 3 ? 'gut zum Einsteigen' : stufe < 5 ? 'mittelschwer' : 'schwer, viel Geld und viel Druck', 24, zu ? T.gelb : stufe < 3 ? T.gut : stufe < 5 ? T.gelb : T.schlecht).setOrigin(1, 0.5)]);
     g.add(umschalter(this, x + 12, y + 64, b - 24, 56, LIGEN.map((q, k) => [k, q.kurz]), stufe, k => this.waehleStart(nr, k), { groesse: 24 }));
+    LIGEN.forEach((q, k) => { if (k > frei) g.add(schloss(this, x + 12 + (b - 24) / LIGEN.length * (k + 1) - 18, y + 78)); });
     const pfeil = (px, d) => { const k = knopf(this, px, y + 226, 56, 72, '', () => zurAuswahl(d), { farbe: K.flaeche }); k.add(this.add.graphics().fillStyle(0xeef3ff, 1).fillTriangle(d * -8, -13, d * -8, 13, d * 12, 0)); return k; };
     g.add([pfeil(x + 64, -1), pfeil(x + b - 64, 1), wappen(this, x + 190, y + 226, vd, 104)]);
     g.add([passend(zahl(this, x + 270, y + 192, vd.name, 36).setOrigin(0, 0.5), 480), text(this, x + 270, y + 232, `Verein ${(i + n) % n + 1} von ${n}, ${rang}. stärkster der Liga`, 24, T.text2).setOrigin(0, 0.5), text(this, x + 270, y + 264, l.name, 24, T.leise).setOrigin(0, 0.5)]);
     [['Kasse', euro(startKasse(stufe))], ['Zuschauer im Schnitt', vd.zuschauer.toLocaleString('de-DE')], ['Spieltage', String(2 * (n - 1))]].forEach(([name, w], k) => g.add([text(this, x + 776, y + 188 + k * 38, name, 24, T.text2).setOrigin(0, 0.5), fett(this, x + b - 128, y + 188 + k * 38, w, 28).setOrigin(1, 0.5)]));
-    g.add([knopf(this, x + 80, 660, 160, 48, 'Zurück', () => { this.neu = null; this.dateiKnopf.setVisible(true); this.zeichnePlaetze(); }, { farbe: K.flaeche }), knopf(this, x + b - 140, 660, 280, 56, 'Karriere starten', () => this.starte(nr, vd.id), { glanz: true })]);
+    g.add([knopf(this, x + 80, 660, 160, 48, 'Zurück', () => { this.neu = null; this.dateiKnopf.setVisible(true); this.zeichnePlaetze(); }, { farbe: K.flaeche }), knopf(this, x + b - 140, 660, 280, 56, zu ? 'Noch gesperrt' : 'Karriere starten', () => this.starte(nr, vd.id), { glanz: !zu }).setAktiv(!zu)]);
   }
 
   starte(nr, verein) {

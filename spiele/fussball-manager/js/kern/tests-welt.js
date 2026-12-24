@@ -7,7 +7,9 @@ import { aktiveStufen } from './welt.js';
 import { spieltagSpielen } from './spieltag.js';
 import { kapazitaet, zuschauer } from './verein.js';
 import { wechsleVerein } from './karriere.js';
-import { exportText, importText } from './speicher.js';
+import { exportText, importText, speichern, loeschen, platzInfo } from './speicher.js';
+import { erspielteLiga, freieLiga, merkeLiga } from './freischaltung.js';
+import { FREI_SCHLUESSEL } from '../daten.js';
 
 const kopie = x => JSON.parse(JSON.stringify(x));
 const steigt = l => l.every((x, i) => !i || x > l[i - 1]);
@@ -89,6 +91,15 @@ export function weltTests(ok) {
     J.karriere.angebote = [neu]; const w = wechsleVerein(J, neu), eigene = new Set(J.vereine[neu].kader.map(x => x.id)), A = kopie(J); A.markt.liste.push(...liste.filter(l => eigene.has(l.id)));
     const alt = importText(exportText(A));
     ok('Vereinswechsel vor der Saison: Spielstand lässt sich laden, auch einer von vor der Korrektur, eigene Spieler stehen nicht mehr auf der Transferliste', w.ok && importText(exportText(J)).ok && !J.markt.liste.some(l => eigene.has(l.id)) && A.markt.liste.some(l => eigene.has(l.id)) && alt.ok && !alt.stand.markt.liste.some(l => eigene.has(l.id)), [w, alt.grund]);
+  }
+  { // Startligen: frei wird nur, wohin man selbst aufgestiegen ist
+    const daten = {}, mem = { getItem: k => daten[k] ?? null, setItem: (k, v) => { daten[k] = v; }, removeItem: k => { delete daten[k]; } };
+    const O = neuesSpiel(2195, startLigen()[7][3]); speichern(O, 1, mem);
+    ok('Startliga: ohne Aufstieg ist nur die Kreisliga frei, auch wenn ein alter Spielstand oben begonnen hat', freieLiga(mem) === 0 && platzInfo(1, mem).erspielt === 0);
+    const A5 = kopie(A); A5.chronik.at(-1).bewegung = 'auf'; // setzeEnde ändert die Tabelle erst nach dem Saisonabschluss
+    speichern(A5, 2, mem); const nachher = freieLiga(mem); loeschen(2, mem);
+    ok('Startliga: der Aufstieg in die 3. Liga schaltet sie frei, auch nach dem Löschen des Spielstands', erspielteLiga(A5) === 5 && nachher === 5 && freieLiga(mem) === 5 && merkeLiga(2, mem) === 5 && erspielteLiga(U) === 0);
+    ok('Startliga: ein verdrehter Eintrag im Speicher zählt nicht', ['99', '-1', 'x', '2.5'].every(x => { daten[FREI_SCHLUESSEL] = x; return freieLiga(mem) === 0; }));
   }
   // Kaputte Spielstände
   const kaputt = f => { const s = kopie(K); f(s); return importText(exportText(s)).ok; };

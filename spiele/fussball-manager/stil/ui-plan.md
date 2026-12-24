@@ -42,6 +42,7 @@ Großer Bildschirm ist führend (seit 22.12.2026), das Handy bleibt bedienbar, a
 - 2026-12-22 · Zentrale als Startbildschirm · vorher fehlten nächster Gegner und offene Aufgaben auf einen Blick
 - 2026-12-22 · Schrift mindestens 24 px (ersetzt 20 px vom 20.12.) · auf dem iPhone quer war Kleines schwer lesbar
 - 2026-12-22 · Neue Karriere fragt nach Liga und Verein (ein Bildschirm, Kreisliga vorgewählt) · Leertaste startet weiterhin direkt
+- 2026-12-24 · Startauswahl: noch nicht erspielte Ligen tragen ein Schloss, lassen sich ansehen, aber nicht starten
 - 2026-12-22 · Tabellen mit 16 oder 18 Vereinen auf zwei Seiten, die Seite mit dem eigenen Verein zuerst · Schrift bleibt groß genug fürs Handy
 - 2026-12-22 · Beträge ab einer Million als „1,2 Mio. €“ · lange Zahlen passen nicht in die Spalten
 - 2026-12-22 · Großer Bildschirm statt Handy führend: Schrift 16/18/24/56 statt 24/28/36/84, Knöpfe 40 statt 72, Bereiche oben statt unten, Kader, Aufstellung und Tabellen ohne Blättern · mehr Inhalt auf einmal; ersetzt die Handy-Regeln vom selben Tag, auf Probe
