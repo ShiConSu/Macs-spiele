@@ -25,6 +25,7 @@ export function zeigeHalbzeit(sz) {
 const STUFENFARBE = [0x4f7fc9, 0x6fb6d6, F.gut, 0xf0a441, 0xe0524a], ARTFARBE = { kuehl: '#8fc4ff', warm: T.gelb, heiss: '#ff9a7a' };
 function ansprache(sz, f, x, b, fertig) {
   const st = sz.stand, bild = kabinenBild(st), a = kabine(st), BY = 352, BH = 26, px = t => x + b * t / 100, von = sz.barometerVon ?? a.temp;
+  const zi = REDE.stufen.findIndex(s => s.ziel), ziel = { ab: REDE.stufen[zi - 1].bis, bis: REDE.stufen[zi].bis };
   let hinweis = null;
   sz.barometerVon = null;
   f.add(fett(sz, x, OBEN, 'Triff den richtigen Ton', 36).setOrigin(0, 0.5));
@@ -35,7 +36,7 @@ function ansprache(sz, f, x, b, fertig) {
   f.add(text(sz, x, 298, a.zitat, 28, T.text, { wordWrap: { width: b } }));
   // Barometer
   let links = 0;
-  REDE.stufen.forEach((s, i) => { const jetzt = s === a.stufe; f.add(sz.add.rectangle(px(links) + 1, BY, b * (s.bis - links) / 100 - 2, BH, STUFENFARBE[i], jetzt ? 1 : s.ziel ? 0.6 : 0.3).setOrigin(0)); links = s.bis; });
+  REDE.stufen.forEach((s, i) => { const jetzt = s === a.stufe; f.add(sz.add.rectangle(px(links) + 1, BY, b * (s.bis - links) / 100 - 2, BH, STUFENFARBE[i], jetzt ? 1 : s.ziel ? 0.85 : 0.3).setOrigin(0)); links = s.bis; });
   const vorschau = sz.add.rectangle(x, BY - 4, 10, BH + 8).setOrigin(0).setStrokeStyle(2, 0xffffff, 0.9).setVisible(false);
   const zeiger = sz.add.rectangle(px(von), BY + BH / 2, 6, BH + 12, 0xffffff).setRounded(3);
   f.add([vorschau, zeiger]);
@@ -54,7 +55,7 @@ function ansprache(sz, f, x, b, fertig) {
     };
     const grund = zeile(sz, x, y, b, 54, { hell: an, aktion: an ? () => {
       vorschau.setPosition(px(unten), BY - 4).setSize(Math.max(6, b * (oben - unten) / 100), BH + 8).setVisible(true);
-      grund.setStrokeStyle(2, F.akzent, 1); hinweis.setText('Jetzt! Klick, wenn der Zeiger im Grünen ist.').setColor(T.gelb);
+      grund.setStrokeStyle(2, F.akzent, 1); hinweis.setText(unten <= ziel.bis && oben > ziel.ab ? 'Klick, sobald der Zeiger im Grünen ist!' : `Ins Grüne reicht es noch nicht. Klick so weit ${a.temp > ziel.bis ? 'links' : 'rechts'} wie möglich!`).setColor(T.gelb);
       stoppeZeiger(sz, f, a.tempo, s.spanne, t => zeiger.setX(px(Math.max(0, Math.min(100, a.temp + t)))), sage);
     } : null });
     if (an) {
