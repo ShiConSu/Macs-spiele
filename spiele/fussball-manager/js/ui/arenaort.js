@@ -1,5 +1,6 @@
-// Zeichnet die Arena als Comic: Bild der Stufe, Sitze in Vereinsfarbe, Zuschauer, Dach, Geplantes. Figuren kommen aus ui/dorfplatz.js.
-import { gefaerbt, mensch, zz, zwischen } from './dorfplatz.js';
+// Zeichnet die Arena als Comic: Bild der Stufe, Sitze in Vereinsfarbe, Zuschauer, Dach, Geplantes. Figuren kommen aus ui/zuschauer.js.
+import { gefaerbt, zwischen } from './dorfplatz.js';
+import { mensch, zz } from './zuschauer.js';
 import { ARENA_BILDER, ARENA_TEILE, ARENA_TOP, ARENA_PARKHAUS, UNTERRANG, OBERRANG, LUKEN, BALKON, OBERKANTE } from '../daten/arenaort.js';
 import { VORLAGE_B } from '../daten/stadionort.js';
 import { BILD_B, BILD_H } from '../daten/stadionbild.js';

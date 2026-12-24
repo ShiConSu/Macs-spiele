@@ -1,6 +1,7 @@
 // Zeichnet das Stadion nach dem Umzug als Comic: Grundbild, größere Ränge, neue Gebäude, Zuschauer, Geplantes.
-// Figuren kommen aus ui/dorfplatz.js, Lage der Teile und Reihen aus daten/stadionort.js.
-import { gefaerbt, mensch, zz, zwischen } from './dorfplatz.js';
+// Figuren kommen aus ui/zuschauer.js, Lage der Teile und Reihen aus daten/stadionort.js.
+import { gefaerbt, zwischen } from './dorfplatz.js';
+import { mensch, zz } from './zuschauer.js';
 import { ORT_BILDER, ORT_TEILE, ortTeile, VORLAGE_B, SITZBLOECKE, TORSITZE, TORSTEHER, VORN } from '../daten/stadionort.js';
 import { BILD_B, BILD_H } from '../daten/stadionbild.js';
 import { geplanteTeile } from '../daten/baustelle.js';
