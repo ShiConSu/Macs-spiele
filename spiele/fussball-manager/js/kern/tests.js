@@ -1103,6 +1103,9 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   N.verein.heimspiele = [{ steh: Math.round(kap.steh / 2), sitz: kap.sitz, wunschSteh: Math.round(kap.steh / 2), wunschSitz: kap.sitz, kapSteh: kap.steh, kapSitz: kap.sitz, shirts: 40 }];
   ok('Ausbau-Nutzen (Gegenprobe): halbleere Stehplätze → Ausbau bringt nichts', ausbauNutzen(N, 'steh').euro === 0 && ausbauNutzen(N, 'steh').kurz.includes('kaum') && tri.euro === 0);
   ok('Ausbau-Nutzen: Vereinsheim rechnet mit den Zuschauern, ohne Heimspiel steht „noch kein Heimspiel“', ausbauNutzen(N, 'heim').euro === rundeGeld((Math.round(kap.steh / 2) + kap.sitz) * LIGEN[0].steh * VEREIN.imbiss) && ausbauNutzen(neuesSpiel(1512), 'steh').kurz.includes('noch kein Heimspiel'));
+  const fl = ausbauNutzen(N, 'flutlicht'), fest = Object.values(N.verein.sponsoren).reduce((a, x) => a + (x?.betrag ?? 0), 0);
+  ok('Ausbau-Nutzen: Flutlicht zählt die besseren Sponsorverträge mit', fest > 0 && fl.euro >= rundeGeld(2 * fest * (VEREIN.flutlichtSponsor - 1)) && fl.lang.includes('Sponsoren'), fl.euro);
+  ok('Ausbaukosten: jede weitere Stufe eines Gebäudes ist teurer, Fanshop ist in der Kreisliga der günstigste Einstieg', Object.values(VEREIN.stufenKosten).every(l => l.every((x, i) => !i || x > l[i - 1])) && ['dach', 'flutlicht', 'heizung', 'heim', 'internat'].every(id => bauKosten(0, 'shop') < bauKosten(0, id)));
   });
   // ---------- Halbzeit-Spielplan ----------
   teil(17, () => {

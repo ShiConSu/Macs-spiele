@@ -56,8 +56,8 @@ export const VEREIN = {
   fansStart: 55, fansSieg: 3, fansNiederlage: 3, fansPreisZuHoch: 1.25, fansPreisNiedrig: 0.8,
   unterhalt: 0.0008,                    // je Spieltag Anteil der Ausbaukosten
   imbiss: 0.2,                          // mit Vereinsheim: je Zuschauer dieser Anteil des Stehplatzpreises
-  ortMax: [5000, 25000], umzugAb: [4000, 21000], umzugFaktor: [1, 10], umzugFans: 10, // Dorfplatz, Stadion: mehr Plätze passen nicht hin; ab so vielen darf man umziehen; Planungskosten (zweiter Umzug: Gebäude modern, Parkplatz dabei); Freude der Fans
-  stufenKosten: [1, 2, 3], parkhausKosten: 1.5, // so viel mal teurer sind zweite und dritte Stufe der Gebäude und das Parkhaus
+  ortMax: [5000, 25000], umzugAb: [4000, 21000], umzugLiga: 4, umzugFaktor: [1, 10], umzugFans: 10, // Dorfplatz, Stadion: mehr Plätze passen nicht hin; ab so vielen darf man umziehen, ins Stadion auch schon ab dieser Liga (Regionalliga); Planungskosten (zweiter Umzug: Gebäude modern, Parkplatz dabei); Freude der Fans
+  stufenKosten: { heim: [1, 2, 3], shop: [1, 5, 7.5], internat: [1, 2, 3], parkplatz: [1, 1.5] }, // Kosten je Stufe als Vielfaches der ersten
   imbissStufe: [0, 1, 1.5, 2.5], heimFans: [0, 0.3, 0.5, 0.7], shop: [1, 1.5, 2, 3], internat: [0, 1, 1.5, 2], parkplatz: [1, 1.05, 1.12], // Wirkung je Stufe; Parkplatz: Faktor auf die Zuschauer
   zins: 0.015,                          // Dispozins je Spieltag auf ein Minus
   sponsorBande: 0.3, flutlichtSponsor: 1.12, // Anteil einer Bande am Trikotsponsor (LIGEN.sponsor)

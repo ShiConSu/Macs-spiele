@@ -24,3 +24,9 @@ Stand der Recherche: 22.12.2026. Alle Vereine, Ligen und Partner im Spiel sind e
 - Alltag (Pumpe, Waschmaschine, Taxis) wächst mit den Preisen der Liga: Faktor 1 bis 400.
 - Geschäfte (Sponsoren, Namensrechte, Prämien), Mini-Games und Belohnungen für Erfolge wachsen mit den Einnahmen der Liga: Faktor 1 bis 4.800.
 - Probe über je vier Spielzeiten in Liga 1, 4, 6 und 8 (von unten): Wer immer die einträglichste Antwort wählt, verdient mit Briefen je Saison rund 13 bis 30 % der Startkasse, in allen Ligen ähnlich. Eigene Schätzung, keine Quelle.
+
+## Ausbaupreise (Stand 23.12.2026)
+- Probespiel mit automatischen Managern: 684 Spielzeiten in allen acht Ligen, vor und nach der Anpassung. Eigene Schätzung, keine Quelle.
+- Ein Ausbau kostet meist einen halben bis drei Jahresüberschüsse. Gebäude, die Geld bringen, haben ihre Kosten nach etwa 3 bis 10 Saisons wieder drin.
+- Vorher brauchten der erste Fanshop und das Dach in den Amateurligen 16 bis 24 Saisons. Der Fanshop kostet jetzt 60 % weniger, das Dach rund 40 % weniger. Großer Fanshop und Megastore kosten so viel wie vorher.
+- Umzug ins Stadion: ab der Regionalliga möglich oder ab 4.000 Plätzen. Im Probespiel kommt er dadurch in den ersten beiden Regionalliga-Saisons, wenn der Manager darauf spart. Vorher kam keine von 16 Karrieren ab der Kreisliga in 12 Saisons bis dahin.
