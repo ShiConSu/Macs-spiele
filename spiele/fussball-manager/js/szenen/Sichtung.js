@@ -4,28 +4,30 @@ import { BREITE, HOEHE } from '../daten.js';
 import { ton } from '../ui.js';
 import { FT, FF, TAKT, ruhig, ladeKulisse, filmtitel, papier, sprechblase, altfilm, startkarte, abspann, filmfenster, filmanzeige, trefferwort } from '../ui/lehrfilm.js';
 import { jongleur, BALL } from '../ui/jongleur.js';
-import { SICHTEN, neueSichtung, schritt, waehle, wert, ballhoehe, anteil, ergebnis, bilanz } from '../kern/sichten.js';
+import { SICHTEN, neueSichtung, neueStoerungen, stoerort, schritt, waehle, wert, ballhoehe, anteil, ergebnis, bilanz } from '../kern/sichten.js';
 
 const FUSS = 684, LEIBCHEN = [FF.senf, FF.mint, 0xe88f6c, FF.wasser, 0xe9c46a, 0xc9b6dd], TAFEL = { x: 640, y: 74 };
 const TITEL = { held: 'Falkenauge!', glimpflich: 'Ganz gut beobachtet', abgebrannt: 'Da war die Sonne schuld' };
 // Die Eltern am Rand loben jeden, auch das Talent: Daraus lässt sich nichts ablesen
 // Reihenfolge der Figuren: Vater, Oma, Mutter, Berater
 const RUFE = ['Die {n} wird Weltstar!', 'Nummer {n}, mein Enkel!', 'Die {n} hat das von mir!', 'Vertrag für die {n}, sofort!', 'Nummer {n}! Mein Junge!', 'Die {n} kriegt Kuchen!', 'Die {n} kann das im Schlaf!', 'Zehn Millionen für die {n}!'];
+// Zwischenrufe der Störer, der Rauch und der verirrte Ball sagen nichts
+const STOERSATZ = { schwalbe: ['Bin nur auf der Durchreise!', 'Foul! Ach nein, Wind.'], wurst: ['Es brennt! Schon wieder!', 'Achtung, heiß und fettig!'], eltern: ['Wo steht denn meins?', 'Ich seh von hinten nichts!', 'Nur ein schnelles Foto!'] };
 const ELTERN = [0, 2, 1, 3], FELD = { b: 196, h: 204, y: 128, x: [128, 1152] };
 
 export class Sichtung extends Phaser.Scene {
   constructor() { super('Sichtung'); }
   init(d) { this.daten = d ?? {}; }
-  preload() { ladeKulisse(this, 'sichtung', ['schwalbe_plumps']); }
+  preload() { ladeKulisse(this, 'sichtung', ['schwalbe_plumps', 'schwalbe_flug', 'brand_zisch']); }
 
   create() {
     if (this.ladefehler) { this.daten.zurueck(); return; } // Bilder fehlen (kein Netz): zurück, nichts ist bezahlt
     filmfenster(this);
-    this.p = neueSichtung(this.daten.seed ?? 1, this.daten.frei ?? [...Array(32).keys()], this.daten.alle); this.uhr = 0; this.laeuft = false; this.karte = null; this.serie = 0; this.unter = -1; this.ruf = 2.5; this.rufNr = (this.daten.seed ?? 1) % RUFE.length; this.kinder = []; this.tafel = null;
+    this.p = neueSichtung(this.daten.seed ?? 1, this.daten.frei ?? [...Array(32).keys()], this.daten.alle); this.uhr = 0; this.laeuft = false; this.karte = null; this.serie = 0; this.unter = -1; this.ruf = 2.5; this.rufNr = (this.daten.seed ?? 1) % RUFE.length; this.kinder = []; this.tafel = null; this.stoerungen = neueStoerungen(this.daten.seed ?? 1); this.stoerer = []; this.stoerNr = this.daten.seed ?? 1;
     this.welt = this.add.container(0, 0);
     this.welt.add(this.add.image(-6, -4, `sichtung_${this.ort}_hintergrund`).setOrigin(0).setDisplaySize(BREITE + 12, HOEHE + 8));
-    this.reihe = this.add.container(0, 0); this.baelle = this.add.container(0, 0); this.vorn = this.add.container(0, 0); this.welt.add([this.reihe, this.baelle, this.vorn]);
-    this.blase = sprechblase(this); this.rufe = [sprechblase(this, 'links'), sprechblase(this, 'rechts')]; this.welt.add([this.blase.c, ...this.rufe.map(r => r.c)]); this.eltern = [];
+    this.reihe = this.add.container(0, 0); this.baelle = this.add.container(0, 0); this.stoerwelt = this.add.container(0, 0); this.vorn = this.add.container(0, 0); this.welt.add([this.reihe, this.baelle, this.stoerwelt, this.vorn]);
+    this.blase = sprechblase(this); this.zwischenruf = sprechblase(this); this.rufe = [sprechblase(this, 'links'), sprechblase(this, 'rechts')]; this.welt.add([this.blase.c, this.zwischenruf.c, ...this.rufe.map(r => r.c)]); this.eltern = [];
     this.anzeige = filmanzeige(this, 'Runde', 'Zeit', 'Punkte');
     this.film = altfilm(this, this.welt, 0.55);
     this.input.on('pointermove', p => { this.unter = this.laeuft ? this.wer(p) : -1; this.input.setDefaultCursor(this.unter >= 0 ? 'pointer' : 'default'); });
@@ -37,7 +39,7 @@ export class Sichtung extends Phaser.Scene {
     this.linie = this.add.graphics(); this.vorn.add(this.linie);
     for (let i = 0; i < 6; i++) this.linie.lineStyle(9, FF.tinte, 1).lineBetween(1136 + i * 19, FUSS + BALL.y - 144, 1146 + i * 19, FUSS + BALL.y - 144).lineStyle(5, FF.mint, 1).lineBetween(1136 + i * 19, FUSS + BALL.y - 144, 1146 + i * 19, FUSS + BALL.y - 144);
     this.start = startkarte(this, { titel: 'Sichtungstag!', knopf: 'Augen auf!', zurueck: 'Zurück zur Jugend', los: () => this.los(), regeln: [
-      ['Auf den Ball schauen, nicht aufs Kind', 'Beim echten Talent steigt er immer gleich hoch.'], ['Das Talent anklicken', 'Je schneller, desto mehr Punkte. Auch mit Taste 1 bis 6.'], ['Nicht auf die Eltern hören!', 'Die loben jeden. Ein Fehlgriff halbiert die Punkte.']] });
+      ['Auf den Ball schauen, nicht aufs Kind', 'Beim echten Talent steigt er immer gleich hoch.'], ['Das Talent anklicken', 'Je schneller, desto mehr Punkte. Auch mit Taste 1 bis 6.'], ['Nicht ablenken lassen!', 'Eltern loben jeden. Ein Fehlgriff halbiert die Punkte.']] });
     this.blase.zeige('Gleich hoch!', 99); this.zeichne();
   }
   platz(i) { const n = this.p.kinder.length, w = Math.min(236, 1210 / n); return 624 + (i - (n - 1) / 2) * w; }
@@ -51,12 +53,40 @@ export class Sichtung extends Phaser.Scene {
   }
   stelleAuf() {
     this.reihe.removeAll(true); this.baelle.removeAll(true); this.kinder = this.p.kinder.map((k, i) => jongleur(this, this.reihe, this.baelle, this.platz(i), FUSS - (i % 2) * 12, k.kopf, i + 1, LEIBCHEN[i])); this.unter = -1; this.ruf = this.uhr + 1.8;
-    if (!ruhig()) this.kinder.forEach((k, i) => { for (const c of [k.c, k.b]) { c.y += 60; c.setAlpha(0); this.tweens.add({ targets: c, y: c.y - 60, alpha: 1, duration: 200, delay: i * 40, ease: 'Back.Out' }); } });
+    if (!ruhig()) this.kinder.forEach((k, i) => { for (const c of [k.c, k.b]) { c.setAlpha(0); this.tweens.add({ targets: c, alpha: 1, duration: 200, delay: i * 40 }); } k.f.y = 60; this.tweens.add({ targets: k.f, y: 0, duration: 200, delay: i * 40, ease: 'Back.Out' }); });
     this.zeigeTafel('Wer hält ihn gleich hoch?', FF.papier);
   }
   zeigeTafel(satz, farbe) {
     this.tafel?.destroy(); const t = filmtitel(this, 0, -2, satz, 42).setOrigin(0.5), c = this.tafel = this.add.container(TAFEL.x, TAFEL.y, [papier(this, 0, 0, t.width + 70, 84, { schief: 5, farbe }), t]); this.vorn.add(c);
     if (!ruhig()) { c.setScale(0.85); this.tweens.add({ targets: c, scale: 1, duration: 140, ease: 'Back.Out' }); }
+  }
+  // ---------- Störungen: alte Bekannte und drängelnde Eltern ziehen den Blick vom Ball ----------
+  stoere(s) {
+    const c = this.add.container(0, 0), bild = (n, x, y, b) => { const o = this.add.image(x, y, this.bogen, n); o.setScale(b / o.width); c.add(o); return o; }, st = { s, c, weg: 0 }, nr = this.stoerNr++;
+    if (s.art === 'schwalbe') { st.b = bild('stoer_schwalbe', 0, 0, 230).setFlipX(s.seite < 0); ton(this, 'schwalbe_flug', 0.3); }
+    if (s.art === 'wurst') { st.b = bild('stoer_wurst0', 0, 0, 236).setOrigin(0.5, 1); st.b.setFlipX(s.seite < 0); ton(this, 'brand_zisch', 0.3); }
+    if (s.art === 'rauch') { st.wolken = [[-120, 20, 210], [100, 40, 230], [-20, -60, 250], [40, 90, 240], [-90, 120, 200]].map(([x, y, b]) => bild('stoer_rauch', x, y, b).setAlpha(0.94)); ton(this, 'brand_zisch', 0.35); }
+    if (s.art === 'ball') { st.b = bild(`ball_${this.ort}`, 0, 0, BALL.r * 2.5); ton(this, 'schuss', 0.35); }
+    if (s.art === 'eltern') { const wer = [0, 1, 2, 3].filter(w => !this.eltern.some(e => e.wer === w)); st.b = bild(`eltern${ELTERN[wer[nr % wer.length]]}_ruft`, 0, 0, 330).setOrigin(0.5, 1); }
+    this.stoerwelt.add(c); const satz = STOERSATZ[s.art]; if (satz) { this.zwischenruf.zeige(satz[nr % satz.length], this.uhr + s.bis - s.ab); this.zwischenruf.c.setVisible(false); st.redet = true; }
+    this.stoerer.push(st);
+  }
+  zeichneStoerer(dt) {
+    const p = this.p, t = p.t; let rede = false;
+    if (this.laeuft && p.phase === 'zeigen' && !ruhig()) for (const s of this.stoerungen[p.nr]) if (t >= s.ab && !s.da) { s.da = true; this.stoere(s); }
+    this.stoerer = this.stoerer.filter(st => {
+      const { s, c, b } = st, x = p.phase === 'zeigen' && this.laeuft && !st.weg ? stoerort(s, t) : null;
+      if (x === null) { st.weg += dt; c.setAlpha(Math.max(0, 1 - st.weg / 0.2)); if (st.weg >= 0.2) { c.destroy(); return false; } return true; } // Runde vorbei: schnell ausblenden
+      const u = this.uhr; let oben = 0;
+      if (s.art === 'schwalbe') { c.setPosition(x, 500 + Math.sin(u * 5) * 34); b.setScale(b.scaleX, b.scaleX * (1 + Math.sin(u * 22) * 0.07)).setAngle(Math.cos(u * 5) * 9 * s.seite); oben = c.y - 88; }
+      if (s.art === 'wurst') { c.setPosition(x, 712 - Math.abs(Math.sin(u * 9)) * 16); b.setFrame(`stoer_wurst${Math.floor(u * 6) % 2}`); oben = 712 - b.displayHeight - 8; }
+      if (s.art === 'rauch') { c.setPosition(x, 500); st.wolken.forEach((w, i) => w.setAngle(Math.sin(u * 0.8 + i) * 14)); }
+      if (s.art === 'ball') c.setPosition(x, 676 - Math.abs(Math.sin((t - s.ab) * 4.2)) * 250).setAngle(u * 260 * s.seite);
+      if (s.art === 'eltern') { const h = Math.min(1, (t - s.ab) / 0.25, (s.bis - t) / 0.25); c.setPosition(x + Math.sin(u * 6) * 6, 724 + (1 - h) * 370); oben = 724 - b.displayHeight - 6; if (h < 1) oben = 0; }
+      if (st.redet && oben && x > 60 && x < 1220) { const r = this.zwischenruf; rede = true; r.c.setPosition(Math.max(r.b / 2 + 14, Math.min(1266 - r.b / 2, x)), oben - 34); }
+      return true;
+    });
+    this.zwischenruf.c.setVisible(rede);
   }
   nimm(i) { if (i >= 0 && waehle(this.p, i)) this.input.setDefaultCursor('default'); }
 
@@ -65,10 +95,10 @@ export class Sichtung extends Phaser.Scene {
     const dt = Math.min(delta, 50) / 1000; this.uhr += dt;
     if (this.laeuft) {
       schritt(this.p, dt); for (const m of this.p.meldungen.splice(0)) this.melde(m);
-      if (this.p.phase === 'zeigen' && this.uhr > this.ruf) { const n = this.p.kinder.length, i = (this.rufNr * 5 + this.p.nr) % n; const wer = this.rufNr % 4, s = wer % 2; if (!this.p.kinder[i].raus) { this.zeigeEltern(s, wer, true); this.eltern[s].bis = this.uhr + 1.9; this.rufe[s].zeige(RUFE[this.rufNr % RUFE.length].replace('{n}', i + 1), this.uhr + 1.9); } this.rufNr++; this.ruf = this.uhr + 3.1; }
+      if (this.p.phase === 'zeigen' && this.uhr > this.ruf && !this.stoerer.some(st => st.redet)) { const n = this.p.kinder.length, i = (this.rufNr * 5 + this.p.nr) % n; const wer = this.rufNr % 4, s = wer % 2; if (!this.p.kinder[i].raus) { this.zeigeEltern(s, wer, true); this.eltern[s].bis = this.uhr + 1.9; this.rufe[s].zeige(RUFE[this.rufNr % RUFE.length].replace('{n}', i + 1), this.uhr + 1.9); } this.rufNr++; this.ruf = this.uhr + 3.1; }
       if (this.p.fertig) this.ende();
     } else if (this.muster) { this.muster.u += dt / 0.876; if (this.muster.u >= 1) this.muster.u -= 1; }
-    this.zeichne();
+    this.zeichneStoerer(dt); this.zeichne();
   }
   melde({ art, kind, punkte, letzter }) {
     const x = kind === undefined ? 0 : this.platz(kind);
@@ -106,9 +136,9 @@ export class Sichtung extends Phaser.Scene {
       const d = p.kinder[i]; if (!d) return; const jubelt = p.phase === 'aufloesung' && d.talent;
       if (d.raus) k.ball(0, d.kontakt, 0); else k.ball(ballhoehe(d), d.unten > 0 ? d.kontakt : -1, d.unten > 0 ? 0 : this.uhr * 120 * (i % 2 ? 1 : -1));
       k.zeichne(d.raus || d.unten > 0 ? 'holt' : jubelt ? 'jubelt' : d.u < 0.14 || d.u > 0.88 ? 'kickt' : 'steht');
-      if (d.raus) k.grau(0x9a9a9a); k.c.setScale(i === this.unter && p.phase === 'zeigen' ? 1.05 : jubelt ? 1.08 : 1);
+      if (d.raus) k.grau(0x9a9a9a); k.f.setScale(i === this.unter && p.phase === 'zeigen' ? 1.05 : jubelt ? 1.08 : 1);
     });
-    for (const { k, i } of this.finale ?? []) { k.ball(0, 9, 0); k.zeichne('jubelt'); k.c.y = FUSS - (still ? 0 : Math.abs(Math.sin(this.uhr * 7 + i)) * 34); }
+    for (const { k, i } of this.finale ?? []) { k.ball(0, 9, 0); k.zeichne('jubelt'); k.springt(still ? 0 : Math.abs(Math.sin(this.uhr * 7 + i)) * 34); }
     if (this.uhr > this.blase.bis) this.blase.c.setVisible(false);
     this.blase.c.setPosition(1090, 292);
     this.rufe.forEach((r, i) => { if (this.uhr > r.bis) r.c.setVisible(false); r.c.setPosition(i ? FELD.x[1] - FELD.b / 2 - 30 - r.b / 2 : FELD.x[0] + FELD.b / 2 + 30 + r.b / 2, 178); });

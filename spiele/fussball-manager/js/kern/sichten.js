@@ -5,12 +5,12 @@ import { zufall } from './zufall.js';
 
 export const SICHTEN = {
   runden: 6, kinder: [4, 5, 5, 6, 6, 6],
-  zeit: [13, 12, 11, 11, 10, 10],                   // Sekunden je Runde
+  zeit: [13, 13, 12, 12, 12, 12],                   // Sekunden je Runde
   schwankt: [0.42, 0.34, 0.28, 0.24, 0.21, 0.18],   // so stark schwankt die Höhe bei allen anderen (Anteil)
   faellt: [0.09, 0.07, 0.05, 0.04, 0.03, 0.03],     // Chance je Berührung, dass der Ball herunterfällt
   ruhig: 0.015, hoehe: [100, 150], schwere: 1500,   // Schwankung beim Talent, Höhe in Bildpunkten, Fallbeschleunigung
   holen: 1.2, aufloesung: 2.1,                      // Ball holen, Auflösung zeigen (Sekunden)
-  voll: 4, spaet: 6, zweiter: 0.5,                // so lange gibt es 10 Punkte, danach sinken sie bis auf diesen Wert; zweiter Versuch zählt halb
+  voll: [4, 5, 5, 5, 6, 6], spaet: 6, zweiter: 0.5, // so lange (je Runde, mit Störungen länger) gibt es 10 Punkte, danach sinken sie bis auf diesen Wert; zweiter Versuch zählt halb
   stufen: { held: 0.78, glimpflich: 0.45 }
 };
 const dauer = h => Math.sqrt(8 * h / SICHTEN.schwere);
@@ -52,7 +52,7 @@ export function schritt(p, dt) {
 }
 // Was das Talent jetzt wert ist
 export function wert(p) {
-  const S = SICHTEN, spaet = Math.max(0, p.t - S.voll) / (S.zeit[p.nr] - S.voll);
+  const S = SICHTEN, spaet = Math.max(0, p.t - S.voll[p.nr]) / (S.zeit[p.nr] - S.voll[p.nr]);
   return Math.round((10 - (10 - S.spaet) * Math.min(1, spaet)) * (p.versuche ? S.zweiter : 1));
 }
 function werte(p, punkte) { p.punkte.push(punkte); p.phase = 'aufloesung'; p.t = 0; }
@@ -66,3 +66,28 @@ export function waehle(p, i) {
 export const anteil = p => (p.punkte.length ? p.punkte.reduce((a, b) => a + b, 0) / (10 * p.punkte.length) : 0);
 export const ergebnis = p => { const a = anteil(p); return a >= SICHTEN.stufen.held ? 'held' : a >= SICHTEN.stufen.glimpflich ? 'glimpflich' : 'abgebrannt'; };
 export const bilanz = p => ({ anteil: Math.round(anteil(p) * 100), gefunden: [...p.gefunden], daneben: p.daneben });
+
+// Störungen: Was durchs Bild läuft und den Blick vom Ball zieht. Runde 1 ist frei, am Ende sind es zwei. Sie ändern nichts an den Bällen, verdecken sie aber kurz.
+// breit: halbe Breite der verdeckten Fläche in Bildpunkten, dauer: Sekunden im Bild. Der Irrläufer (ein fremder Ball) verdeckt nichts, er verwirrt nur.
+export const STOERUNG = {
+  runden: [0, 1, 1, 1, 2, 2], ab: [1.3, 2.1], pause: 0.5, rand: 230,
+  arten: { schwalbe: { dauer: 3, breit: 105 }, wurst: { dauer: 3.4, breit: 100 }, rauch: { dauer: 4.4, breit: 170 }, eltern: { dauer: 2.3, breit: 150 }, ball: { dauer: 3.4, breit: 0 } }
+};
+export function neueStoerungen(seed) {
+  const T = STOERUNG, r = zufall((seed ^ 0x51c7) >>> 0), arten = Object.keys(T.arten); let topf = [];
+  return T.runden.map(n => {
+    const liste = []; let t = T.ab[0] + r.zahl() * (T.ab[1] - T.ab[0]);
+    while (liste.length < n) {
+      if (!topf.some(a => !liste.some(l => l.art === a))) topf = [...topf, ...mische(r, arten)];
+      const art = topf.splice(topf.findIndex(a => !liste.some(l => l.art === a)), 1)[0];
+      liste.push({ art, ab: t, bis: t + T.arten[art].dauer, seite: r.zahl() < 0.5 ? 1 : -1, ort: 330 + r.zahl() * 620 }); t += T.arten[art].dauer + T.pause;
+    }
+    return liste;
+  });
+}
+// Mitte der Störung zur Zeit t (Sekunden in der Runde), null = nicht im Bild
+export function stoerort(s, t) {
+  if (t < s.ab || t >= s.bis) return null; if (s.art === 'eltern') return s.ort;
+  const w = (t - s.ab) / (s.bis - s.ab), a = -STOERUNG.rand, b = 1280 + STOERUNG.rand; return s.seite > 0 ? a + (b - a) * w : b + (a - b) * w;
+}
+export const verdeckt = (liste, t, x) => liste.some(s => { const m = stoerort(s, t); return m !== null && Math.abs(m - x) < STOERUNG.arten[s.art].breit; });

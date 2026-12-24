@@ -10,7 +10,7 @@ import { EREIGNISSE } from '../daten/medien.js';
 import { PRUEFER, BELEGE, neuePruefung, schritt, ablegen, beleg, ordnung, ergebnis, bilanz } from './pruefer.js';
 
 import { SCHWALBE, neueSchule, schritt as sprung, druecke, lasse, plan, laufDauer, flugDauer, anteil as glaubwuerdig, ergebnis as schulErgebnis, bilanz as schulBilanz } from './schwalbe.js';
-import { SICHTEN, neueSichtung, schritt as sichtSchritt, waehle, ballhoehe, anteil as sichtAnteil, ergebnis as sichtErgebnis } from './sichten.js';
+import { SICHTEN, neueSichtung, schritt as sichtSchritt, waehle, ballhoehe, anteil as sichtAnteil, ergebnis as sichtErgebnis, STOERUNG, neueStoerungen, verdeckt } from './sichten.js';
 import { sichtung, freieKoepfe, neuerJahrgang, jugend } from './jugend.js';
 import { staerke } from './spieler.js';
 import { KOEPFE } from '../daten/nachwuchs.js';
@@ -88,6 +88,12 @@ export function minispielTests(ok) {
   ok('Sichtungstag: Nichtstun läuft zu Ende und fällt durch', (() => { const p = sichtSpieler(1, 99, () => 0); return p.fertig && sichtErgebnis(p) === 'abgebrannt' && sichtAnteil(p) === 0 && p.punkte.length === SICHTEN.runden; })());
   ok('Sichtungstag: beim Talent fällt der Ball nie, die Höhe bleibt gleich', [1, 2, 3, 4, 5].every(s => { const p = neueSichtung(s, ALLE); for (let i = 0; i < 600; i++) { sichtSchritt(p, DT); const k = p.kinder.find(k => k.talent); if (k.unten || ballhoehe(k) > k.basis * 1.05 || k.gipfel.some(h => Math.abs(h / k.basis - 1) > SICHTEN.ruhig + 1e-9)) return false; } return true; }));
   ok('Sichtungstag: zweiter Versuch zählt halb, zwei Fehlgriffe beenden die Runde', (() => { const los = n => { const p = neueSichtung(5, ALLE); sichtSchritt(p, DT); const f = p.kinder.map((k, i) => [k, i]).filter(([k]) => !k.talent).map(([, i]) => i); for (let i = 0; i < n; i++) waehle(p, f[i]); const w = waehle(p, p.kinder.findIndex(k => k.talent)); return [p.punkte[0], w]; }; return los(0)[0] === 10 && los(1)[0] === 5 && los(2)[0] === 0 && !los(2)[1]; })());
+  ok('Sichtungstag: Störungen erst ab Runde 2, nie zwei gleiche oder gleichzeitig, alle fünf Arten kommen vor', [...Array(40).keys()].every(s => {
+    const l = neueStoerungen(s); return l.every((x, i) => x.length === STOERUNG.runden[i] && x.every((a, k) => !k || (a.ab > x[k - 1].bis && a.art !== x[k - 1].art))) && new Set(l.flat().map(x => x.art)).size === 5;
+  }));
+  ok('Sichtungstag: keine Störung verdeckt einen Ball in einem Stück länger als 2,5 Sekunden', [...Array(40).keys()].every(s => neueStoerungen(s).every(l => [150, 400, 706, 950, 1200].every(x => {
+    let am = 0, max = 0; for (let t = 0; t < 13; t += 0.05) { am = verdeckt(l, t, x) ? am + 0.05 : 0; max = Math.max(max, am); } return max <= 2.5;
+  }))));
   ok('Sichtungstag: Ausgang bestimmt Zahl und Stärke der Kandidaten, entdeckte Kinder stehen zur Wahl und überstehen das Speichern', (() => {
     const neu = spiel => { const X = neuesSpiel(4711); X.kasse = 1e5; neuerJahrgang(X, zufall(3)); const frei = freieKoepfe(X), k = frei.slice(-4), e = sichtung(X, zufall(8), spiel && { art: spiel, koepfe: k }); return { X, k, l: e.kandidaten, m: e.kandidaten.reduce((a, x) => a + staerke(x), 0) / e.kandidaten.length }; };
     const h = neu('held'), g = neu('glimpflich'), a = neu('abgebrannt'), t = neu(null); const pl = {}, la = { setItem: (k, v) => { pl[k] = v; }, getItem: k => pl[k] ?? null }; speichern(h.X, 1, la); const z = laden(1, la);

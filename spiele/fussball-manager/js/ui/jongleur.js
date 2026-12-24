@@ -9,11 +9,12 @@ const MASS = 0.37, BOGEN = 0.6, KOPF = 176;
 export const BALL = { x: 82, y: -90, r: 18 }; // Ballsäule rechts vom Kind, Ballmitte bei der Berührung mit dem Fuß
 
 export function jongleur(s, welt, ballwelt, x, y, kopf, nummer, farbe) {
-  const bau = kopf % 8 === 6 ? 'kraeftig' : 'schmal', c = s.add.container(x, y), b = s.add.container(x, y), teil = n => s.add.image(0, 1, s.bogen, `${n}_${bau}_steht`).setOrigin(0.5, 1).setScale(MASS / BOGEN);
+  const bau = kopf % 8 === 6 ? 'kraeftig' : 'schmal', c = s.add.container(x, y), f = s.add.container(0, 0), b = s.add.container(x, y), teil = n => s.add.image(0, 1, s.bogen, `${n}_${bau}_steht`).setOrigin(0.5, 1).setScale(MASS / BOGEN);
   const schatten = s.add.ellipse(0, 0, 130, 18, FF.tinte, 0.25), dunkel = teil('dunkel'), hell = teil('hell').setAlpha(HELL[kopf] ?? 1), leib = teil('leib').setTint(farbe), nr = zahl(s, 0, 0, String(nummer), 36, FT.tinte).setFontSize(36).setOrigin(0.5);
   const bild = s.add.image(0, 0, s.bogen, `kopf${kopf}`).setOrigin(0.5, (KINN[kopf] ?? 160) / 224).setDisplaySize(KOPF, KOPF);
   const spur = s.add.graphics(), ballSchatten = s.add.ellipse(BALL.x, 0, 36, 9, FF.tinte, 0.28), ball = s.add.image(BALL.x, 0, s.bogen, `ball_${s.ort}`), gross = BALL.r * 2 / ball.width; ball.setScale(gross);
-  c.add([schatten, dunkel, hell, leib, nr, bild]); b.add([spur, ballSchatten, ball]); welt.add(c); ballwelt.add(b); let alt = '';
+  f.add([dunkel, hell, leib, nr, bild]); c.add([schatten, f]); // der Schatten bleibt am Boden, nur die Figur springt
+  b.add([spur, ballSchatten, ball]); welt.add(c); ballwelt.add(b); let alt = '';
   // haltung: steht, kickt, holt (Ball weg), jubelt
   const zeichne = haltung => {
     if (haltung === alt) return; alt = haltung;
@@ -21,7 +22,8 @@ export function jongleur(s, welt, ballwelt, x, y, kopf, nummer, farbe) {
     const kickt = haltung === 'kickt', tief = haltung === 'holt' ? 6 : 0, [kx, ky] = SITZ[bau][haltung]; bild.setPosition(kx * MASS, -(ky + 1) * MASS).setAngle(kickt ? 3 : haltung === 'holt' ? -2 : 0); nr.setPosition(kickt ? -1 : 0, -134 + tief).setAngle(kickt ? -4 : 0);
   };
   zeichne('steht');
-  return { c, b, zeichne, spur,
+  return { c, b, f, zeichne, spur,
+    springt(h) { f.y = -h; schatten.setScale(Math.max(0.6, 1 - h / 110)).setAlpha(Math.max(0.75, 1 - h / 120)); },
     weg() { c.destroy(); b.destroy(); },
     grau(t) { bild.setTint(t); dunkel.setTint(t); hell.setTint(t); },
     // unten: Sekunden, seit der Ball heruntergefallen ist, −1 = er ist im Spiel. Er fällt, platscht auf, hüpft einmal kurz und bleibt liegen.
