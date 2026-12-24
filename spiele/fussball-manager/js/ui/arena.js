@@ -20,7 +20,7 @@ const KAMERAS_GROSS = {
   foto: { von: [-46, -52, 12], nach: [16, 14, 7], brenn: 0.8 }
 };
 
-// o: { kamera, ausbau: {steh 0–3, tribuene 0–2, dach, flutlicht, heim, shop, internat, heizung}, bau: id, farbe1, farbe2, voll: {steh, sitz} 0–1, umrisse }
+// o: { kamera, ausbau: {steh 0–3, tribuene 0–2, dach, flutlicht, heim, shop, internat, heizung}, bau: Liste der Baustellen, farbe1, farbe2, voll: {steh, sitz} 0–1, umrisse }
 // Liefert projizierte Punkte für Beschriftungen: ort(x, y, z) → [px, py] in der Bildgröße.
 export function maleArena(c, B, H, o) {
   const gross = o.ausbau.gross ?? 0, cam = (gross ? KAMERAS_GROSS : KAMERAS)[o.kamera], a = o.ausbau, nacht = !!a.flutlicht;
@@ -193,24 +193,24 @@ export function maleArena(c, B, H, o) {
       rang(s, -l, l, d0, unten, 0.85, 0.46, { sitz: kurve ? null : sitz, voll: kurve ? voll.steh : voll.sitz, z0: 1, dicht: 0.95, dach: gross === 1 && a.dach && !(oben && s === 'S') ? 5 : 0 });
       if (gross > 1) rang(s, -breit, breit, d0 + unten * 0.85 - 2, 13, 0.9, 0.62, { sitz, voll: voll.sitz, z0: 10.5, dicht: 1.05, dach: oben ? 0 : 6 });
     }
-    if (o.bau === 'tribuene') umriss(-50, 72, 50, 80, true);
-    if (o.bau === 'steh') { umriss(-92, -36, -84, 36, true); umriss(84, -36, 92, 36, true); }
+    if (o.bau?.includes('tribuene')) umriss(-50, 72, 50, 80, true);
+    if (o.bau?.includes('steh')) { umriss(-92, -36, -84, 36, true); umriss(84, -36, 92, 36, true); }
   }
   // Stehränge hinter den Toren (Stufe 1 und 2) und auf der Gegengeraden (Stufe 3)
   const steh = a.steh ?? 0, trib = a.tribuene ?? 0;
   if (gross) grosseRaenge();
   else for (const s of ['W', 'O']) {
     if (steh > 0) rang(s, -26, 26, 60.5, steh > 1 ? 14 : 7, 0.8, 0.42, { voll: voll.steh });
-    else umriss(...(s === 'W' ? [-67, -26, -60, 26] : [60, -26, 67, 26]), o.bau === 'steh');
-    if (steh === 1) umriss(...(s === 'W' ? [-74, -26, -67, 26] : [67, -26, 74, 26]), o.bau === 'steh');
+    else umriss(...(s === 'W' ? [-67, -26, -60, 26] : [60, -26, 67, 26]), o.bau?.includes('steh'));
+    if (steh === 1) umriss(...(s === 'W' ? [-74, -26, -67, 26] : [67, -26, 74, 26]), o.bau?.includes('steh'));
   }
-  if (gross) { /* siehe grosseRaenge */ } else if (steh > 2) rang('S', -40, 40, 41, 6, 0.8, 0.36, { voll: voll.steh }); else if (cam.von[2] > 40) umriss(-40, -47, 40, -41, steh === 2 && o.bau === 'steh');
+  if (gross) { /* siehe grosseRaenge */ } else if (steh > 2) rang('S', -40, 40, 41, 6, 0.8, 0.36, { voll: voll.steh }); else if (cam.von[2] > 40) umriss(-40, -47, 40, -41, steh === 2 && o.bau?.includes('steh'));
   // Sitztribüne auf der Nordseite; ohne Ausbau stehen dort ein paar Bankreihen
   const sitzfarbe = misch(f1, 0x2a4a80, f1 > 0xd0d0d0 || f1 < 0x202020 ? 0.8 : 0.15);
   if (gross) { /* siehe grosseRaenge */ } else if (trib) rang('N', trib > 1 ? -44 : -33, trib > 1 ? 44 : 33, 42, trib > 1 ? 17 : 10, 0.85, 0.5, { sitz: sitzfarbe, voll: voll.sitz, z0: 1, dach: a.dach ? 4.5 : 0 });
-  else { rang('N', -14, 14, 42, 3, 0.9, 0.4, { sitz: sitzfarbe, voll: voll.sitz, dach: a.dach ? 3 : 0 }); if (o.bau === 'tribuene') { umriss(-33, 46, -15, 51, true); umriss(15, 46, 33, 51, true); } }
-  if (!gross && trib === 1 && o.bau === 'tribuene') { umriss(-45, 42, -34, 53, true); umriss(34, 42, 45, 53, true); }
-  if (o.bau === 'dach') rein(0, 52, 0, () => { for (let u = -30; u <= 30; u += 10) linie([[u, 52, 0], [u, 52, 11]], 'rgba(255,207,74,0.9)', 0.3); linie([[-30, 52, 11], [30, 52, 11]], 'rgba(255,207,74,0.9)', 0.3); });
+  else { rang('N', -14, 14, 42, 3, 0.9, 0.4, { sitz: sitzfarbe, voll: voll.sitz, dach: a.dach ? 3 : 0 }); if (o.bau?.includes('tribuene')) { umriss(-33, 46, -15, 51, true); umriss(15, 46, 33, 51, true); } }
+  if (!gross && trib === 1 && o.bau?.includes('tribuene')) { umriss(-45, 42, -34, 53, true); umriss(34, 42, 45, 53, true); }
+  if (o.bau?.includes('dach')) rein(0, 52, 0, () => { for (let u = -30; u <= 30; u += 10) linie([[u, 52, 0], [u, 52, 11]], 'rgba(255,207,74,0.9)', 0.3); linie([[-30, 52, 11], [30, 52, 11]], 'rgba(255,207,74,0.9)', 0.3); });
   // Tore mit Netz
   for (const s of [-1, 1]) rein(s * L, 0, 0, () => {
     const x = s * L, h = s * (L + 2);
@@ -225,7 +225,7 @@ export function maleArena(c, B, H, o) {
 
   // Gebäude mit Satteldach und warmen Fenstern
   const haus = (id, x1, y1, x2, y2, h, wand, dachF, extra) => {
-    if (!a[id]) return umriss(x1, y1, x2, y2, o.bau === id);
+    if (!a[id]) return umriss(x1, y1, x2, y2, o.bau?.includes(id));
     const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
     rein(mx, my, 0, () => {
       const L1 = misch(0x0c1524, wand, nacht ? 0.62 : 0.8), D1 = misch(0x0c1524, dachF, nacht ? 0.6 : 0.8);
@@ -263,7 +263,7 @@ export function maleArena(c, B, H, o) {
   const lampen = [];
   const mast = (x, y, h) => {
     if (tiefe(x, y) < 20) return;
-    if (!nacht) { if (o.bau === 'flutlicht') rein(x, y, 0, () => { linie([[x, y, 0], [x, y, h]], 'rgba(255,207,74,0.95)', 0.5, 1.5); }); return; }
+    if (!nacht) { if (o.bau?.includes('flutlicht')) rein(x, y, 0, () => { linie([[x, y, 0], [x, y, h]], 'rgba(255,207,74,0.95)', 0.5, 1.5); }); return; }
     rein(x, y, 0, () => {
       const fuss = 1, kopf = 0.45, stahl = css(misch(0x0c1524, 0xb4c4da, 0.6));
       linie([[x - fuss, y, 0], [x - kopf, y, h]], stahl, 0.24, 1); linie([[x + fuss, y, 0], [x + kopf, y, h]], stahl, 0.24, 1);
