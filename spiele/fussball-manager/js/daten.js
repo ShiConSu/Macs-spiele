@@ -58,7 +58,7 @@ export const VEREIN = {
   imbiss: 0.2,                          // mit Vereinsheim: je Zuschauer dieser Anteil des Stehplatzpreises
   ortMax: [5000, 25000], umzugAb: [4000, 21000], umzugLiga: 4, umzugFaktor: [1, 10], umzugFans: 10, // Dorfplatz, Stadion: mehr Plätze passen nicht hin; ab so vielen darf man umziehen, ins Stadion auch schon ab dieser Liga (Regionalliga); Planungskosten (zweiter Umzug: Gebäude modern, Parkplatz dabei); Freude der Fans
   stufenKosten: { heim: [1, 2, 3], shop: [1, 5, 7.5], internat: [1, 2, 3], parkplatz: [1, 1.5] }, // Kosten je Stufe als Vielfaches der ersten
-  imbissStufe: [0, 1, 1.5, 2.5], heimFans: [0, 0.3, 0.5, 0.7], shop: [1, 1.5, 2, 3], internat: [0, 1, 1.5, 2], parkplatz: [1, 1.05, 1.12], // Wirkung je Stufe; Parkplatz: Faktor auf die Zuschauer
+  imbissStufe: [0, 1, 1.5, 2.5], heimFans: [0, 0.3, 0.5, 0.7], shop: [1, 1.5, 2, 3], internat: [0, 0.5, 0.8, 1.1], parkplatz: [1, 1.05, 1.12], // Wirkung je Stufe; Parkplatz: Faktor auf die Zuschauer
   zins: 0.015,                          // Dispozins je Spieltag auf ein Minus
   sponsorBande: 0.3, flutlichtSponsor: 1.12, // Anteil einer Bande am Trikotsponsor (LIGEN.sponsor)
   sponsorArten: { sicher: { fest: 1, praemie: 0.1, laufzeit: 3 }, ausgewogen: { fest: 0.9, praemie: 0.4, laufzeit: 2 }, erfolg: { fest: 0.65, praemie: 0.85, laufzeit: 1 } }, // lohnt sich bis etwa 33 %, bis 55 % und ab 55 % Siegen
@@ -72,7 +72,7 @@ export const VEREIN = {
     kuerztUnter: 30, zahltWiederAb: 50, kuerzung: 0.2, gehtUnter: 10, verlaengertAb: 50, begeistertAb: 80, treue: 1.05, treueBegeistert: 1.15 },
   aktionAbstand: 3,                     // Spieltage zwischen zwei gleichen Aktionen
   personalGehalt: [0, 25, 55, 105],     // je Spieltag nach Können 1–3, mal LIGEN.stab (Wirkung: daten/stab.js)
-  heizung: 0.02, jugend: 0.6,
+  heizung: 0.02, jugend: 0.3,
   scoutKosten: [60, 45, 30, 15], scoutFehler: [1.5, 1.2, 0.9, 0.6],
   verlaufMax: 14,
   heimspieleMax: 7                      // so viele Heimspiele merkt sich die Auslastung
@@ -98,10 +98,15 @@ export const TRAINING = {
   lagerKosten: 600, lagerEinheiten: 2, lagerTeamgeist: 3, teamgeist: 1.04,
   // Jugend
   jahrgang: 3, jugendAbstand: 5.5, jugendMax: 10, jugendAusscheiden: 19,
+  talentMittel: 2.1, talentTrainer: 0.15, talentInternat: 0.1, talentStreuung: 1, // Talent eines Neuen: Mittel, Plus je Jugendtrainer-Stufe und je Internatspunkt, Streuung
+  jahrgangStreuung: 0.45,                // gute und schlechte Jahrgänge: verschiebt Talent und Stärke aller Neuen eines Jahres
+  ausnahme: { grund: 0.02, trainer: 0.015, internat: 0.015, staerke: 1.8 }, // Ausnahmetalent: Chance je Neuem (Ausbau erhöht sie), Vorsprung an Stärke
+  briefeJeSaison: 6,                     // Briefe über Talente
+  abloesePlus: 4,                        // Großklubs zahlen für das, was aus dem Talent werden kann: so viele Stärkepunkte mehr
   einzel: { max: 3, fokus: 2.5, rest: 0.7, frische: 3 }, // Einzeltraining: gewählter Wert viel schneller, Rest etwas langsamer, kostet Frische
   mentorAb: 26, mentorMax: 3, mentorGleich: 1.5, mentorAnders: 1.25, // Pate aus dem Profikader (gleiche Position wirkt stärker)
   sichtungKosten: 500, sichtungKandidaten: 3, sichtungBonus: 0.8, // Sichtungstag (Kreisliga), Kandidaten etwas besser als der Jahrgang
-  jugendSpielMin: 5, jugendSpiele: 8, jugendLuecke: 1, jugendGegner: 0.3, jugendBank: 0.75,     // A-Jugend spielt ab 5 Talenten (Lücken füllt die B-Jugend); so viele Ergebnisse bleiben gespeichert
+  jugendSpielMin: 3, jugendSpiele: 8, jugendLuecke: 1, jugendGegner: 0.3, jugendBank: 0.75,     // A-Jugend spielt ab 3 Talenten (Lücken füllt die B-Jugend); so viele Ergebnisse bleiben gespeichert
   talentFehler: [2, 1.5, 1, 0],          // Schätzung des Talents je Jugendtrainer-Stufe (± Sterne)
   jugendGehalt: 0.8, jugendVertrag: 3,
   chronikMax: 30

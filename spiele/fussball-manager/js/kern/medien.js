@@ -4,14 +4,14 @@
 // schreibt Schlagzeilen, eventuell kommen ein neues Ereignis und eine Pressefrage fürs nächste Spiel.
 import { EREIGNISSE, PRESSE_FRAGEN, PRESSE_ANTWORTEN, PRESSE_MEDIEN, ZEITUNG, ZEITUNG_SPIEL, ZEITUNG_LIGA } from '../daten/medien.js';
 import { betragNach, gebuehr, rundeGeld } from './geld.js';
-import { MEDIEN, WERTE } from '../daten.js';
+import { MEDIEN, TRAINING, WERTE } from '../daten.js';
 import { vereinsDaten, eigenerVerein, platz, tabelleSortiert, naechstesSpiel, buche, euro, stufeVon, schnittStaerke, saisonVorbei, ligaIds } from './liga.js';
 import { staerke } from './spieler.js';
 import { ausbauDef, naechsteStufe, ausbauFertig, gesperrt } from './verein.js';
 import { launeAendern } from './sponsoren.js';
 import { karriere } from './karriere.js';
 import { zufall } from './zufall.js';
-import { jugend } from './jugend.js';
+import { jugend, eigenheit, trainingsMonate, verkaufeTalent, talentAbloese } from './jugend.js';
 
 const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
 const fuelle = (vorlage, werte) => vorlage.replace(/\{(\w+)\}/g, (m, k) => (werte[k] ?? m));
@@ -26,10 +26,12 @@ export const geldWert = (stand, betrag) => gebuehr(stufeVon(stand), betrag * MED
 // kasse wächst mit den Preisen der Liga, umsatz (Geschäfte, Krisen, Erfolge) mit ihren Einnahmen: So sind sie in jeder Liga gleich viel wert.
 export const geldVon = (stand, w) => (w.kasse ? geldWert(stand, w.kasse) : 0) + (w.umsatz ? betragNach(stufeVon(stand), w.umsatz * MEDIEN.geld) : 0);
 
+const talentVon = (stand, id) => jugend(stand).spieler.find(x => x.id === id);
 function spielerName(stand, id) { const s = eigenerVerein(stand).kader.find(x => x.id === id); return s ? s.name : 'ein Spieler'; }
 function werteFuer(stand, e, spielerId) {
+  const t = e.talent ? talentVon(stand, spielerId) : null;
   const n = naechstesSpiel(stand), erstesGeld = e.wahl.map(w => geldVon(stand, w.wirkung)).find(x => x) ?? 0;
-  return { spieler: spielerName(stand, spielerId), verein: vereinsDaten(stand.eigen).name, gegner: n ? vereinsDaten(n.gegner).name : 'dem Gegner', geld: euro(Math.abs(erstesGeld)), sponsor: stand.verein?.sponsoren?.haupt?.name ?? 'Unser Hauptsponsor' };
+  return { ...(t ? { talent: `${t.vorname} ${t.name}`, abloese: euro(talentAbloese(stand, t)) } : {}), spieler: spielerName(stand, spielerId), verein: vereinsDaten(stand.eigen).name, gegner: n ? vereinsDaten(n.gegner).name : 'dem Gegner', geld: euro(Math.abs(erstesGeld)), sponsor: stand.verein?.sponsoren?.haupt?.name ?? 'Unser Hauptsponsor' };
 }
 
 // Wirkung als kurzer Text für die Knöpfe, z. B. „−400 €, Fans +1“.
@@ -41,6 +43,9 @@ export function wirkungText(stand, w, wagnis) {
   }
   const teile = [], zahl = n => (n > 0 ? '+' : '−') + Math.abs(n);
   const geld = geldVon(stand, w); if (geld) teile.push((geld > 0 ? '+' : '−') + euro(Math.abs(geld)));
+  const offen = w.verkauf && talentVon(stand, medien(stand).ereignis?.spieler);
+  if (offen) teile.push('+' + euro(talentAbloese(stand, offen)), 'Talent geht');
+  if (w.monate) teile.push(`${zahl(w.monate)} ${Math.abs(w.monate) === 1 ? 'Monat' : 'Monate'} Training`);
   if (w.fans) teile.push('Fans ' + zahl(w.fans));
   if (w.vertrauen) teile.push('Vorstand ' + zahl(w.vertrauen));
   if (w.ruf) teile.push('Ruf ' + zahl(w.ruf));
@@ -83,6 +88,8 @@ export function wirkeAus(stand, w, spielerId = 0) {
   if (w.spielerFrische) { const s = v.kader.find(x => x.id === spielerId); if (s) s.frische = begrenze(Math.round(s.frische + w.spielerFrische), WERTE.frischeMin, 100); }
   if (w.heilen) { const s = v.kader.find(x => x.id === spielerId); if (s) s.verletzt = Math.max(0, s.verletzt - w.heilen); }
   if (w.geschenk) verschenke(stand, w.geschenk);
+  if (w.monate) { const s = talentVon(stand, spielerId); if (s) trainingsMonate(stand, s, w.monate); }
+  if (w.verkauf) verkaufeTalent(stand, spielerId);
 }
 // Belohnung eines Erfolgs: wirkt sofort, ein Sonderereignis kommt nach dem Spieltag. Liefert den Text für die Post.
 export function belohne(stand, belohnung, ereignis) {
@@ -115,10 +122,19 @@ export function krisenTermine(stand) {
   for (let i = ids.length - 1; i > 0; i--) { const k = Math.floor(r.zahl() * (i + 1)); [ids[i], ids[k]] = [ids[k], ids[i]]; }
   return ids.map((id, i) => ({ id, tag: Math.max(2, Math.floor(n * (i + 0.2 + r.zahl() * 0.5) / ids.length)) }));
 }
+// Termine der Briefe über Talente: über die Saison verteilt, jede Saison andere Tage
+export function talentTermine(stand) {
+  const r = zufall((stand.seed ^ (stand.saison * 69621) ^ 0x7a1e) >>> 0), n = stand.plan.length, anzahl = TRAINING.briefeJeSaison;
+  return Array.from({ length: anzahl }, (_, i) => Math.max(1, Math.floor(n * (i + 0.1 + r.zahl() * 0.7) / anzahl)));
+}
+// Wen kann der Brief betreffen? stark: eines der zwei besten Talente, art: nur diese Eigenheit
+const talentKandidaten = (stand, e) => [...jugend(stand).spieler].sort((a, b) => staerke(b) + b.talent - staerke(a) - a.talent)
+  .slice(0, e.talent === 'stark' ? 2 : undefined).filter(s => !e.art || eigenheit(s)?.id === e.art);
 function moeglich(stand, e) {
   const n = naechstesSpiel(stand);
   if (medien(stand).gesehen.includes(e.id) && !e.sonder) return false;
   if (e.sponsor && !stand.verein?.sponsoren?.haupt) return false;
+  if (e.talent && !talentKandidaten(stand, e).length) return false;
   if (e.nur === 'heim') return !!n?.zuhause;
   if (e.nur === 'auswaerts') return !!n && !n.zuhause;
   if (e.nur === 'flutlicht') return !!stand.verein?.stadion?.flutlicht;
@@ -128,22 +144,24 @@ function moeglich(stand, e) {
   if (e.nur === 'keller') return stand.spieltag >= 3 && platz(stand) >= ligaIds(stand).length - 1;
   return true;
 }
-export function neuesEreignis(stand, r, id) {
+// id: genau dieses Ereignis. nurTalent: ein Brief über ein Talent.
+export function neuesEreignis(stand, r, id, nurTalent = false) {
   const m = medien(stand);
   if (m.ereignis || karriere(stand).entlassen || saisonVorbei(stand)) return null;
   // Sonderereignisse nur auf Bestellung (nach einem Erfolg), Krisen nur an ihrem Termin, nie zufällig
-  const liste = EREIGNISSE.filter(e => (id ? e.id === id : !e.sonder && !e.krise) && moeglich(stand, e));
+  const liste = EREIGNISSE.filter(e => (id ? e.id === id : nurTalent ? !!e.talent : !e.sonder && !e.krise && !e.talent) && moeglich(stand, e));
   if (!liste.length) return null;
   const e = r.wahl(liste);
   // Bei „verletzt“ geht es um einen Verletzten, sonst um einen der sechs Besten
   // Bei „kanone“ der eigene Torjäger
   const kader = eigenerVerein(stand).kader, tore = s => stand.statistik?.[s.id]?.[1] ?? 0;
-  const kandidaten = e.nur === 'verletzt' ? kader.filter(s => s.verletzt >= 2)
+  const kandidaten = e.talent ? talentKandidaten(stand, e) : e.nur === 'verletzt' ? kader.filter(s => s.verletzt >= 2)
     : e.wer === 'torjaeger' ? kader.slice().sort((a, b) => tore(b) - tore(a)).slice(0, 1)
     : kader.filter(s => !s.verletzt).sort((a, b) => staerke(b) - staerke(a)).slice(0, 6);
   const spieler = kandidaten.length ? r.wahl(kandidaten).id : 0, w = werteFuer(stand, e, spieler);
   const standard = e.wahl[e.standard];
-  const nr = post(stand, e.sponsor ? w.sponsor : 'Manager-Assistent', fuelle(e.titel, w), `${fuelle(e.text, w)} Entscheiden Sie bis zum Anpfiff, sonst gilt: ${standard.name}.`);
+  const nr = post(stand, e.sponsor ? w.sponsor : e.talent ? 'Jugendtrainer' : 'Manager-Assistent', fuelle(e.titel, w), `${fuelle(e.text, w)} Entscheiden Sie bis zum Anpfiff, sonst gilt: ${standard.name}.`);
+  if (e.talent) postVon(stand, nr).kopf = talentVon(stand, spieler).kopf; // sein Porträt steht im Brief
   m.ereignis = { nr, id: e.id, spieler };
   m.gesehen.push(e.id);
   return m.ereignis;
@@ -157,7 +175,7 @@ export function entscheide(stand, wahl, automatisch = false, ausgang = '', bilan
   if (!w) return { ok: false, grund: 'Diese Wahl gibt es nicht' };
   const sp = w.spiel && AUSGAENGE.includes(ausgang) ? w.spiel[ausgang] : null;
   if (w.spiel && !sp) return { ok: false, grund: 'Erst das Mini-Game spielen', spiel: w.spiel.szene };
-  const vor = lage(stand);
+  const vor = lage(stand), werte = werteFuer(stand, e, o.spieler); // vor der Wirkung: Ein verkauftes Talent ist danach weg
   wirkeAus(stand, w.wirkung, o.spieler);
   // Wagnis: Ausgang mit festem Zufall aus Spielstand, Spieltag und Ereignis (Neuladen ändert nichts)
   let text = w.folge, titel = w.schlagzeile, geklappt = null;
@@ -169,7 +187,7 @@ export function entscheide(stand, wahl, automatisch = false, ausgang = '', bilan
     text = `${w.folge} ${geklappt ? w.wagnis.folgeGut : w.wagnis.folgeSchlecht}`;
     titel = geklappt ? w.wagnis.schlagzeileGut : w.wagnis.schlagzeileSchlecht;
   }
-  const werte = werteFuer(stand, e, o.spieler), folge = fuelle(text, werte), p = postVon(stand, o.nr);
+  const folge = fuelle(text, werte), p = postVon(stand, o.nr);
   if (p) p.text = `${p.text.replace(/ Entscheiden Sie bis zum Anpfiff.*$/, '')} ${automatisch ? 'Keine Entscheidung, also' : 'Entschieden'}: ${w.name}. ${folge}`.slice(0, 1000);
   if (p && sp && bilanz) p.film = { krise: e.id, art: ausgang, anteil: bilanz.anteil, zahlen: [...bilanz.zahlen], vor, nach: lage(stand) };
   if (titel) schlagzeile(stand, fuelle(titel, werte));
@@ -270,6 +288,7 @@ export function neueMedienFragen(stand, r) {
   while (m.warte?.length && !m.ereignis) neuesEreignis(stand, r, m.warte.shift());
   // Fällige Krise (passt sie gerade nicht, kommt sie am nächsten passenden Spieltag)
   for (const k of krisenTermine(stand)) if (!m.ereignis && stand.spieltag >= k.tag) neuesEreignis(stand, r, k.id);
+  if (!m.ereignis && talentTermine(stand).includes(stand.spieltag)) neuesEreignis(stand, r, '', true);
   const wurf = r.zahl(); // immer würfeln, damit die Zufallsfolge gleich bleibt
   if (!m.ereignis && wurf < MEDIEN.ereignisChance) neuesEreignis(stand, r);
   neuePresse(stand, r);

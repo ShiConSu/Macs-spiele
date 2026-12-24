@@ -156,7 +156,7 @@ export const POST = {
   entlassen: { von: 'Vorstand', laune: 'schlecht', titel: 'Sie sind entlassen', text: '{grund} Wir trennen uns mit sofortiger Wirkung. Danke für alles. Es gibt aber schon Anfragen anderer Vereine für Sie.' },
   jobAngebot: { von: 'Spielerberater', titel: 'Anfrage von {verein}', text: '{verein} möchte Sie als Trainer. Die Angebote finden Sie unter Verein → Vorstand. Sie gelten bis zum ersten Spieltag.' },
   neuerVerein: { von: 'Vorstand', laune: 'mittel', titel: 'Willkommen im neuen Verein!', text: 'Schön, dass Sie bei {verein} unterschrieben haben. Wir spielen in der {liga}. Ziel für diese Saison: mindestens Platz {ziel}. Die Kasse: {kasse}.' },
-  jugendJahrgang: { von: 'Jugendtrainer', titel: 'Jugend: {anzahl} neue Talente', text: 'Aus der Jugend kommen neu dazu: {namen}. {weg}Unter Training → Jugend können Sie Talente in den Profikader holen.' }
+  jugendJahrgang: { von: 'Jugendtrainer', titel: 'Jugend: {anzahl} neue Talente', text: '{urteil} Neu dabei: {namen}. {weg}Unter Training → Jugend können Sie Talente in den Profikader holen.' }
 };
 // Ansprachen, Gegner-Rätsel und Kniffe zur Halbzeit stehen in halbzeit.js
 export const FAZIT = { sieg: 'Starker Auftritt, Trainer!', remis: 'Ein Punkt, immerhin.', niederlage: 'Das war nichts. Mund abwischen, weiter.' };
