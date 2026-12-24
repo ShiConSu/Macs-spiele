@@ -4,6 +4,7 @@
 import { FORMATIONEN, TAKTIKEN, PRESSING, HAERTE, FAZIT, ANSPRACHE, LIGEN, HALBZEIT } from '../daten/inhalte.js';
 import { WERTE, VEREIN, TRAINING, POKAL } from '../daten.js';
 import { pokalRunde, pokalFaellig, imPokal, pokalAuslosung, pokalLiveAuswerten } from './pokal.js';
+import { sponsorenSpieltag } from './sponsoren.js';
 import { karriere, vertrauenSpieltag } from './karriere.js';
 import { vorstandSpieltag } from './vorstand.js';
 import { trainingsWoche } from './training.js';
@@ -519,6 +520,7 @@ export function beendeSpieltag(stand) {
   if (!k.entlassen && k.angebote.length) k.angebote = [];
   nachDemSpiel(stand, sp, r); // Presse nach dem Ergebnis, Schlagzeilen
   vertrauenSpieltag(stand, ergebnis);
+  { const st = sp.stat[i]; sponsorenSpieltag(stand, { ergebnis, heim: sp.heim === stand.eigen, tore: ich, karten: st.gelb + st.rot, minuten }); } // Laune der Sponsoren
   vorstandSpieltag(stand, { ergebnis, heim: sp.heim === stand.eigen, tore: ich, minuten }); // Wünsche des Vorstands
   // Pokalrunde unter der Woche: ohne uns im Hintergrund, mit uns als eigener Termin (startePokal)
   if (pokalFaellig(stand) && !imPokal(stand)) pokalRunde(stand);
