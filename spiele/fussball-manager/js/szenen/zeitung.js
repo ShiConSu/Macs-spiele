@@ -1,6 +1,7 @@
 // Die Lokalzeitung als farbige Titelseite: Zeitungskopf, Aufmacher mit großem Bild und Artikel, darunter die Stimme des Tages,
 // rechts Meldungen mit kleinen Bildern, Tabelle, Kleinanzeige und Anzeige. Bewusst anders als der Rest: Papier und eigene Schriften.
-import { knopf, passend, INHALT, K } from '../ui.js';
+import { knopf, passend, INHALT, KOPF as KOPFLEISTE, K } from '../ui.js';
+import { BREITE, HOEHE } from '../daten.js';
 import { SCHAERFE } from '../ui/thema.js';
 import { maleArena } from '../ui/arena.js';
 import { comicOrt, maleAusschnitt } from '../ui/comicstadion.js';
@@ -16,21 +17,10 @@ import { stadionBild } from '../kern/verein.js';
 import { bandenFirmen, stadionName } from '../kern/sponsoren.js';
 import { stufeVon, vereinsDaten, ligaName } from '../kern/liga.js';
 
-const { x: X, y: Y, b: B, h: H, r: R, u: U } = INHALT, TINTE = '#1d1a14', GRAU = '#5b5142', GRUEN = 0x1f5a3a, ROT = '#a8321f';
+const { x: X, y: Y, b: B, r: R, u: U } = INHALT, TINTE = '#1d1a14', GRAU = '#5b5142', GRUEN = 0x1f5a3a, ROT = '#a8321f';
 const TEXT = 'Zeitungstext, Georgia, serif', TITEL = 'Schlagzeile, Georgia, serif', KOPF = 'Zeitungskopf, Georgia, serif';
 const satz = (sz, x, y, inhalt, px, extra = {}) => sz.rein(sz.add.text(x, y, inhalt, { fontFamily: TEXT, fontSize: px + 'px', color: TINTE, resolution: SCHAERFE, ...extra }));
 const titelSatz = (sz, x, y, inhalt, px, extra = {}) => satz(sz, x, y, inhalt, px, { fontFamily: TITEL, ...extra });
-const zz = i => { const t = Math.sin(i * 91.7 + 3.1) * 43758.5453; return t - Math.floor(t); };
-
-function papier(sz) {
-  if (sz.textures.exists('papier')) return;
-  const t = sz.textures.createCanvas('papier', B, H), c = t.getContext();
-  c.beginPath(); c.roundRect(0, 0, B, H, 6); c.clip();
-  const g = c.createLinearGradient(0, 0, B, H); g.addColorStop(0, '#f8f2e2'); g.addColorStop(0.55, '#f3ebd6'); g.addColorStop(1, '#e9dec3'); c.fillStyle = g; c.fillRect(0, 0, B, H);
-  for (let i = 0; i < 5200; i++) { c.fillStyle = i % 2 ? 'rgba(90,70,30,0.05)' : 'rgba(255,255,255,0.13)'; c.fillRect(zz(i) * B, zz(i + 9000) * H, 1 + zz(i + 77) * 5, 1); }
-  const r = c.createRadialGradient(B / 2, H / 2, H * 0.7, B / 2, H / 2, B * 0.62); r.addColorStop(0, 'rgba(110,80,30,0)'); r.addColorStop(1, 'rgba(110,80,30,0.16)'); c.fillStyle = r; c.fillRect(0, 0, B, H);
-  t.refresh();
-}
 // Farbfoto auf Zeitungspapier: Ausschnitt füllt das Feld, das Papier schimmert leicht durch
 function druck(sz, name, x, y, b, h, key, male) {
   const alt = sz.textures.exists(name) ? sz.textures.get(name) : null;
@@ -81,8 +71,13 @@ function artikelText(sz, x, y, b, inhalt) {
   return 72 + (zeilen.length > 3 ? rest.height : 0);
 }
 
+// Papier und Falten decken den ganzen Bereich unter der Kopfleiste ab. Die Falten liegen über allem, auch über Bildern und Schrift.
+const blattBild = (sz, name) => sz.rein(sz.add.image(0, KOPFLEISTE, name).setOrigin(0).setDisplaySize(BREITE, HOEHE - KOPFLEISTE));
 export function zeichneZeitung(sz) {
-  papier(sz); sz.rein(sz.add.image(X, Y, 'papier').setOrigin(0));
+  blattBild(sz, 'zeitung_papier'); zeichneSeite(sz);
+  blattBild(sz, 'zeitung_falten').setBlendMode(Phaser.BlendModes.MULTIPLY);
+}
+function zeichneSeite(sz) {
   const l = ausgaben(sz.stand), n = sz.seite.zeitung = Math.max(0, Math.min(sz.seite.zeitung ?? 0, l.length - 1)), a = l[n], g = sz.rein(sz.add.graphics()), st = sz.stand;
   const strich = (x1, y1, x2, y2, d = 1, alpha = 0.45) => g.lineStyle(d, 0x1d1a14, alpha).lineBetween(x1, y1, x2, y2);
   const links = X + 24, rechts = R - 24;

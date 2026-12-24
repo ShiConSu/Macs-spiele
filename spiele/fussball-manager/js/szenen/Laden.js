@@ -95,6 +95,7 @@ export class Laden extends Phaser.Scene {
     for (const n of LEUTE_BILDER) this.load.image('vorstand_' + n, `assets/bilder/vorstand/${n}.webp`);
     for (let i = 0; i < KOEPFE; i++) this.load.image(talentName(i), `assets/bilder/talente/talent_${i}.webp`);
     for (const n of ZEITUNGSBILDER) this.load.image('zeitung_' + n, `assets/bilder/zeitung/${n}.webp`);
+    for (const n of ['papier', 'falten']) this.load.image('zeitung_' + n, `assets/bilder/zeitung/${n}.webp`);
     this.load.atlas('zeitungsteile', 'assets/bilder/zeitung/teile.webp', 'assets/bilder/zeitung/teile.json');
     for (const n of ARENA_BILDER) this.load.image(arenaBild(n), `assets/bilder/arena2/${n}.webp`);
     for (const n of ORT_BILDER) this.load.image(ortBild(n), `assets/bilder/stadion2/${n}.webp`);
