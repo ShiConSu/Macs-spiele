@@ -2,8 +2,9 @@
 import { text, fett, zahl, knopf, hauptknopf, tafel, passend, fensterRahmen, ton, T, F, K } from '../ui.js';
 import { firmenlogo } from '../ui/firmenlogo.js';
 import { trikot } from '../ui/werbung.js';
+import { VEREIN } from '../daten.js';
 import { euro, vereinsDaten } from '../kern/liga.js';
-import { platzName, sponsorAnnehmen, zwielichtig, wunschName, wunschText, saisonWert, POKER, kannNachfordern, pokerChance, pokerBetraege, nachfordern } from '../kern/sponsoren.js';
+import { platzName, stadionName, sponsorAnnehmen, zwielichtig, wunschName, wunschText, saisonWert, POKER, kannNachfordern, pokerChance, pokerBetraege, nachfordern } from '../kern/sponsoren.js';
 
 const W = { x: 280, y: 84, b: 720, h: 548, r: 1000, u: 632 };
 export const ART = { sicher: 'Sicher', ausgewogen: 'Ausgewogen', erfolg: 'Viel bei Sieg' };
@@ -19,14 +20,14 @@ export function zeichneSponsorfenster(sz) {
   if (!a && f.antwort?.art !== 'weg') { sz.fenster = null; return; }
   const name = a?.name ?? f.name;
   sz.rein(fensterRahmen(sz, `Angebot: ${platzName(f.slot).replace(/ \(.*/, '')}`, () => zu(sz), W));
-  sz.rein(f.slot === 'haupt' ? trikot(sz, x + 44, W.y + 112, vereinsDaten(st.eigen), name, 84) : firmenlogo(sz, x + 44, W.y + 112, name, 88), passend(fett(sz, x + 112, W.y + 84, name, 36).setOrigin(0, 0.5), 540));
+  sz.rein(['haupt', 'aermel'].includes(f.slot) ? trikot(sz, x + 44, W.y + 112, vereinsDaten(st.eigen), f.slot === 'haupt' ? name : st.verein.sponsoren.haupt?.name, 84, f.slot === 'aermel' ? name : st.verein.sponsoren.aermel?.name) : firmenlogo(sz, x + 44, W.y + 112, name, 88), passend(fett(sz, x + 112, W.y + 84, name, 36).setOrigin(0, 0.5), 540));
   if (!a) { // zu hoch gepokert
     antwort(sz, f.antwort, W.y + 188);
     sz.rein(text(sz, mitte, W.y + 320, 'Die anderen Angebote für diesen Platz gelten weiter.', 28, T.text2).setOrigin(0.5));
     sz.rein(hauptknopf(sz, mitte, W.u - 44, 300, 48, 'Zurück', () => zu(sz)));
     return;
   }
-  sz.rein(text(sz, x + 112, W.y + 112, `${ART[a.art]}, ${a.laufzeit} ${a.laufzeit === 1 ? 'Saison' : 'Saisons'}`, 24, T.text2).setOrigin(0, 0.5));
+  sz.rein(text(sz, x + 112, W.y + 112, `${ART[a.art]}, ${a.laufzeit} ${a.laufzeit === 1 ? 'Saison' : 'Saisons'}${f.slot === 'name' ? `, „${stadionName(st, name)}“${a.treu ? '' : `, kostet ${VEREIN.stadionnameFans} Fanpunkte`}` : ''}`, 24, T.text2).setOrigin(0, 0.5));
   sz.rein(passend(text(sz, x + 112, W.y + 136, zwielichtig(name) ? 'Zwielichtig: kostet Fans, stellt keine Fragen' : `Wunsch: ${wunschName(name)} (${wunschText(st, name)})`, 24, zwielichtig(name) ? T.schlecht : T.text2).setOrigin(0, 0.5), 560));
   [['je Spieltag', euro(a.betrag)], ['je Sieg', euro(a.praemie)], ['Saison, geschätzt', euro(saisonWert(st, a))]].forEach(([n, w], i) =>
     sz.rein(zahl(sz, x + 112 + i * 224, W.y + 184, w, 36, i === 2 ? T.akzent : T.text).setOrigin(0.5), text(sz, x + 112 + i * 224, W.y + 210, n, 24, T.text2).setOrigin(0.5)));

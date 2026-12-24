@@ -12,6 +12,11 @@ const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
 const REGELN = VEREIN.sponsorLaune;
 export const PLAETZE = SPONSOR_PLAETZE.map(([id]) => id);
 export const platzName = id => SPONSOR_PLAETZE.find(([p]) => p === id)?.[1] ?? id;
+export const jePlatz = fn => Object.fromEntries(PLAETZE.map(k => [k, fn(k)]));
+// Welche Werbeplätze es in einer Liga gibt und welchen Anteil sie wert sind. PLAETZE enthält immer alle.
+const anteile = stufe => VEREIN.sponsorPlaetze.findLast(x => stufe >= x.ab);
+export const offenePlaetze = stand => PLAETZE.filter(k => anteile(stufeVon(stand))[k]);
+export const platzAb = slot => VEREIN.sponsorPlaetze.find(x => x[slot]).ab; // Ligastufe, ab der es den Platz gibt
 const flaeche = slot => (slot === 'haupt' ? 'haupt' : 'bande');
 
 // ---------- Firmen ----------
@@ -41,7 +46,7 @@ function firmenName(stand, r, branchen, vergeben) {
 export function angebote(stand, r, slot, treue = null) {
   const v = stand.verein, n = ligaIds(stand).length, l = ligaDaten(stufeVon(stand)), liga = l.sponsor * begrenze(Math.pow(v.anhang / l.zuschauer, 0.4), 0.7, 1.7); // große Vereine sind für Sponsoren mehr wert
   const p = stand.abschluss?.platz ?? (stand.spieltag ? platz(stand) : (n + 1) / 2);
-  const wert = (0.8 + 0.4 * v.fans / 100) * (1 + 0.3 * ((n + 1) / 2 - p) / n) * (v.stadion.flutlicht ? VEREIN.flutlichtSponsor : 1) * liga * (0.92 + r.zahl() * 0.16) * (slot === 'haupt' ? 1 : VEREIN.sponsorBande);
+  const wert = (0.8 + 0.4 * v.fans / 100) * (1 + 0.3 * ((n + 1) / 2 - p) / n) * (v.stadion.flutlicht ? VEREIN.flutlichtSponsor : 1) * liga * (0.92 + r.zahl() * 0.16) * anteile(stufeVon(stand))[slot];
   const vergeben = new Set(PLAETZE.flatMap(k => [v.sponsoren[k]?.name, ...v.sponsorAngebote[k].map(a => a.name)])), wuensche = new Set();
   if (treue) { vergeben.add(treue.name); wuensche.add(wunschVon(treue.name)); }
   const branchen = [BRANCHEN, BRANCHEN_REGION, BRANCHEN_LAND][ebene(stand)], dunkel = r.zahl() < VEREIN.zwielicht.chance ? r.wahl(['sicher', 'erfolg']) : '';
@@ -60,11 +65,19 @@ export function sponsorAnnehmen(stand, slot, nr) {
   v.sponsoren[slot] = vertragAus(a, stand.saison + a.laufzeit - 1);
   v.sponsorAngebote[slot] = []; v.sponsorLeer[slot] = 0;
   if (zwielichtig(a.name)) v.fans = begrenze(v.fans - VEREIN.zwielicht.fans[flaeche(slot)], 0, 100);
+  if (slot === 'name' && !a.treu) v.fans = begrenze(v.fans - VEREIN.stadionnameFans, 0, 100); // wer schon dran steht, regt niemanden mehr auf
   return { ok: true, grund: `${a.name} ist neuer Sponsor (${platzName(slot)}) bis ${v.sponsoren[slot].bis}.` };
 }
 
-// Firmen auf den Banden im Stadionbild (ui/werbung.js)
-export const bandenFirmen = stand => ({ nord: stand.verein.sponsoren.bande1?.name ?? null, sued: stand.verein.sponsoren.bande2?.name ?? null });
+// Stadionname nach dem Sponsor, etwa „Tannmann-Arena“. Ohne Vertrag null.
+export function stadionName(stand, firma = stand.verein.sponsoren.name?.name) {
+  return firma ? `${firma.split(' ').slice(1).join(' ')}-${['Sportplatz', 'Stadion', 'Arena'][stand.verein.stadion.umzug]}` : null;
+}
+// Firmen im Stadionbild (ui/werbung.js): Banden, Mannschaftsbus und Name an der Fassade
+export function bandenFirmen(stand) {
+  const s = stand.verein.sponsoren, von = k => s[k]?.name ?? null;
+  return { nord: von('bande1'), sued: von('bande2'), bus: von('bus'), name: von('name'), schild: stadionName(stand) };
+}
 
 // ---------- Nachfordern ----------
 // Je Werbeplatz einmal: Das Spiel zeigt die Chance vorher. Sagt die Firma ja, zahlt sie mehr, startet aber ungeduldiger.
@@ -88,25 +101,30 @@ export function nachfordern(stand, slot, nr, id) {
   return { ok: true, art: 'nein', satz: r.wahl(ANTWORTEN.nein) };
 }
 // Nach jedem Spieltag: leere Plätze bekommen Angebote, nach zwei Spieltagen ohne Wahl unterschreibt der Assistent.
+// Den Stadionnamen verkauft er nie. Bei vielen Plätzen auf einmal kommt ein Sammelbrief.
 export function sponsorenPruefen(stand, r) {
-  const v = stand.verein;
-  for (const slot of PLAETZE) {
+  const v = stand.verein, neu = [], auto = [], tage = VEREIN.sponsorAutoNach;
+  for (const slot of offenePlaetze(stand)) {
     if (v.sponsoren[slot]) continue;
     if (!v.sponsorAngebote[slot].length) {
       const treue = v.sponsorTreue?.[slot] ?? null;
       v.sponsorAngebote[slot] = angebote(stand, r, slot, treue); v.sponsorLeer[slot] = 0;
-      const werte = { platz: platzName(slot), tage: VEREIN.sponsorAutoNach };
-      if (treue) schreibePost(stand, 'sponsorTreue', { ...werte, name: treue.name, prozent: Math.round((treue.faktor - 1) * 100) });
-      else schreibePost(stand, 'sponsorAngebot', werte);
+      if (treue) schreibePost(stand, slot === 'name' ? 'sponsorNameTreue' : 'sponsorTreue', { platz: platzName(slot), tage, name: treue.name, prozent: Math.round((treue.faktor - 1) * 100), fans: VEREIN.stadionnameFans });
+      else if (slot === 'name') schreibePost(stand, 'sponsorName', { fans: VEREIN.stadionnameFans });
+      else neu.push(platzName(slot));
       continue;
     }
-    if (++v.sponsorLeer[slot] >= VEREIN.sponsorAutoNach) {
+    v.sponsorLeer[slot] = Math.min(99, v.sponsorLeer[slot] + 1);
+    if (slot !== 'name' && v.sponsorLeer[slot] >= tage) {
       const serioes = v.sponsorAngebote[slot].filter(x => !zwielichtig(x.name)); // davon gibt es immer mindestens eine
       sponsorAnnehmen(stand, slot, (serioes.find(x => x.art === 'ausgewogen') ?? serioes[0]).nr);
-      const s = v.sponsoren[slot];
-      schreibePost(stand, 'sponsorAuto', { name: s.name, platz: platzName(slot), betrag: euro(s.betrag), praemie: euro(s.praemie), bis: s.bis });
+      auto.push(slot);
     }
   }
+  if (neu.length > 2) schreibePost(stand, 'sponsorViele', { anzahl: neu.length, plaetze: neu.join(', '), tage });
+  else for (const platz of neu) schreibePost(stand, 'sponsorAngebot', { platz, tage });
+  if (auto.length > 2) schreibePost(stand, 'sponsorAutoViele', { liste: auto.map(k => `${v.sponsoren[k].name} (${platzName(k)})`).join(', ') });
+  else for (const k of auto) { const s = v.sponsoren[k]; schreibePost(stand, 'sponsorAuto', { name: s.name, platz: platzName(k), betrag: euro(s.betrag), praemie: euro(s.praemie), bis: s.bis }); }
   delete v.sponsorTreue; // gilt nur für die Angebote direkt nach dem Vertragsende
 }
 // Der Vertrag endet (Laufzeit oder Ligawechsel). Eine zufriedene Firma bietet gleich wieder mit.

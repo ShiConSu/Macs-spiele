@@ -6,7 +6,7 @@ import { comicOrt } from '../ui/comicstadion.js';
 import { balkenOrt } from '../daten/baustelle.js';
 import { BILD_B } from '../daten/stadionbild.js';
 import { text, fett, zahl, knopf, tafel, zeile, balken, umschalter, passend, INHALT, KNOPF_H, T, F, K } from '../ui.js';
-import { STADION, AKTIONEN } from '../daten/inhalte.js';
+import { STADION, AKTIONEN, LIGEN } from '../daten/inhalte.js';
 import { VEREIN } from '../daten.js';
 import { shirtEinkauf, bestellMenge } from '../kern/geld.js';
 import { zeichneVorstand } from './vorstand.js';
@@ -17,7 +17,7 @@ import { oeffneSponsorfenster, ART } from './sponsorfenster.js';
 import { trikot } from '../ui/werbung.js';
 import { firmenlogo } from '../ui/firmenlogo.js';
 import {
-  PLAETZE, platzName, bandenFirmen, zwielichtig, wunschName, wunschText, festBetrag, siegPraemie, saisonWert, launeStufe, launeFolge
+  offenePlaetze, platzAb, stadionName, platzName, bandenFirmen, zwielichtig, wunschName, wunschText, festBetrag, siegPraemie, saisonWert, launeStufe, launeFolge
 } from '../kern/sponsoren.js';
 import {
   kapazitaet, zuschauer, bauen, naechsteStufe, setzePreis, bestellen, aktionPlanen, aktionMoeglich,
@@ -78,20 +78,32 @@ function finanzen(sz) {
 // ---------- Sponsoren ----------
 // Je Werbeplatz eine Zeile. Mit Vertrag: Logo, Wunsch, Laune und Geld. Frei: drei Angebote nebeneinander zum Vergleichen.
 function sponsoren(sz) {
-  const v = sz.stand.verein, h = (H - 32) / 3;
-  PLAETZE.forEach((slot, i) => {
+  const st = sz.stand, v = st.verein, h = (H - 32) / 3, offen = offenePlaetze(st), frei = k => !v.sponsoren[k] && v.sponsorAngebote[k].length > 0;
+  let zeilen = offen;
+  if (offen.length > 3) {
+    const seiten = [['trikot', offen.includes('name') ? 'Trikot und Stadion' : 'Trikot', ['haupt', 'aermel', 'name']], ['banden', offen.includes('bus') ? 'Banden und Bus' : 'Banden', ['bande1', 'bande2', 'bus']]];
+    const aktiv = seiten.find(s => s[0] === sz.sponsorSeite) ?? seiten.find(s => s[2].some(k => k !== 'name' && frei(k))) ?? seiten[0];
+    zeilen = aktiv[2];
+    sz.rein(umschalter(sz, R - 480, 60, 480, 32, seiten.map(([id, name, l]) => [id, name + (l.some(frei) ? ` (${l.filter(frei).length} frei)` : '')]), aktiv[0], id => { sz.sponsorSeite = id; sz.neu(); }));
+  } else sz.rein(text(sz, R, 76, `Ab der ${LIGEN[platzAb('aermel')].kurz}: Werbung auf dem Ärmel`, 24, T.leise).setOrigin(1, 0.5));
+  zeilen.forEach((slot, i) => {
     const y = Y + i * (h + 16);
     sz.rein(tafel(sz, X, y, B, h));
+    if (!offen.includes(slot)) { // Ausblick auf höhere Ligen
+      sz.rein(text(sz, X + 24, y + 34, platzName(slot), 24, T.text2).setOrigin(0, 0.5), text(sz, X + 24, y + 64, `Gibt es ab der ${LIGEN[platzAb(slot)].kurz}`, 28, T.leise).setOrigin(0, 0.5));
+      return;
+    }
     if (v.sponsoren[slot]) sponsorVertrag(sz, slot, y, h); else sponsorAngebote(sz, slot, y, h);
   });
 }
 const launeFarbe = l => (l >= VEREIN.sponsorLaune.verlaengertAb ? [F.gut, T.gut] : l >= VEREIN.sponsorLaune.kuerztUnter ? [F.gelb, T.gelb] : [F.schlecht, T.schlecht]);
 function sponsorVertrag(sz, slot, y, h) {
   const st = sz.stand, s = st.verein.sponsoren[slot], x1 = X + 156, x2 = X + 556, x3 = X + 948, b2 = 344, [flaeche, schrift] = launeFarbe(s.laune);
-  sz.rein(slot === 'haupt' ? trikot(sz, X + 80, y + h / 2, vereinsDaten(st.eigen), s.name, 122) : firmenlogo(sz, X + 80, y + h / 2, s.name, 104));
+  sz.rein(slot === 'haupt' ? trikot(sz, X + 80, y + h / 2, vereinsDaten(st.eigen), s.name, 114, st.verein.sponsoren.aermel?.name) : firmenlogo(sz, X + 80, y + h / 2, s.name, 104));
   sz.rein(text(sz, x1, y + 34, platzName(slot), 24, T.text2).setOrigin(0, 0.5));
   sz.rein(passend(fett(sz, x1, y + 68, s.name, 36).setOrigin(0, 0.5), 380));
   sz.rein(text(sz, x1, y + 102, `Vertrag bis ${s.bis}`, 24, T.text2).setOrigin(0, 0.5));
+  if (slot === 'name') sz.rein(passend(fett(sz, x1, y + 132, stadionName(st), 28, T.akzent).setOrigin(0, 0.5), 380));
   // Wunsch und Laune
   sz.rein(text(sz, x2, y + 34, 'Wunsch', 24, T.text2).setOrigin(0, 0.5), fett(sz, x2 + 72, y + 34, wunschName(s.name), 28).setOrigin(0, 0.5));
   if (s.zuletzt) sz.rein(text(sz, x2 + b2, y + 34, s.zuletzt === 'ja' ? 'zuletzt erfüllt' : 'zuletzt verfehlt', 24, s.zuletzt === 'ja' ? T.gut : T.schlecht).setOrigin(1, 0.5));
@@ -106,7 +118,8 @@ function sponsorVertrag(sz, slot, y, h) {
 function sponsorAngebote(sz, slot, y, h) {
   const st = sz.stand, v = st.verein, rest = Math.max(1, VEREIN.sponsorAutoNach - v.sponsorLeer[slot]), b = 330;
   sz.rein(text(sz, X + 24, y + 34, platzName(slot).replace(/ \(.*/, ''), 24, T.text2).setOrigin(0, 0.5), fett(sz, X + 24, y + 64, 'Platz ist frei', 28, T.gelb).setOrigin(0, 0.5));
-  sz.rein(text(sz, X + 24, y + 88, `Der Assistent wählt\nin ${rest} ${rest === 1 ? 'Spieltag' : 'Spieltagen'} ${v.sponsorAngebote[slot].some(a => a.art === 'ausgewogen') ? 'das\nausgewogene' : 'ein'} Angebot.`, 24, T.leise));
+  if (slot === 'name') sz.rein(text(sz, X + 24, y + 88, `Ein neuer Name\nkostet ${VEREIN.stadionnameFans} Fanpunkte.\nHier wählst nur du.`, 24, T.leise));
+  else sz.rein(text(sz, X + 24, y + 88, `Der Assistent wählt\nin ${rest} ${rest === 1 ? 'Spieltag' : 'Spieltagen'} ${v.sponsorAngebote[slot].some(a => a.art === 'ausgewogen') ? 'das\nausgewogene' : 'ein'} Angebot.`, 24, T.leise));
   v.sponsorAngebote[slot].forEach((a, j) => {
     const x = X + 220 + j * (b + 8), yy = y + 10, dunkel = zwielichtig(a.name);
     sz.rein(zeile(sz, x, yy, b, h - 20, { aktion: () => oeffneSponsorfenster(sz, slot, a.nr) })).angebot = a.nr;
@@ -132,7 +145,7 @@ function stadion(sz) {
   const ya = Y + hb + 44, info = sz.stadionInfo && naechsteStufe(s, sz.stadionInfo) ? ausbauNutzen(s, sz.stadionInfo) : null;
   if (info) sz.rein(text(sz, X + 24, ya - 10, info.lang, 24, T.text2, { wordWrap: { width: lb - 48 } })); // angetippter Ausbau
   else {
-    sz.rein(fett(sz, X + 24, ya, `${tausend(kap.steh + kap.sitz)} Plätze`, 28).setOrigin(0, 0.5));
+    sz.rein(fett(sz, X + 24, ya, `${stadionName(s) ? stadionName(s) + ', ' : ''}${tausend(kap.steh + kap.sitz)} Plätze`, 28).setOrigin(0, 0.5));
     if (!au) sz.rein(text(sz, X + 24, ya + 36, 'Nach dem ersten Heimspiel steht hier, wie voll es war.', 24, T.text2).setOrigin(0, 0.5));
     else {
       const ohne = au.ohneSteh + au.ohneSitz;
