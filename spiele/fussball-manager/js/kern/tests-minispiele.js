@@ -10,6 +10,8 @@ import { EREIGNISSE } from '../daten/medien.js';
 import { PRUEFER, BELEGE, neuePruefung, schritt, ablegen, beleg, ordnung, ergebnis, bilanz } from './pruefer.js';
 
 import { SCHWALBE, neueSchule, schritt as sprung, druecke, lasse, plan, laufDauer, flugDauer, anteil as glaubwuerdig, ergebnis as schulErgebnis, bilanz as schulBilanz } from './schwalbe.js';
+import { PHRASE, neueRunde, aufgabe, waehle, schritt as frage, ergebnis as phrasenErgebnis, bilanz as phrasenBilanz, satz } from './phrasen.js';
+import { PHRASEN, ZITATE, KETTEN, FRAGEN } from '../daten/phrasen.js';
 import { schreibePost } from './liga.js';
 import { startKasse } from './geld.js';
 import { vorstandsLaune } from './vorstand.js';
@@ -44,6 +46,17 @@ function schulSpieler(seed, fehler, schreien = 'gut') {
   }
   return p;
 }
+// Testspieler: liest start + karte Sekunden je Antwort und kennt so viele Phrasen; blind tippt sofort irgendwas
+function phrasenSpieler(seed, { start, karte = 0, kennt = 1, blind = false }) {
+  const p = neueRunde(seed), r = zufall(seed * 7 + 1); let nr = -1, zuege = [];
+  while (!p.fertig) {
+    const a = aufgabe(p);
+    if (p.nr !== nr && p.phase === 'frage') { nr = p.nr; const f = () => 0.75 + r.zahl() * 0.5; let t = (start + karte * a.karten.length) * f(); zuege = (a.art === 'kette' ? a.teile : [a.ende]).map((x, i) => { const k = blind || r.zahl() > kennt ? r.ganz(0, a.karten.length - 1) : a.karten.indexOf(x); if (i) t += 0.75 * f(); return [t, k]; }); }
+    if (p.phase === 'frage' && zuege.length && p.t >= zuege[0][0]) waehle(p, zuege.shift()[1]);
+    frage(p, DT); p.meldungen.length = 0;
+  }
+  return p;
+}
 const anteil = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1)).filter(Boolean).length / n;
 
 export function minispielTests(ok) {
@@ -70,6 +83,13 @@ export function minispielTests(ok) {
   ok('Schwalbe: Nichtstun läuft von allein zu Ende und fällt durch', (() => { const p = neueSchule(1); for (let i = 0; i < 60 * 60 && !p.fertig; i++) sprung(p, DT); return p.fertig && schulErgebnis(p) === 'abgebrannt' && glaubwuerdig(p) === 0 && p.gesamt < 40; })());
   ok('Schwalbe: wer beim Landen schon drückt, schreit sofort los, wer vorher loslässt, nicht', (() => { const los = halten => { const p = neueSchule(3); while (p.t < laufDauer(p) * SCHWALBE.ziel) sprung(p, DT); druecke(p); druecke(p); druecke(p); if (!halten) lasse(p); for (let i = 0; i < 200 && p.phase === 'flug'; i++) sprung(p, DT); return p.phase === 'schrei' && p.schreit; }; return los(true) && !los(false); })());
   ok('Schwalbe: zu frühes Klicken im Anlauf zählt nicht, ein zweiter Klick im Flug auch nicht', (() => { const p = neueSchule(2); sprung(p, 0.1); const frueh = druecke(p); while (p.t < laufDauer(p) * SCHWALBE.ziel) sprung(p, DT); druecke(p); sprung(p, 0.1); druecke(p); const n = p.noten[1]; sprung(p, 0.4); return !frueh && p.noten[0] === 10 && !druecke(p) && p.noten[1] === n; })());
+  const phrasenNote = (n, art, spieler) => anteil(n, s => phrasenErgebnis(phrasenSpieler(s, spieler)) === art);
+  ok('Phrasenschwein: ein normaler Spieler schafft in etwa 70 von 100 Runden die Bestnote', (x => x >= 0.6 && x <= 0.85)(phrasenNote(150, 'held', { start: 1.1, karte: 0.4, kennt: 0.94 })));
+  ok('Phrasenschwein: blindes Tippen schafft nie die Bestnote und fällt meistens durch', phrasenNote(60, 'held', { start: 0.4, blind: true }) === 0 && phrasenNote(60, 'abgebrannt', { start: 0.4, blind: true }) >= 0.85);
+  ok('Phrasenschwein: Schweigen läuft von allein zu Ende und fällt durch', (() => { const p = phrasenSpieler(1, { start: 99 }), b = phrasenBilanz(p); return phrasenErgebnis(p) === 'abgebrannt' && b.anteil === 0 && b.zahlen.join() === `0,0,0,${PHRASE.fragen}` && b.titel.includes('verstummt'); })());
+  ok('Phrasenschwein: ein Versprecher wird wörtlich zur Schlagzeile', (() => { const p = neueRunde(3), a = aufgabe(p), i = a.karten.findIndex(k => k !== a.ende); waehle(p, i); return phrasenBilanz(p).titel === `Trainer: „${satz(a.anfang, a.karten[i])}“`; })());
+  ok('Phrasenschwein: zuletzt gespielte Phrasen kommen nicht gleich wieder', (() => { const eins = neueRunde(5).plan.map(a => a.id); return neueRunde(6, eins).plan.every(a => !eins.includes(a.id)); })());
+  ok('Phrasenschwein: jede Phrase nur einmal, richtiges Ende nie unter den falschen, alle Texte passen auf ihre Karte', (() => { const l = [...PHRASEN, ...ZITATE]; return new Set(l.map(x => x[0])).size === l.length && l.every(([a, e, f]) => a.endsWith('…') && f.length === 3 && !f.includes(e) && [e, ...f].every(x => x.length <= 24)) && KETTEN.every(([t, x]) => t.length === 3 && !t.includes(x)) && FRAGEN.every(x => x.length <= 32); })());
   ok('Vorstand und Buchhalter: Gesicht passt zu Vertrauen und Kasse', (() => { const X = neuesSpiel(2010), k = karriere(X), l = [80, 60, 40].map(v => { k.vertrauen = v; return vorstandsLaune(X); }), start = buchhalterLage(X).laune; X.verein.verlauf = [1, 2].map(t => ({ saison: X.saison, spieltag: t, saldo: 1e6 })); const plus = buchhalterLage(X).laune; X.kasse = -1; return l.join() === 'gut,mittel,schlecht' && start === 'mittel' && plus === 'gut' && buchhalterLage(X).laune === 'schlecht'; })());
   ok('Vorstand: sein Gesicht steht im Brief und übersteht das Speichern', (() => { const X = neuesSpiel(2011), pl = {}, la = { setItem: (k, v) => { pl[k] = v; }, getItem: k => pl[k] ?? null }; schreibePost(X, 'antragNein', { text: 'Nein.' }); speichern(X, 1, la); return X.post[0].laune === 'schlecht' && laden(1, la).post[0].laune === 'schlecht'; })());
 

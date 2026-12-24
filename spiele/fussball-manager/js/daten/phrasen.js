@@ -63,7 +63,6 @@ export const ZITATE = [
   ['Das habe ich ihm dann auch …', 'verbal gesagt', ['schriftlich gegeben', 'vorgesungen', 'verschwiegen']],
   ['Ich bin körperlich und …', 'physisch topfit', ['geistig topfit', 'finanziell topfit', 'seelisch müde']],
   ['Die Sanitäter legten mir sofort eine …', 'Invasion', ['Infusion', 'Decke hin', 'Rechnung vor']],
-  ['Der Ball ist rund. Wäre er eckig, wäre er …', 'ein Würfel', ['kaputt', 'billiger', 'beleidigt']],
   ['Ich sage nur ein Wort: …', 'Vielen Dank', ['Danke', 'Nein', 'Kartoffelsalat']],
   ['Für mich gibt es nur entweder voll oder …', 'ganz', ['gar nicht', 'leer', 'halb']],
   ['Die Lage ist aussichtslos, aber nicht …', 'kritisch', ['hoffnungslos', 'meine Schuld', 'im Fernsehen']],

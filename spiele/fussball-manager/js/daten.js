@@ -137,9 +137,7 @@ export const ENTWICKLUNG = {
 // Meilenstein 7: Medien und Ereignisse (Texte in daten/medien.js).
 export const MEDIEN = {
   ereignisChance: 0.32,  // je Spieltag: Wahrscheinlichkeit für ein neues Ereignis (höchstens eins offen)
-  presseChance: 0.2,     // Pressefrage vor gewöhnlichen Spielen
-  presseAbstand: 2,      // mindestens so viele Spieltage zwischen zwei Pressefragen
-  presseChanceBesonders: 0.6, // vor Spitzenspiel, Kellerduell, Serie, klarem Favoriten oder Außenseiter
+  presseJeSaison: 3,     // Pressekonferenzen je Saison (Mini-Game), möglichst vor Spitzenspiel, Kellerduell, Serie, klarem Favoriten oder Außenseiter
   favorit: 1.5,          // so viel stärker (Schnitt der besten Elf) gilt als klarer Favorit
   geld: 0.3,             // Beträge der Ereignisse (daten/medien.js) mal diesem Wert gelten in der Kreisliga
   zeitungMax: 80         // so viele Schlagzeilen bleiben im Archiv

@@ -1,6 +1,6 @@
 // Mini-Game „Das Phrasenschwein“: Pressekonferenz, neun Reporterfragen, Abwehr mit leeren Fußballphrasen. Karten antippen oder Tasten 1 bis 4.
 // Hauptfigur ist das Phrasenschwein mit Glasbauch, für jede Phrase fällt eine Münze hinein. Regeln in kern/phrasen.js, Texte in daten/phrasen.js,
-// gemalte Bilder phrasen_* (Bogen und ein Presseraum je Ort). Noch NICHT im Spiel verdrahtet, nur als private Probe. Start wie Brand aus szenen/krisenpost.js.
+// gemalte Bilder phrasen_* (Bogen und ein Presseraum je Ort). Start wie Brand aus szenen/krisenpost.js.
 import { fett, ton } from '../ui.js';
 import { FT, FF, TAKT, ruhig, ladeKulisse, filmtitel, papier, sprechblase, altfilm, startkarte, abspann, filmfenster, filmanzeige } from '../ui/lehrfilm.js';
 import { PHRASE, neueRunde, schritt, waehle, aufgabe, geduld, gesagt, fuellung, ergebnis, bilanz, schlagzeile } from '../kern/phrasen.js';
@@ -9,9 +9,10 @@ export const PHRASEN_TOENE = ['phrasen_muenze', 'phrasen_oink', 'phrasen_kamera'
 const SCHWEIN = { x: 112, y: 512, start: 1010 }, LEUTE = [[665, 312], [890, 306], [1125, 304]], KLEIN = 1 / 1.5, // Schwein: Mitte des Bauchfensters, Leute: Fußpunkt (hinter dem Zettel)
   HALTUNG = { normal: 'ruhig', froh: 'froh', panik: 'panik', stumm: 'stumm', jubel: 'jubel', scham: 'scham' }, STAPEL = [[36, 3], [22, 4], [8, 4], [-6, 4], [-20, 3]].flatMap(([y, n]) => Array.from({ length: n }, (_, i) => [(i - (n - 1) / 2) * 20, y])),
   ZETTEL = { x: 790, y: 348, b: 900, h: 132 }, KARTE = { x: [562, 1018], y: [488, 588], b: 436, h: 84 };
-const TITEL = { held: 'Nichts gesagt, alles richtig!', glimpflich: 'Fast nichts verraten', abgebrannt: 'Um Kopf und Kragen!' };
+const TITEL = { held: 'Nichts verraten!', glimpflich: 'Fast nichts verraten', abgebrannt: 'Um Kopf und Kragen!' };
 const GAEHN = ['Ah ja …', 'Schreib ich hin.', 'Hm. Danke.', 'Gähn!', 'Wie immer.'], FREUDE = ['Das ist die Schlagzeile!', 'Bitte noch mal!', 'Hast du das?!', 'Titelseite!'];
 
+let zuletzt = []; // Phrasen der letzten Runden, damit sich in einer Sitzung möglichst nichts wiederholt
 export class Phrasen extends Phaser.Scene {
   constructor() { super('Phrasen'); }
   init(d) { this.daten = d ?? {}; }
@@ -21,7 +22,7 @@ export class Phrasen extends Phaser.Scene {
   create() {
     if (this.ladefehler) { this.daten.zurueck(); return; }
     filmfenster(this);
-    this.p = neueRunde(this.daten.seed ?? 1, this.daten.zuletzt ?? []); this.uhr = 0; this.laeuft = false; this.karten = []; this.laune = 'normal'; this.schweinStand = ''; this.muenzen = 0; this.karte = null; this.stand = 0; this.schweinY = SCHWEIN.y;
+    this.p = neueRunde(this.daten.seed ?? 1, zuletzt); zuletzt = [...zuletzt, ...this.p.plan.map(a => a.id)].slice(-45); this.uhr = 0; this.laeuft = false; this.karten = []; this.laune = 'normal'; this.schweinStand = ''; this.muenzen = 0; this.karte = null; this.stand = 0; this.schweinY = SCHWEIN.y;
     this.welt = this.add.container(0, 0); this.welt.add(this.add.image(640, 360, `phrasen_${this.ort}_hintergrund`).setDisplaySize(1280, 720));
     this.leute = LEUTE.map(([x, y], i) => { const g = this.teil(`reporter${i}_wartet`, x, y).setOrigin(0.5, 1); this.welt.add(g); return g; });
     this.figur = this.teil('schwein_ruhig', 0, 0).setOrigin(190 / 670, 335 / 610);

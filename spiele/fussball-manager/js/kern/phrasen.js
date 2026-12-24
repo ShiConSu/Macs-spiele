@@ -10,7 +10,7 @@ export const PHRASE = {
   zeit: [6.5, 6, 7.5, 9.5, 5, 6.8, 8.5, 4.5, 6.3],  // Sekunden Geduld der Reporter
   schnell: 0.4, langsam: 6,                         // bis zu diesem Anteil der Zeit 10 Punkte, danach fallend bis 6
   pause: 1.3, pauseFalsch: 2.1,                     // so lange steht das Ergebnis (Versprecher länger, damit man ihn lesen kann)
-  stufen: { held: 0.8, glimpflich: 0.5 }
+  stufen: { held: 0.85, glimpflich: 0.5 }
 };
 
 function mische(r, liste) { const a = [...liste]; for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(r.zahl() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; }
@@ -67,4 +67,4 @@ export function schlagzeile(p) {
   return p.zeugnis.some(z => z.urteil === 'stumm') ? 'Trainer verstummt mitten im Interview' : 'Trainer redet lange und sagt nichts';
 }
 // Für die Mail: Phrasen gesessen, davon blitzschnell, Versprecher, verstummt
-export const bilanz = p => { const n = f => p.zeugnis.filter(f).length; return { anteil: Math.round(fuellung(p) * 100), zahlen: [n(z => z.urteil === 'phrase'), n(z => z.punkte === 10), n(z => z.urteil === 'versprecher'), n(z => z.urteil === 'stumm')] }; };
+export const bilanz = p => { const n = f => p.zeugnis.filter(f).length; return { anteil: Math.round(fuellung(p) * 100), titel: schlagzeile(p), zahlen: [n(z => z.urteil === 'phrase'), n(z => z.punkte === 10), n(z => z.urteil === 'versprecher'), n(z => z.urteil === 'stumm')] }; };

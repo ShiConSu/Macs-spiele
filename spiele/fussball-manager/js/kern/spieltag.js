@@ -51,7 +51,7 @@ export function starteSpieltag(stand) {
   for (const v of Object.values(stand.vereine)) if (v.id !== stand.eigen) besteElf(v);
   const eigen = eigenerVerein(stand);
   if (!pruefeAufstellung(eigen).ok) { ersetzeAusfaelle(eigen); if (!pruefeAufstellung(eigen).ok) besteElf(eigen); }
-  const presse = vorDemSpiel(stand); // offene Ereignisse bekommen ihre Standardwahl
+  vorDemSpiel(stand); // offene Ereignisse bekommen ihre Standardwahl
   const r = zufall(stand.zufall), seed = r.ganz(1, 2 ** 31);
   stand.zufall = r.s;
   stand.lauf = {
@@ -62,7 +62,6 @@ export function starteSpieltag(stand) {
   if (meine) meine.moral = grundMoral(stand); // Teamgeist aus dem Trainingslager, Ereignisse und Presse
   if (meine) meine.hz = neuerPlan(stand);
   const sp = meinSpiel(stand);
-  if (sp && presse.gegnerMoral !== 1) sp.seiten[sp.heim === stand.eigen ? 1 : 0].moral = presse.gegnerMoral; // der Gegner liest auch Zeitung
   return stand.lauf;
 }
 
