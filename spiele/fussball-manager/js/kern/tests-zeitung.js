@@ -1,7 +1,10 @@
 // Selbsttest für die Zeitungsausgaben und die Rolle eines Spielers bei Angeboten. Wird von tests.js mit ausgeführt.
 import { neuesSpiel, eigenerVerein, tabelleSortiert, vereinsDaten } from './liga.js';
 import { spieltagSpielen } from './spieltag.js';
-import { medien } from './medien.js';
+import { medien, schlagzeile } from './medien.js';
+import { exportText, importText } from './speicher.js';
+import { EREIGNISSE, ZEITUNG_TEXT } from '../daten/medien.js';
+import { MELDUNGSBILD, STIMMENBILD } from '../daten/zeitungsbild.js';
 import { staerke } from './spieler.js';
 import { rolle } from './transfer.js';
 import { ausgaben, artikel, tabelleAm } from './zeitung.js';
@@ -34,6 +37,13 @@ export function zeitungTests(ok) {
   ok('Zeitung: Artikel passt zum Ergebnis, ohne offene Platzhalter (Sieg, Remis und Niederlage kommen vor)', texte && [...arten].some(x => /sieg/.test(x)) && arten.has('remis') && (arten.has('niederlage') || arten.has('debakel')), [...arten]);
   ok('Zeitung: Tabelle stimmt für den Spieltag der Ausgabe', tabellen);
   ok('Zeitung: Lesen ändert den Spielstand nicht', still);
+
+  // Bilder zu den Meldungen
+  const mitTitel = EREIGNISSE.filter(e => !e.krise && !e.presse && /"schlagzeile/.test(JSON.stringify(e))), ohneBild = mitTitel.filter(e => !MELDUNGSBILD[e.id]).map(e => e.id);
+  ok('Zeitung: jedes Ereignis mit Schlagzeile hat ein kleines Bild, jede Stimme eine Figur', !ohneBild.length && STIMMENBILD.length === ZEITUNG_TEXT.stimme.length, ohneBild);
+  const sp = neuesSpiel(4715); spieltagSpielen(sp); schlagzeile(sp, 'Hund', { thema: 'hund' }); schlagzeile(sp, 'Vorne', { club: sp.eigen });
+  const nach = importText(exportText(sp)), boese = JSON.parse(JSON.stringify(sp)); medien(boese).zeitung[0].club = 'gibtsnicht';
+  ok('Zeitung: Bildangaben überstehen Export und Import, unbekannte Vereine werden abgelehnt', nach.ok && ausgaben(nach.stand)[0].meldungen.some(m => m.thema === 'hund') && ausgaben(nach.stand)[0].meldungen.some(m => m.club === sp.eigen) && !importText(exportText(boese)).ok);
 
   const v = eigenerVerein(leer), rollen = v.kader.map(p => [p, rolle(leer, p)]);
   ok('Angebote: Rolle nennt Stammspieler und den besten Ersatz derselben Position', rollen.filter(([, r]) => r.stamm).length === 11 && rollen.some(([, r]) => !r.stamm) && rollen.some(([, r]) => r.ersatz) &&

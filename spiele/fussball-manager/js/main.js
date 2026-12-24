@@ -12,8 +12,9 @@ import { BREITE, HOEHE } from './daten.js';
 import { SCHAERFE } from './ui/thema.js';
 
 // Erst die Schriften laden (liegen im Repo), damit kein Text mit Ersatzschrift gezeichnet wird.
-const SCHRIFTEN = ['400 20px Barlow', '700 20px Barlow', '400 20px "Barlow Condensed"', '700 20px "Barlow Condensed"'];
-const geladen = document.fonts ? Promise.all(SCHRIFTEN.map(f => document.fonts.load(f))).catch(() => null) : Promise.resolve();
+const SCHRIFTEN = ['400 20px Barlow', '700 20px Barlow', '400 20px "Barlow Condensed"', '700 20px "Barlow Condensed"',
+  '20px Zeitungskopf', '20px Schlagzeile', '400 20px Zeitungstext', '700 20px Zeitungstext', 'italic 20px Zeitungstext'];
+const geladen = document.fonts ? Promise.all(SCHRIFTEN.map(f => document.fonts.load(f, 'A0'))).catch(() => null) : Promise.resolve();
 const warte = new Promise(fertig => setTimeout(fertig, 3000)); // nie länger als 3 Sekunden warten
 await Promise.race([geladen, warte]);
 

@@ -21,7 +21,7 @@ Gefühl in einem Satz: Abendspiel unter Flutlicht – ruhige Konzentration im Tr
 - Positionen stehen als Kürzel (TW, AB, MF, ST) in ruhigem Grau, ohne eigene Farbe
 - Frische: Ring um den Spieler auf dem Feld, Balken in Listen (grün, gelb, rot)
 - Vereinswappen werden aus den Vereinsfarben gezeichnet: sechs Schildformen, zehn Muster, Gold- oder Silberrand, Medaillon mit einem Motiv zum Ortsnamen, ab 80 px ein Band mit dem Kürzel. Kein Verein gleicht einem anderen
-- Zeitung ist bewusst anders: Titelseite auf Papier mit Serifenschrift (Kopf 56, Aufmacher 42, Meldungen 26, Text 24), Fotos einfarbig im Druckraster, dazu Tabelle und Anzeige des Sponsors
+- Zeitung ist bewusst anders: farbige Titelseite auf hellem Papier, Kopf in Fraktur (UnifrakturCook), Schlagzeilen in Playfair Display, Text in Source Serif, Grün #1f5a3a und Rot #a8321f als Druckfarben, gemalte Bilder in Farbe. Kleine Bilder stehen neben den Meldungen
 - Stadionbilder kommen alle aus js/ui/arena.js: räumlich gezeichnet, Ausbau, Zuschauer und Vereinsfarben wie im Spielstand. Mit Flutlicht Nacht und Lichtkegel, ohne Flutlicht Abendrot
 
 ## Mini-Games (Krisen): Lehrfilm der 50er
@@ -84,3 +84,4 @@ Gefühl: Ein fröhlicher Lehrfilm erklärt völlig gelassen, was gerade schiefge
 - 2026-12-23 · Mini-Games bekommen gemalte Kulissen und Figuren (KI, Gemini) statt gezeichneter Lehrfilm-Bilder, zuerst Brand am Grillstand, dann Der Steuerprüfer, Die Schwalbenschule und Das Phrasenschwein · passt zu Stadion, Kabine und Vorstand, und je Liga gibt es einen eigenen Ort
 - 2026-12-24 · Porträts der Talente als Comic-Bilder (KI, Gemini), vier je Eigenheit, graues Trikot vor dunkelblauem Verlauf · das Gesicht zeigt die Eigenheit auf einen Blick (Stirnband, Schirmmütze, Brille, Gähnen, Lachen, Stoppuhr, Schnitzelsemmel, Handy)
 - 2026-12-24 · Mini-Game „Sichtungstag“: gemalte Körper in zwei Staturen und zwei Hautfarben, darauf die 32 Porträtköpfe, die Hautfarbe wird je Kopf gemischt; Eltern in zwei Comic-Feldern oben. Figuren und Bälle in Mini-Games werden immer gemalt, nie per Code gezeichnet · gezeichnete Körper passten nicht zu den Köpfen
+- 2026-12-24 · Zeitung in Farbe statt grauem Druckraster, mit eigenen Schriften, Wappen in der Tabelle, Stimme vom Spielfeldrand und Kleinanzeigen · das alte Blatt wirkte leer und die gemalten Bilder gingen im Raster unter
