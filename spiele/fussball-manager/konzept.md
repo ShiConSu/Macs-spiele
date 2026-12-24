@@ -51,7 +51,7 @@ Was wir aus Tests der Vorbilder lernen: Spieler lieben die Breite (Sport und Wir
 - Wochen- und Saisonübersicht mit einfachen Balken. Pleite heißt Entlassung.
 
 ### 7. Marketing und Fans
-- Sponsoren: Hauptsponsor (Trikot) und Banden, Angebote mit Laufzeit, festem Betrag und Erfolgsprämie. Bessere Liga und Erfolg bringen bessere Angebote.
+- Sponsoren: Hauptsponsor (Trikot) und Banden, Angebote mit Laufzeit, festem Betrag und Erfolgsprämie. Bessere Liga und Erfolg bringen bessere Angebote. Jede Firma hat einen Wunsch (Zuschauer, Tabellenplatz, Tore, Jugend, Fans, Fairness) und eine Laune: Zufriedene verlängern mit Treuebonus, verärgerte zahlen weniger oder steigen aus. Zwielichtige Firmen zahlen mehr, kosten aber Fans.
 - Eintrittspreise je Bereich. Zu teuer heißt leere Ränge, zu billig heißt verschenktes Geld.
 - Fanartikel: Sortiment, Preis und Lagermenge. Ladenhüter kosten, ausverkauft verschenkt Umsatz.
 - Fanzufriedenheit aus Erfolg, Preisen und Aktionen (Familientag, Autogrammstunde, Freibier).

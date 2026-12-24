@@ -8,6 +8,7 @@ import { MEDIEN, WERTE } from '../daten.js';
 import { vereinsDaten, eigenerVerein, platz, tabelleSortiert, naechstesSpiel, buche, euro, stufeVon, schnittStaerke, saisonVorbei, ligaIds } from './liga.js';
 import { staerke } from './spieler.js';
 import { ausbauDef, naechsteStufe, ausbauFertig, gesperrt } from './verein.js';
+import { launeAendern } from './sponsoren.js';
 import { karriere } from './karriere.js';
 import { zufall } from './zufall.js';
 import { jugend } from './jugend.js';
@@ -43,6 +44,7 @@ export function wirkungText(stand, w, wagnis) {
   if (w.fans) teile.push('Fans ' + zahl(w.fans));
   if (w.vertrauen) teile.push('Vorstand ' + zahl(w.vertrauen));
   if (w.ruf) teile.push('Ruf ' + zahl(w.ruf));
+  if (w.laune) teile.push('Sponsor ' + zahl(w.laune));
   if (w.moral && w.moral !== 1) teile.push('Moral ' + zahl(Math.round((w.moral - 1) * 100)) + ' %');
   if (w.frische) teile.push('Frische Team ' + zahl(w.frische));
   if (w.spielerFrische) teile.push('Frische Spieler ' + zahl(w.spielerFrische));
@@ -75,6 +77,7 @@ export function wirkeAus(stand, w, spielerId = 0) {
   if (w.fans && stand.verein) stand.verein.fans = Math.round(begrenze(stand.verein.fans + w.fans, 0, 100) * 10) / 10;
   if (w.vertrauen) k.vertrauen = begrenze(Math.round(k.vertrauen + w.vertrauen), 0, 100);
   if (w.ruf) k.ruf = begrenze(Math.round(k.ruf + w.ruf), 0, 100);
+  if (w.laune) launeAendern(stand, 'haupt', w.laune);
   if (w.moral) m.moral = Math.round(m.moral * w.moral * 1000) / 1000;
   if (w.frische) for (const s of v.kader) s.frische = begrenze(Math.round(s.frische + w.frische), WERTE.frischeMin, 100);
   if (w.spielerFrische) { const s = v.kader.find(x => x.id === spielerId); if (s) s.frische = begrenze(Math.round(s.frische + w.spielerFrische), WERTE.frischeMin, 100); }

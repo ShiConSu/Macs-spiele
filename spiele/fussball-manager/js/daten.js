@@ -60,8 +60,13 @@ export const VEREIN = {
   stufenKosten: { heim: [1, 2, 3], shop: [1, 5, 7.5], internat: [1, 2, 3], parkplatz: [1, 1.5] }, // Kosten je Stufe als Vielfaches der ersten
   imbissStufe: [0, 1, 1.5, 2.5], heimFans: [0, 0.3, 0.5, 0.7], shop: [1, 1.5, 2, 3], internat: [0, 1, 1.5, 2], parkplatz: [1, 1.05, 1.12], // Wirkung je Stufe; Parkplatz: Faktor auf die Zuschauer
   zins: 0.015,                          // Dispozins je Spieltag auf ein Minus
-  sponsorBande: 0.3, sponsorPraemie: 0.17, flutlichtSponsor: 1.12, // Anteil am Trikotsponsor (LIGEN.sponsor); Siegprämie als Anteil des Festbetrags
+  sponsorBande: 0.3, flutlichtSponsor: 1.12, // Anteil einer Bande am Trikotsponsor (LIGEN.sponsor)
+  sponsorArten: { sicher: { fest: 1, praemie: 0.1, laufzeit: 3 }, ausgewogen: { fest: 0.9, praemie: 0.4, laufzeit: 2 }, erfolg: { fest: 0.65, praemie: 0.85, laufzeit: 1 } }, // lohnt sich bis etwa 33 %, bis 55 % und ab 55 % Siegen
   sponsorAutoNach: 2,                   // so viele Spieltage ohne Sponsor, dann unterschreibt der Assistent
+  sponsorQuote: 0.38, sponsorQuoteSpiele: 6, // übliche Siegquote, zählt für die Schätzung wie so viele Spiele
+  zwielicht: { chance: 0.25, mehr: 1.25, fans: { haupt: 4, bande: 2 }, fansJeSpiel: { haupt: 0.3, bande: 0.15 } }, // Chance je Werbeplatz, Aufschlag, Fans bei Unterschrift und je Spieltag
+  sponsorLaune: { start: 60, sieg: 2, niederlage: 1.5, wunsch: 2.5, verfehlt: 2.5, zurMitte: 0.04, // Punkte je Spieltag (0 bis 100), langsam zurück zu 50
+    kuerztUnter: 30, zahltWiederAb: 50, kuerzung: 0.2, gehtUnter: 10, verlaengertAb: 50, begeistertAb: 80, treue: 1.05, treueBegeistert: 1.15 },
   aktionAbstand: 3,                     // Spieltage zwischen zwei gleichen Aktionen
   personalGehalt: [0, 25, 55, 105],     // je Spieltag nach Können 1–3, mal LIGEN.stab (Wirkung: daten/stab.js)
   heizung: 0.02, jugend: 0.6,
