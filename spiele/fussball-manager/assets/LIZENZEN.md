@@ -8,7 +8,7 @@
 | bilder/ball.png | selbst erzeugt mit Python (Pillow) im Studio | eigene Erzeugung, frei | – |
 | Vereinswappen (js/ui/wappen.js) | werden im Spiel gezeichnet: Schildform, Muster, Rand und Band | eigene Erzeugung | erfundene Vereine, keine echten Wappen als Vorlage |
 | Wappenmotive (js/daten/wappen.js), Tickersymbole (js/daten/symbole.js) und Zeichen der Sponsoren (js/daten/sponsoren.js) | Phosphor Icons 2.1.1 aus dem npm-Paket @phosphor-icons/core; Ball, Karten, Pfeile und Pfeife selbst gezeichnet | MIT, Copyright (c) 2023 Phosphor Icons | Lizenztext in PHOSPHOR-LIZENZ.txt |
-| ton/ (alle 36 Töne als .ogg und .mp3) | selbst synthetisiert (Python, NumPy): Stimmen, Klatschen, Pfeifen, Trommeln und Bläser rein rechnerisch, keine Aufnahmen; Melodien selbst geschrieben | eigene Erzeugung, frei | – |
+| ton/ (alle 37 Töne von Stadion und Oberfläche, auch gesang_derby, als .ogg und .mp3) | selbst synthetisiert (Python, NumPy): Stimmen, Klatschen, Pfeifen, Trommeln und Bläser rein rechnerisch, keine Aufnahmen; Melodien selbst geschrieben | eigene Erzeugung, frei | – |
 | schrift/barlow-500.woff2, barlow-700.woff2 | Schrift Barlow (The Barlow Project Authors), Datei aus dem npm-Paket @fontsource/barlow 5.3.1, Teilmenge „latin“ | SIL Open Font License 1.1 | Lizenztext: schrift/OFL.txt |
 | schrift/barlow-condensed-700.woff2, barlow-condensed-800.woff2 | Schrift Barlow Condensed (The Barlow Project Authors), aus @fontsource/barlow-condensed 5.3.1, Teilmenge „latin“ | SIL Open Font License 1.1 | Lizenztext: schrift/OFL.txt |
 | bilder/zeitung/papier.webp, falten.webp | Zeitungspapier und Falten, selbst berechnet (Python, NumPy, OpenCV) | eigene Erzeugung, frei | – |

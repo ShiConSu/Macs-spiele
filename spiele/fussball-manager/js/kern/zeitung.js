@@ -2,6 +2,8 @@
 import { vereinsDaten, ligaIds, leereTabelle, eintragen } from './liga.js';
 import { medien } from './medien.js';
 import { ZEITUNG_TEXT } from '../daten/medien.js';
+import { DERBY_ARTIKEL } from '../daten/derby.js';
+import { istDerby } from './derby.js';
 import { EIGEN_ARTIKEL } from '../daten/eigengewaechs.js';
 
 // Alle Ausgaben, neueste zuerst: { saison, spieltag, titel: [Schlagzeilen, die wichtigste zuerst], meldungen: [dieselben mit Bildangaben: { titel, kopf?, wer?, thema?, club? }], bild?: { kopf, wer } }
@@ -36,7 +38,8 @@ export function artikel(stand, a) {
   const w = { verein: vereinsDaten(stand.eigen).name, gegner: vereinsDaten(zuhause ? e.gast : e.heim).name, ich, du, platz: p, punkte: z.pkt, tore: `${z.tf}:${z.tg}`,
     naechster: naechste ? vereinsDaten(naechste.find(id => id !== stand.eigen)).name : '', wo: naechste?.[0] === stand.eigen ? 'zu Hause' : 'auswärts' };
   const f = t => t.replace(/\{(\w+)\}/g, (_, k) => w[k] ?? '').replace(/(?<!\d)1 Punkten?\b/g, '1 Punkt').replace('Erst 1 Punkt stehen', 'Erst 1 Punkt steht');
-  const satz = [wahl(ZEITUNG_TEXT[art]), wahl(p === 1 ? ZEITUNG_TEXT.erster : p <= n / 3 ? ZEITUNG_TEXT.oben : p > n - n / 4 ? ZEITUNG_TEXT.unten : ZEITUNG_TEXT.mitte, 1), naechste ? wahl(ZEITUNG_TEXT.ausblick, 2) : ZEITUNG_TEXT.ende, wahl(ZEITUNG_TEXT.stimme, 3)].map(f);
+  const derby = istDerby(stand, e.heim, e.gast), ausgang = d > 0 ? 'sieg' : d < 0 ? 'niederlage' : 'remis';
+  const satz = [wahl(derby ? DERBY_ARTIKEL[ausgang] : ZEITUNG_TEXT[art]), wahl(p === 1 ? ZEITUNG_TEXT.erster : p <= n / 3 ? ZEITUNG_TEXT.oben : p > n - n / 4 ? ZEITUNG_TEXT.unten : ZEITUNG_TEXT.mitte, 1), naechste ? wahl(ZEITUNG_TEXT.ausblick, 2) : ZEITUNG_TEXT.ende, wahl(ZEITUNG_TEXT.stimme, 3)].map(f);
   if (a.bild) satz.splice(1, 0, EIGEN_ARTIKEL[nr % EIGEN_ARTIKEL.length].replace('{voll}', a.bild.wer)); // Eigengewächs auf dem Foto
   return { art, satz, tabelle: tab, partien: tag, platz: p, stimme: (nr + 3) % ZEITUNG_TEXT.stimme.length, naechster: naechste ? { id: naechste.find(id => id !== stand.eigen), zuhause: naechste[0] === stand.eigen } : null };
 }

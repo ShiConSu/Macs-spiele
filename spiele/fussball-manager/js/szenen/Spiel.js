@@ -11,6 +11,7 @@ import { HALBZEIT } from '../daten/halbzeit.js';
 import { zeigeHalbzeit } from './halbzeit.js';
 import { WERTE, BREITE, HOEHE } from '../daten.js';
 import { vereinsDaten, stufeVon, saisonVorbei } from '../kern/liga.js';
+import { istDerby } from '../kern/derby.js';
 import { charakter, kapitaenVon } from '../kern/charakter.js';
 import { eigenartSymbol } from '../ui/eigenart.js';
 import {
@@ -48,7 +49,7 @@ export class Spiel extends Phaser.Scene {
     this.ich = this.sp.heim === stand.eigen ? 0 : 1;
     this.r = zufall((stand.lauf.zufall ^ 0x5eed) >>> 0); this.seltenDa = false; this.karten = 0; // nur für die Textauswahl
     this.pause = false; this.tempo = 0; this.fertig = false; this.fenster = null; this.auswahlPlatz = -1; this.bankSeite = 0; this.endText = '';
-    this.pokal = istPokal(stand.lauf);
+    this.pokal = istPokal(stand.lauf); this.derby = !this.pokal && istDerby(stand, this.sp.heim, this.sp.gast);
     this.stufe = stufeVon(stand, this.sp.heim); this.stadion = new Stadion(this, this.stufe, this.ich === 0);
     const b = BREITE, h = HOEHE;
     hintergrund(this);
@@ -78,7 +79,7 @@ export class Spiel extends Phaser.Scene {
     this.taktikKnopf = knopf(this, 1100, ky, 300, kh, '', () => this.zeigeTaktik(), { farbe: K.flaeche });
     this.weiterKnopf = hauptknopf(this, b / 2, ky, 400, kh, '', () => this.verlassen()).setVisible(false);
 
-    if (!stand.lauf.ticker.length) { this.schreibe(this.satz('anpfiff', this.ich), FARBE.normal, 'pfiff'); ton(this, 'anpfiff', 0.8); this.stadion.menge('applaus', 0.5); }
+    if (!stand.lauf.ticker.length) { this.schreibe(this.satz('anpfiff', this.ich), FARBE.normal, 'pfiff'); ton(this, 'anpfiff', 0.8); this.stadion.menge(this.derby ? 'gesang_derby' : 'applaus', this.derby ? this.derbyLaut() : 0.5); }
     this.zeichneAlles();
     this.takt = this.time.addEvent({ delay: 1000, loop: true, callback: () => this.minute() });
     this.taktGeben();
@@ -106,12 +107,14 @@ export class Spiel extends Phaser.Scene {
   // Satz zur Lage aus js/daten/ticker.js. Der Spielstand merkt sich, was schon zu lesen war.
   satz(art, seite, e = {}) {
     const ids = [this.sp.heim, this.sp.gast], tore = this.sp.tore, minute = (this.stand.lauf ?? this.endLauf)?.minute ?? 90, meins = seite === this.ich;
-    let gruppe = art, l = lagen({ tore, seite, minute, stufe: this.stufe, pokal: this.pokal });
-    if (art === 'tor') { gruppe = meins ? 'torWir' : 'torSie'; l = torLagen({ tore, seite, minute, eigene: this.sp.tore_liste.filter(t => t.seite === seite && t.name === e.spieler).length }); }
+    let gruppe = art, l = lagen({ tore, seite, minute, stufe: this.stufe, pokal: this.pokal, derby: this.derby });
+    if (art === 'tor') { gruppe = meins ? 'torWir' : 'torSie'; l = torLagen({ tore, seite, minute, eigene: this.sp.tore_liste.filter(t => t.seite === seite && t.name === e.spieler).length, derby: this.derby }); }
     else if (art === 'ruhe' && !this.seltenDa && this.r.zahl() < 0.08) { this.seltenDa = true; gruppe = 'selten'; }
     else if (art === 'gelb' && this.karten >= 3) l = ['hart'];
     else if (art === 'abpfiff') l = [tore[this.ich] > tore[1 - this.ich] ? 'sieg' : tore[this.ich] < tore[1 - this.ich] ? 'niederlage' : 'remis'];
     else if (art === 'chance' && e.alu) return this.fuelle(waehleSatz(this.stand, this.r, 'chance', ['alu'], true), ids, seite, minute, e);
+    if (this.derby && art === 'anpfiff') return this.fuelle(waehleSatz(this.stand, this.r, 'anpfiff', ['derby'], true), ids, seite, minute, e);
+    if (this.derby && art === 'abpfiff') return this.fuelle(waehleSatz(this.stand, this.r, 'abpfiff', [{ sieg: 'derbySieg', niederlage: 'derbyNiederlage', remis: 'derbyRemis' }[l[0]]], true), ids, seite, minute, e);
     if (e.typ && TICKER[gruppe][e.typ] && this.r.zahl() < 0.5) return this.fuelle(waehleSatz(this.stand, this.r, gruppe, [e.typ], true), ids, seite, minute, e); // sein Charakter zeigt sich
     return this.fuelle(waehleSatz(this.stand, this.r, gruppe, e.lagen ?? l), ids, seite, minute, e);
   }
@@ -189,7 +192,7 @@ export class Spiel extends Phaser.Scene {
   zeichneAlles() {
     const l = this.stand.lauf ?? this.endLauf, sp = this.sp, noch = maxWechselJetzt(l) - this.seite.wechsel;
     this.anzeige.setText(`${sp.tore[0]} : ${sp.tore[1]}`);
-    this.uhr.setText(this.fertig ? this.endText || 'Abpfiff' : istHalbzeit(l) ? 'Halbzeit' : verlaengerungSteht(l) ? 'Verlängerung' : `${minutenText(l)}. Minute`);
+    this.uhr.setText(this.fertig ? this.endText || 'Abpfiff' : istHalbzeit(l) ? 'Halbzeit' : verlaengerungSteht(l) ? 'Verlängerung' : `${this.derby ? 'Derby, ' : ''}${minutenText(l)}. Minute`);
     this.wechselKnopf.beschrifte(noch > 0 ? `Wechseln, noch ${noch}` : 'Umstellen').setAktiv(!this.fertig);
     this.taktikKnopf.beschrifte('Taktik: ' + (TAKTIKEN.find(t => t.id === this.seite.taktik)?.name ?? ''));
     this.zeichneTicker(); this.zeichneVerlauf(l);
@@ -232,7 +235,7 @@ export class Spiel extends Phaser.Scene {
       else this.schreibe(this.satz(e.art, e.seite, e), FARBE.normal, e.art);
     }
     if (!l.plus && !ereignisse.some(e => e.spiel === this.sp) && m % 6 === 4) { this.schreibe(this.satz('ruhe', this.r.ganz(0, 1)), FARBE.leise); this.gesang(); }
-    this.stadion.auf(stimmung({ tore: this.sp.tore, minute: m, pokal: this.pokal }));
+    this.stadion.auf(stimmung({ tore: this.sp.tore, minute: m, pokal: this.pokal, derby: this.derby }));
     if (m >= 87 && Math.abs(this.sp.tore[0] - this.sp.tore[1]) <= 1 && TEMPO[this.tempo] < 16) ton(this, 'herzschlag', 0.5);
     if (m % 5 === 0) this.sichern();
     this.zeichneAlles();
@@ -263,10 +266,13 @@ export class Spiel extends Phaser.Scene {
     else if (e.art === 'verletzung') { ton(this, 'foulpfiff', 0.45); st.menge('stoehnen', 0.4); this.time.delayedCall(3000, () => st.menge('applaus', 0.4)); } // Beifall, wenn der Verletzte vom Platz geht
     else if (e.art === 'wechsel') st.menge('applaus', heim ? 0.45 : 0.2);
   }
+  derbyLaut() { return { klein: 0.4, mittel: 0.5, gross: 0.65 }[this.stadion.gr]; }
   // In ruhigen Minuten singt oder klatscht das Publikum, in der Kreisliga nur selten, in großen Stadien oft.
   gesang() {
     const gr = this.stadion.gr, laune = this.sp.tore[0] >= this.sp.tore[1] ? 1 : 0.4;
-    if (TEMPO[this.tempo] >= 16 || this.r.zahl() > { klein: 0.25, mittel: 0.5, gross: 0.8 }[gr] * laune) return;
+    if (TEMPO[this.tempo] >= 16) return;
+    if (this.derby) { if (this.r.zahl() < 0.8) this.stadion.menge(gr !== 'klein' && this.r.zahl() < 0.3 ? 'gesang_1' : 'gesang_derby', this.derbyLaut(), 20000); return; } // im Derby singen immer beide Seiten
+    if (this.r.zahl() > { klein: 0.25, mittel: 0.5, gross: 0.8 }[gr] * laune) return;
     if (gr === 'klein') this.stadion.menge('klatschen', 0.35, 20000);
     else this.stadion.menge(this.r.zahl() < 0.5 ? 'gesang_1' : 'gesang_2', gr === 'gross' ? 0.6 : 0.4, 20000);
   }

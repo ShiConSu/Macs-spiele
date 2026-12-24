@@ -3,6 +3,7 @@
 // Gute Saisons bringen Ruf und Anfragen von stärkeren Vereinen der eigenen Liga: Aufsteigen muss man selbst. Ein Wechsel übernimmt Kader und Finanzen des neuen Vereins.
 import { LIGEN, aufsteiger } from '../daten/inhalte.js';
 import { KARRIERE, VORSTAND } from '../daten.js';
+import { derbyPruefen } from './derby.js';
 import { zufall } from './zufall.js';
 import { pleiteBei, startKasse, zielGeld } from './geld.js';
 import { weltFenster } from './welt.js';
@@ -134,6 +135,7 @@ export function wechsleVerein(stand, id) {
   merkeSaisonstart(stand);
   stand.ziel = vorstandsZiel(stand);
   if (stand.spieltag > stand.plan.length || (!vorbei && stand.spieltag === stand.plan.length)) saisonAbschluss(stand, true); // hier ist die Saison schon zu Ende
+  if (!saisonVorbei(stand)) derbyPruefen(stand); // sonst erst mit der neuen Saison
   schreibePost(stand, 'neuerVerein', { verein: vereinsDaten(id).name, liga: LIGEN[stufeVon(stand)].name, ziel: stand.ziel, kasse: euro(stand.kasse) });
   return { ok: true };
 }

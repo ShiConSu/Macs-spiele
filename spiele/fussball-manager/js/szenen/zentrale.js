@@ -1,6 +1,6 @@
 // Zentrale: der Startbildschirm im Büro. Links das nächste Spiel, rechts was vorher zu tun ist und die Tabelle.
 // Alle Funktionen bekommen die Büro-Szene (sz) und zeichnen in deren Inhaltsbereich.
-import { text, fett, zahl, knopf, hauptknopf, tafel, zeile, wappen, formZeile, passend, INHALT, KNOPF_H, runde1, T, F, K, kachel } from '../ui.js';
+import { text, fett, zahl, knopf, hauptknopf, tafel, zeile, wappen, formZeile, passend, spielsymbol, INHALT, KNOPF_H, runde1, T, F, K, kachel } from '../ui.js';
 import { BRIEFE_JE_SEITE } from './post.js';
 import { arenaTextur } from '../ui/arena.js';
 import { comicTextur } from '../ui/dorfplatz.js';
@@ -10,6 +10,8 @@ import { bandenFirmen } from '../kern/sponsoren.js';
 import { LIGEN } from '../daten/inhalte.js';
 import { vereinsDaten, eigenerVerein, tabelleSortiert, platz, naechstesSpiel, saisonVorbei, stufeVon, abschlussSatz } from '../kern/liga.js';
 import { pokalFaellig, imPokal, rundenName } from '../kern/pokal.js';
+import { rivalenName } from './ligen.js';
+import { derbySteht, derbys, bilanz } from '../kern/derby.js';
 import { aufgaben, formVon, mannschaftsteile, rotiere } from '../kern/zentrale.js';
 
 const { x: X, y: Y, h: H } = INHALT, LB = 640;
@@ -43,8 +45,9 @@ export function zeichneZentrale(sz) {
 function held(sz) {
   const st = sz.stand, mx = X + LB / 2;
   const pokal = pokalFaellig(st) && imPokal(st), vorbei = !pokal && saisonVorbei(st), n = naechstesSpiel(st);
-  const titel = pokal ? `Pokal, ${rundenName(st.pokal.runde)}` : vorbei ? `Saison ${st.saison} ist beendet` : `${n.zuhause ? 'Heimspiel' : 'Auswärtsspiel'}, ${st.spieltag + 1}. Spieltag von ${st.plan.length}`;
-  sz.rein(fett(sz, mx, Y + 30, titel, 36, T.text2).setOrigin(0.5));
+  const derby = !pokal && !vorbei && derbySteht(st);
+  const titel = pokal ? `Pokal, ${rundenName(st.pokal.runde)}` : vorbei ? `Saison ${st.saison} ist beendet` : `${derby ? (n.zuhause ? 'Derby zu Hause' : 'Derby auswärts') : n.zuhause ? 'Heimspiel' : 'Auswärtsspiel'}, ${st.spieltag + 1}. Spieltag von ${st.plan.length}`;
+  sz.rein(fett(sz, mx, Y + 30, titel, 36, derby ? T.gelb : T.text2).setOrigin(0.5));
   if (vorbei) {
     const p = platz(st);
     sz.rein(wappen(sz, mx, Y + 150, vereinsDaten(st.eigen), 110), zahl(sz, mx, Y + 256, p === 1 ? 'Meister!' : `Platz ${p}`, 84).setOrigin(0.5));
@@ -58,6 +61,7 @@ function held(sz) {
     });
     const tab = tabelleSortiert(st), pl = id => tab.findIndex(z => z.id === id) + 1;
     sz.rein(zahl(sz, mx, Y + 116, pokal ? 'K.-o.-Spiel' : st.spieltag ? `${pl(heim)}. gegen ${pl(gast)}.` : 'gegen', 36, T.text2).setOrigin(0.5));
+    if (derby) sz.rein(spielsymbol(sz, mx, Y + 80, 'derby', 34), text(sz, mx, Y + 146, derbys(st, n.gegner) ? 'Derby-Bilanz' : 'Erstes Derby', 24, T.gelb).setOrigin(0.5), ...(derbys(st, n.gegner) ? [fett(sz, mx, Y + 172, bilanz(st).slice(0, 3).map((z, i) => `${z} ${'SUN'[i]}`).join(', '), 24).setOrigin(0.5)] : []));
     if (pokal) sz.rein(text(sz, mx, Y + 320, 'Der Gegner wird beim Anpfiff ausgelost.\nBei Unentschieden gibt es Verlängerung.', 28, T.text2, { align: 'center' }).setOrigin(0.5));
     else staerken(sz, heim, gast);
   }
@@ -123,7 +127,7 @@ function kleineTabelle(sz) {
   tab.slice(ab, ab + n).forEach((z, i) => {
     const yy = y + 66 + i * 30, ich = z.id === st.eigen, f = ich ? T.gelb : T.text, art = ich ? fett : text;
     if (ich) sz.rein(sz.add.rectangle(x + 10, yy, b - 20, 28, F.flaecheHoch).setOrigin(0, 0.5).setRounded(6));
-    sz.rein(art(sz, x + 44, yy, `${ab + i + 1}.`, 28, f).setOrigin(1, 0.5), wappen(sz, x + 64, yy, vereinsDaten(z.id), 22), passend(art(sz, x + 84, yy, vereinsDaten(z.id).name, 28, f).setOrigin(0, 0.5), b - 200));
+    sz.rein(art(sz, x + 44, yy, `${ab + i + 1}.`, 28, f).setOrigin(1, 0.5), wappen(sz, x + 64, yy, vereinsDaten(z.id), 22), rivalenName(sz, st, z.id, passend(art(sz, x + 84, yy, vereinsDaten(z.id).name, 28, f).setOrigin(0, 0.5), b - 224)));
     sz.rein(text(sz, x + b - 80, yy, `${z.tf}:${z.tg}`, 28, ich ? f : T.text2).setOrigin(1, 0.5), fett(sz, x + b - 20, yy, String(z.pkt), 28, f).setOrigin(1, 0.5));
   });
 }

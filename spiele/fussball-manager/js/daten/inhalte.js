@@ -114,6 +114,11 @@ export const SPRUECHE = {
 };
 // laune: Gesicht des Vorstands im Brief (gut, mittel, schlecht), ohne laune kein Bild
 export const POST = {
+  rivaleNeu: { von: 'Manager-Assistent', titel: 'Unser Erzrivale: {rivale}', text: '{ursprung} Seitdem ist {rivale} unser Erzrivale. Der Trainer dort heißt {trainer} ({art}).\n\nZweimal in der Saison ist Derby. Dann kommen mehr Zuschauer, es wird ruppiger, und bei den Fans zählt das Ergebnis viel mehr als sonst. In Tabelle und Spielplan steht eine Flamme beim Rivalen.' },
+  rivaleZurueck: { von: 'Manager-Assistent', titel: 'Alter Rivale: {rivale}', text: 'Es ist wieder so weit: Wir spielen in derselben Liga wie {rivale}, unser alter Erzrivale. {trainer} hat schon angerufen, um uns NICHT zu begrüßen. Unsere Derby-Bilanz: {bilanz}.' },
+  derbySieg: { von: 'Manager-Assistent', titel: 'Derbysieg! {ich}:{du}', text: '{trainer} nach dem Abpfiff: „{spruch}“\n\n{wette}Derbysieg gegen {rivale}: Fans zusätzlich +{fans}.\nUnsere Derby-Bilanz: {bilanz}.' },
+  derbyRemis: { von: 'Manager-Assistent', titel: 'Derby ohne Sieger, {ich}:{du}', text: '{trainer} nach dem Abpfiff: „{spruch}“\n\n{wette}Unsere Derby-Bilanz gegen {rivale}: {bilanz}.' },
+  derbyNiederlage: { von: 'Manager-Assistent', titel: 'Derby verloren, {ich}:{du}', text: '{trainer} nach dem Abpfiff: „{spruch}“\n\n{wette}Derbyniederlage gegen {rivale}: Fans zusätzlich −{fans}.\nUnsere Derby-Bilanz: {bilanz}.' },
   training: { von: 'Co-Trainer', titel: 'Training: {anzahl} Fortschritt{e}', text: '{ort} haben sich verbessert (neuer Wert): {liste}.' },
   willkommen: { von: 'Vorstand', laune: 'mittel', titel: 'Willkommen beim {verein}!', text: 'Schön, dass Sie da sind, Trainer. Unser Ziel für diese Saison: mindestens Platz {ziel}. Die Kasse ist überschaubar, also bitte keine Goldkettchen-Gehälter. Viel Erfolg!' },
   bericht: { von: 'Co-Trainer', titel: '{spieltag}. Spieltag: {heimKurz} {th}:{tg} {gastKurz}', text: '{heim} gegen {gast} {th}:{tg}. {fazit} Tore: {torschuetzen}. Zuschauer: {zuschauer}. {karten}Einnahmen heute: {einnahmen}, Gehälter: {gehaelter}. Wir stehen auf Platz {platz}.' },

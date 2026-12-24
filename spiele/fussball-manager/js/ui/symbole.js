@@ -7,7 +7,7 @@ const FARBEN = { // hell, mittel, dunkel
   gelb: ['#ffe58a', '#ffc62e', '#c98a06'], rot: ['#ff8a80', '#dc3a42', '#8f1820'], gruen: ['#b4f7c6', '#4fce78', '#1f7f43'],
   silber: ['#ffffff', '#c6d2e4', '#8494ad'], blau: ['#a5e4ff', '#3ec5ff', '#1476a8'], sand: ['#ffe3c2', '#eab583', '#a9713f'], leise: ['#c3d0e4', '#8fa3c2', '#5b6d8b']
 };
-const FARBE_VON = { ecke: 'rot', parade: 'blau', chance: 'silber', foul: 'silber', konferenz: 'leise', uhr: 'gelb', taktik: 'blau', verletzt: 'sand', publikum: 'leise', kabine: 'gelb' };
+const FARBE_VON = { ecke: 'rot', parade: 'blau', chance: 'silber', foul: 'silber', konferenz: 'leise', uhr: 'gelb', taktik: 'blau', verletzt: 'sand', publikum: 'leise', kabine: 'gelb', derby: 'rot' };
 const verlauf = (c, y0, y1, f) => { const g = c.createLinearGradient(-20, y0, 20, y1); f.forEach((x, i) => g.addColorStop(i / (f.length - 1), x)); return g; };
 const schatten = (c, px) => { c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = px * 0.08; c.shadowOffsetY = px * 0.05; };
 

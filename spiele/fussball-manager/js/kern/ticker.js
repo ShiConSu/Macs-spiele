@@ -31,9 +31,10 @@ export const fuelleSatz = (satz, werte) => satz.replace(/\{(\w+)\}/g, (_, k) => 
 export const buehne = stufe => (stufe <= 2 ? 'klein' : stufe <= 5 ? 'mittel' : 'gross');
 
 // Lagen aus Sicht der Mannschaft „seite“. tore: Spielstand nach dem Ereignis, minute: Spielminute, stufe: Liga des Heimvereins.
-export function lagen({ tore, seite, minute, stufe, pokal = false }) {
+export function lagen({ tore, seite, minute, stufe, pokal = false, derby = false }) {
   const d = tore[seite] - tore[1 - seite], l = [buehne(stufe)];
   if (pokal) l.push('pokal');
+  if (derby) l.push('derby');
   if (minute <= 12) l.push('start');
   if (minute >= 80) l.push('spaet');
   if (tore[0] + tore[1] === 0) { if (minute >= 20) l.push('torlos'); } else if (!d) l.push('remis');
@@ -43,8 +44,9 @@ export function lagen({ tore, seite, minute, stufe, pokal = false }) {
   return l;
 }
 // Lagen für ein Tor. eigene: Tore dieses Spielers im Spiel (einschließlich diesem).
-export function torLagen({ tore, seite, minute, eigene = 1 }) {
+export function torLagen({ tore, seite, minute, eigene = 1, derby = false }) {
   const d = tore[seite] - tore[1 - seite], l = [];
+  if (derby) l.push('derby');
   if (eigene === 2) l.push('doppelpack'); else if (eigene >= 3) l.push('dreierpack');
   if (minute <= 8) l.push('frueh'); else if (minute >= 85) l.push('spaet');
   if (d === 1) l.push('fuehrung', 'rueckstand'); else if (!d) l.push('ausgleich'); else if (d === -1) l.push('anschluss'); else if (d >= 3) l.push('klar'); else if (d === 2) l.push('ausbau');
