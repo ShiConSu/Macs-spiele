@@ -21,8 +21,8 @@ import {
 import { istHalbzeit, laufVorbei, nachspielzeit, verlaengerung, minutenText, torMinute, MINUTEN_FAKTOR } from './spieltag.js';
 import { starteSpieltag, naechsteMinute, beendeSpieltag, spieltagSpielen, testSpiel, meinSpiel, meineSeite, bankVon, wechsle, tabelleLive, setzeLaufTaktik, kabinenBild } from './spieltag.js';
 import { WERTE, TRANSFER, VEREIN } from '../daten.js';
-import { kapazitaet, zuschauer as zuschauerVon, setzePreis, bauen, bestellen, spieltagFinanzen, saisonwechselVerein, setzePersonal, aktionPlanen, personalKosten, auslastung, ausbauNutzen } from './verein.js';
-import { sponsorAnnehmen, angebote, zwielichtig, wunschVon, sponsorenSpieltag, sponsorenGeld, sponsorenFans, sponsorenPruefen, vertragsEnde, bandenFirmen, nachfordern, pokerChance, kannNachfordern, POKER } from './sponsoren.js';
+import { kapazitaet, zuschauer as zuschauerVon, setzePreis, bauen, bestellen, spieltagFinanzen, saisonwechselVerein, ligawechselVerein, setzePersonal, aktionPlanen, personalKosten, auslastung, ausbauNutzen } from './verein.js';
+import { sponsorAnnehmen, angebote, zwielichtig, wunschVon, sponsorenSpieltag, sponsorenGeld, sponsorenFans, sponsorenPruefen, vertragsEnde, bandenFirmen, nachfordern, pokerChance, kannNachfordern, POKER, PLAETZE, offenePlaetze, stadionName } from './sponsoren.js';
 import { FIRMEN, WUENSCHE, ZWIELICHT, FIRMENZEICHEN, ANTWORTEN } from '../daten/sponsoren.js';
 import { BRANCHEN, BRANCHEN_REGION, BRANCHEN_LAND } from '../daten/inhalte.js';
 import { fenster, marktListe, schaetzung, scoute, istGescoutet, gehaltsWunsch, bieten, verlaengern, setzeAufListe, angeboteErzeugen, angebotAnnehmen, angebotAblehnen, absageGrund, unverkaeuflich, besitzer, ablose } from './transfer.js';
@@ -396,6 +396,23 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   const Ch = kopie(sv0), ca = Ch.verein.sponsorAngebote.bande1[1], c0 = pokerChance(Ch, ca, 'mittel'); Ch.verein.fans = 95; const c1 = pokerChance(Ch, ca, 'mittel'); ca.treu = true;
   ok('Nachfordern: zufriedene Fans und Treue erhöhen die Chance', c1 > c0 && pokerChance(Ch, ca, 'mittel') > c1);
   ok('Nachfordern: jeder Wunsch hat eigene Antworten', Object.keys(WUENSCHE).every(w => ANTWORTEN[w]?.ja && ANTWORTEN[w]?.weg));
+  // Werbeplätze je Liga
+  const inLiga = (st, seed = 98) => neuesSpiel(seed, startLigen()[st][3]), alle = LIGEN.map((_, st) => inLiga(st)), summe = X => offenePlaetze(X).filter(k => k !== 'name').reduce((a, k) => a + VEREIN.sponsorPlaetze.findLast(x => stufeVon(X) >= x.ab)[k], 0);
+  ok('Werbeplätze: unten drei, ab der Oberliga vier, ab der 3. Liga fünf, ab der 2. Liga sechs', alle.map(X => offenePlaetze(X).length).join() === '3,3,3,4,4,5,6,6');
+  ok('Werbeplätze: ohne Stadionnamen bleibt die Summe je Liga fast gleich', alle.every(X => { const w = summe(X); return w <= 1.6 + 1e-9 && w >= 1.45; }), alle.map(summe));
+  ok('Werbeplätze: jeder offene Platz hat zum Start einen Vertrag oder drei Angebote, geschlossene haben nichts', alle.every(X => PLAETZE.every(k => (offenePlaetze(X).includes(k) ? !!X.verein.sponsoren[k] || X.verein.sponsorAngebote[k].length === 3 : !X.verein.sponsoren[k] && !X.verein.sponsorAngebote[k].length))));
+  const Na = inLiga(7), nr0 = Na.postNr; for (let i = 0; i < 6; i++) sponsorenPruefen(Na, zufall(i));
+  ok('Werbeplätze: der Assistent füllt alles außer dem Stadionnamen und schreibt nur einen Sammelbrief', offenePlaetze(Na).every(k => (k === 'name' ? !Na.verein.sponsoren[k] && Na.verein.sponsorAngebote[k].length === 3 : !!Na.verein.sponsoren[k])) && Na.postNr === nr0 + 1);
+  const nameAn = Na.verein.sponsorAngebote.name.find(a => !zwielichtig(a.name)), fansN = Na.verein.fans; sponsorAnnehmen(Na, 'name', nameAn.nr);
+  ok('Stadionname: kostet Fans und steht mit Firma am Stadion', Na.verein.fans === fansN - VEREIN.stadionnameFans && stadionName(Na) === bandenFirmen(Na).schild && /-(Stadion|Arena|Sportplatz)$/.test(stadionName(Na)) && nameAn.name.endsWith(stadionName(Na).replace(/-[^-]*$/, '')));
+  vertragsEnde(Na, 'name'); sponsorenPruefen(Na, zufall(7)); const wieder = Na.verein.sponsorAngebote.name.find(a => a.treu), fansT = Na.verein.fans; if (wieder) sponsorAnnehmen(Na, 'name', wieder.nr);
+  ok('Stadionname: Verlängern mit derselben Firma kostet keine Fans', !!wieder && Na.verein.fans === fansT && Na.post[0].titel.includes('Namensgeber'));
+  const Vor = kopie(inLiga(7)); for (const k of ['aermel', 'bus', 'name']) for (const f of ['sponsoren', 'sponsorAngebote', 'sponsorLeer']) delete Vor.verein[f][k];
+  const vor = importText(exportText(Vor)); if (vor.ok) sponsorenPruefen(vor.stand, zufall(3));
+  ok('Werbeplätze: laufende Karrieren laden, behalten ihre Verträge und bekommen Angebote für die neuen Plätze', vor.ok && JSON.stringify(vor.stand.verein.sponsoren.haupt) === JSON.stringify(Vor.verein.sponsoren.haupt) && ['aermel', 'bus', 'name'].every(k => vor.stand.verein.sponsorAngebote[k].length === 3));
+  const Kap = kopie(Vor); delete Kap.verein.sponsorAngebote.bande1; ok('Werbeplätze (Gegenprobe): fehlt ein alter Platz, wird der Stand abgelehnt', !(importText(exportText(Kap))).ok);
+  const Ab = kopie(Na); ligawechselVerein(Ab, 7, 5); Ab.ligen[7][3] = Ab.ligen[5][3]; Ab.ligen[5][3] = Ab.eigen; sponsorenPruefen(Ab, zufall(4));
+  ok('Werbeplätze: nach dem Abstieg gibt es keinen Stadionnamen mehr, die offenen Plätze haben Angebote', stufeVon(Ab) === 5 && stadionName(Ab) === null && !Ab.verein.sponsorAngebote.name.length && offenePlaetze(Ab).every(k => Ab.verein.sponsorAngebote[k].length === 3));
   const Alt = kopie(neuesSpiel(98)); for (const k of ['laune', 'gekuerzt', 'zuletzt']) delete Alt.verein.sponsoren.haupt[k];
   const altS = importText(exportText(Alt)), Boese = kopie(neuesSpiel(98)); Boese.verein.sponsoren.haupt.laune = 'super';
   const Neu = kopie(neuesSpiel(98)); Neu.verein.sponsoren.haupt.laune = 33.5; Neu.verein.sponsoren.haupt.gekuerzt = true; const neuS = importText(exportText(Neu));
@@ -569,11 +586,13 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   // Saisonbewertung und Anfragen
   const Z = neuesSpiel(606); Z.spieltag = Z.plan.length; karriere(Z).vertrauen = 20;
   karriereSaisonende(Z, { platz: 16, ziel: 3, bewegung: '', pokalSieg: false });
+  const kommtHoch = [...Array(12)].some((_, i) => { const E = neuesSpiel(640 + i); E.spieltag = E.plan.length; const hoch = tabelleSortiert(E, 0).slice(0, aufsteiger(0)).map(z => z.id); trainerEntlassen(E, 'Test'); return karriere(E).angebote.some(id => hoch.includes(id)); });
+  ok('Entlassung nach dem letzten Spieltag: kein Angebot von einem Aufsteiger, der eine Liga schenken würde', !kommtHoch);
   ok('Saisonende: klar verfehltes Ziel führt zur Entlassung', karriere(Z).entlassen && karriere(Z).angebote.length === 3);
   const G = neuesSpiel(607); G.spieltag = G.plan.length; karriere(G).ruf = 60;
   karriereSaisonende(G, { platz: 1, ziel: 4, bewegung: 'auf', pokalSieg: true });
   naechsteSaison(G); const angebot = karriere(G).angebote[0];
-  ok('Saisonende: starke Saison bringt Ruf und Anfragen von Vereinen eine Liga höher', !karriere(G).entlassen && karriere(G).angebote.length >= 1 && karriere(G).ruf > 60 && G.post.some(p => p.titel.startsWith('Anfrage von')) && karriere(G).angebote.every(id => stufeVon(G, id) === Math.min(7, stufeVon(G) + 1)));
+  ok('Saisonende: starke Saison bringt Ruf und Anfragen von stärkeren Vereinen der neuen Liga, nie aus einer höheren', !karriere(G).entlassen && karriere(G).angebote.length >= 1 && karriere(G).ruf > 60 && G.post.some(p => p.titel.startsWith('Anfrage von')) && karriere(G).angebote.every(id => stufeVon(G, id) === stufeVon(G) && schnittStaerke(G.vereine[id]) > schnittStaerke(G.vereine[G.eigen])));
   ok('Anfragen: vor dem ersten Spieltag kann der Trainer ablehnen', jobAblehnen(G, angebot).ok && !karriere(G).angebote.includes(angebot));
   const G2 = neuesSpiel(607); G2.spieltag = G2.plan.length; karriere(G2).ruf = 80; karriereSaisonende(G2, { platz: 1, ziel: 4, bewegung: 'auf', pokalSieg: false }); naechsteSaison(G2); spieltagSpielen(G2);
   ok('Anfragen: nach dem ersten Spieltag sind sie verfallen', karriere(G2).angebote.length === 0);

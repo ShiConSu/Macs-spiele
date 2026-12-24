@@ -9,7 +9,7 @@ import { talentName } from '../ui/talentkopf.js';
 import { ausgaben, artikel } from '../kern/zeitung.js';
 import { kabinenStufe } from '../kern/spieltag.js';
 import { stadionBild } from '../kern/verein.js';
-import { bandenFirmen } from '../kern/sponsoren.js';
+import { bandenFirmen, stadionName } from '../kern/sponsoren.js';
 import { stufeVon, vereinsDaten } from '../kern/liga.js';
 
 const { x: X, y: Y, b: B, h: H, r: R, u: U } = INHALT, SERIF = '"Georgia", "Times New Roman", serif', TINTE = '#1d1a14', GRAU = '#574f42';
@@ -74,7 +74,7 @@ export function zeichneZeitung(sz) {
   const titel = satz(sz, x, Y + 84, a.titel[0], 34, { fontStyle: 'bold', wordWrap: { width: lb }, lineSpacing: -4 }), oben = titel.y + titel.height + 12, fb = 400, fh = U - 44 - oben;
   const stadion = foto(sz, fb, fh, art.art, a.spieltag, a.bild);
   sz.rein(sz.add.image(x, oben, 'zeitungsfoto').setOrigin(0).setDisplaySize(fb, fh)); g.lineStyle(1.5, 0x1d1a14, 0.9).strokeRect(x, oben, fb, fh);
-  passend(satz(sz, x, U - 36, a.bild ? `Aus der eigenen Jugend: ${a.bild.wer}` : stadion ? `Das Stadion: ${vereinsDaten(sz.stand.eigen).name}` : { kantersieg: 'Beste Laune in der Kabine', sieg: 'Zufriedene Gesichter in der Kabine', remis: 'Gemischte Gefühle in der Kabine' }[art.art] ?? 'Lange Gesichter in der Kabine', 17, { fontStyle: 'italic', color: GRAU }), fb);
+  passend(satz(sz, x, U - 36, a.bild ? `Aus der eigenen Jugend: ${a.bild.wer}` : stadion ? `Das Stadion: ${stadionName(sz.stand) ?? vereinsDaten(sz.stand.eigen).name}` : { kantersieg: 'Beste Laune in der Kabine', sieg: 'Zufriedene Gesichter in der Kabine', remis: 'Gemischte Gefühle in der Kabine' }[art.art] ?? 'Lange Gesichter in der Kabine', 17, { fontStyle: 'italic', color: GRAU }), fb);
   const tb = lb - fb - 24, saetze = [...art.satz], tx = satz(sz, x + fb + 24, oben - 4, saetze.join(' '), 18, { wordWrap: { width: tb }, lineSpacing: 5 });
   while (tx.height > U - 12 - oben && saetze.length > 1) { saetze.pop(); tx.setText(saetze.join(' ')); }
   // Rechte Spalte: weitere Meldungen, Tabelle, Anzeige

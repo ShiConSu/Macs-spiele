@@ -31,6 +31,10 @@ Stand der Recherche: 22.12.2026. Alle Vereine, Ligen und Partner im Spiel sind e
 - Vorher brauchten der erste Fanshop und das Dach in den Amateurligen 16 bis 24 Saisons. Der Fanshop kostet jetzt 60 % weniger, das Dach rund 40 % weniger. Großer Fanshop und Megastore kosten so viel wie vorher.
 - Umzug ins Stadion: ab der Regionalliga möglich oder ab 4.000 Plätzen. Im Probespiel kommt er dadurch in den ersten beiden Regionalliga-Saisons, wenn der Manager darauf spart. Vorher kam keine von 16 Karrieren ab der Kreisliga in 12 Saisons bis dahin.
 
+## Aufsteiger (Stand 24.12.2026)
+- Eigene Schätzung aus dem Probespiel, keine Quelle. Nach einem Aufstieg kommen 65 % statt 45 % des Abstands zum Zuschauerschnitt der neuen Liga dazu, danach jede Saison 35 % statt 20 %.
+- Grund: In der Regionalliga steigen die Löhne auf etwa das Sechsfache. Ein Aufsteiger mit ausgebautem Stadion konnte sich dort nur 67 % eines üblichen Kaders leisten, jetzt 80 %, nach fünf Saisons 90 %.
+
 ## Trainerstab (Spielwerte, Stand 24.12.2026)
 
 - Eigene Festlegung, keine recherchierten Gehälter. Ein kompletter Stab aus Könnern kostet laut Testsaisons rund 35 % der Einnahmen in der Kreisliga, 31 % eine Liga höher, um 20 % in den mittleren Ligen und 14 % in der 1. Liga (ab der 3. Liga ist das Gehalt samt Assistenten gemeint).

@@ -21,6 +21,17 @@ export function neuerPokal(stand) {
   }
   return (stand.pokal = { runde: 0, dabei, spiele: [], sieger: '' });
 }
+// Nach einem Vereinswechsel haben andere Ligen volle Kader als bei der Auslosung. Vor der ersten Runde wird neu gemeldet,
+// danach rücken für Vereine ohne Kader andere nach, zuerst solche, die in dieser Saison noch nicht im Pokal gespielt haben.
+export function pokalAnpassen(stand) {
+  const p = stand.pokal;
+  if (!p || p.sieger || p.dabei.every(id => stand.vereine[id])) return p;
+  if (p.runde === 0) return neuerPokal(stand);
+  const gespielt = new Set(p.spiele.flat().flatMap(x => [x.heim, x.gast]));
+  const frei = Object.keys(stand.vereine).filter(id => id !== stand.eigen && !p.dabei.includes(id)).sort((a, b) => gespielt.has(a) - gespielt.has(b));
+  p.dabei = p.dabei.map(id => (stand.vereine[id] ? id : frei.shift()));
+  return p;
+}
 export const pokalTage = stand => POKAL.nachSpieltag[stand.plan.length] ?? POKAL.nachSpieltag[34];
 export const pokalName = stand => (stufeVon(stand) >= 5 ? 'Nationaler Pokal' : 'Verbandspokal');
 export const pokalRundeNach = stand => pokalTage(stand).indexOf(stand.spieltag);
@@ -52,7 +63,7 @@ const elferQuote = (stand, heim, gast) => [gast, heim].map(imTor => POKAL.elfmet
 
 // Auslosung der nächsten Runde: Paarungen mit Heimrecht für den klassentieferen Verein.
 export function pokalAuslosung(stand, r) {
-  const p = stand.pokal;
+  const p = pokalAnpassen(stand); // rettet auch Spielstände, die vor der Korrektur gewechselt haben
   if (p.runde === 1 && stand.ligen.length < LIGEN.length) p.dabei.push(...stand.ligen[2].filter(id => !p.dabei.includes(id))); // Landesligisten steigen ein
   const lose = [...p.dabei];
   for (let i = lose.length - 1; i > 0; i--) { const j = r.ganz(0, i); [lose[i], lose[j]] = [lose[j], lose[i]]; }

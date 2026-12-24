@@ -1,13 +1,14 @@
 // Meilenstein 6: Karriere. Der Vorstand vergibt Vertrauen nach Ergebnissen, Saisonziel und Kasse.
 // Fällt es auf 0 oder ist der Verein pleite, wird der Trainer entlassen und bekommt Angebote anderer Vereine.
-// Gute Saisons bringen Ruf und Anfragen von größeren Vereinen. Ein Wechsel übernimmt Kader und Finanzen des neuen Vereins.
-import { LIGEN } from '../daten/inhalte.js';
+// Gute Saisons bringen Ruf und Anfragen von stärkeren Vereinen der eigenen Liga: Aufsteigen muss man selbst. Ein Wechsel übernimmt Kader und Finanzen des neuen Vereins.
+import { LIGEN, aufsteiger } from '../daten/inhalte.js';
 import { KARRIERE, VORSTAND } from '../daten.js';
 import { zufall } from './zufall.js';
 import { pleiteBei, startKasse, zielGeld } from './geld.js';
 import { weltFenster } from './welt.js';
+import { pokalAnpassen } from './pokal.js';
 import {
-  vereinsDaten, eigenerVerein, stufeVon, saisonVorbei, saisonAbschluss, ligaIds, spielplan, platz, vorstandsZiel, schreibePost, euro, besteElf, schnittStaerke, buche
+  vereinsDaten, eigenerVerein, stufeVon, saisonVorbei, tabelleSortiert, saisonAbschluss, ligaIds, spielplan, platz, vorstandsZiel, schreibePost, euro, besteElf, schnittStaerke, buche
 } from './liga.js';
 import { neuerVerein } from './verein.js';
 import { medienNeueSaison } from './medien.js';
@@ -39,7 +40,7 @@ export function vertrauenSpieltag(stand, ergebnis) {
   return k;
 }
 
-// Saisonende: Bewertung durch den Vorstand, Ruf, eventuell Anfragen größerer Vereine.
+// Saisonende: Bewertung durch den Vorstand, Ruf, eventuell Anfragen stärkerer Vereine.
 export function karriereSaisonende(stand, { platz: p, ziel, bewegung, pokalSieg }) {
   const k = karriere(stand), st = stufeVon(stand);
   if (k.entlassen) return k;
@@ -55,25 +56,25 @@ export function karriereSaisonende(stand, { platz: p, ziel, bewegung, pokalSieg 
   if (pokalSieg) { d += KARRIERE.pokalSieg; ruf += 10; }
   vertrauen(stand, d); k.ruf = begrenze(k.ruf + ruf + st, 0, 100);
   if (k.vertrauen <= 0) return entlassen(stand, `Platz ${p} statt Platz ${ziel}: Das ist zu wenig.`);
-  // Anfragen größerer Vereine: hier nur entscheiden, wie viele. Verteilt werden sie nach Auf- und Abstieg (anfragenVerteilen).
+  // Anfragen stärkerer Vereine: hier nur entscheiden, wie viele. Verteilt werden sie nach Auf- und Abstieg (anfragenVerteilen).
   k.anfragen = k.ruf >= KARRIERE.rufFuerAngebot && (p <= ziel - 2 || p === 1 || bewegung === 'auf' || pokalSieg) ? (k.ruf >= 70 ? 2 : 1) : 0;
   return k;
 }
 
-// Nach dem Ligenwechsel: Anfragen von Vereinen eine Liga höher (aus der 1. Liga: stärkere Erstligisten).
+// Nach dem Ligenwechsel: Anfragen von stärkeren Vereinen der Liga, in der man jetzt spielt. So überspringt niemand eine Liga.
 export function anfragenVerteilen(stand) {
   const k = karriere(stand), anzahl = k.anfragen ?? 0;
   delete k.anfragen;
   if (k.entlassen || !anzahl) return [];
   const r = zufall((stand.seed ^ stand.saison ^ 0x0ffe) >>> 0);
-  k.angebote = waehle(r, jobKandidaten(stand, Math.min(stand.ligen.length - 1, stufeVon(stand) + 1), true), anzahl);
+  k.angebote = waehle(r, jobKandidaten(stand), anzahl);
   for (const id of k.angebote) schreibePost(stand, 'jobAngebot', { verein: vereinsDaten(id).name });
   return k.angebote;
 }
 
-function jobKandidaten(stand, stufe, besser) {
+function jobKandidaten(stand) {
   const eigenSt = schnittStaerke(eigenerVerein(stand));
-  return stand.ligen[stufe].filter(id => id !== stand.eigen && (!besser || stufe > stufeVon(stand) || schnittStaerke(stand.vereine[id]) >= eigenSt - 0.3));
+  return ligaIds(stand).filter(id => id !== stand.eigen && schnittStaerke(stand.vereine[id]) > eigenSt);
 }
 function waehle(r, liste, n) {
   const l = [...liste];
@@ -86,7 +87,9 @@ export function entlassen(stand, grund) {
   k.entlassen = true; k.grund = grund; k.vertrauen = 0;
   k.ruf = begrenze(k.ruf - 15, 0, 100);
   // Angebote: gleiche Liga oder eine tiefer, eher schwächere Vereine
-  const kand = [...stand.ligen[st], ...(st > 0 ? stand.ligen[st - 1] : [])].filter(id => id !== stand.eigen);
+  // Nach dem letzten Spieltag ohne die Aufsteiger, sonst gäbe es eine Liga geschenkt
+  const auf = saisonVorbei(stand) ? tabelleSortiert(stand, st).slice(0, aufsteiger(st)).map(z => z.id) : [];
+  const kand = [...stand.ligen[st], ...(st > 0 ? stand.ligen[st - 1] : [])].filter(id => id !== stand.eigen && !auf.includes(id));
   kand.sort((a, b) => schnittStaerke(stand.vereine[a]) - schnittStaerke(stand.vereine[b]));
   k.angebote = waehle(r, kand.slice(0, Math.max(KARRIERE.angeboteEntlassen, Math.ceil(kand.length / 2))), KARRIERE.angeboteEntlassen);
   schreibePost(stand, 'entlassen', { grund });
@@ -114,13 +117,14 @@ export function wechsleVerein(stand, id) {
   if (k.stationen.length > 20) k.stationen.shift();
   k.entlassen = false; k.grund = ''; k.angebote = []; k.vertrauen = KARRIERE.vertrauenNeu; k.gewarnt = false; k.zielwahl = null; k.wunsch = null; k.antraege = null;
   const rw = zufall((stand.zufall ^ 0x3a7e) >>> 0); weltFenster(stand, rw); stand.zufall = rw.s; // Kader der neuen Nachbarligen
+  pokalAnpassen(stand);
   stand.plan = spielplan(ligaIds(stand));
   // Die neue Liga kann mehr oder weniger Spieltage haben. Ergebnisse gibt es nur von Ligen mit vollen Kadern.
   if (vorbei) stand.spieltag = stand.plan.length;
   const tage = Math.min(stand.spieltag, stand.plan.length);
   stand.ergebnisse = Array.from({ length: tage }, (_, i) => (stand.ergebnisse[i] ?? []).filter(e => stand.vereine[e.heim]));
   stand.kasse = startKasse(stufeVon(stand)); stand.buchungen = []; stand.warnungKasse = -99;
-  if (stand.markt) { stand.markt.eigeneListe = []; stand.markt.angebote = []; }
+  if (stand.markt) { stand.markt.eigeneListe = []; stand.markt.angebote = []; const meine = new Set(eigenerVerein(stand).kader.map(x => x.id)); stand.markt.liste = stand.markt.liste.filter(l => !meine.has(l.id)); }
   stand.verein = undefined; neuerVerein(stand);
   stand.training = neuesTraining();
   medienNeueSaison(stand, true);

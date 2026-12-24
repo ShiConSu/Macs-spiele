@@ -8,7 +8,7 @@ import { MEDIEN, TRAINING, WERTE } from '../daten.js';
 import { vereinsDaten, eigenerVerein, platz, tabelleSortiert, naechstesSpiel, buche, euro, stufeVon, schnittStaerke, saisonVorbei, ligaIds } from './liga.js';
 import { staerke } from './spieler.js';
 import { ausbauDef, naechsteStufe, ausbauFertig, gesperrt } from './verein.js';
-import { launeAendern } from './sponsoren.js';
+import { launeAendern, offenePlaetze } from './sponsoren.js';
 import { karriere } from './karriere.js';
 import { zufall } from './zufall.js';
 import { jugend, eigenheit, trainingsMonate, verkaufeTalent, talentAbloese } from './jugend.js';
@@ -140,6 +140,7 @@ function moeglich(stand, e) {
   if (e.nur === 'auswaerts') return !!n && !n.zuhause;
   if (e.nur === 'flutlicht') return !!stand.verein?.stadion?.flutlicht;
   if (e.nur === 'verletzt') return eigenerVerein(stand).kader.some(s => s.verletzt >= 2);
+  if (e.nur === 'ohneNamen') return !offenePlaetze(stand).includes('name');
   if (e.nur === 'jugend') return jugend(stand).spieler.length >= 3;
   if (e.nur === 'spitze') return stand.spieltag >= 3 && platz(stand) <= 2;
   if (e.nur === 'keller') return stand.spieltag >= 3 && platz(stand) >= ligaIds(stand).length - 1;

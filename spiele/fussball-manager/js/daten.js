@@ -3,11 +3,13 @@ export const BREITE = 1280;
 export const HOEHE = 720;
 export const SPEICHER_PRAEFIX = 'macs-fussball-manager-v2-platz'; // + 1, 2 oder 3
 export const SPEICHERPLAETZE = 3;
+export const FREI_SCHLUESSEL = 'macs-fussball-manager-v2-frei';   // höchste Liga, in der eine neue Karriere beginnen darf
 export const ALTER_SCHLUESSEL = 'macs-fussball-manager-v1';      // Spielstand der ersten Version (wird nicht mehr gelesen)
 export const TRANSFER = {
   fensterSpieltage: 3,      // so viele Spieltage bleibt ein Fenster offen (Sommer ab Saisonstart, Winter ab der Rückrunde; bei 14 Spieltagen nur 2)
   poolGroesse: 18, poolMax: 45, // vereinslose Spieler auf dem Markt
   kaderMin: 16, kaderMax: 25,
+  warnungVorEnde: 5, warnungAb: 0.1, // Brief vor automatischen Verlängerungen: so viele Spieltage vor Saisonende, ab diesem Anteil an allen Gehältern
   scoutFehler: 1.5,         // Schätzung fremder Spieler: ± so viele Stärkepunkte
   stammFaktor: 1.6, ergaenzungFaktor: 1.15, listenFaktor: 0.9, // Ablöse = Marktwert × Faktor
   wechselAufschlag: 1.15, verlaengerungAufschlag: 1.05,          // Gehaltswunsch = Gehalt nach Stärke × Aufschlag
@@ -48,7 +50,7 @@ export const VEREIN = {
   basisSteh: 150, basisSitz: 20,        // so viele Plätze hat jedes Stadion mindestens
   reserve: [1.5, 1.15],                 // Stadion zu Beginn: Zuschauerschnitt mal Reserve (Amateurligen, Profiligen ab der 3. Liga)
   nachfrage: 1.02,                      // Interesse an Steh- und Sitzplätzen zusammen (übliche Preise je Liga: LIGEN)
-  anhangAufstieg: 0.45, anhangSaison: 0.2, // Zuschauerstamm wächst nach Aufstieg und jede Saison Richtung Ligaschnitt
+  anhangAufstieg: 0.65, anhangSaison: 0.35, // Zuschauerstamm wächst nach Aufstieg und jede Saison Richtung Ligaschnitt (Probespiel: stil/zahlen.md)
   platzGrenze: 80000,                   // größer wird kein Stadion
   elastizitaet: 1.5, shirtElastizitaet: 1.8,
   lagerKosten: 0.008, nachbestellenUnter: 0.2, // je Stück und Woche Anteil des Einkaufspreises; Anteil einer Bestellung
@@ -60,7 +62,16 @@ export const VEREIN = {
   stufenKosten: { heim: [1, 2, 3], shop: [1, 5, 7.5], internat: [1, 2, 3], parkplatz: [1, 1.5] }, // Kosten je Stufe als Vielfaches der ersten
   imbissStufe: [0, 1, 1.5, 2.5], heimFans: [0, 0.3, 0.5, 0.7], shop: [1, 1.5, 2, 3], internat: [0, 0.5, 0.8, 1.1], parkplatz: [1, 1.05, 1.12], // Wirkung je Stufe; Parkplatz: Faktor auf die Zuschauer
   zins: 0.015,                          // Dispozins je Spieltag auf ein Minus
-  sponsorBande: 0.3, flutlichtSponsor: 1.12, // Anteil einer Bande am Trikotsponsor (LIGEN.sponsor)
+  flutlichtSponsor: 1.12,
+  // Werbeplätze ab Ligastufe, je mit Anteil am Trikotsponsor (LIGEN.sponsor). Mehr Plätze teilen sich fast dieselbe Summe (1,6);
+  // nur der Stadionname kommt obendrauf und kostet dafür Fans.
+  sponsorPlaetze: [
+    { ab: 0, haupt: 1, bande1: 0.3, bande2: 0.3 },
+    { ab: 3, haupt: 0.9, bande1: 0.25, bande2: 0.25, aermel: 0.2 },
+    { ab: 5, haupt: 0.85, bande1: 0.23, bande2: 0.23, aermel: 0.17, bus: 0.12 },
+    { ab: 6, haupt: 0.78, bande1: 0.21, bande2: 0.21, aermel: 0.16, bus: 0.12, name: 0.28 }
+  ],
+  stadionnameFans: 4,                   // Fans, die der Verkauf des Stadionnamens kostet
   sponsorArten: { sicher: { fest: 1, praemie: 0.1, laufzeit: 3 }, ausgewogen: { fest: 0.9, praemie: 0.4, laufzeit: 2 }, erfolg: { fest: 0.65, praemie: 0.85, laufzeit: 1 } }, // lohnt sich bis etwa 33 %, bis 55 % und ab 55 % Siegen
   sponsorAutoNach: 2,                   // so viele Spieltage ohne Sponsor, dann unterschreibt der Assistent
   sponsorPoker: { // einmal je Werbeplatz nachfordern: mehr Geld, Grundchance, so viel ungeduldiger startet die Firma; weg = bei Nein ist das Angebot verloren
