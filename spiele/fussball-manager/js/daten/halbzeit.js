@@ -1,4 +1,4 @@
-// Halbzeit: Stimmung in der Kabine, Ansprachen, Gegner-Rätsel und Kniffe. Regeln in js/kern/halbzeit.js.
+// Halbzeit: Stimmung in der Kabine, Ansprachen und Kniffe. Bericht des Co-Trainers in js/daten/spiellagen.js, Regeln in js/kern/halbzeit.js.
 // Laune: ergibt sich aus der ersten Hälfte. Der Trainer sieht nur das Zitat und die Zahlen und muss den Ton treffen.
 // wirkung: Moral für die zweite Hälfte je Ansprache. grund erklärt danach, warum es passte oder nicht.
 export const ANSPRACHE = {
@@ -24,45 +24,6 @@ export const LAUNEN = {
     zitate: ['Alle schauen dich an. Einer hält schon den Stift für die Tafel bereit.', '„Und jetzt, Trainer?“, fragt der Kapitän.', 'Die Mannschaft sitzt aufrecht da wie vor einer Klassenarbeit.'] }
 };
 
-// Rätsel: Der Gegner hat genau eine Schwäche. Drei Beobachter sagen etwas dazu, genau einer irrt sich.
-// ja = spricht für diese Schwäche, nein = schließt sie aus. {spieler} = ein Gegenspieler auf Position pos.
-export const SCHWAECHEN = [
-  { id: 'tempo', name: 'langsame Abwehr', mittel: 'Steilpässe', pos: 'AB',
-    ja: ['{spieler} dreht sich bei Steilpässen um wie ein Traktor.', 'Ihre Abwehr ist langsam. Jeder Sprint geht an uns.'],
-    nein: ['Ihre Abwehr ist richtig schnell, die holt jeden ein.', '{spieler} gewinnt hinten jeden Sprint.'] },
-  { id: 'kondition', name: 'schlechte Kondition', mittel: 'Dauerdruck', pos: 'MF',
-    ja: ['{spieler} schnauft seit der 30. Minute wie eine Dampflok.', 'Nach jedem Lauf stützen sie die Hände auf die Knie.'],
-    nein: ['Müde sind die nicht, die laufen noch bis morgen früh.', '{spieler} ist topfit und kaum verschwitzt.'] },
-  { id: 'kopfball', name: 'Kopfballschwäche', mittel: 'Flanken', pos: 'AB',
-    ja: ['{spieler} zieht bei hohen Bällen den Kopf ein.', 'Kein einziges Kopfballduell haben sie gewonnen.'],
-    nein: ['Hohe Bälle köpfen die alle locker weg.', '{spieler} gewinnt jedes Kopfballduell.'] },
-  { id: 'torwart', name: 'unsicherer Torwart', mittel: 'Fernschüsse', pos: 'TW',
-    ja: ['Ihr Torwart {spieler} lässt jeden zweiten Ball fallen.', 'Ihr Torwart hat Hände wie Seife.'],
-    nein: ['Ihr Torwart {spieler} hält heute alles.', 'An ihrem Torwart liegt es nicht, der ist eine Wand.'] },
-  { id: 'aufbau', name: 'wackliger Spielaufbau', mittel: 'Hoch anlaufen', pos: 'AB',
-    ja: ['Stört man {spieler} am Ball, drischt er ihn ins Aus.', 'Beim Passen hinten heraus werden sie furchtbar nervös.'],
-    nein: ['Hinten heraus passen sie ruhig und sauber.', '{spieler} bleibt am Ball eiskalt, auch unter Druck.'] },
-  { id: 'zweikampf', name: 'plumpe Zweikämpfe', mittel: 'Ins Dribbling gehen', pos: 'AB',
-    ja: ['{spieler} fällt auf jede Körpertäuschung herein.', 'Wer sie ausdribbelt, hat sofort freie Bahn.'],
-    nein: ['An denen kommt man mit Dribbeln nicht vorbei.', '{spieler} lässt sich von keinem Trick täuschen.'] },
-  { id: 'standards', name: 'Chaos bei Standards', mittel: 'Standards erzwingen', pos: 'MF',
-    ja: ['Bei Ecken weiß keiner, wer wen decken soll.', '{spieler} deckt bei Ecken den eigenen Mitspieler.'],
-    nein: ['Ecken verteidigen sie wie aus dem Lehrbuch.', 'Bei Ecken stehen sie perfekt sortiert.'] },
-  { id: 'seite', name: 'offene linke Seite', mittel: 'Über rechts angreifen', pos: 'AB',
-    ja: ['{spieler} fehlt hinten links ständig.', 'Ihre linke Seite steht offen wie ein Scheunentor.'],
-    nein: ['Ihre linke Seite ist dicht, da geht nichts.', '{spieler} macht links hinten alles zu.'] }
-];
-export const ZEUGEN = [{ id: 'co', name: 'Co-Trainer' }, { id: 'kapitaen', name: 'Kapitän' }, { id: 'zeugwart', name: 'Zeugwart' }];
-// Muster der drei Aussagen: A, B, C = Schwächen, + spricht dafür, − schließt aus. Bei jedem bleibt mit genau einem Irrtum
-// nur loesung übrig (ein Regeltest rechnet das nach). Leichte Muster zuerst, ab der Oberliga kommen alle vor.
-export const MUSTER = [
-  { aussagen: ['A+', 'A+', 'B+'], loesung: 'A' },
-  { aussagen: ['A+', 'A+', 'A-'], loesung: 'A' },
-  { aussagen: ['A+', 'B+', 'B-'], loesung: 'A' },
-  { aussagen: ['A-', 'A-', 'B-'], loesung: 'B' },
-  { aussagen: ['A-', 'A-', 'B+'], loesung: 'C' }
-];
-
 // Kniffe: zur Halbzeit liegen drei passende Karten aus, eine darf gespielt werden. {name}, {raus}, {betrag} füllt die Regel.
 export const KNIFFE = {
   praemie: { name: 'Siegprämie', symbol: 'kabine', plus: 'Moral +4 %', minus: 'Kostet bei Sieg {betrag}', folge: 'Bei einem Sieg gibt es {betrag} extra. Plötzlich hören alle zu.' },
@@ -75,8 +36,8 @@ export const KNIFFE = {
 };
 // Zahlen zum Feintunen
 export const HALBZEIT = {
-  schwaechen: SCHWAECHEN,
-  treffer: 1.08, daneben: 0.95,          // Angriff in der zweiten Hälfte
+  treffer: 1.08, daneben: 0.95,          // Bericht des Co-Trainers: Angriff oder Abwehr in der zweiten Hälfte, je nach Plan
+  antworten: 3, lagenGemerkt: 12,        // so viele Antworten zur Wahl; so viele Spiele lang kommt dieselbe Lage nicht wieder
   abgenutzt: 0.5, gemerkt: 2,            // eine der letzten zwei Ansprachen noch einmal: nur die halbe positive Wirkung
   karten: 3,                             // so viele Kniffe liegen aus
   fokus: { gewicht: 3, tor: 1.03, angriff: 1.05, frische: 15 },
