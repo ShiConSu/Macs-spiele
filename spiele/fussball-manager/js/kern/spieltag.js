@@ -9,11 +9,12 @@ import { karriere, vertrauenSpieltag } from './karriere.js';
 import { vorstandSpieltag } from './vorstand.js';
 import { trainingsWoche } from './training.js';
 import { jugendWoche } from './jugend.js';
-import { personal, spieltagFinanzen } from './verein.js';
+import { spieltagFinanzen } from './verein.js';
+import { stabWert, abwehrHilfe, verletzungsFaktor, dauerMitPhysio, kenntSchwaeche, merkeNutzen } from './stab.js';
 import { zufall } from './zufall.js';
-import { fensterPruefen, angeboteErzeugen } from './transfer.js';
+import { fensterPruefen, angeboteErzeugen, scoutTipp } from './transfer.js';
 import { positionsStaerke } from './spieler.js';
-import { vorDemSpiel, nachDemSpiel, neueMedienFragen } from './medien.js';
+import { medien, vorDemSpiel, nachDemSpiel, neueMedienFragen } from './medien.js';
 import { rekordeSpieltag } from './rekorde.js';
 import { ferneLigen } from './welt.js';
 import { rundeGeld } from './geld.js';
@@ -238,12 +239,12 @@ export function planWirkung(seite, m) {
   return { angriff, abwehr };
 }
 // Notizen des Co-Trainers zur Schwäche des Gegners und drei Gegenmittel zur Wahl. Fester Zufall: gleiche Notizen nach dem Neuladen.
-// Ohne Scout (Stufe unter 2) gibt es zwei Notizen, nur eine stimmt; mit Scout eine sichere.
+// Normal gibt es zwei Notizen, nur eine stimmt; kennt der Scout die Schwäche (Auftrag „Gegner ausspähen“), eine sichere.
 export function analyse(stand) {
   const seite = meineSeite(stand), hz = seite?.hz, sp = meinSpiel(stand);
   if (!hz || !sp) return null;
   const r = zufall(((stand.lauf?.zufall ?? 1) ^ 0x7a11e) >>> 0), S = HALBZEIT.schwaechen, gegner = sp.seiten.find(x => x !== seite), gv = stand.vereine[gegner.id];
-  const nach = id => S.find(x => x.id === id), sicher = personal(stand, 'scout') >= 2, ids = sicher ? [hz.schwaeche] : [...hz.tipp];
+  const nach = id => S.find(x => x.id === id), sicher = kenntSchwaeche(stand), ids = sicher ? [hz.schwaeche] : [...hz.tipp];
   const spieler = pos => { const leute = gegner.auf.map(id => id && spielerVon(gv, id)).filter(s => s && s.pos === pos); return leute.length ? r.wahl(leute).name : 'ihr Mann'; };
   const notizen = ids.map(id => { const w = nach(id), t = r.wahl(w.hinweise); return t.replace('{spieler}', spieler(w.pos)).replace(/^ihr Mann/, 'Ihr Mann'); });
   const dritte = r.wahl(S.filter(x => !hz.tipp.includes(x.id))).mittel, optionen = [...hz.tipp.map(id => nach(id).mittel), dritte];
@@ -257,10 +258,10 @@ function torGewichte(hz, m) {
   if (hz.jokerAktiv && hz.joker) g[hz.joker] = (g[hz.joker] ?? 1) * HALBZEIT.joker.gewicht;
   return g;
 }
-// Co-Trainer-Tipp: mit Scout ab Stufe 2 weiß er die Schwäche genau, sonst nennt er zwei Möglichkeiten.
+// Co-Trainer-Tipp: hat der Scout den Gegner ausgespäht, weiß er die Schwäche genau, sonst nennt er zwei Möglichkeiten.
 export function schwaecheTipp(stand) {
   const hz = meineSeite(stand)?.hz; if (!hz) return [];
-  return personal(stand, 'scout') >= 2 ? [hz.schwaeche] : [...hz.tipp];
+  return kenntSchwaeche(stand) ? [hz.schwaeche] : [...hz.tipp];
 }
 export const praemieBetrag = stand => Math.max(50, rundeGeld(wochenGehaelter(eigenerVerein(stand)) * HALBZEIT.praemie.anteil));
 // Eine Halbzeit-Entscheidung treffen. art: 'mittel' | 'fokus' | 'praemie'. Nur in der Halbzeit.
@@ -352,8 +353,9 @@ function spielMinute(stand, sp, m, r, plus = 0) {
   for (const i of [0, 1]) {
     const a = w[i], d = w[1 - i];
     const heim = WERTE.heimvorteil + (sp.heim === stand.eigen && stand.verein?.stadion.heizung ? VEREIN.heizung : 0);
-    const tw = sp.seiten[1 - i].id === stand.eigen ? 1 - personal(stand, 'tw') * VEREIN.twTrainer : 1;
+    const hilfe = sp.seiten[1 - i].id === stand.eigen ? abwehrHilfe(stand, m, sp.pokal || istPokal(stand.lauf)) : 0, tw = 1 - hilfe;
     const xg = WERTE.toreSchnitt * Math.pow(a.angriff / Math.max(0.1, d.abwehr), 2) * (i === 0 ? heim : 2 - heim) * tw;
+    if (hilfe > 0) merkeNutzen(stand, 'tw', xg / tw * hilfe / 90 * mf);
     if (r.zahl() < xg / WERTE.chanceZuTor / 90 * mf) {
       const hz = sp.seiten[i].hz, k = zufallsSpieler(stand, sp.seiten[i], r, undefined, torGewichte(hz, m)), name = k?.s?.name ?? 'jemand';
       const tor = r.zahl() < WERTE.chanceZuTor;
@@ -386,7 +388,7 @@ function spielMinute(stand, sp, m, r, plus = 0) {
   }
   // Verletzungen
   for (const i of [0, 1]) {
-    if (r.zahl() < WERTE.verletzungJeMinute * mf) {
+    if (r.zahl() < WERTE.verletzungJeMinute * mf * (sp.seiten[i].id === stand.eigen ? verletzungsFaktor(stand) : 1)) {
       const seite = sp.seiten[i], k = zufallsSpieler(stand, seite, r, { ST: 1, MF: 1, AB: 1, TW: 0.3 });
       if (k?.s) { verlaesst(seite, k.platz, m); seite.neueVerletzte.push({ id: k.s.id, dauer: r.ganz(1, 4) }); ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'verletzung', spieler: k.s.name }); }
     }
@@ -457,6 +459,7 @@ export function beendeSpieltag(stand) {
   const lauf = stand.lauf;
   if (!lauf) return null;
   for (let i = 0; i < 200 && !laufVorbei(stand); i++) naechsteMinute(stand);
+  if (kenntSchwaeche(stand)) merkeNutzen(stand, 'scout', 1);
   const r = zufall(lauf.zufall), naechstes = naechstesSpiel(stand), eigen = eigenerVerein(stand);
   const alle = [...lauf.spiele, ...andereLigen(stand, r)]; // die Nachbarligen spielen im Hintergrund
   for (const sp of alle) eintragen(stand.tabelle, { heim: sp.heim, gast: sp.gast, th: sp.tore[0], tg: sp.tore[1] });
@@ -467,8 +470,10 @@ export function beendeSpieltag(stand) {
     const v = stand.vereine[seite.id], meins = seite.id === stand.eigen;
     for (const s of v.kader) {
       const e = seite.einsatz[s.id];
+      const coHilfe = meins ? stabWert(stand, 'erholung') : 0, gespielt = e && e[1] > e[0];
       if (e) nachEinsatz(s, e[1] - e[0]); // Spiel kostet Frische nach Minuten und Belastbarkeit, danach erholen sich alle
-      erholen(s, WERTE.erholung + (meins ? (personal(stand, 'co') - 1) * VEREIN.coErholung : 0), e && e[1] > e[0] ? 0 : WERTE.bankErholung);
+      if (meins) merkeNutzen(stand, 'co', (100 - s.frische) * coHilfe);
+      erholen(s, WERTE.erholung + coHilfe, gespielt ? (meins ? stabWert(stand, 'lockern') : 0) : WERTE.bankErholung);
     }
     for (const id of seite.gelb) {
       const s = spielerVon(v, id); s.gelb = (s.gelb || 0) + 1;
@@ -476,7 +481,7 @@ export function beendeSpieltag(stand) {
       else if (meins) kartenText.push(`Gelb: ${s.name}`);
     }
     for (const p of seite.platte) { const s = spielerVon(v, p.id); s.sperre = Math.max(s.sperre, p.sperre); if (meins) kartenText.push(`Platzverweis: ${s.name} (${p.sperre} Sp. Sperre)`); }
-    for (const p of seite.neueVerletzte) { if (meins) p.dauer = Math.max(1, p.dauer - Math.floor(personal(stand, 'physio') * p.dauer * VEREIN.physio)); const s = spielerVon(v, p.id); s.verletzt = Math.max(s.verletzt, p.dauer); if (meins) kartenText.push(`Verletzt: ${s.name} (${p.dauer} Sp.)`); }
+    for (const p of seite.neueVerletzte) { if (meins) p.dauer = dauerMitPhysio(stand, p.dauer); const s = spielerVon(v, p.id); s.verletzt = Math.max(s.verletzt, p.dauer); if (meins) kartenText.push(`Verletzt: ${s.name} (${p.dauer} Sp.)`); }
   }
   { const ms = meinSpiel(stand), mi = ms.heim === stand.eigen ? 0 : 1; kartenText.push(...planNachSpiel(stand, ms.seiten[mi], ms.tore[mi] > ms.tore[1 - mi])); }
   // Statistik der Saison: Einsätze und Tore je Spieler
@@ -519,6 +524,8 @@ export function beendeSpieltag(stand) {
   const k = karriere(stand);
   if (!k.entlassen && k.angebote.length) k.angebote = [];
   nachDemSpiel(stand, sp, r); // Presse nach dem Ergebnis, Schlagzeilen
+  if (ergebnis !== 'sieg') medien(stand).moral = Math.round(medien(stand).moral * (1 + stabWert(stand, 'trost')) * 1000) / 1000; // Co-Trainer richtet das Team auf
+  scoutTipp(stand);
   vertrauenSpieltag(stand, ergebnis);
   { const st = sp.stat[i]; sponsorenSpieltag(stand, { ergebnis, heim: sp.heim === stand.eigen, tore: ich, karten: st.gelb + st.rot, minuten }); } // Laune der Sponsoren
   vorstandSpieltag(stand, { ergebnis, heim: sp.heim === stand.eigen, tore: ich, minuten }); // Wünsche des Vorstands
@@ -566,8 +573,8 @@ export function beendePokal(stand) {
 }
 
 // Einzelnes Spiel ohne Wertung (für Tests der Spielstärke): liefert nur die Tore.
-export function testSpiel(stand, heimId, gastId, r) {
-  const sp = { heim: heimId, gast: gastId, tore: [0, 0], stat: [neueStatistik(), neueStatistik()], seiten: [neueSeite(stand.vereine[heimId]), neueSeite(stand.vereine[gastId])], tore_liste: [] };
+export function testSpiel(stand, heimId, gastId, r, pokal = false) {
+  const sp = { ...(pokal ? { pokal } : {}), heim: heimId, gast: gastId, tore: [0, 0], stat: [neueStatistik(), neueStatistik()], seiten: [neueSeite(stand.vereine[heimId]), neueSeite(stand.vereine[gastId])], tore_liste: [] };
   ganzesSpiel(stand, sp, r);
   return { th: sp.tore[0], tg: sp.tore[1], sp };
 }

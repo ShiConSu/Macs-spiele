@@ -401,7 +401,7 @@ export class Spiel extends Phaser.Scene {
       if (a.gewaehlt) { if (m === a.richtig) k.setFarbe(K.wahl); else if (m === a.gewaehlt) k.setFarbe(K.gefahr); k.disableInteractive(); }
       f.add(k);
     });
-    const ergebnis = !a.gewaehlt ? (a.sicher ? '' : 'Tipp: Ein Scout ab Stufe 2 erkennt die Schwäche sicher.') : a.gewaehlt === a.richtig ? `Volltreffer! Ihre Schwäche: ${a.schwaeche}. Angriff +${pz(H.treffer)} %.` : `Daneben. Ihre Schwäche war: ${a.schwaeche} (richtig: ${a.richtig}). Angriff −${pz(H.daneben)} %.`;
+    const ergebnis = !a.gewaehlt ? (a.sicher ? '' : 'Tipp: Ein guter Scout kann den Gegner ausspähen und kennt die Schwäche dann sicher.') : a.gewaehlt === a.richtig ? `Volltreffer! Ihre Schwäche: ${a.schwaeche}. Angriff +${pz(H.treffer)} %.` : `Daneben. Ihre Schwäche war: ${a.schwaeche} (richtig: ${a.richtig}). Angriff −${pz(H.daneben)} %.`;
     f.add(text(this, lx + 24, y + 124, ergebnis, 24, !a.gewaehlt ? T.leise : a.gewaehlt === a.richtig ? T.gut : T.schlecht, { wordWrap: { width: lb - 48 } }).setOrigin(0, 0.5));
     // Rechts: Kniffe
     const rx = lx + lb + 16, rb = W.r - 16 - rx;
