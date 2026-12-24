@@ -10,7 +10,6 @@ import {
   fenster, fensterHinweis, marktListe, schaetzung, scoute, istGescoutet, besitzer, ablose, gehaltsWunsch, wunschLaufzeit,
   bieten, verlaengern, aufListe, setzeAufListe, angebotAnnehmen, angebotAblehnen, rolle, absageGrund, unverkaeuflich
 } from '../kern/transfer.js';
-import { trikot } from '../ui/werbung.js';
 import { oeffneAkte } from './akte.js';
 
 const { x: X, y: Y, b: B, h: H, r: R } = INHALT, W = FENSTER;
@@ -208,7 +207,6 @@ export function zeichneProfil(sz) {
     laufzeit(sz, W.y + 288, f, st.saison, z => { f.laufzeit = z; f.gehalt = gehaltsWunsch(st, s, false, z); sz.neu(); }, `Wunsch ${st.saison + wunschLaufzeit(s)}`);
     sz.rein(hauptknopf(sz, m, W.u - 44, 300, 48, 'Vertrag anbieten', () => verlaengernKlick(sz)));
   }
-  sz.rein(trikot(sz, m, W.y + 376, vereinsDaten(st.eigen), st.verein.sponsoren.haupt?.name, 112));
   meldungFuss(sz, f.meldung, f.farbe);
 }
 export function verlaengernKlick(sz) {
