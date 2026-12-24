@@ -13,8 +13,8 @@ import { alleNamen } from './transfer.js';
 import { testSpiel } from './spieltag.js';
 import { neuerPokal, pokalRunde, pokalTage } from './pokal.js';
 import { neueKarriere } from './karriere.js';
-import { neueMedien, PRESSE_ARTEN, AUSGAENGE } from './medien.js';
-import { EREIGNISSE, PRESSE_FRAGEN } from '../daten/medien.js';
+import { neueMedien, AUSGAENGE } from './medien.js';
+import { EREIGNISSE } from '../daten/medien.js';
 import { MEDIEN } from '../daten.js';
 import { WERTE_LISTE } from './spieler.js';
 import { leererMarkt } from './transfer.js';
@@ -269,10 +269,9 @@ const filmOk = f => {
   return !!sp && AUSGAENGE.includes(f.art) && ganz(f.anteil, 0, 100) && Array.isArray(f.zahlen) && f.zahlen.length === sp.zahlen.length && f.zahlen.every(n => ganz(n, 0, 99)) && werte(f.vor) && werte(f.nach);
 };
 function pruefeMedien(m, vids) {
-  if (!m || !zahl(m.moral, 0.8, 1.25) || !zahl(m.gegnerMoral, 0.8, 1.25)) return null;
-  const e = m.ereignis, p = m.presse;
+  if (!m || !zahl(m.moral, 0.8, 1.25)) return null;
+  const e = m.ereignis;
   if (!(e === null || (e && ganz(e.nr, 1, 1e9) && EREIGNISSE.some(x => x.id === e.id) && ganz(e.spieler, 0, 1e6)))) return null;
-  if (!(p === null || (p && ganz(p.nr, 1, 1e9) && p.lage in PRESSE_FRAGEN && vids.includes(p.gegner) && (p.antwort === '' || PRESSE_ARTEN.includes(p.antwort))))) return null;
   if (!Array.isArray(m.gesehen) || m.gesehen.length > EREIGNISSE.length || !m.gesehen.every(id => EREIGNISSE.some(x => x.id === id))) return null;
   if (!Array.isArray(m.zeitung) || m.zeitung.length > MEDIEN.zeitungMax || !m.zeitung.every(z => z && ganz(z.saison, 2000, 2200) && ganz(z.spieltag, 0, SPIELTAGE_MAX) && textOk(z.titel, 200) && (z.kopf === undefined || (ganz(z.kopf, 0, KOEPFE - 1) && textOk(z.wer, 82))))) return null;
   if (!(m.fuehrer === undefined || vids.includes(m.fuehrer))) return null;
@@ -280,8 +279,8 @@ function pruefeMedien(m, vids) {
   const sonder = id => EREIGNISSE.some(x => x.id === id && x.sonder);
   const warte = Array.isArray(m.warte) && m.warte.length <= 20 && m.warte.every(sonder) ? [...m.warte] : [];
   return {
-    ereignis: e && { nr: e.nr, id: e.id, spieler: e.spieler }, presse: p && { nr: p.nr, lage: p.lage, gegner: p.gegner, antwort: p.antwort },
-    moral: m.moral, gegnerMoral: m.gegnerMoral, gesehen: [...m.gesehen], zeitung: m.zeitung.map(z => ({ saison: z.saison, spieltag: z.spieltag, titel: z.titel, ...(z.kopf === undefined ? {} : { kopf: z.kopf, wer: z.wer }) })),
+    ereignis: e && { nr: e.nr, id: e.id, spieler: e.spieler }, // die alte Pressefrage mit drei Antworten (bis Dezember 2026) fällt weg
+    moral: m.moral, gesehen: [...m.gesehen], zeitung: m.zeitung.map(z => ({ saison: z.saison, spieltag: z.spieltag, titel: z.titel, ...(z.kopf === undefined ? {} : { kopf: z.kopf, wer: z.wer }) })),
     presseZuletzt, presseFrage, warte, ...(m.fuehrer !== undefined ? { fuehrer: m.fuehrer } : {})
   };
 }

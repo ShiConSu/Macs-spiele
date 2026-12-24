@@ -49,10 +49,9 @@ export function aufgaben(stand) {
   const p = pruefeAufstellung(v);
   if (!saisonVorbei(stand)) {
     if (!p.ok) achtung('elf', '!', 'Elf prüfen', p.grund, 'Aufstellen', ['Aufstellung']);
-    const fragen = (m.ereignis ? 1 : 0) + (m.presse && !m.presse.antwort ? 1 : 0);
-    if (fragen) {
-      const nr = m.ereignis?.nr ?? m.presse.nr;
-      achtung('frage', fragen, fragen > 1 ? 'Antworten nötig' : 'Antwort nötig', stand.post.find(x => x.nr === nr)?.titel ?? 'Antwort bis zum nächsten Spiel', 'Antworten', ['Post', 'briefe', nr]);
+    if (m.ereignis) {
+      const nr = m.ereignis.nr;
+      achtung('frage', 1, 'Antwort nötig', stand.post.find(x => x.nr === nr)?.titel ?? 'Antwort bis zum nächsten Spiel', 'Antworten', ['Post', 'briefe', nr]);
     }
     const elf = v.aufstellung.map(id => spielerVon(v, id)).filter(Boolean), muede = elf.filter(s => s.frische < MUEDE), tausch = p.ok ? rotation(v).length : 0;
     if (muede.length >= 3 && tausch) achtung('muede', '!', 'Die Elf ist müde', `${muede.length} Spieler unter ${MUEDE}`, 'Rotieren', ['rotieren']);

@@ -1,8 +1,8 @@
 // Meilenstein 7: Ereignisse mit kleinen Entscheidungen, Pressekonferenzen und die Lokalzeitung.
 // Ablauf je Spieltag: Anpfiff → offene Ereignisse ohne Entscheidung bekommen ihre Standardwahl, die Moral aus
-// Ereignis und Presse wirkt aufs Spiel → nach dem Spiel löst sich die Presse nach dem Ergebnis auf, die Zeitung
-// schreibt Schlagzeilen, eventuell kommen ein neues Ereignis und eine Pressefrage fürs nächste Spiel.
-import { EREIGNISSE, PRESSE_FRAGEN, PRESSE_ANTWORTEN, PRESSE_MEDIEN, ZEITUNG, ZEITUNG_SPIEL, ZEITUNG_LIGA } from '../daten/medien.js';
+// Ereignis oder Pressekonferenz wirkt aufs Spiel → nach dem Spiel schreibt die Zeitung Schlagzeilen, eventuell
+// kommt ein neues Ereignis oder eine Pressekonferenz fürs nächste Spiel.
+import { EREIGNISSE, PRESSE_FRAGEN, PRESSE_MEDIEN, ZEITUNG, ZEITUNG_SPIEL, ZEITUNG_LIGA } from '../daten/medien.js';
 import { betragNach, gebuehr, rundeGeld } from './geld.js';
 import { MEDIEN, TRAINING, WERTE } from '../daten.js';
 import { vereinsDaten, eigenerVerein, platz, tabelleSortiert, naechstesSpiel, buche, euro, stufeVon, schnittStaerke, saisonVorbei, ligaIds } from './liga.js';
@@ -15,9 +15,8 @@ import { jugend, eigenheit, trainingsMonate, verkaufeTalent, talentAbloese } fro
 
 const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
 const fuelle = (vorlage, werte) => vorlage.replace(/\{(\w+)\}/g, (m, k) => (werte[k] ?? m));
-export const PRESSE_ARTEN = Object.keys(PRESSE_ANTWORTEN);
 
-export function neueMedien() { return { ereignis: null, presse: null, moral: 1, gegnerMoral: 1, gesehen: [], zeitung: [], presseZuletzt: -99, presseFrage: '', warte: [] }; }
+export function neueMedien() { return { ereignis: null, moral: 1, gesehen: [], zeitung: [], presseZuletzt: -99, presseFrage: '', warte: [] }; }
 export const medien = stand => (stand.medien ??= neueMedien());
 export const ereignisDaten = id => EREIGNISSE.find(e => e.id === id);
 
@@ -133,7 +132,7 @@ const talentKandidaten = (stand, e) => [...jugend(stand).spieler].sort((a, b) =>
   .slice(0, e.talent === 'stark' ? 2 : undefined).filter(s => !e.art || eigenheit(s)?.id === e.art);
 function moeglich(stand, e) {
   const n = naechstesSpiel(stand);
-  if (medien(stand).gesehen.includes(e.id) && !e.sonder) return false;
+  if (medien(stand).gesehen.includes(e.id) && !e.sonder && !e.presse) return false;
   if (e.sponsor && !stand.verein?.sponsoren?.haupt) return false;
   if (e.talent && !talentKandidaten(stand, e).length) return false;
   if (e.nur === 'heim') return !!n?.zuhause;
@@ -151,7 +150,7 @@ export function neuesEreignis(stand, r, id, nurTalent = false) {
   const m = medien(stand);
   if (m.ereignis || karriere(stand).entlassen || saisonVorbei(stand)) return null;
   // Sonderereignisse nur auf Bestellung (nach einem Erfolg), Krisen nur an ihrem Termin, nie zufällig
-  const liste = EREIGNISSE.filter(e => (id ? e.id === id : nurTalent ? !!e.talent : !e.sonder && !e.krise && !e.talent) && moeglich(stand, e));
+  const liste = EREIGNISSE.filter(e => (id ? e.id === id : nurTalent ? !!e.talent : !e.sonder && !e.krise && !e.presse && !e.talent) && moeglich(stand, e));
   if (!liste.length) return null;
   const e = r.wahl(liste);
   // Bei „verletzt“ geht es um einen Verletzten, sonst um einen der sechs Besten
@@ -161,14 +160,15 @@ export function neuesEreignis(stand, r, id, nurTalent = false) {
     : e.wer === 'torjaeger' ? kader.slice().sort((a, b) => tore(b) - tore(a)).slice(0, 1)
     : kader.filter(s => !s.verletzt).sort((a, b) => staerke(b) - staerke(a)).slice(0, 6);
   const spieler = kandidaten.length ? r.wahl(kandidaten).id : 0, w = werteFuer(stand, e, spieler);
+  if (e.presse) { w.frage = pressefrage(stand, r); m.presseZuletzt = stand.spieltag; }
   const standard = e.wahl[e.standard];
-  const nr = post(stand, e.sponsor ? w.sponsor : e.talent ? 'Jugendtrainer' : 'Manager-Assistent', fuelle(e.titel, w), `${fuelle(e.text, w)} Entscheiden Sie bis zum Anpfiff, sonst gilt: ${standard.name}.`);
+  const nr = post(stand, e.presse ? r.wahl(PRESSE_MEDIEN) : e.sponsor ? w.sponsor : e.talent ? 'Jugendtrainer' : 'Manager-Assistent', fuelle(e.titel, w), `${fuelle(e.text, w)} Entscheiden Sie bis zum Anpfiff, sonst gilt: ${standard.name}.`);
   if (e.talent) postVon(stand, nr).kopf = talentVon(stand, spieler).kopf; // sein Porträt steht im Brief
   m.ereignis = { nr, id: e.id, spieler };
-  m.gesehen.push(e.id);
+  if (!m.gesehen.includes(e.id)) m.gesehen.push(e.id);
   return m.ereignis;
 }
-// ausgang: Ergebnis des Mini-Games ('held', 'glimpflich', 'abgebrannt'), nur bei Wahlen mit spiel. bilanz { anteil, zahlen } landet im Brief.
+// ausgang: Ergebnis des Mini-Games ('held', 'glimpflich', 'abgebrannt'), nur bei Wahlen mit spiel. bilanz { anteil, zahlen, titel? } landet im Brief, titel in der Zeitung.
 export function entscheide(stand, wahl, automatisch = false, ausgang = '', bilanz = null) {
   const m = medien(stand), o = m.ereignis;
   if (!o) return { ok: false, grund: 'Keine offene Entscheidung' };
@@ -181,7 +181,7 @@ export function entscheide(stand, wahl, automatisch = false, ausgang = '', bilan
   wirkeAus(stand, w.wirkung, o.spieler);
   // Wagnis: Ausgang mit festem Zufall aus Spielstand, Spieltag und Ereignis (Neuladen ändert nichts)
   let text = w.folge, titel = w.schlagzeile, geklappt = null;
-  if (sp) { wirkeAus(stand, sp.wirkung, o.spieler); text = `${w.folge} ${sp.folge}`; titel = sp.schlagzeile; }
+  if (sp) { wirkeAus(stand, sp.wirkung, o.spieler); text = `${w.folge} ${sp.folge}`; titel = bilanz?.titel ?? sp.schlagzeile; }
   if (w.wagnis) {
     geklappt = zufall((stand.seed ^ (stand.saison * 7919 + stand.spieltag * 131 + EREIGNISSE.indexOf(e) * 17) ^ 0x5a6e) >>> 0).zahl() < w.wagnis.chance;
     const a = geklappt ? w.wagnis.gut : w.wagnis.schlecht;
@@ -221,54 +221,30 @@ export function presseLage(stand) {
   if (d <= -MEDIEN.favorit) return 'aussenseiter';
   return 'normal';
 }
-export function neuePresse(stand, r) {
-  const m = medien(stand);
-  if (m.presse || karriere(stand).entlassen || saisonVorbei(stand)) return null;
-  const lage = presseLage(stand); if (!lage) return null;
-  if (stand.spieltag - (m.presseZuletzt ?? -99) < MEDIEN.presseAbstand) return null; // Pause zwischen zwei Pressefragen
-  if (r.zahl() >= (lage === 'normal' ? MEDIEN.presseChance : MEDIEN.presseChanceBesonders)) return null;
-  const n = naechstesSpiel(stand), gegner = vereinsDaten(n.gegner).name;
-  // Frage und Medium wechseln; dieselbe Frage nicht zweimal hintereinander
-  const fragen = PRESSE_FRAGEN[lage], frei = fragen.filter(f => f !== m.presseFrage), vorlage = r.wahl(frei.length ? frei : fragen);
-  const frage = fuelle(vorlage, { gegner, n: Math.abs(serie(stand)) }), wer = r.wahl(PRESSE_MEDIEN);
-  const nr = post(stand, wer, `Presse: Spiel gegen ${vereinsDaten(n.gegner).kurz}`, `${wer} fragt: „${frage}“ Wählen Sie Ihre Antwort. Ohne Antwort sagt der Pressesprecher nur „kein Kommentar“.`);
-  m.presse = { nr, lage, gegner: n.gegner, antwort: '' }; m.presseZuletzt = stand.spieltag; m.presseFrage = vorlage;
-  return m.presse;
+// Frage passend zur Lage, dieselbe nicht zweimal hintereinander
+function pressefrage(stand, r) {
+  const m = medien(stand), fragen = PRESSE_FRAGEN[presseLage(stand) ?? 'normal'], frei = fragen.filter(f => f !== m.presseFrage), vorlage = m.presseFrage = r.wahl(frei.length ? frei : fragen);
+  return fuelle(vorlage, { gegner: vereinsDaten(naechstesSpiel(stand).gegner).name, n: Math.abs(serie(stand)) });
 }
-export function antworte(stand, art) {
-  const m = medien(stand), p = m.presse, a = PRESSE_ANTWORTEN[art];
-  if (!p || p.antwort) return { ok: false, grund: 'Keine offene Pressefrage' };
-  if (stand.lauf) return { ok: false, grund: 'Der Spieltag läuft schon' };
-  if (!a) return { ok: false, grund: 'Diese Antwort gibt es nicht' };
-  p.antwort = art;
-  m.moral = Math.round(m.moral * a.moral * 1000) / 1000;
-  m.gegnerMoral = Math.round(m.gegnerMoral * a.gegnerMoral * 1000) / 1000;
-  const pt = postVon(stand, p.nr);
-  const satz = a.antwort[p.nr % a.antwort.length]; // Wortlaut wechselt von Mal zu Mal
-  if (pt) pt.text = `${pt.text.replace(/ Wählen Sie Ihre Antwort.*$/, '')} Ihre Antwort: „${satz}“`.slice(0, 1000);
-  return { ok: true };
+// Je Saisonabschnitt eine Pressekonferenz: vor dem ersten wichtigen Spiel darin, spätestens kurz vor seinem Ende.
+export function presseFaellig(stand) {
+  const n = stand.plan.length, teil = n / MEDIEN.presseJeSaison, von = Math.floor(stand.spieltag / teil) * teil;
+  if (stand.spieltag < 1 || (medien(stand).presseZuletzt ?? -99) >= von) return false;
+  return stand.spieltag >= von + teil - 3 || (stand.spieltag >= von + 1 && presseLage(stand) !== 'normal');
 }
 
 // ---------- Anpfiff und Abpfiff ----------
-// Beim Anpfiff: offenes Ereignis bekommt die Standardwahl. Liefert die Moral für beide Seiten.
+// Beim Anpfiff: offenes Ereignis bekommt die Standardwahl. Liefert die Moral der eigenen Mannschaft.
 export function vorDemSpiel(stand) {
   const m = medien(stand);
   if (m.ereignis) entscheide(stand, ereignisDaten(m.ereignis.id)?.standard ?? 0, true);
-  return { moral: m.moral, gegnerMoral: m.gegnerMoral };
+  return m.moral;
 }
-// Nach dem Spiel (stand.spieltag ist schon weitergezählt): Presse auflösen, Zeitung, neue Ereignisse.
+// Nach dem Spiel (stand.spieltag ist schon weitergezählt): Moral zurücksetzen, Zeitung.
 export function nachDemSpiel(stand, sp, r) {
   const m = medien(stand), i = sp.heim === stand.eigen ? 0 : 1, ich = sp.tore[i], du = sp.tore[1 - i];
   const gegner = i === 0 ? sp.gast : sp.heim, werte = { verein: vereinsDaten(stand.eigen).name, gegner: vereinsDaten(gegner).name, ich, du };
-  m.moral = 1; m.gegnerMoral = 1;
-  // Presse: Wirkung je nach Ergebnis, dazu eine passende Schlagzeile
-  if (m.presse?.antwort && m.presse.gegner === gegner) {
-    const a = PRESSE_ANTWORTEN[m.presse.antwort], gut = ich > du || (ich === du && m.presse.antwort === 'bescheiden');
-    if (ich !== du || m.presse.antwort === 'bescheiden') wirkeAus(stand, gut ? a.sieg : a.niederlage);
-    if (ich !== du) schlagzeile(stand, fuelle(gut ? a.titelSieg : a.titelNiederlage, werte));
-  }
-  else if (m.presse) { const pt = postVon(stand, m.presse.nr); if (pt) pt.text = pt.text.replace(/ Wählen Sie Ihre Antwort.*$/, ' Der Pressesprecher sagte nur: „Kein Kommentar.“'); }
-  m.presse = null;
+  m.moral = 1;
   // Zeitung: eigenes Spiel
   const d = ich - du, art = d >= 3 ? 'kantersieg' : d > 0 ? 'sieg' : d === 0 ? 'remis' : d > -3 ? 'niederlage' : 'debakel';
   if (!m.zeitung.some(z => z.saison === stand.saison && z.spieltag === stand.spieltag)) schlagzeile(stand, fuelle(r.wahl(ZEITUNG_SPIEL[art]), werte));
@@ -282,7 +258,7 @@ export function nachDemSpiel(stand, sp, r) {
     if (t) schlagzeile(stand, fuelle(ZEITUNG_LIGA.torjaeger, t));
   }
 }
-// Neue Ereignisse und Pressefragen fürs nächste Spiel (ganz am Ende des Spieltags).
+// Neue Ereignisse und Pressekonferenzen fürs nächste Spiel (ganz am Ende des Spieltags).
 export function neueMedienFragen(stand, r) {
   if (saisonVorbei(stand) || karriere(stand).entlassen) return;
   const m = medien(stand);
@@ -291,9 +267,9 @@ export function neueMedienFragen(stand, r) {
   // Fällige Krise (passt sie gerade nicht, kommt sie am nächsten passenden Spieltag)
   for (const k of krisenTermine(stand)) if (!m.ereignis && stand.spieltag >= k.tag) neuesEreignis(stand, r, k.id);
   if (!m.ereignis && talentTermine(stand).includes(stand.spieltag)) neuesEreignis(stand, r, '', true);
+  if (!m.ereignis && presseFaellig(stand)) neuesEreignis(stand, r, 'phrasenschwein');
   const wurf = r.zahl(); // immer würfeln, damit die Zufallsfolge gleich bleibt
   if (!m.ereignis && wurf < MEDIEN.ereignisChance) neuesEreignis(stand, r);
-  neuePresse(stand, r);
 }
 export function torjaeger(stand) {
   let best = null;
@@ -308,7 +284,7 @@ export function torjaeger(stand) {
 export function medienNeueSaison(stand, vereinswechsel = false) {
   const m = medien(stand);
   if (vereinswechsel || !Array.isArray(m.warte)) m.warte = [];
-  m.ereignis = null; m.presse = null; m.moral = 1; m.gegnerMoral = 1; m.gesehen = []; delete m.fuehrer; m.presseZuletzt = -99; m.presseFrage = '';
+  m.ereignis = null; m.moral = 1; m.gesehen = []; delete m.fuehrer; m.presseZuletzt = -99; m.presseFrage = '';
 }
 // Zum Saisonstart: ein bestelltes Sonderereignis (z. B. Meisterfeier) gleich zustellen.
 export function sonderZustellen(stand) {

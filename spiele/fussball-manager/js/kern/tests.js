@@ -37,7 +37,7 @@ import { stufeVon, ligaIds, tabelleSortiert, ligenWechsel, schnittStaerke, basis
 import { pokalRunde, imPokal, neuerPokal, pokalFaellig, pokalTage, elfmeterSchiessen } from './pokal.js';
 import { belastung, nachEinsatz, erholen } from './liga.js';
 import { startePokal, beendePokal, verlaengerungSteht, maxWechselJetzt, spielAus, spielLaeuft, tauschePlaetze, stelleUm, setzePressing, setzeHaerte, istPokal } from './spieltag.js';
-import { neuesEreignis, entscheide, neuePresse, antworte, serie, geldWert, geldVon, medien, presseLage, wirkungText, sonderZustellen, medienNeueSaison } from './medien.js';
+import { neuesEreignis, entscheide, presseFaellig, serie, geldWert, geldVon, medien, presseLage, wirkungText, sonderZustellen, medienNeueSaison } from './medien.js';
 import { EREIGNISSE } from '../daten/medien.js';
 import { MEDIEN } from '../daten.js';
 import { rekorde, rekordeSpiel, rekordeTransfer, akteZeilen, bestenliste, trainerBilanz, erfolgeAnzahl, BUCHFUEHRUNG, BELOHNUNG, AKTE_MAX } from './rekorde.js';
@@ -626,7 +626,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   // ---------- Meilenstein 7: Ereignisse, Presse, Zeitung ----------
   teil(6, () => {
   const rr = zufall(77), M = neuesSpiel(710);
-  ok('Medien: neues Spiel ohne offene Ereignisse und mit leerer Zeitung', medien(M).ereignis === null && medien(M).presse === null && medien(M).zeitung.length === 0 && medien(M).moral === 1);
+  ok('Medien: neues Spiel ohne offene Ereignisse und mit leerer Zeitung', medien(M).ereignis === null && medien(M).zeitung.length === 0 && medien(M).moral === 1);
   const kasse0 = M.kasse, fans0 = M.verein.fans, e1 = neuesEreignis(M, rr, 'platzwart');
   ok('Ereignis: kommt als Post mit Standardwahl im Text', e1 && M.post[0].nr === e1.nr && M.post[0].titel === 'Der Platzwart streikt' && M.post[0].text.includes('sonst gilt: Aussitzen'));
   ok('Ereignis: höchstens eins offen', neuesEreignis(M, rr) === null);
@@ -642,7 +642,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   starteSpieltag(M);
   ok('Ereignis: Moral wirkt aufs nächste Spiel, Frische sinkt sofort', Math.abs(meineSeite(M).moral - 1.02 * 1.02) < 0.002 && eigenerVerein(M).kader.every((s, i) => s.frische <= frisch0[i]));
   beendeSpieltag(M);
-  ok('Ereignis: nach dem Spiel ist die Moral wieder normal', medien(M).moral === 1 && medien(M).gegnerMoral === 1);
+  ok('Ereignis: nach dem Spiel ist die Moral wieder normal', medien(M).moral === 1);
   // Ohne Entscheidung gilt beim Anpfiff die Standardwahl
   const G = neuesSpiel(711); const v0 = karriere(G).vertrauen; const eg = neuesEreignis(G, rr, 'geburtstag');
   starteSpieltag(G);
@@ -652,20 +652,15 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   ok('Ereignis: Flutlicht-Ereignis nur mit Flutlicht', (() => { const F = neuesSpiel(713); if (F.verein.stadion.flutlicht) return true; return neuesEreignis(F, rr, 'flutlicht') === null; })());
   ok('Ereignis: Spielername wird eingesetzt', (() => { const F = neuesSpiel(714), e = neuesEreignis(F, rr, 'fernsehen'), s = eigenerVerein(F).kader.find(x => x.id === e.spieler); return s && F.post[0].titel === `${s.name} soll ins Fernsehen` && !F.post[0].text.includes('{'); })());
   ok('Ereignis: alle Ereignisse haben eine gültige Standardwahl und Wirkungen', EREIGNISSE.every(e => e.wahl.length >= 2 && e.wahl[e.standard] && e.wahl.every(w => w.name && w.folge && Object.keys(w.wirkung).every(k => ['kasse', 'umsatz', 'fans', 'vertrauen', 'ruf', 'moral', 'frische', 'spielerFrische', 'heilen', 'geschenk', 'laune', ...(e.talent ? ['monate', 'verkauf'] : [])].includes(k)) && (!w.wagnis || (w.wagnis.chance > 0 && w.wagnis.chance < 1 && w.wagnis.gut && w.wagnis.schlecht && w.wagnis.folgeGut && w.wagnis.folgeSchlecht)))));
-  // Pressekonferenz
-  const P7 = neuesSpiel(715), immer = { zahl: () => 0, wahl: a => a[0] };
-  const pr = neuePresse(P7, immer);
-  ok('Presse: Frage kommt als Post der Lokalzeitung', pr && P7.post[0].nr === pr.nr && P7.post[0].text.includes(' fragt: „'));
-  antworte(P7, 'angriffslustig');
-  ok('Presse: nur eine Antwort', !antworte(P7, 'bescheiden').ok && medien(P7).presse.antwort === 'angriffslustig');
-  const ruf0 = karriere(P7).ruf; starteSpieltag(P7);
-  const sp7 = meinSpiel(P7), gs = sp7.seiten[sp7.heim === P7.eigen ? 1 : 0];
-  ok('Presse: angriffslustig motiviert beide Mannschaften', Math.abs(meineSeite(P7).moral - 1.04) < 0.001 && Math.abs(gs.moral - 1.03) < 0.001);
-  const erg = beendeSpieltag(P7), ich = erg.heim === P7.eigen ? erg.th : erg.tg, du = erg.heim === P7.eigen ? erg.tg : erg.th, dr = karriere(P7).ruf - ruf0;
-  ok('Presse: Wirkung nach dem Ergebnis (Sieg Ruf +2, Niederlage Ruf −2) und Schlagzeile', (ich > du ? dr === 2 && medien(P7).zeitung.some(z => z.titel.startsWith('Kampfansage')) : ich < du ? dr === -2 && medien(P7).zeitung.some(z => z.titel.startsWith('Großmaul')) : dr === 0) && medien(P7).presse?.nr !== pr.nr, { ich, du, dr });
+  // Pressekonferenz (Regeln des Mini-Games in tests-minispiele.js)
+  const P7 = neuesSpiel(715), pr = neuesEreignis(P7, rr, 'phrasenschwein');
+  ok('Presse: Brief mit eingesetzter Frage zum nächsten Gegner', pr && P7.post[0].nr === pr.nr && P7.post[0].text.includes('Pressesprecher schicken') && !/[{}]/.test(P7.post[0].text), P7.post[0].text);
+  entscheide(P7, 0, false, 'held', { anteil: 90, zahlen: [9, 5, 0, 0], titel: 'Trainer: „Test“' }); const gemeldet = medien(P7).zeitung[0]?.titel === 'Trainer: „Test“'; starteSpieltag(P7);
+  ok('Presse: ein voller Erfolg hebt die Moral, die Schlagzeile kommt aus dem Mini-Game', gemeldet && Math.abs(meineSeite(P7).moral - 1.03) < 0.001);
+  beendeSpieltag(P7);
   ok('Zeitung: nach jedem Spieltag mindestens eine Schlagzeile', medien(P7).zeitung.some(z => z.spieltag === 1 && z.saison === P7.saison));
-  const P8 = neuesSpiel(716); const pr8 = neuePresse(P8, immer); spieltagSpielen(P8);
-  ok('Presse: ohne Antwort bleibt es bei „Kein Kommentar“ und ohne Folgen', P8.post.find(p => p.nr === pr8.nr).text.includes('Kein Kommentar'));
+  const P8 = neuesSpiel(716), pr8 = neuesEreignis(P8, rr, 'phrasenschwein'), geld8 = [P8.verein.fans, karriere(P8).vertrauen]; starteSpieltag(P8);
+  ok('Presse: ohne Antwort geht der Pressesprecher hin, ohne Folgen', P8.post.find(p => p.nr === pr8.nr).text.includes('Kein Kommentar') && Math.abs(meineSeite(P8).moral - 1) < 0.001 && P8.verein.fans === geld8[0] && karriere(P8).vertrauen === geld8[1]);
   // Serien erkennen
   const S7 = neuesSpiel(717); for (let i = 0; i < 3; i++) spieltagSpielen(S7);
   for (const tag of S7.ergebnisse) for (const e of tag) if (e.heim === S7.eigen) { e.th = 2; e.tg = 0; } else if (e.gast === S7.eigen) { e.th = 0; e.tg = 1; }
@@ -673,16 +668,16 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   for (const tag of S7.ergebnisse) for (const e of tag) if (e.heim === S7.eigen) { e.th = 0; e.tg = 2; } else if (e.gast === S7.eigen) { e.th = 3; e.tg = 1; }
   ok('Presse: Niederlagenserie wird erkannt', serie(S7) === -3);
   // Ganze Saison: Zeitung bleibt begrenzt, am Saisonende keine offenen Fragen, nächste Saison frisch
-  const Z = neuesSpiel(718); while (!saisonVorbei(Z)) { if (medien(Z).ereignis) entscheide(Z, 0); if (medien(Z).presse) antworte(Z, 'selbstbewusst'); spieltagSpielen(Z); }
-  ok('Saison: Zeitung bleibt begrenzt, nach dem letzten Spieltag keine neuen Fragen', medien(Z).zeitung.length <= MEDIEN.zeitungMax && medien(Z).zeitung.length >= 14 && !medien(Z).ereignis && !medien(Z).presse);
+  const Z = neuesSpiel(718); while (!saisonVorbei(Z)) { if (medien(Z).ereignis) entscheide(Z, 0); spieltagSpielen(Z); }
+  ok('Saison: Zeitung bleibt begrenzt, nach dem letzten Spieltag keine neuen Fragen', medien(Z).zeitung.length <= MEDIEN.zeitungMax && medien(Z).zeitung.length >= 14 && !medien(Z).ereignis);
   ok('Saison: Einnahmen und Kosten der Ereignisse stehen in den Finanzen', saisonFinanzen(Z).sonstiges === Z.buchungen.filter(b => b.art === 'sonstiges' && b.saison === Z.saison).reduce((a, b) => a + b.betrag, 0));
   naechsteSaison(Z);
   ok('Saison: neue Saison, Ereignisse dürfen wiederkommen', medien(Z).gesehen.length === 0 && medien(Z).zeitung.length > 0);
   // Entlassen: keine Ereignisse
   const EN = neuesSpiel(719); trainerEntlassen(EN, 'Test');
-  ok('Entlassen: keine Ereignisse und keine Pressefragen', neuesEreignis(EN, rr) === null && neuePresse(EN, immer) === null);
+  ok('Entlassen: keine Ereignisse und keine Pressekonferenz', neuesEreignis(EN, rr) === null && neuesEreignis(EN, rr, 'phrasenschwein') === null);
   // Speichern
-  const SP = neuesSpiel(720); neuesEreignis(SP, rr, 'lied'); neuePresse(SP, immer); antworte(SP, 'bescheiden'); spieltagSpielen(SP); neuesEreignis(SP, rr, 'grill');
+  const SP = neuesSpiel(720); neuesEreignis(SP, rr, 'lied'); spieltagSpielen(SP); medien(SP).ereignis = null; neuesEreignis(SP, rr, 'grill');
   const isp = importText(exportText(SP));
   ok('Speichern: Ereignisse, Presse und Zeitung überstehen Export und Import', isp.ok && JSON.stringify(isp.stand.medien) === JSON.stringify(SP.medien), isp.grund);
   const C1 = kopie(SP); C1.medien.moral = 5; const C2 = kopie(SP); C2.medien.ereignis.id = 'gibtsnicht'; const C3 = kopie(SP); C3.medien.zeitung.push({ saison: 2027, spieltag: 1, titel: 'x'.repeat(300) }); const C4 = kopie(SP); C4.medien.gesehen = ['lied', 'quatsch'];
@@ -800,7 +795,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
     BUCHFUEHRUNG.an = an; BELOHNUNG.an = false; // Belohnungen wirken absichtlich, deshalb hier aus
     try {
       const B = neuesSpiel(804);
-      for (let sa = 0; sa < 2; sa++) { while (!saisonVorbei(B)) { if (medien(B).ereignis) entscheide(B, 0); if (medien(B).presse) antworte(B, 'bescheiden'); spieltagSpielen(B); } naechsteSaison(B); }
+      for (let sa = 0; sa < 2; sa++) { while (!saisonVorbei(B)) { if (medien(B).ereignis) entscheide(B, 0); spieltagSpielen(B); } naechsteSaison(B); }
       return JSON.stringify({ t: B.tabelle, k: B.kasse, z: B.zufall, l: B.ligen, c: B.chronik, ka: B.karriere, ve: B.verein, sp: Object.values(B.vereine).map(v => v.kader.map(p => [p.id, p.werte, p.alter, p.vertrag, p.frische, p.marktwert])) });
     } finally { BUCHFUEHRUNG.an = true; BELOHNUNG.an = true; }
   };
@@ -1062,11 +1057,11 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   const T = neuesSpiel(1453); for (let i = 0; i < 4; i++) spieltagSpielen(T);
   const p = platz(T), n = ligaIds(T).length; medien(T).ereignis = null; medien(T).gesehen = [];
   ok('Ereignis-Bedingung: Bürgermeister nur oben, Krisengipfel nur unten', !!neuesEreignis(kopie(T), zufall(1), 'buergermeister') === (p <= 2) && !!neuesEreignis(kopie(T), zufall(1), 'krisengipfel') === (p >= n - 1));
-  // Über eine Saison: deutlich mehr Entscheidungen als früher (Chance 45 %), keine doppelt
+  // Über eine Saison: deutlich mehr Entscheidungen als früher (Chance 45 %), keine doppelt (Pressekonferenzen zählen extra)
   let anzahl = 0, doppelt = false;
   for (const seed of [1460, 1461]) {
     const X = neuesSpiel(seed), ids = [];
-    while (!saisonVorbei(X)) { const vor = medien(X).ereignis?.id; spieltagSpielen(X); karriere(X).entlassen = false; const jetzt = medien(X).ereignis?.id; if (jetzt && jetzt !== vor) { if (ids.includes(jetzt)) doppelt = true; ids.push(jetzt); } }
+    while (!saisonVorbei(X)) { const vor = medien(X).ereignis?.id; spieltagSpielen(X); karriere(X).entlassen = false; const jetzt = medien(X).ereignis?.id; if (jetzt && jetzt !== vor && jetzt !== 'phrasenschwein') { if (ids.includes(jetzt)) doppelt = true; ids.push(jetzt); } }
     anzahl += ids.length;
   }
   ok('Ereignisse: etwa 8 bis 14 je Saison, keines doppelt', anzahl >= 14 && anzahl <= 30 && !doppelt, anzahl);
@@ -1123,11 +1118,12 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   ok('Sonderereignis: zum Saisonstart wird das erste bestellte Ereignis zugestellt', medien(W1).ereignis?.id === 'meisterfeier' && medien(W1).warte.length === 1);
   medienNeueSaison(W1, true);
   ok('Sonderereignis: beim Vereinswechsel verfallen bestellte Ereignisse', medien(W1).warte.length === 0);
-  // Presse: Pause zwischen zwei Fragen, nie dieselbe Frage zweimal hintereinander
-  const P1 = neuesSpiel(1507), jedes = { zahl: () => 0, wahl: a => a[0] };
-  const q1 = neuePresse(P1, jedes); medien(P1).presse = null; const q2 = neuePresse(P1, jedes);
-  medien(P1).presseZuletzt -= MEDIEN.presseAbstand; const fz = medien(P1).presseFrage; const q3 = neuePresse(P1, jedes);
-  ok('Presse: Pause zwischen zwei Fragen, danach eine andere Frage als zuletzt', !!q1 && q2 === null && !!q3 && medien(P1).presseFrage !== fz, { fz, f2: medien(P1).presseFrage });
+  // Presse: dreimal je Saison, je Saisonabschnitt einmal, nie dieselbe Frage zweimal hintereinander
+  const tage = [1507, 1508, 1509].map(seed => { const P = neuesSpiel(seed), da = []; let nr = 0; while (!saisonVorbei(P)) { const e = medien(P).ereignis; if (e?.id === 'phrasenschwein' && e.nr !== nr) { nr = e.nr; da.push([P.spieltag, medien(P).presseFrage]); } spieltagSpielen(P); karriere(P).entlassen = false; } return { n: P.plan.length, da }; });
+  ok('Presse: drei Pressekonferenzen je Saison, in jedem Drittel eine, die Frage wechselt', tage.every(({ n, da }) => da.length === 3 && da.every(([t], i) => t >= n * i / 3 && t < n * (i + 1) / 3) && da[0][1] !== da[1][1] && da[1][1] !== da[2][1]), tage);
+  ok('Presse: direkt nach einer Pressekonferenz ist keine neue fällig', (() => { const P = neuesSpiel(1510); P.spieltag = 1; medien(P).presseZuletzt = 1; return !presseFaellig(P); })());
+  const PA = neuesSpiel(1511); Object.assign(medien(PA), { presse: { nr: 1, lage: 'normal', gegner: 'x', antwort: '' }, gegnerMoral: 1 }); const pi = importText(exportText(PA));
+  ok('Presse: alte Spielstände mit offener Pressefrage laden weiter', pi.ok && pi.stand.medien.presse === undefined, pi.grund);
   });
   // ---------- Stadion: Auslastung und Nutzen der Ausbauten ----------
   teil(16, () => {
