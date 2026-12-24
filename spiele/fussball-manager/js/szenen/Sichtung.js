@@ -35,7 +35,7 @@ export class Sichtung extends Phaser.Scene {
     // Vormachen auf der Startseite: So sieht ein Talent aus
     this.muster = { k: jongleur(this, this.reihe, this.baelle, 1090, FUSS, this.p.gruppen[0].find(k => !k.talent).kopf, 7, FF.mint), u: 0 };
     this.linie = this.add.graphics(); this.vorn.add(this.linie);
-    for (let i = 0; i < 9; i++) this.linie.lineStyle(9, FF.tinte, 1).lineBetween(1088 + i * 19, FUSS + BALL.y - 144, 1098 + i * 19, FUSS + BALL.y - 144).lineStyle(5, FF.mint, 1).lineBetween(1088 + i * 19, FUSS + BALL.y - 144, 1098 + i * 19, FUSS + BALL.y - 144);
+    for (let i = 0; i < 6; i++) this.linie.lineStyle(9, FF.tinte, 1).lineBetween(1136 + i * 19, FUSS + BALL.y - 144, 1146 + i * 19, FUSS + BALL.y - 144).lineStyle(5, FF.mint, 1).lineBetween(1136 + i * 19, FUSS + BALL.y - 144, 1146 + i * 19, FUSS + BALL.y - 144);
     this.start = startkarte(this, { titel: 'Sichtungstag!', knopf: 'Augen auf!', zurueck: 'Zurück zur Jugend', los: () => this.los(), regeln: [
       ['Auf den Ball schauen, nicht aufs Kind', 'Beim echten Talent steigt er immer gleich hoch.'], ['Das Talent anklicken', 'Je schneller, desto mehr Punkte. Auch mit Taste 1 bis 6.'], ['Nicht auf die Eltern hören!', 'Die loben jeden. Ein Fehlgriff halbiert die Punkte.']] });
     this.blase.zeige('Gleich hoch!', 99); this.zeichne();
