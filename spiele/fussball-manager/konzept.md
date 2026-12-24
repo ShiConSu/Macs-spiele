@@ -61,7 +61,7 @@ Was wir aus Tests der Vorbilder lernen: Spieler lieben die Breite (Sport und Wir
 
 ### 8. Stadion und Verein
 - Ausbaustufen: Stehplätze, Tribünen, Überdachung, Flutlicht, Rasenheizung, Vereinsheim, Fanshop, Jugendinternat, Parkplatz. Auf den Dorfplatz passen höchstens 5.000 Plätze, dann kommt der Umzug ins Stadion: Alles zieht mit, fehlende Gebäude sind dabei. Danach gibt es für Vereinsheim, Fanshop und Internat eine zweite Stufe. Bei höchstens 25.000 Plätzen folgt der Umzug in die Arena, dort ist alles modern. Nur dort gibt es die dritte Stufe (Klubwelt, Megastore, Leistungszentrum) und das Parkhaus. Jede Stufe hat Kosten, Bauzeit und Nutzen. Manche Ligen verlangen Mindestausbau.
-- Personal: Co-Trainer, Torwarttrainer, Physio, Scout und Jugendtrainer, alle mit Qualität und Gehalt.
+- Trainerstab: Co-Trainer, Torwarttrainer, Physio, Scout und Jugendtrainer. 30 erfundene Leute mit Können (Anfänger, erfahren, Könner), Stärke und Macke; je Stelle drei Bewerber, die alle vier Spieltage wechseln. Jede Person hat genau einen von drei Aufträgen, ein neuer wirkt erst nach dem nächsten Spieltag. Die Seite zeigt, was der Auftrag bewirkt und was er in der Saison gebracht hat. Trennung kostet vier Gehälter.
 
 ### 9. Vorstand, Presse und Ereignisse
 - Der Vorstand setzt ein Saisonziel und vergibt Vertrauen. Sinkt es zu tief, wirst du entlassen und bekommst Angebote anderer Vereine (Karriere geht weiter).

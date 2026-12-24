@@ -2,6 +2,7 @@
 // Unentschieden nach 90 Minuten: Verlängerung, danach Elfmeterschießen.
 // Die Pokalrunde hat einen eigenen Termin unter der Woche nach den Spieltagen aus POKAL.nachSpieltag.
 // Ist der eigene Verein noch dabei, wird sie live gespielt (stand.lauf mit art 'pokal'), sonst im Hintergrund.
+import { stabWert, dauerMitPhysio } from './stab.js';
 import { POKAL, WERTE } from '../daten.js';
 import { zufall } from './zufall.js';
 import { testSpiel, verlaengerung } from './spieltag.js';
@@ -30,21 +31,24 @@ export const pokalFaellig = stand => !!stand.pokal && !stand.pokal.sieger && sta
 
 // Elfmeterschießen: fünf Schützen je Seite, abwechselnd; vorzeitig vorbei, wenn es nicht mehr zu drehen ist; danach Sudden Death.
 // Liefert den Endstand und die Folge der Schüsse ([seite, getroffen]).
-export function elfmeterSchiessen(r) {
+// quote: Trefferquote je Seite (ein guter Torwarttrainer drückt die des Gegners).
+export function elfmeterSchiessen(r, quote = [POKAL.elfmeter, POKAL.elfmeter]) {
   const tore = [0, 0], folge = [];
   for (let n = 0; n < 5; n++) for (const i of [0, 1]) {
-    const drin = r.zahl() < POKAL.elfmeter;
+    const drin = r.zahl() < quote[i];
     if (drin) tore[i]++;
     folge.push([i, drin]);
     const offen = [4 - n, 5 - n - (i === 1 ? 1 : 0)]; // Schüsse, die jede Seite noch hat
     if (tore[0] + offen[0] < tore[1] || tore[1] + offen[1] < tore[0]) return { tore, folge };
   }
   for (let n = 0; tore[0] === tore[1] && n < 30; n++) {
-    for (const i of [0, 1]) { const drin = r.zahl() < POKAL.elfmeter; if (drin) tore[i]++; folge.push([i, drin]); }
+    for (const i of [0, 1]) { const drin = r.zahl() < quote[i]; if (drin) tore[i]++; folge.push([i, drin]); }
   }
   if (tore[0] === tore[1]) tore[r.ganz(0, 1)]++; // nur theoretisch: nach 30 Runden entscheidet das Los
   return { tore, folge };
 }
+
+const elferQuote = (stand, heim, gast) => [gast, heim].map(imTor => POKAL.elfmeter - (imTor === stand.eigen ? stabWert(stand, 'elfmeter') : 0));
 
 // Auslosung der nächsten Runde: Paarungen mit Heimrecht für den klassentieferen Verein.
 export function pokalAuslosung(stand, r) {
@@ -73,7 +77,7 @@ function pokalFolgen(stand, sp) {
       const s = spielerVon(v, Number(id));
       if (s && e[1] > e[0]) nachEinsatz(s, e[1] - e[0], WERTE.pokalMuedigkeit);
     }
-    for (const x of seite.neueVerletzte) { const s = spielerVon(v, x.id); if (s) s.verletzt = Math.max(s.verletzt || 0, x.dauer); }
+    for (const x of seite.neueVerletzte) { const s = spielerVon(v, x.id); if (s) s.verletzt = Math.max(s.verletzt || 0, seite.id === stand.eigen ? dauerMitPhysio(stand, x.dauer) : x.dauer); }
   }
 }
 
@@ -107,10 +111,10 @@ export function pokalRunde(stand, r = zufall((stand.zufall ^ 0x90ca1) >>> 0)) {
   if (!p || p.sieger || p.runde >= POKAL.runden.length) return null;
   const spiele = [], partien = [];
   for (const [heim, gast] of pokalAuslosung(stand, r)) {
-    const e = testSpiel(stand, heim, gast, r);
+    const e = testSpiel(stand, heim, gast, r, true);
     const nv = e.sp.tore[0] === e.sp.tore[1]; // Unentschieden nach 90 Minuten: Verlängerung
     if (nv) verlaengerung(stand, e.sp, r);
-    const [th, tg] = e.sp.tore, elf = th === tg ? elfmeterSchiessen(r).tore : null;
+    const [th, tg] = e.sp.tore, elf = th === tg ? elfmeterSchiessen(r, elferQuote(stand, heim, gast)).tore : null;
     spiele.push({ heim, gast, th, tg, elf, nv }); partien.push(e.sp);
   }
   return pokalAuswerten(stand, spiele, partien);
@@ -122,7 +126,7 @@ export function pokalLiveAuswerten(stand, lauf, r) {
   for (const sp of lauf.spiele) {
     const [th, tg] = sp.tore;
     let elf = null;
-    if (th === tg) { const e = elfmeterSchiessen(r); elf = e.tore; folgen[`${sp.heim}-${sp.gast}`] = e.folge; }
+    if (th === tg) { const e = elfmeterSchiessen(r, elferQuote(stand, sp.heim, sp.gast)); elf = e.tore; folgen[`${sp.heim}-${sp.gast}`] = e.folge; }
     spiele.push({ heim: sp.heim, gast: sp.gast, th, tg, elf, nv: !!sp.nv });
   }
   const e = pokalAuswerten(stand, spiele, lauf.spiele);
