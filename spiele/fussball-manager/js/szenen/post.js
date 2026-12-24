@@ -1,11 +1,11 @@
 // Oberfläche für Post und Zeitung (Bereich „Zentrale“): Briefe mit Entscheidungen zu Ereignissen, Lokalzeitung.
-import { text, fett, zahl, tafel, zeile, passend, balken, runde1, schriftGroesse, INHALT, T, F } from '../ui.js';
+import { text, fett, zahl, tafel, zeile, passend, balken, runde1, spielsymbol, schriftGroesse, INHALT, T, F } from '../ui.js';
 import { POSITIONEN, WERTNAMEN } from '../daten/inhalte.js';
 import { zeichneZeitung } from './zeitung.js';
-import { eigenerVerein } from '../kern/liga.js';
+import { eigenerVerein, euro } from '../kern/liga.js';
 import { staerke } from '../kern/spieler.js';
-import { jugend, talentSchaetzung } from '../kern/jugend.js';
-import { medien, ereignisDaten, entscheide, wirkungText, spielText } from '../kern/medien.js';
+import { talentSchaetzung } from '../kern/jugend.js';
+import { medien, briefSpieler, ereignisDaten, entscheide, wirkungText, spielText } from '../kern/medien.js';
 import { talentBild } from '../ui/talentkopf.js';
 import { leuteBild, vorstandsBild } from './leute.js';
 import { plakat, starteFilm, zeichneFilmrahmen, zeichneErgebnis } from './krisenpost.js';
@@ -50,11 +50,11 @@ function briefe(sz) {
     const oben = brief.y + brief.height + 20, h = Math.min(U - 16 - oben, 340), bb = Math.min(b - 56, h * 16 / 9);
     if (h > 150) leuteBild(sz, vorstandsBild(sz.stand, p.laune), x + 28, oben, bb, bb * 9 / 16);
   }
-  if (p.kopf !== undefined) { // Brief über ein Talent: sein Porträt
-    const oben = brief.y + brief.height + 20, g = Math.min(U - 16 - wahl.length * (hz + 8) - oben, 240);
-    if (g > 90) sz.rein(talentBild(sz, p.kopf, x + 28, oben, g, g));
-    const talent = frage && jugend(sz.stand).spieler.find(t => t.id === medien(sz.stand).ereignis.spieler);
-    if (talent) talentWerte(sz, talent, x + 28 + (g > 90 ? g + 24 : 0), oben, R - 28);
+  const wer = frage ? briefSpieler(sz.stand) : null, kopf = p.kopf ?? wer?.sp.kopf;
+  if (kopf !== undefined || wer) { // Brief über einen Spieler: Porträt (Talente und Eigengewächse) und Steckbrief
+    const oben = brief.y + brief.height + 20, g = Math.min(U - 16 - wahl.length * (hz + 8) - oben, 240), mitBild = kopf !== undefined && g > 90;
+    if (mitBild) sz.rein(talentBild(sz, kopf, x + 28, oben, g, g));
+    if (wer) steckbrief(sz, wer, x + 28 + (mitBild ? g + 24 : 0), oben, R - 28);
   }
   if (p.film) zeichneErgebnis(sz, p.film, x + 16, brief.y + brief.height + 14, b - 32);
   if (frage === 'ereignis') plakat(sz, x + 16, brief.y + brief.height + 16, b - 32, U - 12 - wahl.length * (hz + 8) - 8, id => waehle(sz, id));
@@ -64,18 +64,31 @@ function briefe(sz) {
     sz.rein(passend(fett(sz, x + 32, yy + 17, w.name, 28).setOrigin(0, 0.5), b - 64), passend(text(sz, x + 32, yy + 39, w.info, 24, T.akzent).setOrigin(0, 0.5), b - 64));
   });
 }
-// Steckbrief neben dem Porträt, solange die Entscheidung offen ist: links Stärke und Talent, rechts die Werte seiner Position.
-function talentWerte(sz, sp, x, y, rechts) {
-  const t = talentSchaetzung(sz.stand, sp), mx = x + 236, bester = eigenerVerein(sz.stand).kader.filter(s => s.pos === sp.pos).sort((a, b) => staerke(b) - staerke(a))[0];
-  sz.rein(passend(fett(sz, x, y + 12, `${POSITIONEN[sp.pos].name}, ${sp.alter} Jahre`, 28).setOrigin(0, 0.5), 220));
-  sz.rein(text(sz, x, y + 40, 'Stärke', 24, T.text2).setOrigin(0, 0.5), zahl(sz, x + 60, y + 39, runde1(staerke(sp)), 36).setOrigin(0, 0.5));
-  sz.rein(text(sz, x, y + 66, 'Talent', 24, T.text2).setOrigin(0, 0.5), text(sz, x + 60, y + 66, '★'.repeat(t.sterne) + '☆'.repeat(5 - t.sterne), 28).setOrigin(0, 0.5));
-  sz.rein(text(sz, x, y + 88, t.fehler ? `geschätzt, ± ${String(t.fehler).replace('.', ',')} Sterne` : 'sicher eingeschätzt', 24, T.leise).setOrigin(0, 0.5));
+// Steckbrief, solange die Entscheidung offen ist: links die wichtigsten Angaben, rechts die Werte seiner Position, darunter ein Vergleich.
+// Talente: geschätztes Talent und bester eigener Profi. Profis: Frische, Vertrag, Marktwert und wer ihn ersetzen könnte.
+function steckbrief(sz, { sp, talent }, x, y, rechts) {
+  const st = sz.stand, v = eigenerVerein(st), mx = Math.max(x + 236, rechts - 330), elf = v.aufstellung.includes(sp.id), lw = talent ? 60 : 90;
+  const angabe = (m, name, wert, farbe = T.text) => sz.rein(text(sz, x, m, name, 24, T.text2).setOrigin(0, 0.5), text(sz, x + lw, m, wert, 24, farbe).setOrigin(0, 0.5));
+  const kopf = sz.rein(passend(fett(sz, x, y + 12, `${POSITIONEN[sp.pos].name}, ${sp.alter} Jahre`, 28).setOrigin(0, 0.5), 200));
+  if (elf) sz.rein(spielsymbol(sz, x + kopf.displayWidth + 18, y + 12, 'trikot', 18)); // steht in der Startelf
+  sz.rein(text(sz, x, y + 40, 'Stärke', 24, T.text2).setOrigin(0, 0.5), zahl(sz, x + lw, y + 39, runde1(staerke(sp)), 36).setOrigin(0, 0.5));
+  if (talent) {
+    const t = talentSchaetzung(st, sp);
+    sz.rein(text(sz, x, y + 66, 'Talent', 24, T.text2).setOrigin(0, 0.5), text(sz, x + lw, y + 66, '★'.repeat(t.sterne) + '☆'.repeat(5 - t.sterne), 28).setOrigin(0, 0.5));
+    sz.rein(text(sz, x, y + 88, t.fehler ? `geschätzt, ± ${String(t.fehler).replace('.', ',')} Sterne` : 'sicher eingeschätzt', 24, T.leise).setOrigin(0, 0.5));
+  } else {
+    if (sp.verletzt > 0) angabe(y + 66, 'Verletzt', `noch ${sp.verletzt} ${sp.verletzt === 1 ? 'Spiel' : 'Spiele'}`, T.schlecht);
+    else angabe(y + 66, 'Frische', `${Math.round(sp.frische)} %`, sp.frische >= 60 ? T.gut : T.schlecht);
+    angabe(y + 90, 'Vertrag', `bis ${sp.vertrag.bis}, ${euro(sp.vertrag.gehalt)} je Woche`, sp.vertrag.bis <= st.saison ? T.gelb : T.text);
+    angabe(y + 114, 'Marktwert', euro(sp.marktwert));
+  }
   Object.keys(POSITIONEN[sp.pos].gewichte).forEach((k, i) => {
     const m = y + 12 + i * 25;
     sz.rein(text(sz, mx, m, WERTNAMEN[k], 24, T.text2).setOrigin(0, 0.5), balken(sz, mx + 80, m, rechts - mx - 116, 8, sp.werte[k] / 20), fett(sz, rechts, m, String(sp.werte[k]), 24).setOrigin(1, 0.5));
   });
-  if (bester) sz.rein(passend(text(sz, x, y + 116, `Dein bester Profi auf der Position: ${bester.vorname} ${bester.name}, Stärke ${runde1(staerke(bester))}`, 24, T.text2).setOrigin(0, 0.5), rechts - x));
+  const andere = v.kader.filter(s => s.pos === sp.pos && s !== sp).sort((a, b) => staerke(b) - staerke(a)), einer = talent ? andere[0] : andere.find(s => !v.aufstellung.includes(s.id) && !s.verletzt && !s.sperre);
+  const satz = einer ? `${talent ? 'Dein bester Profi auf der Position' : elf ? 'Dein bester Ersatz für ihn' : 'Außer ihm auf der Bank'}: ${einer.vorname} ${einer.name}, Stärke ${runde1(staerke(einer))}` : talent ? '' : 'Auf seiner Position hast du sonst keinen Ersatz.';
+  if (satz) sz.rein(passend(text(sz, x, y + (talent ? 116 : 144), satz, 24, einer ? T.text2 : T.gelb).setOrigin(0, 0.5), rechts - x));
 }
 // Knöpfe für die offene Entscheidung: Name und Wirkung.
 export function optionen(stand) {

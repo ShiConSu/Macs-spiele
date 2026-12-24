@@ -124,9 +124,11 @@ export const ANTRAG_ARTEN = ['stadion', 'zuschuss'];
 export const antragChance = stand => begrenze((karriere(stand).vertrauen - VORSTAND.antragAb) / VORSTAND.antragSpanne, VORSTAND.antragMin, VORSTAND.antragMax);
 const antraege = stand => { const k = karriere(stand); if (!k.antraege || k.antraege.saison !== stand.saison) k.antraege = { saison: stand.saison, stadion: false, zuschuss: false }; return k.antraege; };
 export const antragGestellt = (stand, art) => { const a = karriere(stand).antraege; return !!(a && a.saison === stand.saison && a[art]); };
+// Bei mehreren Baustellen gilt der Antrag für die teuerste
+const teuersterBau = stand => [...stand.verein?.baustellen ?? []].sort((a, b) => b.kosten - a.kosten)[0];
 export function antragBetrag(stand, art) {
   if (art === 'zuschuss') return vorstandGeld(stufeVon(stand), 'antragZuschuss');
-  const b = stand.verein?.bau;
+  const b = teuersterBau(stand);
   if (!b) return 0;
   return rundeGeld(b.kosten * VORSTAND.antragStadion);
 }
@@ -135,7 +137,7 @@ export function antragMoeglich(stand, art) {
   if (karriere(stand).entlassen) return { ok: false, grund: 'Nach der Entlassung nicht möglich' };
   if (stand.lauf) return { ok: false, grund: 'Der Spieltag läuft noch' };
   if (antragGestellt(stand, art)) return { ok: false, grund: 'Diese Saison schon beantragt' };
-  if (art === 'stadion' && !stand.verein?.bau) return { ok: false, grund: 'Erst einen Ausbau beginnen' };
+  if (art === 'stadion' && !teuersterBau(stand)) return { ok: false, grund: 'Erst einen Ausbau beginnen' };
   return { ok: true };
 }
 export function antragStellen(stand, art) {
@@ -145,7 +147,7 @@ export function antragStellen(stand, art) {
   const r = zufall((stand.seed ^ (stand.saison * 53 + stand.spieltag * 7 + (art === 'stadion' ? 1 : 2)) ^ 0xa7a9) >>> 0);
   antraege(stand)[art] = true;
   const ja = r.zahl() < chance;
-  const was = art === 'stadion' ? `den Ausbau (${ausbauName(stand, stand.verein.bau.id)})` : 'neue Spieler';
+  const was = art === 'stadion' ? `den Ausbau (${ausbauName(stand, teuersterBau(stand).id)})` : 'neue Spieler';
   if (ja) {
     buche(stand, art === 'stadion' ? 'stadion' : 'sonstiges', betrag);
     schreibePost(stand, 'antragJa', { text: `Der Vorstand gibt ${euro(betrag)} für ${was}.` });

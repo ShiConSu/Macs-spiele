@@ -53,7 +53,7 @@ export function zeichneVorstand(sz) {
   linie(x2, Y + 150);
   const ch = Math.round(antragChance(s) * 100);
   sz.rein(fett(sz, x2, Y + 180, 'Um Geld bitten', 36).setOrigin(0, 0.5), text(sz, x2 + b, Y + 180, `Chance ${ch} %`, 28, ch >= 50 ? T.gut : T.gelb).setOrigin(1, 0.5));
-  [['stadion', 'Für den Stadionbau', s.verein?.bau ? euro(antragBetrag(s, 'stadion')) : 'Erst einen Ausbau beginnen'], ['zuschuss', 'Für neue Spieler', euro(antragBetrag(s, 'zuschuss'))]].forEach(([id, name, info], i) => {
+  [['stadion', 'Für den Stadionbau', s.verein?.baustellen.length ? euro(antragBetrag(s, 'stadion')) : 'Erst einen Ausbau beginnen'], ['zuschuss', 'Für neue Spieler', euro(antragBetrag(s, 'zuschuss'))]].forEach(([id, name, info], i) => {
     const m = Y + 232 + i * 60, frage = sz.antragFrage === id;
     sz.rein(fett(sz, x2, m - 11, name, 28).setOrigin(0, 0.5), text(sz, x2, m + 12, antragGestellt(s, id) ? 'Diese Saison schon gestellt' : info, 24, T.text2).setOrigin(0, 0.5));
     sz.rein(knopf(sz, x2 + b - 80, m, 160, KNOPF_H, frage ? 'Sicher?' : 'Bitten', () => antrag(sz, id), { farbe: frage ? K.gefahr : K.flaeche }).setAktiv(antragMoeglich(s, id).ok));
