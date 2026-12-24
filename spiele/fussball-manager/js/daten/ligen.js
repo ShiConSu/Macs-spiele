@@ -1,6 +1,6 @@
 // Ligapyramide mit den Beträgen je Liga. Alle Beträge in Euro, „je Woche“ = je Spieltag. Recherche: stil/zahlen.md.
 // staerke: Durchschnitt der Vereine · zuschauer: Schnitt je Spiel · steh/sitz/shirt: übliche Preise · stehAnteil: Anteil der Stehplätze
-// sponsor: Trikotsponsor je Woche (eine Bande bringt 30 %) · tv: Fernsehgeld je Woche · betrieb: Spielbetrieb und Verwaltung je Woche
+// sponsor: Trikotsponsor je Woche (Anteile der anderen Werbeplätze: VEREIN.sponsorPlaetze) · tv: Fernsehgeld je Woche · betrieb: Spielbetrieb und Verwaltung je Woche
 // geld: Faktor für Beträge, die mit dem Vereinsumsatz wachsen (Kreisliga = 1) · preis: Faktor für Dienstleistungen (Scout-Berichte, Aktionen)
 // stab: Faktor für Gehälter im Trainerstab. Ein kompletter Stab aus Könnern kostet in der Kreisliga rund 36 %, in der 1. Liga rund 14 % der Einnahmen (ab der 3. Liga samt Assistenten)
 // bau: Faktor für Baukosten · platzSteh/platzSitz: Baukosten je neuem Platz · pokal: Faktor der Pokalprämien

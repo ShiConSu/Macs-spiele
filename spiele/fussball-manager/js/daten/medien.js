@@ -6,6 +6,7 @@
 // standard: diese Wahl gilt, wenn bis zum nächsten Anpfiff nicht entschieden wurde.
 // heilen: Verletzung von {spieler} wird um so viele Spiele kürzer.
 // wagnis: Ausgang offen. { chance, gut, schlecht, folgeGut, folgeSchlecht, schlagzeileGut?, schlagzeileSchlecht? }
+// nur 'ohneNamen': nur in Ligen, in denen der Stadionname kein fester Werbeplatz ist
 // nur: 'heim' / 'auswaerts' (nächstes Spiel), 'flutlicht' (Stadion hat Flutlicht), 'verletzt' ({spieler} ist mind. 2 Spiele verletzt),
 //      'jugend' (mind. 3 Talente), 'spitze' (Platz 1–2), 'keller' (letzte zwei Plätze).
 // sponsor: true → nur mit Hauptsponsor, Absender ist der Sponsor, Platzhalter {sponsor}.
@@ -362,7 +363,7 @@ export const EREIGNISSE = [
       { name: 'Den Trainer schicken', wirkung: { vertrauen: 1, laune: 5 }, folge: 'Sie geben selbst Autogramme. Erstaunlich viele Menschen wollen eins.' },
       { name: 'Absagen', wirkung: { vertrauen: -1, laune: -8 }, folge: 'Der Stand bleibt ohne Fußballer. {sponsor} verteilt Kugelschreiber.' }
     ] },
-  { id: 'stadionname', titel: 'Stadion umbenennen?', sponsor: true,
+  { id: 'stadionname', titel: 'Stadion umbenennen?', sponsor: true, nur: 'ohneNamen',
     text: '{sponsor} bietet {geld}, wenn das Stadion eine Saison lang den Firmennamen trägt. Die Traditionalisten sind schon empört.',
     standard: 1, wahl: [
       { name: 'Namen verkaufen', wirkung: { umsatz: 4000, fans: -5, laune: 15 }, folge: 'Das Stadion heißt jetzt anders. In der Kurve hängt ein Protestbanner.', schlagzeile: 'Stadionname verkauft: Fans von {verein} empört' },

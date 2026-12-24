@@ -6,7 +6,7 @@ import { zufall } from './zufall.js';
 import { ligaDaten, rundeGeld, bauKosten, platzSchritt, aktionPreis, gebuehr, shirtEinkauf, bestellMenge, lagerMax, preisGrenzen } from './geld.js';
 import { personal, personalKosten, stabWert, neuerStab, nutzenNeueSaison } from './stab.js';
 import { vereinsDaten, eigenerVerein, wochenGehaelter, buche, schreibePost, euro, platz, stufeVon, ligaIds } from './liga.js';
-import { PLAETZE, angebote, vertragAus, sponsorenPruefen, sponsorenGeld, sponsorenFans, vertragsEnde } from './sponsoren.js';
+import { PLAETZE, offenePlaetze, jePlatz, angebote, vertragAus, sponsorenPruefen, sponsorenGeld, sponsorenFans, vertragsEnde } from './sponsoren.js';
 
 const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
 export const ausbauDef = id => STADION.find(a => a.id === id);
@@ -23,13 +23,13 @@ export function neuerVerein(stand) {
     stadion: Object.fromEntries(STADION.map(a => [a.id, Number(schon[a.id] ?? 0)])), plaetze, anhang, bau: null, investiert: 0,
     preise: uebliche(stand), lager: bestellMenge(st), autoBestellen: true,
     fans: VEREIN.fansStart, aktion: '', aktionZuletzt: Object.fromEntries(AKTIONEN.map(a => [a.id, -99])),
-    sponsoren: { haupt: null, bande1: null, bande2: null }, sponsorAngebote: { haupt: [], bande1: [], bande2: [] }, sponsorLeer: { haupt: 0, bande1: 0, bande2: 0 },
+    sponsoren: jePlatz(() => null), sponsorAngebote: jePlatz(() => []), sponsorLeer: jePlatz(() => 0),
     personal: START_PERSONAL(), stab: neuerStab(START_PERSONAL()), verlauf: [], sponsorNr: 0, zaehler: 0, heimspiele: []
   };
   stand.verein = v;
-  // Der alte Hauptsponsor bleibt eine Saison, für die Banden gibt es gleich Angebote
+  // Der alte Hauptsponsor bleibt eine Saison, für die anderen Plätze gibt es gleich Angebote
   v.sponsoren.haupt = vertragAus(angebote(stand, r, 'haupt')[1], stand.saison);
-  for (const p of ['bande1', 'bande2']) v.sponsorAngebote[p] = angebote(stand, r, p);
+  for (const p of offenePlaetze(stand).slice(1)) v.sponsorAngebote[p] = angebote(stand, r, p);
   return v;
 }
 

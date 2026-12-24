@@ -59,7 +59,7 @@ export function aufgaben(stand) {
     if (zielWaehlbar(stand)) achtung('ziel', '?', 'Saisonziel wählen', 'Nur vor Spieltag 1', 'Wählen', ['Verein', 'vorstand']);
   }
   if (stand.kasse < 0) achtung('kasse', '€', 'Konto im Minus', `${euro(stand.kasse)}, kostet Zinsen`, 'Ansehen', ['Verein', 'finanzen']);
-  const frei = Object.entries(stand.verein?.sponsoren ?? {}).filter(([slot, s]) => !s && stand.verein.sponsorAngebote?.[slot]?.length).length;
+  const frei = Object.entries(stand.verein?.sponsoren ?? {}).filter(([slot, s]) => !s && stand.verein.sponsorAngebote?.[slot]?.length && !(slot === 'name' && stand.verein.sponsorLeer.name >= VEREIN.sponsorAutoNach)).length;
   if (frei) achtung('sponsor', frei, frei > 1 ? 'Werbeplätze frei' : 'Werbeplatz frei', 'Sponsoren warten', 'Auswählen', ['Verein', 'sponsoren']);
   const sauer = Object.values(stand.verein?.sponsoren ?? {}).filter(s => s && s.laune < VEREIN.sponsorLaune.kuerztUnter + 5);
   if (sauer.length) achtung('laune', '!', 'Sponsor ist verärgert', sauer[0].name, 'Ansehen', ['Verein', 'sponsoren']);
