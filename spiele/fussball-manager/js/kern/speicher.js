@@ -106,7 +106,7 @@ function pruefeLauf(l, s) {
 // Halbzeit des eigenen Vereins (halbzeit.js). Ältere Halbzeiten haben schwaeche statt lage; planJetzt gibt ihnen einen neuen Bericht.
 function planOk(hz, kader) {
   const idOk = id => id === 0 || kader.has(id), fehltOder = (k, ok) => hz[k] === undefined || ok(hz[k]), ja = x => typeof x === 'boolean', kniff = id => Object.hasOwn(KNIFFE, id);
-  return !!hz && textOk(hz.mittel, 40) && fehltOder('lage', x => x === '' || lageOk(x)) && fehltOder('wer', w => w && typeof w === 'object' && Object.values(w).length <= 12 && Object.values(w).every(x => Number.isInteger(x))) && idOk(hz.fokus) && idOk(hz.joker) && ja(hz.jokerAktiv) && ja(hz.praemie)
+  return !!hz && textOk(hz.mittel, 40) && fehltOder('lage', x => textOk(x, 24)) && fehltOder('wer', w => w && typeof w === 'object' && Object.values(w).length <= 16 && Object.values(w).every(x => Number.isInteger(x))) && idOk(hz.fokus) && idOk(hz.joker) && ja(hz.jokerAktiv) && ja(hz.praemie)
     && ['schluss', 'kurve', 'socken', 'redeMuede', 'discoGut'].every(k => fehltOder(k, ja)) && fehltOder('rede', x => zahl(x, 0, 1.5)) && fehltOder('temp', x => ganz(x, -1, 100)) && fehltOder('redner', idOk) && ['hand', 'gesagt'].every(k => fehltOder(k, l => Array.isArray(l) && l.length <= REDE.saetze && l.every(satzOk))) && fehltOder('kniff', x => x === '' || kniff(x))
     && fehltOder('karten', l => Array.isArray(l) && l.length <= HALBZEIT.karten && l.every(k => k && kniff(k.id) && idOk(k.spieler)));
 }
