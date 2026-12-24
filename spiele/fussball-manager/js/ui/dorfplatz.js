@@ -4,38 +4,19 @@ import { SCHAERFE } from './thema.js';
 import { BILD_B, BILD_H, STADION_BILDER, teileFuer, lage } from '../daten/stadionbild.js';
 import { geplanteTeile } from '../daten/baustelle.js';
 import { maleGeplantes } from './baustelle.js';
+import { mensch, zz, css, misch, gedeckt } from './zuschauer.js';
 
-export const zz = i => { const t = Math.sin(i * 12.9898 + 4.1414) * 43758.5453; return t - Math.floor(t); }; // fester Zufall, Bild bleibt gleich
-const rgb = n => [n >> 16, (n >> 8) & 255, n & 255];
-const css = n => `rgb(${rgb(n).join(',')})`;
-const misch = (a, b, t) => { const p = rgb(a), q = rgb(b); return p.reduce((s, w, i) => s * 256 + Math.round(w + (q[i] - w) * t), 0); };
 export const zwischen = (a, b, t) => a + (b - a) * t;
-const TUSCHE = '#12161d';
 export const bildName = n => 'stadion_' + n;
 export const dorfplatzGeladen = s => STADION_BILDER.every(n => s.textures.exists(bildName(n)));
 
 // Grau gezeichnete Sitze in der Vereinsfarbe
 export function gefaerbt(bild, farbe) {
   const k = document.createElement('canvas'); k.width = bild.width; k.height = bild.height;
-  const c = k.getContext('2d'), dunkel = Math.max(...rgb(farbe)) < 110;
-  c.drawImage(bild, 0, 0); c.globalCompositeOperation = 'multiply'; c.fillStyle = css(misch(farbe, 0xffffff, dunkel ? 0.3 : 0.12)); c.fillRect(0, 0, k.width, k.height);
+  const c = k.getContext('2d'), ton = gedeckt(farbe, 0.1), dunkel = Math.max(ton >> 16, (ton >> 8) & 255, ton & 255) < 110;
+  c.drawImage(bild, 0, 0); c.globalCompositeOperation = 'multiply'; c.fillStyle = css(misch(ton, 0xffffff, dunkel ? 0.3 : 0.12)); c.fillRect(0, 0, k.width, k.height);
   c.globalCompositeOperation = 'destination-in'; c.drawImage(bild, 0, 0);
   return k;
-}
-
-// Eine Figur mit Tuscherand. x/y: Füße oder Sitzfläche, s: Größe (1 = hinten am Spielfeld)
-export function mensch(c, x, y, s, nr, f, { sitzt = false, vonHinten = false } = {}) {
-  const jacken = [f[0], f[0], f[0], f[1], 0x5b6b84, 0x8a4a3c, 0x37506f, 0xa9a08c, 0x3a4150, 0x6d7a5a], haut = [0xe6bd98, 0xd9a981, 0xb98058, 0x855a40], haare = [0x2b221c, 0x5a3d26, 0x8a6a3c, 0x77777a, 0x1d1d22];
-  const w = 9 * s, h = (sitzt ? 9 : 17) * s, k = 3.7 * s, ko = y - h - k * 0.7, jacke = css(misch(jacken[Math.floor(zz(nr) * jacken.length)], 0x1a2436, 0.22));
-  c.lineWidth = 0.9 * s; c.strokeStyle = TUSCHE; c.lineJoin = 'round';
-  if (!sitzt) { c.fillStyle = '#2a303c'; c.beginPath(); c.rect(x - w * 0.36, y - h * 0.45, w * 0.72, h * 0.45); c.fill(); c.stroke(); }
-  if (zz(nr + 41) > 0.86) for (const r of [-1, 1]) { c.beginPath(); c.moveTo(x + r * w * 0.4, y - h * 0.8); c.lineTo(x + r * w * 0.85, ko - k * 0.9); c.lineWidth = 3 * s; c.strokeStyle = TUSCHE; c.stroke(); c.lineWidth = 1.7 * s; c.strokeStyle = jacke; c.stroke(); } // jubelt
-  c.lineWidth = 0.9 * s; c.strokeStyle = TUSCHE;
-  c.fillStyle = jacke; c.beginPath(); c.roundRect(x - w / 2, y - h, w, sitzt ? h : h * 0.62, w * 0.3); c.fill(); c.stroke();
-  const haar = css(misch(haare[Math.floor(zz(nr + 9) * haare.length)], 0x1a2436, 0.15));
-  c.fillStyle = vonHinten ? haar : css(misch(haut[Math.floor(zz(nr + 77) * haut.length)], 0x1a2436, 0.14)); c.beginPath(); c.arc(x, ko, k, 0, 7); c.fill(); c.stroke();
-  if (!vonHinten) { c.fillStyle = haar; c.beginPath(); c.arc(x, ko, k, Math.PI * 1.02, Math.PI * 1.98); c.fill(); }
-  if (zz(nr + 23) > 0.62) { c.fillStyle = css(misch(f[zz(nr + 24) > 0.5 ? 0 : 1], 0x1a2436, 0.1)); c.beginPath(); c.roundRect(x - w * 0.42, y - h - 0.8 * s, w * 0.84, 2.4 * s, s); c.fill(); c.stroke(); } // Schal
 }
 
 // Sitzplätze: Reihen von oben nach unten als Höhe, linker Block von/bis, rechter Block von/bis (Bildmitte 720)

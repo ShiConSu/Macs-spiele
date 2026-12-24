@@ -5,7 +5,7 @@ import { eigenerVerein, spielerVon, plaetze, besteElf, wertAuf, verfuegbar, prue
 import { karriere } from './karriere.js';
 import { medien } from './medien.js';
 import { zielWaehlbar, wunschKurz } from './vorstand.js';
-import { VORSTAND } from '../daten.js';
+import { VEREIN, VORSTAND } from '../daten.js';
 
 export const MUEDE = 60; // unter dieser Frische gilt ein Spieler als müde (wie die Farbe des Rings)
 
@@ -61,6 +61,8 @@ export function aufgaben(stand) {
   if (stand.kasse < 0) achtung('kasse', '€', 'Konto im Minus', `${euro(stand.kasse)}, kostet Zinsen`, 'Ansehen', ['Verein', 'finanzen']);
   const frei = Object.entries(stand.verein?.sponsoren ?? {}).filter(([slot, s]) => !s && stand.verein.sponsorAngebote?.[slot]?.length).length;
   if (frei) achtung('sponsor', frei, frei > 1 ? 'Werbeplätze frei' : 'Werbeplatz frei', 'Sponsoren warten', 'Auswählen', ['Verein', 'sponsoren']);
+  const sauer = Object.values(stand.verein?.sponsoren ?? {}).filter(s => s && s.laune < VEREIN.sponsorLaune.kuerztUnter + 5);
+  if (sauer.length) achtung('laune', '!', 'Sponsor ist verärgert', sauer[0].name, 'Ansehen', ['Verein', 'sponsoren']);
   const ang = stand.markt?.angebote.length ?? 0;
   if (ang) achtung('angebot', ang, ang > 1 ? 'Neue Angebote' : 'Neues Angebot', 'Für deine Spieler', 'Ansehen', ['Transfers', 'angebote']);
   const enden = v.kader.filter(s => s.vertrag.bis <= stand.saison).length;

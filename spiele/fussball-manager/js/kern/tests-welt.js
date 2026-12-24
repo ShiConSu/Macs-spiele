@@ -1,4 +1,5 @@
 // Selbsttest für die Ligapyramide und das Zahlenmodell: acht Ligen, Beträge je Liga, Auf- und Abstieg, Start weiter oben. Wird von tests.js mit ausgeführt.
+import { ZWIELICHT } from '../daten/sponsoren.js';
 import { LIGEN, BRANCHEN_LAND, BRANCHEN_REGION } from '../daten/inhalte.js';
 import { neuesSpiel, spielplan, saisonVorbei, naechsteSaison, eigenerVerein, stufeVon, startLigen, vereinsDaten, tabelleSortiert, wochenGehaelter } from './liga.js';
 import { lohnFuer, niveau, startKasse, pokalPraemie, bauKosten, platzSchritt } from './geld.js';
@@ -34,7 +35,7 @@ export function weltTests(ok) {
   ok('Start: Spielstände bleiben unter 600 kB und sind gültig', starts.every(({ s }) => { const x = exportText(s); return x.length < 6e5 && importText(x).ok; }));
   ok('Zuschauer: in der 1. Liga kommen Zehntausende, in der Kreisliga höchstens ein paar Hundert', (() => { const z = st => { const s = starts[st].s; return zuschauer(s, s.ligen[st].find(id => id !== s.eigen)).gesamt; }; return z(0) < 400 && z(7) > 15000; })());
   const namen = s => [...Object.values(s.verein.sponsoren), ...Object.values(s.verein.sponsorAngebote).flat()].filter(Boolean).map(a => a.name.split(' ')[0]);
-  ok('Sponsoren: oben werben Firmen aus dem ganzen Land, in der Mitte aus der Region', namen(starts[7].s).length > 0 && namen(starts[7].s).every(b => BRANCHEN_LAND.includes(b)) && namen(starts[4].s).every(b => BRANCHEN_REGION.includes(b)));
+  ok('Sponsoren: oben werben Firmen aus dem ganzen Land, in der Mitte aus der Region', namen(starts[7].s).length > 0 && namen(starts[7].s).every(b => [...BRANCHEN_LAND, ...ZWIELICHT[2]].includes(b)) && namen(starts[4].s).every(b => [...BRANCHEN_REGION, ...ZWIELICHT[1]].includes(b)));
   // Ein Spieltag ganz oben: Fernsehgeld zählt im Verlauf mit
   const O = starts[7].s; spieltagSpielen(O);
   ok('Fernsehgeld: kommt ab der 3. Liga jeden Spieltag und zählt im Verlauf mit', O.buchungen.some(b => b.art === 'fernsehen' && b.betrag === LIGEN[7].tv) && O.verein.verlauf[0].saldo === O.buchungen.filter(b => !['transfers', 'sonstiges', 'aktionen', 'praemie', 'scout'].includes(b.art)).reduce((a, b) => a + b.betrag, 0), [O.verein.verlauf[0], O.buchungen]);
