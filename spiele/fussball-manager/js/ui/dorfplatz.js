@@ -4,6 +4,7 @@ import { SCHAERFE } from './thema.js';
 import { BILD_B, BILD_H, STADION_BILDER, teileFuer, lage } from '../daten/stadionbild.js';
 import { geplanteTeile } from '../daten/baustelle.js';
 import { maleGeplantes } from './baustelle.js';
+import { maleBanden } from './werbung.js';
 import { mensch, zz, css, misch, gedeckt } from './zuschauer.js';
 
 export const zwischen = (a, b, t) => a + (b - a) * t;
@@ -67,7 +68,7 @@ function amGelaender(c, voll, f, tribuene) {
   c.restore();
 }
 
-// o: { ausbau, nachher: ausbau nach der laufenden Baustelle oder leer, farbe1, farbe2, voll: {steh, sitz} 0–1 }
+// o: { firmen: Sponsoren der Banden { nord, sued }, ausbau, nachher: ausbau nach der laufenden Baustelle oder leer, farbe1, farbe2, voll: {steh, sitz} 0–1 }
 export function maleDorfplatz(s, c, B, H, o) {
   const a = o.ausbau, f = [o.farbe1, o.farbe2], bild = n => s.textures.get(bildName(n)).getSourceImage(), voll = o.voll ?? { steh: 0.35, sitz: 0.35 };
   c.save(); c.scale(B / BILD_B, H / BILD_H); c.imageSmoothingQuality = 'high';
@@ -84,12 +85,12 @@ export function maleDorfplatz(s, c, B, H, o) {
   };
   let steht = false;
   for (const t of teileFuer(a)) {
-    if (t.name.startsWith('steh') && !steht) steht = true;
+    if (t.name.startsWith('steh') && !steht) { steht = true; maleBanden(c, 0, o.firmen, bild('leer')); } // vor der Tribüne, hinter den vorderen Rängen
     teilZeichnen(c, t);
     if (t.faerben) sitzende(c, t.name === 'sitze2' ? 'tribuene2' : 'tribuene', voll.sitz, f);
     if (t.name.startsWith('steh')) stehende(c, t.name, voll.steh, f, t.gespiegelt);
   }
-  if (!steht) amGelaender(c, voll.steh, f, tribuene);
+  if (!steht) { maleBanden(c, 0, o.firmen, bild('leer')); amGelaender(c, voll.steh, f, tribuene); }
   if (a.flutlicht) {
     c.save(); c.globalCompositeOperation = 'screen';
     for (const x of [241, 1213]) { const g = c.createRadialGradient(x, 101, 0, x, 101, 120); g.addColorStop(0, 'rgba(255,240,195,0.6)'); g.addColorStop(0.35, 'rgba(255,235,180,0.16)'); g.addColorStop(1, 'rgba(255,235,180,0)'); c.fillStyle = g; c.fillRect(x - 120, 0, 240, 221); }

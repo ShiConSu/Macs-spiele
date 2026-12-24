@@ -14,9 +14,10 @@ import { zeichneStab } from './stab.js';
 import { leuteBild, buchhalterBild, spruch } from './leute.js';
 import { vereinsDaten, eigenerVerein, wochenGehaelter, saisonFinanzen, euro, stufeVon } from '../kern/liga.js';
 import { oeffneSponsorfenster, ART } from './sponsorfenster.js';
+import { trikot } from '../ui/werbung.js';
 import { firmenlogo } from '../ui/firmenlogo.js';
 import {
-  PLAETZE, platzName, zwielichtig, wunschName, wunschText, festBetrag, siegPraemie, saisonWert, launeStufe, launeFolge
+  PLAETZE, platzName, bandenFirmen, zwielichtig, wunschName, wunschText, festBetrag, siegPraemie, saisonWert, launeStufe, launeFolge
 } from '../kern/sponsoren.js';
 import {
   kapazitaet, zuschauer, bauen, naechsteStufe, setzePreis, bestellen, aktionPlanen, aktionMoeglich,
@@ -87,7 +88,7 @@ function sponsoren(sz) {
 const launeFarbe = l => (l >= VEREIN.sponsorLaune.verlaengertAb ? [F.gut, T.gut] : l >= VEREIN.sponsorLaune.kuerztUnter ? [F.gelb, T.gelb] : [F.schlecht, T.schlecht]);
 function sponsorVertrag(sz, slot, y, h) {
   const st = sz.stand, s = st.verein.sponsoren[slot], x1 = X + 156, x2 = X + 556, x3 = X + 948, b2 = 344, [flaeche, schrift] = launeFarbe(s.laune);
-  sz.rein(firmenlogo(sz, X + 80, y + h / 2, s.name, 104));
+  sz.rein(slot === 'haupt' ? trikot(sz, X + 80, y + h / 2, vereinsDaten(st.eigen), s.name, 122) : firmenlogo(sz, X + 80, y + h / 2, s.name, 104));
   sz.rein(text(sz, x1, y + 34, platzName(slot), 24, T.text2).setOrigin(0, 0.5));
   sz.rein(passend(fett(sz, x1, y + 68, s.name, 36).setOrigin(0, 0.5), 380));
   sz.rein(text(sz, x1, y + 102, `Vertrag bis ${s.bis}`, 24, T.text2).setOrigin(0, 0.5));
@@ -215,7 +216,7 @@ function fortschritt(sz, x, y, tage, rest) {
 export function zeichneStadion(sz, x, y, b, h, stand) {
   const v = stand.verein, st = stadionBild(stand), vd = vereinsDaten(stand.eigen), au = auslastung(stand);
   const voll = au ? { steh: au.steh / 100, sitz: au.sitz / 100 } : { steh: 0.35, sitz: 0.35 };
-  const o = { ausbau: st, nachher: stadionNachher(stand), farbe1: vd.farbe1, farbe2: vd.farbe2, voll }, male = comicOrt(sz, st);
+  const o = { ausbau: st, nachher: stadionNachher(stand), farbe1: vd.farbe1, farbe2: vd.farbe2, voll, firmen: bandenFirmen(stand) }, male = comicOrt(sz, st);
   if (male) return zeichneComic(sz, x, y, b, h, st, o, male);
   const pr = arenaTextur(sz, 'stadionbild', b, h, { kamera: 'luft', ausbau: st, bau: v.bau?.id, farbe1: vd.farbe1, farbe2: vd.farbe2, voll, umrisse: true }, { radius: 14 });
   sz.rein(sz.add.image(x, y, 'stadionbild').setOrigin(0).setDisplaySize(b, h));
