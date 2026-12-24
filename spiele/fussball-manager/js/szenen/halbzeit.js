@@ -79,26 +79,31 @@ function stoppeZeiger(sz, f, tempo, [von, bis], zeige, fertig) {
   f.add(decke); sz.events.on('update', lauf); tasten?.on('keydown-SPACE', halt);
 }
 
-// Mitte: Der Co-Trainer erzählt, was er gesehen hat. Daraus folgt genau eine der drei Antworten.
+// Mitte: Der Co-Trainer erzählt, was er gesehen hat. Von vier Maßnahmen passt eine am besten, manchmal ist eine zweite vertretbar.
+// Nach der Wahl bleiben nur die eigene und die beste stehen, darunter die Begründung.
+const URTEIL = { treffer: ['Genau richtig gelesen!', T.gut], vertretbar: ['Vertretbar, es gab Besseres.', T.gelb], daneben: ['Das passt hier nicht.', T.schlecht] };
 function coTrainer(sz, f, x, b, fertig) {
-  const a = bericht(sz.stand), H = HALBZEIT, offen = !a.gewaehlt;
+  const a = bericht(sz.stand), H = HALBZEIT, offen = !a.gewaehlt, [titel, farbe] = offen ? ['Was änderst du?', T.text] : URTEIL[a.note];
   f.add(fett(sz, x, OBEN, 'Was sagt der Co-Trainer?', 36).setOrigin(0, 0.5));
-  f.add([zeile(sz, x, 122, b, 170, { hell: true }), passend(text(sz, x + 14, 142, a.wer, 24, T.leise).setOrigin(0, 0.5), b - 28), text(sz, x + 14, 160, `„${a.text}“`, 28, T.text, { wordWrap: { width: b - 28 }, lineSpacing: 3 })]);
-  f.add(fett(sz, x, 320, offen ? 'Wie spielen wir weiter?' : a.treffer ? 'Richtig gelesen!' : 'Das war der falsche Plan.', 28, offen ? T.text : a.treffer ? T.gut : T.schlecht).setOrigin(0, 0.5));
-  a.antworten.forEach((o, i) => {
-    const y = 342 + i * 56, ist = o.id === a.gewaehlt, richtig = !offen && o.id === a.richtig, an = offen && !o.gestrichen;
-    f.add([zeile(sz, x, y, b, 48, { hell: an || ist, gewaehlt: ist, aktion: an ? () => {
+  const satz = text(sz, x + 14, 154, `„${a.text}“`, 26, T.text, { wordWrap: { width: b - 28 }, lineSpacing: 2 }), hoehe = Math.max(150, satz.height + 44);
+  f.add([zeile(sz, x, 122, b, hoehe, { hell: true }), passend(text(sz, x + 14, 140, a.wer, 24, T.leise).setOrigin(0, 0.5), b - 28), satz]);
+  let y = 122 + hoehe + 22;
+  f.add(fett(sz, x, y, titel, 28, farbe).setOrigin(0, 0.5)); y += 18;
+  for (const o of a.antworten.filter(o => offen || o.id === a.gewaehlt || o.id === a.richtig)) {
+    const ist = o.id === a.gewaehlt, best = !offen && o.id === a.richtig, an = offen && !o.gestrichen;
+    const marke = best ? ['beste Wahl', T.gut] : ist ? ['deine Wahl', farbe] : o.gestrichen ? ['Scout: nein', T.leise] : null;
+    f.add([zeile(sz, x, y, b, 54, { hell: an || ist, gewaehlt: ist, aktion: an ? () => {
       const e = setzeMittel(sz.stand, o.id);
       if (!e.ok) return;
-      sz.schreibe(`Kabine: ${o.name}! ${e.treffer ? 'Genau der richtige Plan.' : 'Der Co-Trainer runzelt die Stirn.'}`, e.treffer ? T.gut : T.schlecht, 'kabine');
-      ton(sz, e.treffer ? 'sieg' : 'fehler', 0.5); fertig();
-    } : null }), fett(sz, x + 14, y + 24, o.name, 28, an || ist || richtig ? T.text : T.leise).setOrigin(0, 0.5)]);
-    const marke = richtig ? ['richtig', T.gut] : ist ? ['falsch', T.schlecht] : o.gestrichen ? ['Scout: bringt nichts', T.leise] : null;
-    if (marke) f.add(fett(sz, x + b - 14, y + 24, marke[0], 24, marke[1]).setOrigin(1, 0.5));
-  });
+      sz.schreibe(`Kabine: ${o.text}. ${{ treffer: 'Der Co-Trainer nickt anerkennend.', vertretbar: 'Der Co-Trainer wiegt den Kopf.', daneben: 'Der Co-Trainer runzelt die Stirn.' }[e.note]}`, URTEIL[e.note][1], 'kabine');
+      ton(sz, e.note === 'treffer' ? 'sieg' : e.note === 'daneben' ? 'fehler' : 'klick', 0.5); fertig();
+    } : null }), text(sz, x + 14, y + 27, o.text, 24, an || ist || best ? T.text : T.leise, { wordWrap: { width: b - (marke ? 124 : 28) } }).setOrigin(0, 0.5)]);
+    if (marke) f.add(fett(sz, x + b - 14, y + 27, marke[0], 24, marke[1]).setOrigin(1, 0.5));
+    y += 58;
+  }
   const wo = a.teil === 'abwehr' ? 'Abwehr' : 'Angriff';
-  f.add(text(sz, x, 516, offen ? `Richtig: Angriff oder Abwehr ${prozent(H.treffer)}, falsch: ${prozent(H.daneben)}.`
-    : `${a.treffer ? '' : `${a.warum} Besser: `}${a.grund} ${wo} ${prozent(a.treffer ? H.treffer : H.daneben)}.`, offen ? 24 : 28, offen ? T.leise : a.treffer ? T.gut : T.text2, { wordWrap: { width: b } }));
+  f.add(text(sz, x, y + 4, offen ? `Beste Wahl ${prozent(H.treffer)}, vertretbar ${prozent(H.vertretbar)}, falsch ${prozent(H.daneben)}.`
+    : `${a.warum ? `${a.warum} Besser: ` : ''}${a.grund} ${wo} ${prozent(a.wirkung)}.`, offen ? 24 : 26, offen ? T.leise : T.text2, { wordWrap: { width: b } }));
 }
 
 // Rechts: drei Karten, eine wird gespielt. Grün = Vorteil, Gelb = Preis.
