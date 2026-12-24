@@ -70,6 +70,26 @@ export function weltTests(ok) {
     const neu = E.ligen[2][0]; E.karriere.entlassen = true; E.karriere.angebote = [neu]; wechsleVerein(E, neu);
     ok('Vereinswechsel: neue Liga ist schon fertig, dann endet die Saison ohne Prämie und ohne Urteil', saisonVorbei(E) && E.abschluss?.praemie === 0 && !E.karriere.entlassen && E.ligen.every(l => l.every(id => E.tabelle[id].sp === 2 * (l.length - 1))) && importText(exportText(E)).ok);
   }
+  // Pokal nach dem Vereinswechsel: Vereine ohne Kader dürfen nicht mehr gelost werden
+  const wechselNach = (tage, nach, kaputt) => {
+    const E = neuesSpiel(2190 + tage + nach, startLigen()[2][5]); for (let i = 0; i < tage; i++) { spieltagSpielen(E); E.karriere.entlassen = false; }
+    const alt = kopie(E.pokal), neu = E.ligen[nach][0]; E.karriere.entlassen = true; E.karriere.angebote = [neu]; wechsleVerein(E, neu);
+    const luecke = alt.dabei.some(id => !E.vereine[id]), sauber = E.pokal.dabei.length === alt.dabei.length && new Set(E.pokal.dabei).size === alt.dabei.length && E.pokal.dabei.every(id => E.vereine[id]);
+    if (kaputt) E.pokal = alt; // Spielstand von vor der Korrektur
+    const S = importText(exportText(E)); if (!S.ok) return { luecke, sauber, sieger: 'Laden geht nicht' };
+    try { for (let i = 0; i < 40 && !saisonVorbei(S.stand); i++) { spieltagSpielen(S.stand); S.stand.karriere.entlassen = false; } } catch (e) { return { luecke, sauber, sieger: e.message }; }
+    return { luecke, sauber, ok: !!S.stand.vereine[S.stand.pokal.sieger], eigenDabei: tage > 0 || S.stand.pokal.spiele[0].some(x => x.heim === neu || x.gast === neu) };
+  };
+  for (const [tage, nach, wann] of [[0, 3, 'vor der Saison eine Liga höher'], [12, 4, 'mitten in der Saison zwei Ligen höher'], [12, 1, 'mitten in der Saison eine Liga tiefer']]) {
+    const a = wechselNach(tage, nach), b = wechselNach(tage, nach, true);
+    ok(`Pokal nach Vereinswechsel ${wann}: nur Vereine mit Kader, Pokal läuft bis zum Sieger, auch bei alten Spielständen`, a.luecke && a.sauber && a.ok && a.eigenDabei && b.luecke && b.ok, [a, b]);
+  }
+  { // Jobangebot nach dem Aufstieg annehmen: Auf der Transferliste stehen dann Spieler des neuen eigenen Vereins
+    const J = neuesSpiel(2193, startLigen()[2][5]), neu = J.ligen[3].find(id => J.vereine[id].kader.some(x => J.markt.liste.some(l => l.id === x.id))), liste = kopie(J.markt.liste);
+    J.karriere.angebote = [neu]; const w = wechsleVerein(J, neu), eigene = new Set(J.vereine[neu].kader.map(x => x.id)), A = kopie(J); A.markt.liste.push(...liste.filter(l => eigene.has(l.id)));
+    const alt = importText(exportText(A));
+    ok('Vereinswechsel vor der Saison: Spielstand lässt sich laden, auch einer von vor der Korrektur, eigene Spieler stehen nicht mehr auf der Transferliste', w.ok && importText(exportText(J)).ok && !J.markt.liste.some(l => eigene.has(l.id)) && A.markt.liste.some(l => eigene.has(l.id)) && alt.ok && !alt.stand.markt.liste.some(l => eigene.has(l.id)), [w, alt.grund]);
+  }
   // Kaputte Spielstände
   const kaputt = f => { const s = kopie(K); f(s); return importText(exportText(s)).ok; };
   ok('Speichern: verdrehte Ligen werden abgelehnt', kaputt(() => {}) && !kaputt(s => { s.ligen[7].pop(); }) && !kaputt(s => { s.ligen[7][0] = s.ligen[6][0]; }) && !kaputt(s => { delete s.fern[s.ligen[7][0]]; }) && !kaputt(s => { s.fern[s.ligen[7][0]] = 1e9; }) && !kaputt(s => { s.verein.plaetze.steh = -5; }) && !kaputt(s => { delete s.vereine[s.ligen[1][0]]; }));
