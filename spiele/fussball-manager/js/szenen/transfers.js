@@ -12,6 +12,8 @@ import {
   bieten, verlaengern, aufListe, setzeAufListe, angebotAnnehmen, angebotAblehnen, rolle, absageGrund, unverkaeuflich
 } from '../kern/transfer.js';
 import { oeffneAkte } from './akte.js';
+import { eigenartName, eigenartSymbol } from '../ui/eigenart.js';
+import { charakter, bindeText } from '../kern/charakter.js';
 
 const { x: X, y: Y, b: B, h: H, r: R } = INHALT, W = FENSTER;
 export const TRANSFER_ANSICHTEN = [['markt', 'Markt'], ['angebote', 'Angebote'], ['verlauf', 'Verlauf']];
@@ -43,18 +45,18 @@ function zeichneMarkt(sz) {
 
   const liste = marktListe(st, { pos: t.pos, alter: t.alter, nurListe: t.nurListe, sortierung: t.sortierung }), ty = Y + 60, ky = ty + 18, rh = 30;
   sz.rein(tafel(sz, X, ty, B, H - 60));
-  [['Pos', 16, 0], ['Spieler', 56, 0], ['Alter', 356, 1], ['Verein', 390, 0], ['Talent', 620, 0], ['Vertrag', 800, 1], ['Ablöse', 940, 1], ['Gehalt', 1070, 1], ['Stärke', B - 16, 1]].forEach(([n, x, o]) => sz.rein(text(sz, X + x, ky, n, 24, T.leise).setOrigin(o, 0.5)));
+  [['Pos', 16, 0], ['Spieler', 56, 0], ['Alter', 316, 1], ['Verein', 336, 0], ['Charakter', 540, 0], ['Talent', 722, 0], ['Vertrag', 868, 1], ['Ablöse', 990, 1], ['Gehalt', 1100, 1], ['Stärke', B - 16, 1]].forEach(([n, x, o]) => sz.rein(text(sz, X + x, ky, n, 24, T.leise).setOrigin(o, 0.5)));
   const proSeite = Math.floor((H - 60 - 44) / rh);
   sz.blaettern('markt', liste, proSeite, R, Y + 24).forEach((e, i) => {
     const s = e.s, y = ty + 34 + i * rh, m = y + rh / 2, g = schaetzung(st, s);
     sz.rein(zeile(sz, X + 8, y, B - 16, rh, { blank: i % 2 === 1, aktion: () => oeffneVerhandlung(sz, s.id) })).spieler = s.id;
-    sz.rein(position(sz, X + 16, m, s.pos), passend(fett(sz, X + 56, m, `${s.vorname} ${s.name}`, 28).setOrigin(0, 0.5), 260));
-    sz.rein(text(sz, X + 356, m, String(s.alter), 28, T.text2).setOrigin(1, 0.5));
-    sz.rein(passend(text(sz, X + 390, m, e.verein ? vereinsDaten(e.verein).name : 'vereinslos', 28, e.verein ? T.text2 : T.gut).setOrigin(0, 0.5), 215));
-    sz.rein(text(sz, X + 620, m, sterne(g.talent), 24, T.text).setOrigin(0, 0.5));
-    sz.rein(text(sz, X + 800, m, String(s.vertrag?.bis ?? '–'), 28, T.text2).setOrigin(1, 0.5));
-    sz.rein(text(sz, X + 940, m, e.verein ? euro(e.preis) : 'frei', 28, !e.verein || e.gelistet ? T.gut : T.text).setOrigin(1, 0.5));
-    sz.rein(text(sz, X + 1070, m, euro(gehaltsWunsch(st, s, true)), 28, T.text2).setOrigin(1, 0.5));
+    sz.rein(position(sz, X + 16, m, s.pos), passend(fett(sz, X + 56, m, `${s.vorname} ${s.name}`, 28).setOrigin(0, 0.5), 222), eigenartName(sz, X + 540, m, s, 172));
+    sz.rein(text(sz, X + 316, m, String(s.alter), 28, T.text2).setOrigin(1, 0.5));
+    sz.rein(passend(text(sz, X + 336, m, e.verein ? vereinsDaten(e.verein).name : 'vereinslos', 28, e.verein ? T.text2 : T.gut).setOrigin(0, 0.5), 194));
+    sz.rein(text(sz, X + 722, m, sterne(g.talent), 24, T.text).setOrigin(0, 0.5));
+    sz.rein(text(sz, X + 868, m, String(s.vertrag?.bis ?? '–'), 28, T.text2).setOrigin(1, 0.5));
+    sz.rein(text(sz, X + 990, m, e.verein ? euro(e.preis) : 'frei', 28, !e.verein || e.gelistet ? T.gut : T.text).setOrigin(1, 0.5));
+    sz.rein(text(sz, X + 1100, m, euro(gehaltsWunsch(st, s, true)), 28, T.text2).setOrigin(1, 0.5));
     sz.rein(zahl(sz, X + B - 16, m, staerkeText(st, s), 28, g.genau ? T.text : T.text2).setOrigin(1, 0.5));
   });
   if (!liste.length) sz.rein(text(sz, X + B / 2, Y + 300, 'Keine Spieler für diese Auswahl.', 28, T.text2).setOrigin(0.5));
@@ -88,11 +90,12 @@ function zeichneAngebotDetail(sz, z, x, offen) {
   sz.rein(zahl(sz, x + b - 24, Y + 40, runde1(staerke(s)), 84).setOrigin(1, 0.5));
   sz.rein(text(sz, x + 24, Y + 24, s.vorname, 24, T.text2).setOrigin(0, 0.5), passend(fett(sz, x + 24, Y + 48, s.name, 36).setOrigin(0, 0.5), b - 160));
   sz.rein(text(sz, x + 24, Y + 80, `${POSITIONEN[s.pos].name}, ${s.alter} Jahre, Talent ${sterne(s.talent)}`, 24, T.text2).setOrigin(0, 0.5));
+  sz.rein(eigenartSymbol(sz, x + 33, Y + 102, s), passend(text(sz, x + 50, Y + 102, `${charakter(s).name}: ${charakter(s).wirkung}`, 24, T.text2).setOrigin(0, 0.5), b - 74));
   // Werte links, Lage rechts
   const gew = POSITIONEN[s.pos].gewichte, sp = 290;
-  Object.keys(gew).sort((p, q) => gew[q] - gew[p]).forEach((k, i) => { const y = Y + 124 + i * 30; sz.rein(text(sz, x + 24, y, WERTNAMEN[k], 24, T.text2).setOrigin(0, 0.5), balken(sz, x + 120, y, 120, 8, s.werte[k] / 20), fett(sz, x + sp - 14, y, String(s.werte[k]), 24).setOrigin(1, 0.5)); });
+  Object.keys(gew).sort((p, q) => gew[q] - gew[p]).forEach((k, i) => { const y = Y + 134 + i * 28; sz.rein(text(sz, x + 24, y, WERTNAMEN[k], 24, T.text2).setOrigin(0, 0.5), balken(sz, x + 120, y, 120, 8, s.werte[k] / 20), fett(sz, x + sp - 14, y, String(s.werte[k]), 24).setOrigin(1, 0.5)); });
   const fakten = [['Spiele, Tore', `${stat[0]}, ${stat[1]}`], ['Vertrag bis', String(s.vertrag.bis), s.vertrag.bis <= st.saison ? T.gelb : T.text], ['Pro Woche', euro(s.vertrag.gehalt)], ['Marktwert', euro(s.marktwert)]];
-  fakten.forEach(([n, w, f = T.text], i) => { const y = Y + 124 + i * 30; sz.rein(text(sz, x + sp + 18, y, n, 24, T.text2).setOrigin(0, 0.5), fett(sz, x + b - 24, y, w, 24, f).setOrigin(1, 0.5)); });
+  fakten.forEach(([n, w, f = T.text], i) => { const y = Y + 134 + i * 28; sz.rein(text(sz, x + sp + 18, y, n, 24, T.text2).setOrigin(0, 0.5), fett(sz, x + b - 24, y, w, 24, f).setOrigin(1, 0.5)); });
   sz.rein(sz.add.rectangle(x + 24, Y + 250, b - 48, 1, 0xffffff, 0.12).setOrigin(0));
   sz.rein(fett(sz, x + 24, Y + 274, ro.stamm ? 'Steht in deiner Elf' : `Nummer ${ro.rang} von ${ro.von} auf seiner Position`, 24, ro.stamm ? T.gelb : T.text).setOrigin(0, 0.5));
   sz.rein(passend(text(sz, x + 24, Y + 300, ro.ersatz ? `Ersatz wäre ${ro.ersatz.name}, Stärke ${runde1(staerke(ro.ersatz))}` : 'Auf seiner Position rückt niemand nach', 24, ro.ersatz ? T.text2 : T.schlecht).setOrigin(0, 0.5), b - 48));
@@ -159,7 +162,8 @@ export function zeichneVerhandlung(sz) {
   sz.rein(fett(sz, W.x + 24, W.y + 104, `Stärke ${staerkeText(st, s)}`, 28).setOrigin(0, 0.5), text(sz, W.x + 180, W.y + 104, sterne(g.talent), 28).setOrigin(0, 0.5), text(sz, W.x + 24, W.y + 132, werte, 24, T.text2).setOrigin(0, 0.5));
   if (!istGescoutet(st, s)) sz.rein(knopf(sz, W.r - 260, W.y + 100, 180, KNOPF_H, `Scout ${euro(scoutKosten(st))}`, () => { const e = scoute(st, s); f.meldung = e.ok ? 'Der Scout hat ihn genau angeschaut.' : e.grund; f.farbe = e.ok ? T.gut : T.schlecht; sz.sichern(); sz.neu(); }, { farbe: K.flaeche }));
   sz.rein(knopf(sz, W.r - 84, W.y + 100, 144, KNOPF_H, 'Laufbahn', () => oeffneAkte(sz, s.id), { farbe: K.flaeche }));
-  let y = W.y + 196;
+  sz.rein(eigenartSymbol(sz, W.x + 34, W.y + 170, s, 22), passend(fett(sz, W.x + 54, W.y + 162, `${charakter(s).name}: ${charakter(s).wirkung}`, 24).setOrigin(0, 0.5), W.b - 80), passend(text(sz, W.x + 54, W.y + 182, `Als Kapitän: ${bindeText(s)}`, 24, T.text2).setOrigin(0, 0.5), W.b - 80));
+  let y = W.y + 232;
   if (v) regler(sz, y, 'Ablöse', euro(f.betrag), () => { f.betrag = weniger(f.betrag); sz.neu(); }, () => { f.betrag = mehr(f.betrag); sz.neu(); }, `Forderung ${euro(ablose(st, s))}`);
   else sz.rein(text(sz, W.x + 24, y, 'Keine Ablöse, nur Gehalt und Laufzeit.', 28, T.gut).setOrigin(0, 0.5));
   y += 56;

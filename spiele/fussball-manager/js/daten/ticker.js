@@ -17,6 +17,12 @@ export const TICKER = {
     ausbau: ['TOR! {spieler} legt nach!', 'TOR! {spieler} baut die Führung aus. Das tut gut!', 'TOR! Und noch einer! {spieler} trifft zum {tore}!', 'TOR! {spieler} sorgt für ein Polster!'],
     klar: ['TOR! {spieler} auch noch! Heute klappt einfach alles!', 'TOR! Das wird ein Schützenfest! {spieler} macht das {tore}.', 'TOR! {spieler} trifft, die Anzeigetafel kommt ins Schwitzen.', 'TOR! {spieler} mit dem nächsten. Der Gegner schaut nur noch zu.'],
     spaet: ['TOR! In der {min}. Minute! {spieler}! Alle rennen durcheinander!', 'TOR! {spieler} kurz vor Schluss! Der Trainer hat seine Jacke verloren!', 'TOR! So spät! {spieler} bringt die Bank zum Explodieren!', 'TOR! {spieler} schlägt auf den letzten Metern zu!'],
+    // Charakter des Torschützen (js/daten/charakter.js), nur wenn er gerade wirkt
+    edeljoker: ['TOR! Der Edeljoker sticht! {spieler} kam von der Bank und trifft.', 'TOR! {spieler}! Eben noch Bankdecke, jetzt Jubeltraube.', 'TOR! Genau dafür sitzt {spieler} draußen: rein, Schuss, Tor!', 'TOR! {spieler} hat auf der Bank Kraft gespart. Das sieht man.'],
+    platzhirsch: ['TOR! {spieler} trifft daheim. Hier kennt er jeden Grashalm.', 'TOR! Zu Hause ist {spieler} eine Macht!', 'TOR! Der Platzhirsch röhrt! {spieler} trifft vor eigenem Publikum.', 'TOR! {spieler} weiß, wo der Ball hier verspringt. Der Gegner nicht.'],
+    riecher: ['TOR! {spieler} steht wieder mal genau richtig.', 'TOR! Man sieht {spieler} nie, und dann jubelt er.', 'TOR! {spieler} riecht den Abpraller schon vor dem Schuss.', 'TOR! Eine Chance, ein Tor. So einfach ist das bei {spieler}.'],
+    terrier: ['TOR! {spieler} jagt dem Verteidiger den Ball ab und trifft!', 'TOR! {spieler} beißt sich durch bis zum Fünfmeterraum!', 'TOR! Hohes Pressing, Ballgewinn, {spieler}! Genau so war es gedacht.', 'TOR! {spieler} lässt nicht locker, bis der Ball drin ist.'],
+    nerven: ['TOR! Mit der Führung im Rücken zaubert sogar {spieler}!', 'TOR! {spieler} hat heute gar keine Zeit, nervös zu sein.', 'TOR! {spieler} trifft und fragt den Schiri, ob das wirklich zählt.', 'TOR! {spieler} spielt sich frei. Die Knie sind heute ganz fest.'],
     doppelpack: ['TOR! Schon wieder {spieler}! Doppelpack!', 'TOR! {spieler} zum Zweiten! Den hat heute keiner im Griff.', 'TOR! {spieler} schnürt den Doppelpack!'],
     dreierpack: ['TOR! {spieler} trifft zum dritten Mal! Den Ball nimmt er mit heim!', 'TOR! Dreierpack {spieler}! Unglaublicher Auftritt!', 'TOR! {spieler} und kein Ende. Drei Tore, ein Grinsen!']
   },
@@ -54,6 +60,7 @@ export const TICKER = {
   },
   gelb: {
     immer: ['Gelb für {spieler}. Das war zu ungestüm.', 'Gelb für {spieler}, der Schiri greift zur Brusttasche.', '{spieler} sieht Gelb und versteht die Welt nicht mehr.', 'Gelbe Karte für {spieler} nach einer rustikalen Grätsche.', '{spieler} hält das Trikot fest und bekommt dafür Gelb.', 'Gelb für {spieler}. Ab jetzt muss er aufpassen.', '{spieler} diskutiert zu lange. Der Schiri beendet das Gespräch mit Gelb.', 'Verwarnung für {spieler}, der Trainer winkt beruhigend ab.', 'Gelb für {spieler}. Er nickt, das war fällig.', '{spieler} kommt zu spät und holt sich Gelb ab.'],
+    heisssporn: ['Gelb für {spieler}. Er hatte noch eine Frage an den Schiri.', '{spieler} sieht Gelb. Überrascht ist nur er selbst.', 'Gelb für {spieler}. Der Trainer hat das schon beim Frühstück geahnt.', '{spieler} geht mit Anlauf in den Zweikampf und mit Gelb wieder raus.'],
     hart: ['Schon wieder Gelb, diesmal {spieler}. Der Schiri braucht bald einen neuen Block.', 'Gelb für {spieler}. Das Spiel wird langsam ruppig.', 'Noch eine Karte, {spieler} ist notiert. Der Ton wird rauer.']
   },
   gelbrot: { immer: ['Gelb-Rot für {spieler}! Zweite Verwarnung, ab unter die Dusche.', 'Zweimal Gelb macht Rot: {spieler} muss gehen.', '{spieler} fliegt mit Gelb-Rot. {ort} jetzt mit einem Mann weniger.', 'Unnötiges zweites Foul, Gelb-Rot für {spieler}. Kopfschütteln überall.'] },

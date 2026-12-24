@@ -16,6 +16,7 @@ import { zufall } from './zufall.js';
 import { fensterPruefen, angeboteErzeugen, scoutTipp, vertragsWarnung } from './transfer.js';
 import { positionsStaerke } from './spieler.js';
 import { eigenSpieltag } from './eigengewaechs.js';
+import { charakter, lageFaktor, kapitaenVon, kapitaenFaktor, kapitaenDerElf, kartenFaktoren } from './charakter.js';
 import { medien, vorDemSpiel, nachDemSpiel, neueMedienFragen } from './medien.js';
 import { rekordeSpieltag } from './rekorde.js';
 import { ferneLigen } from './welt.js';
@@ -130,11 +131,19 @@ export const spielAus = (l, sp) => {
 };
 
 // ---------- Werte während des Spiels ----------
-function seitenWerte(stand, seite, minute = 0) {
-  const v = stand.vereine[seite.id];
-  const w = werteAus(v, FORMATIONEN[seite.formation], seite.auf, s => seite.kond[s.id] ?? s.frische);
+const aufPlatz = (v, seite) => seite.auf.map(id => (id ? spielerVon(v, id) : null));
+export const lageVon = (sp, i) => ({ heim: i === 0, vorsprung: sp.tore[i] - sp.tore[1 - i], pressing: sp.seiten[i].pressing });
+export const vonBeginnAn = (seite, id) => !(seite.einsatz[id]?.[0] > 0);
+// Stärke eines Spielers gerade jetzt: Position, Kondition und Charakter in dieser Lage. Bankspieler zählen als eingewechselt.
+export function wertJetzt(sp, i, s, pos) {
+  const seite = sp.seiten[i];
+  return wertAuf(s, pos, seite.kond[s.id] ?? s.frische) * lageFaktor(s, lageVon(sp, i), !!seite.einsatz[s.id] && vonBeginnAn(seite, s.id));
+}
+function seitenWerte(stand, sp, i, minute = 0) {
+  const seite = sp.seiten[i], v = stand.vereine[seite.id], lage = lageVon(sp, i), kap = kapitaenFaktor(kapitaenVon(v, aufPlatz(v, seite)), lage);
+  const w = werteAus(v, FORMATIONEN[seite.formation], seite.auf, s => seite.kond[s.id] ?? s.frische, s => lageFaktor(s, lage, vonBeginnAn(seite, s.id)));
   const t = taktik(seite.taktik), sw = spielweise(seite), p = planWirkung(seite, minute);
-  return { angriff: w.angriff * t.angriff * sw.angriff * p.angriff * seite.moral, abwehr: w.abwehr * t.abwehr * sw.abwehr * p.abwehr * seite.moral };
+  return { angriff: w.angriff * t.angriff * sw.angriff * p.angriff * seite.moral * kap, abwehr: w.abwehr * t.abwehr * sw.abwehr * p.abwehr * seite.moral * kap };
 }
 export function spielerAufPlatz(stand, seite) {
   const v = stand.vereine[seite.id];
@@ -223,7 +232,7 @@ function ki(stand, sp, i, m, r, ereignisse) {
   }
   if (platzIndex < 0) return;
   const pos = slots[platzIndex].pos, bank = bankVon(stand, seite);
-  const best = bank.sort((a, b) => wertAuf(b, pos, seite.kond[b.id]) - wertAuf(a, pos, seite.kond[a.id]))[0];
+  const best = bank.sort((a, b) => wertJetzt(sp, i, b, pos) - wertJetzt(sp, i, a, pos))[0];
   if (!best) return;
   const e = wechsle(stand, seite, platzIndex, best.id, m, grenze);
   if (e.ok) ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'wechsel', spieler: e.rein.name, raus: e.raus?.name ?? 'den Verletzten' });
@@ -262,8 +271,14 @@ export function nachspielzeit(sp, h, r) {
 // So bleiben Tore, Karten, Verletzungen und Müdigkeit je Spiel im Schnitt wie vorher (Balance unverändert).
 export const MINUTEN_FAKTOR = 90 / (90 + WERTE.nachspielzeit.schnitt);
 
+// Zeigt sich im Tor gerade der Charakter des Schützen? Dann sagt der Ticker es dazu. Zählt mit dem Spielstand vor dem Tor.
+function typ(sp, i, s) {
+  const c = charakter(s); if (!c) return {};
+  const lage = lageVon(sp, i); lage.vorsprung--;
+  return c.tore || lageFaktor(s, lage, vonBeginnAn(sp.seiten[i], s.id)) > 1 ? { typ: c.id } : {};
+}
 function spielMinute(stand, sp, m, r, plus = 0) {
-  const ereignisse = [], w = sp.seiten.map(seite => seitenWerte(stand, seite, m)), mf = MINUTEN_FAKTOR;
+  const ereignisse = [], w = sp.seiten.map((_, i) => seitenWerte(stand, sp, i, m)), mf = MINUTEN_FAKTOR;
   if (!plus) for (const i of [0, 1]) { kiTaktik(stand, sp, i, m, ereignisse); ki(stand, sp, i, m, r, ereignisse); }
   // Ballbesitz
   const b0 = (w[0].angriff + w[0].abwehr) * 1.04, b1 = w[1].angriff + w[1].abwehr, anteil = b0 / Math.max(0.1, b0 + b1);
@@ -276,13 +291,13 @@ function spielMinute(stand, sp, m, r, plus = 0) {
     if (hilfe > 0) merkeNutzen(stand, 'tw', xg / tw * hilfe / 90 * mf);
     if (r.zahl() < xg / WERTE.chanceZuTor / 90 * mf) {
       const hz = sp.seiten[i].hz, k = zufallsSpieler(stand, sp.seiten[i], r, undefined, torGewichte(hz, m)), name = k?.s?.name ?? 'jemand';
-      const tor = r.zahl() < WERTE.chanceZuTor;
+      const tor = r.zahl() < WERTE.chanceZuTor * (charakter(k?.s)?.tore ?? 1);
       sp.stat[i].schuesse++;
       if (tor) {
         sp.tore[i]++; sp.stat[i].aufsTor++; sp.tore_liste.push({ minute: m, ...(plus ? { plus } : {}), seite: i, name, id: k?.s?.id ?? 0 });
         const fokus = !!hz && m > 45 && hz.fokus === k?.s?.id, joker = !!hz?.jokerAktiv && hz.joker === k?.s?.id;
         const socken = torFolge(sp.seiten, i, m, fokus); // Fokus-Spieler trifft oder Glückssocken wirken: Moral ändert sich
-        ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'tor', spieler: name, ...(fokus ? { fokus } : {}), ...(joker ? { joker } : {}), ...(socken ? { socken } : {}) });
+        ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'tor', spieler: name, ...(fokus ? { fokus } : {}), ...(joker ? { joker } : {}), ...(socken ? { socken } : {}), ...typ(sp, i, k?.s) });
       }
       else if (r.zahl() < 0.35) { sp.stat[i].aufsTor++; ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'parade', spieler: torwartName(stand, sp.seiten[1 - i]) }); }
       else if (r.zahl() < 0.3) { sp.stat[i].ecken++; ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'ecke', spieler: name }); }
@@ -292,13 +307,13 @@ function spielMinute(stand, sp, m, r, plus = 0) {
   // Fouls und Karten
   const f0 = spielweise(sp.seiten[0]).foul, f1 = spielweise(sp.seiten[1]).foul;
   if (r.zahl() < WERTE.foulJeMinute * mf * (f0 + f1) / 2) {
-    const i = f0 === f1 ? r.ganz(0, 1) : r.zahl() < f0 / (f0 + f1) ? 0 : 1, seite = sp.seiten[i], k = zufallsSpieler(stand, seite, r, { ST: 1, MF: 1.5, AB: 2, TW: 0.1 });
+    const i = f0 === f1 ? r.ganz(0, 1) : r.zahl() < f0 / (f0 + f1) ? 0 : 1, seite = sp.seiten[i], k = zufallsSpieler(stand, seite, r, { ST: 1, MF: 1.5, AB: 2, TW: 0.1 }, kartenFaktoren(aufPlatz(stand.vereine[seite.id], seite)));
     if (k?.s) {
       const x = r.zahl();
       if (x < WERTE.rotAnteil) { verlaesst(seite, k.platz, m, true); sp.stat[i].rot++; seite.platte.push({ id: k.s.id, sperre: 2 }); ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'rot', spieler: k.s.name }); }
       else if (x < WERTE.rotAnteil + WERTE.gelbAnteil) {
         if (seite.gelb.includes(k.s.id)) { verlaesst(seite, k.platz, m, true); sp.stat[i].rot++; seite.platte.push({ id: k.s.id, sperre: 1 }); ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'gelbrot', spieler: k.s.name }); }
-        else { seite.gelb.push(k.s.id); sp.stat[i].gelb++; ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'gelb', spieler: k.s.name }); }
+        else { seite.gelb.push(k.s.id); sp.stat[i].gelb++; ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'gelb', spieler: k.s.name, ...(charakter(k.s).id === 'heisssporn' ? { typ: 'heisssporn' } : {}) }); }
       } else ereignisse.push({ minute: m, spiel: sp, seite: 1 - i, art: 'foul', spieler: zufallsSpieler(stand, sp.seiten[1 - i], r)?.s?.name ?? 'jemand' });
     }
     const kz = ereignisse.at(-1); // Karten merken (für die Torgefahr-Leiste)
@@ -385,11 +400,11 @@ export function beendeSpieltag(stand) {
   for (const v of Object.values(stand.vereine)) for (const s of v.kader) { s.verletzt = Math.max(0, (s.verletzt || 0) - 1); s.sperre = Math.max(0, (s.sperre || 0) - 1); }
   const kartenText = [];
   for (const sp of alle) for (const seite of sp.seiten) {
-    const v = stand.vereine[seite.id], meins = seite.id === stand.eigen;
+    const v = stand.vereine[seite.id], meins = seite.id === stand.eigen, binde = charakter(kapitaenDerElf(v))?.kapitaen?.muede ?? 1;
     for (const s of v.kader) {
       const e = seite.einsatz[s.id];
       const coHilfe = meins ? stabWert(stand, 'erholung') : 0, gespielt = e && e[1] > e[0];
-      if (e) nachEinsatz(s, e[1] - e[0]); // Spiel kostet Frische nach Minuten und Belastbarkeit, danach erholen sich alle
+      if (e) nachEinsatz(s, e[1] - e[0], binde); // Spiel kostet Frische nach Minuten und Belastbarkeit, danach erholen sich alle
       if (meins) merkeNutzen(stand, 'co', (100 - s.frische) * coHilfe);
       erholen(s, WERTE.erholung + coHilfe, gespielt ? (meins ? stabWert(stand, 'lockern') : 0) : WERTE.bankErholung);
     }

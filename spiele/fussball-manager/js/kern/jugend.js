@@ -9,6 +9,7 @@ import { erzeugeSpieler, staerke, gehalt, marktwert } from './spieler.js';
 import { personal, stabWert, merkeNutzen } from './stab.js';
 import { jahresPlus, lerne } from './training.js';
 import { neueHeimat } from './eigengewaechs.js';
+import { charakter } from './charakter.js';
 import { alleNamen } from './transfer.js';
 import { eigenerVerein, vereinsDaten, basisStaerke, spielerVon, stufeVon, buche, schreibePost, euro } from './liga.js';
 import { POSITIONEN } from '../daten/inhalte.js';
@@ -36,9 +37,9 @@ function gibKopf(stand, s, neben = []) {
 export const freieKoepfe = stand => { const belegt = new Set(jugend(stand).spieler.map(s => s.kopf)); return [...Array(KOEPFE).keys()].filter(k => !belegt.has(k)); };
 // Ältere Spielstände: Talente ohne Kopf bekommen einen
 export function koepfeErgaenzen(stand) { const j = jugend(stand); for (const s of [...j.spieler, ...(j.sichtung?.kandidaten ?? [])]) if (s.kopf === undefined) gibKopf(stand, s); }
-// Lerntempo durch die Eigenheit, für einen Wert k
+// Lerntempo durch die Eigenheit (Talente) oder Eigenart (Profis), für einen Wert k
 export function lernFaktor(s, k) {
-  const e = eigenheit(s);
+  const e = charakter(s);
   return !e ? 1 : (s.alter >= 18 && e.lernenAb18 || e.lernen || 1) * (e.wert?.[k] ?? 1);
 }
 const gruppenFaktor = (alle, s) => alle.reduce((f, x) => (x === s ? f : f * (eigenheit(x)?.gruppe ?? 1)), 1);

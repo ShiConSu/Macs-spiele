@@ -52,3 +52,5 @@ Großer Bildschirm ist führend (seit 22.12.2026), das Handy bleibt bedienbar, a
 - 2026-12-24 · Halbzeit ohne Reiter, alles auf einer Seite · die Hälfte der Entscheidungen lag versteckt hinter „Analyse“
 - 2026-12-24 · Halbzeit: ein Absatz des Co-Trainers statt drei Beobachtern mit einem Irrtum · eine taktische Herleitung ist verständlicher als ein Logikrätsel
 - 2026-12-24 · Ansprache als Stimmungsbarometer statt vier fester Töne · vier immer gleiche Knöpfe mit Abnutzung machten keinen Spaß; Maus über einem Satz zeigt seine Spanne auf dem Barometer, danach stoppt ein Klick irgendwo den Zeiger
+- 2026-12-24 · Charakter der Profis als silbernes Symbol, in Aufstellung und Transfermarkt mit Namen, die Wirkung in der Detailspalte und im Wechselfenster · die Entscheidung fällt dort, wo die Wirkung steht; Farbe bleibt für gut, schlecht und Achtung frei
+- 2026-12-24 · Kapitän: helle Binde mit C ersetzt in Listen das Trikot-Symbol, gewählt wird neben Formation und Ausrichtung · wer die Binde trägt, steht immer in der Elf

@@ -7,6 +7,7 @@ import { zentraleTests } from './tests-zentrale.js';
 import { zeitungTests } from './tests-zeitung.js';
 import { nachwuchsTests } from './tests-nachwuchs.js';
 import { eigengewaechsTests } from './tests-eigengewaechs.js';
+import { charakterTests } from './tests-charakter.js';
 import { tickerTests } from './tests-ticker.js';
 import { minispielTests } from './tests-minispiele.js';
 import { halbzeitTests } from './tests-halbzeit.js';
@@ -1150,6 +1151,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   teil(20, () => minispielTests(ok)); // Krisen als Mini-Games
   teil(21, () => stabTests(ok)); // Trainerstab
   teil(22, () => eigengewaechsTests(ok)); // Spieler aus der eigenen Jugend
+  teil(23, () => charakterTests(ok)); // Eigenarten der Profis, Kapitän
   zentraleTests(ok);
   zeitungTests(ok);
   nachwuchsTests(ok);
