@@ -1,7 +1,7 @@
 // Regeltests zur Halbzeit: Ansprache mit Barometer, Bericht des Co-Trainers, Kniffe, Speichern.
 import { HALBZEIT, KNIFFE } from '../daten/halbzeit.js';
 import { REDE, LAUNEN, SAETZE } from '../daten/ansprachen.js';
-import { LAGEN, PLAENE } from '../daten/spiellagen.js';
+import { LAGEN, THEMEN } from '../daten/spiellagen.js';
 import { neuesSpiel, spielerVon, eigenerVerein } from './liga.js';
 import { starteSpieltag, naechsteMinute, beendeSpieltag, istHalbzeit, laufVorbei, meinSpiel, meineSeite, bankVon, wechsle, setzeSchluss } from './spieltag.js';
 import { kabine, sageSatz, stufeBei, kabinenLaune, kabinenZitat, bericht, lageZahlen, passtLage, setzeMittel, kniffKarten, spieleKniff, planWirkung, torFolge, praemieBetrag, freibierBetrag } from './halbzeit.js';
@@ -11,7 +11,7 @@ import { BELOHNUNG } from './rekorde.js';
 const kopie = x => JSON.parse(JSON.stringify(x)), nah = (a, b) => Math.abs(a - b) < 0.0011;
 const zurHalbzeit = seed => { const X = neuesSpiel(seed); starteSpieltag(X); while (!istHalbzeit(X.lauf)) naechsteMinute(X); return X; };
 const lageVon = X => LAGEN.find(l => l.id === meineSeite(X).hz.lage);
-const falscherPlan = X => bericht(X).antworten.find(a => a.id !== lageVon(X).plan && !a.gestrichen).id;
+const falscherPlan = X => bericht(X).antworten.find(a => a.id !== lageVon(X).best && a.id !== lageVon(X).ok && !a.gestrichen).id;
 
 export function halbzeitTests(ok) {
   const H = zurHalbzeit(1600);
@@ -45,39 +45,40 @@ ok('Ansprache: Niedergeschlagene reagieren auf Geschrei schwächer, Schläfrige 
     ok('Ansprache: Neuladen ändert weder Barometer noch Sätze', JSON.stringify(a) === JSON.stringify(b) && JSON.stringify(c) === JSON.stringify(d) && sag(X, 'heiss').temp === sag(Y, 'heiss').temp); }
   // ---------- Bericht des Co-Trainers ----------
   const heil = t => typeof t === 'string' && t.length > 9 && !/[{}]|undefined|NaN|einer von ihnen/.test(t);
-  const kaputteLage = LAGEN.filter(l => !PLAENE[l.plan] || l.gegner.length < 2 || l.wir.length < 2 || Object.keys(l.falsch).length !== 3 || l.falsch[l.plan] || Object.keys(l.falsch).some(p => !PLAENE[p])).map(l => l.id);
-  ok('Co-Trainer: mindestens 30 Lagen, jede mit einem richtigen Plan und drei begründet falschen', LAGEN.length >= 30 && new Set(LAGEN.map(l => l.id)).size === LAGEN.length && !kaputteLage.length, kaputteLage);
-  ok('Co-Trainer: jeder Plan ist mindestens einmal richtig und mindestens einmal falsch', Object.keys(PLAENE).every(p => LAGEN.some(l => l.plan === p) && LAGEN.some(l => l.falsch[p])), Object.keys(PLAENE).filter(p => !LAGEN.some(l => l.plan === p) || !LAGEN.some(l => l.falsch[p])));
-  let sauber = 0, passt = 0; const N = 40, gesehen = new Set(), launen = new Set(), karten = new Set(), stellen = [0, 0, 0]; let drei = 0;
+  const kaputteLage = LAGEN.filter(l => { const m = Object.keys(l.optionen), n = Object.keys(l.nein); return m.length !== 4 || !m.includes(l.best) || n.length !== 3 || n.includes(l.best) || n.some(x => !m.includes(x)) || (l.ok && !n.includes(l.ok)) || m.some(x => !['angriff', 'abwehr'].includes(l.optionen[x].teil)); }).map(l => l.id);
+  ok('Co-Trainer: mindestens 45 Fälle, jeder mit vier Maßnahmen, einer besten und drei begründeten anderen', LAGEN.length >= 45 && new Set(LAGEN.map(l => l.id)).size === LAGEN.length && !kaputteLage.length, kaputteLage);
+  const starr = THEMEN.filter(t => t.faelle.length < 2 || new Set(t.faelle.map(f => f.best)).size !== t.faelle.length).map(t => t.id);
+  ok('Co-Trainer: dieselbe Beobachtung zum Gegner verlangt in jedem Fall etwas anderes, Auswendiglernen hilft nicht', !starr.length, starr);
+  let sauber = 0, passt = 0; const N = 40, gesehen = new Set(), launen = new Set(), karten = new Set(), stellen = [0, 0, 0, 0]; let drei = 0;
   for (let n = 0; n < N; n++) {
     const X = zurHalbzeit(1700 + n), e = lageZahlen(X), a = bericht(X), l = lageVon(X);
-    if (heil(a.text) && a.antworten.length === 3 && new Set(a.antworten.map(o => o.id)).size === 3 && a.antworten.filter(o => o.id === l.plan).length === 1 && a.richtig === undefined && a.grund === undefined) sauber++;
+    if (heil(a.text) && a.antworten.length === 4 && new Set(a.antworten.map(o => o.id)).size === 4 && a.antworten.every(o => heil(o.text)) && a.antworten.some(o => o.id === l.best) && a.richtig === undefined && a.grund === undefined) sauber++;
     if (passtLage(l, e)) passt++;
-    stellen[a.antworten.findIndex(o => o.id === l.plan)]++;
+    stellen[a.antworten.findIndex(o => o.id === l.best)]++;
     gesehen.add(l.id); launen.add(kabinenLaune(X));
     if (n % 2) for (const id of meineSeite(X).auf) if (id) meineSeite(X).kond[id] = 55; // müde Mannschaft: Eistonne möglich
     const k = kniffKarten(X); k.forEach(x => karten.add(x.id));
     if (k.length === 3 && new Set(k.map(x => x.id)).size === 3 && k.every(x => x.moeglich && !/[{}]|undefined/.test(x.plus + x.minus + x.folge))) drei++;
   }
-  ok('Co-Trainer: in 40 Spielen vollständiger Text, drei verschiedene Antworten, Lösung vorher nicht verraten', sauber === N, sauber);
-  ok('Co-Trainer: der Bericht passt zu Spielstand, Ballbesitz, Frische und Taktik des Gegners', passt === N, passt);
-  ok('Co-Trainer: die richtige Antwort steht nicht immer an derselben Stelle', stellen.every(x => x >= 5), stellen);
+  ok('Co-Trainer: in 40 Spielen vollständiger Text, vier verschiedene Antworten, Lösung vorher nicht verraten', sauber === N, sauber);
+  ok('Co-Trainer: der Bericht passt zu Spielstand, Ballbesitz, Frische, Formation und Taktik des Gegners', passt === N, passt);
+  ok('Co-Trainer: die richtige Antwort steht nicht immer an derselben Stelle', stellen.every(x => x >= 4), stellen);
   ok('Halbzeit: Abwechslung bei Lagen, Stimmungen und Kniffen', gesehen.size >= 15 && launen.size >= 5 && karten.size === Object.keys(KNIFFE).length, [[...gesehen], [...launen], [...karten]]);
   ok('Kniffe: immer drei verschiedene spielbare Karten mit fertigen Texten', drei === N, drei);
-  { const alle = []; for (const l of LAGEN) for (let n = 0; n < 4; n++) { const X = kopie(H); X.lauf.zufall = 1000 + n * 77; bericht(X); meineSeite(X).hz.lage = l.id; const a = bericht(X), f = kopie(X); setzeMittel(f, falscherPlan(f)); setzeMittel(X, l.plan); const g = bericht(X), h = bericht(f); if (![a.text, g.grund, h.grund, h.warum].every(heil) || a.text.length > 330 || (h.warum + h.grund).length > 190 || !g.treffer || h.treffer) alle.push([l.id, a.text.length, (h.warum + h.grund).length]); }
-    ok('Co-Trainer: jede Lage hat vollständige und nicht zu lange Texte, auch Lob und Erklärung', !alle.length, alle); }
+  { const alle = []; for (const l of LAGEN) { const X = kopie(H); bericht(X); meineSeite(X).hz.lage = l.id; const a = bericht(X); if (!heil(a.text) || a.text.length > 320 || a.antworten.some(o => o.text.length > 74)) alle.push([l.id, a.text.length]); for (const o of a.antworten) { const Y = kopie(X), note = setzeMittel(Y, o.id).note, g = bericht(Y), soll = o.id === l.best ? 'treffer' : o.id === l.ok ? 'vertretbar' : 'daneben'; if (note !== soll || g.note !== soll || !heil(g.grund) || (g.warum + g.grund).length > 235 || (soll === 'treffer') !== (g.warum === '') || (g.warum && !heil(g.warum))) alle.push([l.id, o.id, (g.warum + g.grund).length]); } }
+    ok('Co-Trainer: jeder Fall hat vollständige und nicht zu lange Texte, jede Maßnahme ein Urteil mit Begründung', !alle.length, alle); }
   { const X = kopie(H), folge = []; for (let n = 0; n < 24; n++) { meineSeite(X).hz.lage = ''; X.lauf.zufall += 991; bericht(X); folge.push(meineSeite(X).hz.lage); }
-    ok('Co-Trainer: keine Lage kommt innerhalb von acht Spielen wieder', folge.every((id, i) => !folge.slice(Math.max(0, i - 8), i).includes(id)) && X.lagen.length <= HALBZEIT.lagenGemerkt, folge); }
+    ok('Co-Trainer: kein Fall kommt innerhalb von acht Spielen wieder, kein Thema innerhalb von vier', folge.every((id, i) => !folge.slice(Math.max(0, i - 8), i).includes(id) && !folge.slice(Math.max(0, i - 4), i).some(x => x.split('-')[0] === id.split('-')[0])) && X.lagen.length <= HALBZEIT.lagenGemerkt, folge); }
   const S = kopie(H); S.verein.personal.scout = 2; S.verein.stab.scout = { wer: 'adler', auftrag: 'gegner', seit: S.verein.zaehler - 1, nutzen: 0 };
   { const a = bericht(S), weg = a.antworten.filter(o => o.gestrichen);
-    ok('Co-Trainer: Scout mit Auftrag „Gegner ausspähen“ streicht genau eine falsche Antwort (Gegenprobe: ohne nicht)', weg.length === 1 && weg[0].id !== lageVon(S).plan && !setzeMittel(S, weg[0].id).ok && bericht(kopie(H)).antworten.every(o => !o.gestrichen)); }
+    ok('Co-Trainer: Scout mit Auftrag „Gegner ausspähen“ streicht genau eine falsche Antwort (Gegenprobe: ohne nicht)', weg.length === 1 && weg[0].id !== lageVon(S).best && weg[0].id !== lageVon(S).ok && !setzeMittel(S, weg[0].id).ok && bericht(kopie(H)).antworten.every(o => !o.gestrichen)); }
   bericht(H);
-  const plan = lageVon(H).plan, falsch = falscherPlan(H);
+  const plan = lageVon(H).best, falsch = falscherPlan(H);
   { const R = zurHalbzeit(1600), Q = kopie(R), W = kopie(H), raus = meineSeite(W).hz.wer.schnell; const vorher = bericht(W).text; meineSeite(W).auf[meineSeite(W).auf.indexOf(raus)] = null;
     ok('Halbzeit: nach dem Neuladen gleicher Bericht, gleiche Karten, gleiches Zitat, auch nach einem Wechsel', JSON.stringify(bericht(R)) === JSON.stringify(bericht(Q)) && JSON.stringify(kniffKarten(kopie(H))) === JSON.stringify(kniffKarten(kopie(H))) && kabinenZitat(kopie(H)) === kabinenZitat(H) && bericht(W).text === vorher); }
-  { const mitPlan = (id, richtig) => { const X = kopie(H); meineSeite(X).hz.lage = id; const e = setzeMittel(X, richtig ? lageVon(X).plan : falscherPlan(X)); return { X, e, w: m => planWirkung(meineSeite(X), m) }; };
-    const an = mitPlan('konter1', true), ab = mitPlan('tief1', true), f = mitPlan('konter1', false);
-    ok('Co-Trainer: richtiger Plan stärkt Angriff oder Abwehr, falscher schwächt, erst nach der Pause, nur ein Versuch', an.e.treffer && !f.e.treffer && an.w(45).angriff === 1 && nah(an.w(60).angriff, HALBZEIT.treffer) && an.w(60).abwehr === 1 && nah(ab.w(60).abwehr, HALBZEIT.treffer) && ab.w(60).angriff === 1 && nah(f.w(60).angriff * f.w(60).abwehr, HALBZEIT.daneben) && !setzeMittel(f.X, 'konter').ok);
+  { const mitPlan = (id, note) => { const X = kopie(H); meineSeite(X).hz.lage = id; const l = lageVon(X), e = setzeMittel(X, note === 'best' ? l.best : note === 'ok' ? l.ok : falscherPlan(X)); return { X, e, w: m => planWirkung(meineSeite(X), m) }; };
+    const an = mitPlan('kette-1', 'best'), ab = mitPlan('zehner-1', 'best'), mittel = mitPlan('kette-1', 'ok'), f = mitPlan('kette-1', 'nein');
+    ok('Co-Trainer: beste Maßnahme stärkt Angriff oder Abwehr, vertretbare etwas, falsche schwächt, erst nach der Pause, nur ein Versuch', an.w(45).angriff === 1 && nah(an.w(60).angriff, HALBZEIT.treffer) && an.w(60).abwehr === 1 && nah(ab.w(60).abwehr, HALBZEIT.treffer) && ab.w(60).angriff === 1 && nah(mittel.w(60).angriff, HALBZEIT.vertretbar) && nah(f.w(60).angriff, HALBZEIT.daneben) && !setzeMittel(f.X, 'tief').ok);
     setzeSchluss(meineSeite(an.X), true);
     ok('Schlussoffensive (Taktik) wirkt zusätzlich ab Minute 75', nah(an.w(74).abwehr, 1) && nah(an.w(75).abwehr, 0.8) && nah(an.w(80).angriff, HALBZEIT.treffer * 1.15)); }
   // ---------- Kniffe ----------
@@ -109,7 +110,7 @@ ok('Ansprache: Niedergeschlagene reagieren auf Geschrei schwächer, Schläfrige 
   const mitte = 69, rede = (X, besser) => { for (;;) { const k = kabine(X); if (!k.rest || (besser && k.stufe.ziel && k.moral)) return; const wo = s => Math.max(0, Math.min(1, (mitte - k.temp - s.spanne[0]) / (s.spanne[1] - s.spanne[0]))), weg = s => Math.abs(k.temp + s.spanne[0] + (s.spanne[1] - s.spanne[0]) * wo(s) - mitte), s = k.saetze.reduce((a, z) => ((besser ? weg(z) < weg(a) : weg(z) > weg(a)) ? z : a)); sageSatz(X, s.id, besser ? wo(s) : 0.5); } };
   for (let n = 0; n < 60; n++) {
     const X = zurHalbzeit(1900 + n); bericht(X); const [A, B, C] = [X, X, X].map(kopie);
-    rede(A, true); setzeMittel(A, lageVon(A).plan); rede(C, false); setzeMittel(C, falscherPlan(C));
+    rede(A, true); setzeMittel(A, lageVon(A).best); rede(C, false); setzeMittel(C, falscherPlan(C));
     const diff = Q => { while (!laufVorbei(Q)) naechsteMinute(Q); const sp = meinSpiel(Q), i = sp.heim === Q.eigen ? 0 : 1; return sp.tore[i] - sp.tore[1 - i]; };
     klug += diff(A); nichts += diff(B); dumm += diff(C);
   }
@@ -121,5 +122,6 @@ ok('Ansprache: Niedergeschlagene reagieren auf Geschrei schwächer, Schläfrige 
   const alt = kopie(H); delete alt.lagen; meineSeite(alt).hz = { schwaeche: 'tempo', tipp: ['tempo', 'seite'], mittel: 'Steilpässe', rede: 1.06, redeMuede: false, fokus: 0, joker: 0, jokerAktiv: false, praemie: false }; alt.lauf.ansprache = 'lobend'; alt.reden = ['lobend']; const e3 = importText(exportText(alt)), wAlt = planWirkung(meineSeite(alt), 60);
   ok('Speichern: laufendes Spiel von vor dem Umbau lädt und bekommt Bericht und Karten', e3.ok && !!e3.stand.lauf && wAlt.angriff === 1 && kniffKarten(e3.stand).length === 3 && heil(bericht(e3.stand).text) && !bericht(e3.stand).gewaehlt && !e3.stand.reden && kabine(e3.stand).rest === REDE.saetze && kabine(e3.stand).saetze.length === 3);
   const krumm = kopie(SV); meineSeite(krumm).hz.lage = 'gibtsnicht'; const e4 = importText(exportText(krumm)), krumm2 = kopie(SV); krumm2.lagen = ['x']; const e5 = importText(exportText(krumm2));
-  ok('Speichern (Gegenprobe): unbekannte Lage verwirft nur das laufende Spiel, falsche Merkliste nur sich selbst', e4.ok && !e4.stand.lauf && e5.ok && !!e5.stand.lauf && !e5.stand.lagen);
+  meineSeite(krumm).hz.lage = 'konter1'; meineSeite(krumm).hz.mittel = 'konter'; const e6 = importText(exportText(krumm)); while (e6.ok && !laufVorbei(e6.stand)) naechsteMinute(e6.stand);
+  ok('Speichern: Bericht einer früheren Fassung kostet kein laufendes Spiel, es gibt einfach einen neuen; falsche Merkliste verwirft nur sich selbst', e4.ok && !!e4.stand.lauf && heil(bericht(e4.stand).text) && !bericht(e4.stand).gewaehlt && e6.ok && laufVorbei(e6.stand) && e5.ok && !!e5.stand.lauf && !e5.stand.lagen);
 }

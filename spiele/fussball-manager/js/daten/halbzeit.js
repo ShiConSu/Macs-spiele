@@ -12,8 +12,8 @@ export const KNIFFE = {
 };
 // Zahlen zum Feintunen
 export const HALBZEIT = {
-  treffer: 1.08, daneben: 0.95,          // Bericht des Co-Trainers: Angriff oder Abwehr in der zweiten Hälfte, je nach Plan
-  antworten: 3, lagenGemerkt: 12,        // so viele Antworten zur Wahl; so viele Spiele lang kommt dieselbe Lage nicht wieder
+  treffer: 1.09, vertretbar: 1.03, daneben: 0.95, // Bericht des Co-Trainers: Angriff oder Abwehr in der zweiten Hälfte, je nach Maßnahme
+  lagenGemerkt: 12, themenGemerkt: 5,    // so viele Spiele lang kommt derselbe Fall und dasselbe Thema nicht wieder
   karten: 3,                             // so viele Kniffe liegen aus
   fokus: { gewicht: 3, tor: 1.03, angriff: 1.05, frische: 15 },
   joker: { angriff: 1.07, gewicht: 2 },
