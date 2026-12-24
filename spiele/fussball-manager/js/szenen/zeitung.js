@@ -8,6 +8,7 @@ import { ZEITUNG } from '../daten/medien.js';
 import { ausgaben, artikel } from '../kern/zeitung.js';
 import { kabinenStufe } from '../kern/spieltag.js';
 import { stadionBild } from '../kern/verein.js';
+import { bandenFirmen } from '../kern/sponsoren.js';
 import { stufeVon, vereinsDaten } from '../kern/liga.js';
 
 const { x: X, y: Y, b: B, h: H, r: R, u: U } = INHALT, SERIF = '"Georgia", "Times New Roman", serif', TINTE = '#1d1a14', GRAU = '#574f42';
@@ -27,13 +28,13 @@ function papier(sz) {
 }
 // Zeitungsfoto im Druckraster: Kabine passend zum Ergebnis oder das eigene Stadion
 function foto(sz, b, h, art, nr) {
-  const st = sz.stand, stadion = art === 'archiv' || nr % 3 === 0, stufe = stufeVon(st), key = JSON.stringify([Math.round(h), art, stadion, stufe, st.eigen, stadionBild(st)]);
+  const st = sz.stand, stadion = art === 'archiv' || nr % 3 === 0, stufe = stufeVon(st), key = JSON.stringify([Math.round(h), art, stadion, stufe, st.eigen, stadionBild(st), bandenFirmen(st)]);
   const alt = sz.textures.exists('zeitungsfoto') ? sz.textures.get('zeitungsfoto') : null;
   if (alt?.fotoStand === key) return stadion;
   if (alt) sz.textures.remove('zeitungsfoto');
   const q = 2, w = Math.round(b * q), hh = Math.round(h * q), t = sz.textures.createCanvas('zeitungsfoto', w, hh), c = t.getContext(), vd = vereinsDaten(st.eigen);
   if (stadion) {
-    const o = { ausbau: stadionBild(st), farbe1: vd.farbe1, farbe2: vd.farbe2, voll: { steh: 0.8, sitz: 0.8 } }, male = comicOrt(sz, o.ausbau);
+    const o = { ausbau: stadionBild(st), farbe1: vd.farbe1, farbe2: vd.farbe2, voll: { steh: 0.8, sitz: 0.8 }, firmen: bandenFirmen(st) }, male = comicOrt(sz, o.ausbau);
     if (male) maleAusschnitt(male, 'foto')(sz, c, w, hh, o); else maleArena(c, w, hh, { kamera: 'foto', ...o });
   }
   else {
