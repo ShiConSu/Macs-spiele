@@ -30,6 +30,7 @@ import { zeichneVerein, ANSICHTEN } from './verein.js';
 import { zeichneSponsorfenster } from './sponsorfenster.js';
 import { setzePreis, setzePersonal, aktionPlanen, kapazitaet } from '../kern/verein.js';
 import { personal, personVon, einstellen, trennen } from '../kern/stab.js';
+import { sichtungFragen, sichtungStarten } from './sichtungstag.js';
 import { zeichneTraining, TRAINING_ANSICHTEN, waehleTraining, lagerBuchen, jugendHoch, jugendWeg } from './training.js';
 import { zeichneTabelle, TABELLEN_ANSICHTEN } from './ligen.js';
 import { zeichneAkte, oeffneAkte, schliesseAkte } from './akte.js';
@@ -91,7 +92,7 @@ export class Buero extends Phaser.Scene {
     this.postAnsicht = 'briefe'; this.postOffen = stand.post[0]?.nr ?? 0; this.filmLaeuft = 0; this.kaderAnsicht = 'vertrag'; this.kaderWahl = 0;
     this.menueWunsch = ''; this.meldungText = ''; this.meldung = ''; this.fenster = null; this.kasseAlt = undefined;
     this.transfer = { ansicht: 'markt', pos: '', alter: '', sortierung: 'staerke', nurListe: false };
-    this.vereinAnsicht = 'finanzen'; this.trainingAnsicht = 'plan'; this.jugendFrage = 0; this.talentWahl = 0; this.pateFuer = 0; this.tabellenAnsicht = 'liga'; this.planTag = null; this.wechselFrage = ''; this.antragFrage = '';
+    this.vereinAnsicht = 'finanzen'; this.trainingAnsicht = 'plan'; this.jugendFrage = 0; this.talentWahl = 0; this.pateFuer = 0; this.sichtungOffen = false; this.sichtungLaeuft = false; this.tabellenAnsicht = 'liga'; this.planTag = null; this.wechselFrage = ''; this.antragFrage = '';
     const b = BREITE;
     hintergrund(this);
     this.add.rectangle(0, 0, b, 56, F.nacht, 0.95).setOrigin(0);
@@ -113,7 +114,7 @@ export class Buero extends Phaser.Scene {
   ansichtVon(bereich) { return bereich === 'Transfers' ? this.transfer.ansicht : ANSICHT_IN[bereich] ? this[ANSICHT_IN[bereich]] : undefined; }
   // Zu einem Bildschirm springen, z. B. gehe('Verein', 'stadion')
   gehe(bereich, ansicht) {
-    this.fenster = null; this.jugendFrage = 0; this.pateFuer = 0; this.wechselFrage = ''; this.antragFrage = ''; this.stabFrage = ''; this.stabSuche = false; this.menueWunsch = ''; this.meldungText = '';
+    this.fenster = null; this.jugendFrage = 0; this.pateFuer = 0; this.sichtungOffen = false; this.sichtungLaeuft = false; this.wechselFrage = ''; this.antragFrage = ''; this.stabFrage = ''; this.stabSuche = false; this.menueWunsch = ''; this.meldungText = '';
     if (bereich === 'Post') ton(this, 'papier', 0.6);
     if (bereich === 'Transfers') this.transfer.ansicht = ansicht;
     else if (bereich === 'Kader' && ansicht) this.kaderAnsicht = ansicht;
@@ -494,6 +495,11 @@ export class Buero extends Phaser.Scene {
       ok('Oberfläche: Trainingsplan wählen und Trainingslager buchen', this.stand.training.schwerpunkt === 'technik' && this.stand.training.intensitaet === 'hart' && lg.ok && this.stand.kasse === kv - lagerPreis(stufeVon(this.stand)));
       this.trainingAnsicht = 'jugend'; if (v.kader.length >= 24) v.kader.length = 20;
       const tal = this.stand.jugend.spieler[0], tal2 = this.stand.jugend.spieler[1];
+      // Sichtungstag: Fenster mit der Wahl, danach die Kandidaten
+      let sif = ''; const sif0 = this.stand.jugend.sichtung, kasse0 = this.stand.kasse; delete this.stand.jugend.sichtung; this.stand.kasse = 1e7;
+      try { const j = this.stand.jugend, voll = j.spieler; j.spieler = voll.slice(0, 5); this.zeige('Training'); if (!sichtungFragen(this).ok || !this.sichtungOffen) sif = 'Fenster geht nicht auf'; const e = sichtungStarten(this); if (!e.ok || j.sichtung.kandidaten.length !== 3) sif = 'keine Kandidaten'; j.spieler = voll; } catch (e) { sif = String(e.message); }
+      if (sif0) this.stand.jugend.sichtung = sif0; else delete this.stand.jugend.sichtung; this.stand.kasse = kasse0; this.sichtungOffen = false;
+      ok('Oberfläche: Sichtungstag fragt nach und zeigt drei Kandidaten', !sif, sif || undefined);
       const hz = tal ? jugendHoch(this, tal.id) : { ok: false, grund: 'keine Jugend' };
       const w1 = tal2 ? jugendWeg(this, tal2.id) : null, w2 = tal2 ? jugendWeg(this, tal2.id) : null;
       ok('Oberfläche: Talent zu den Profis holen, Entlassen braucht zweites Tippen', hz.ok && v.kader.includes(tal) && w1?.frage && w2?.ok && !this.stand.jugend.spieler.includes(tal2), hz.grund);

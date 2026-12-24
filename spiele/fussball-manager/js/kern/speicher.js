@@ -137,11 +137,11 @@ function pruefeJugend(j, ids) {
   if (j.spieler.filter(sp => sp.mentor).length > TRAINING.mentorMax) return null;
   // Sichtungstag, A-Jugend-Ergebnisse und Bilanz (fehlen bei älteren Spielständen)
   const si = j.sichtung;
-  if (si !== undefined && !(si && ganz(si.saison, 2000, 2200) && Array.isArray(si.kandidaten) && si.kandidaten.length <= TRAINING.sichtungKandidaten && si.kandidaten.every(sp => pruefeSpieler(sp, ids)))) return null;
+  if (si !== undefined && !(si && ganz(si.saison, 2000, 2200) && (si.art === undefined || Object.keys(TRAINING.sichtungAusgang).includes(si.art)) && Array.isArray(si.kandidaten) && si.kandidaten.length <= TRAINING.sichtungKandidaten && si.kandidaten.every(sp => pruefeSpieler(sp, ids)))) return null;
   const spiele = j.spiele ?? [], bilanz = j.bilanz ?? [0, 0, 0];
   if (!Array.isArray(spiele) || spiele.length > TRAINING.jugendSpiele || !spiele.every(x => x && textOk(x.gegner, 30) && ganz(x.th, 0, 20) && ganz(x.tg, 0, 20) && Array.isArray(x.tore) && x.tore.length <= 6 && x.tore.every(n => textOk(n, 40)))) return null;
   if (!Array.isArray(bilanz) || bilanz.length !== 3 || !bilanz.every(x => ganz(x, 0, 99))) return null;
-  return { spieler: j.spieler, jahrgang: j.jahrgang, spiele: spiele.map(x => ({ gegner: x.gegner, th: x.th, tg: x.tg, tore: [...x.tore] })), bilanz: [...bilanz], ...(si ? { sichtung: { saison: si.saison, kandidaten: si.kandidaten } } : {}) };
+  return { spieler: j.spieler, jahrgang: j.jahrgang, spiele: spiele.map(x => ({ gegner: x.gegner, th: x.th, tg: x.tg, tore: [...x.tore] })), bilanz: [...bilanz], ...(si ? { sichtung: { saison: si.saison, kandidaten: si.kandidaten, ...(si.art ? { art: si.art } : {}) } } : {}) };
 }
 const idZuWerten = (o, max, ok) => o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length <= max && Object.entries(o).every(([id, w]) => ganz(Number(id), 1, 1e6) && ok(w));
 const BEWEGUNG = ['', 'auf', 'ab'];
