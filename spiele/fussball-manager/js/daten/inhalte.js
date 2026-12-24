@@ -87,7 +87,6 @@ export const PERSONAL = [
   { id: 'scout', name: 'Scout', text: 'Genauere und günstigere Scout-Berichte' },
   { id: 'jugend', name: 'Jugendtrainer', text: 'Bessere Talente aus der eigenen Jugend' }
 ];
-export const STUFEN = ['keiner', 'Amateur', 'Erfahren', 'Profi'];
 export const AKTIONEN = [
   { id: 'familientag', name: 'Familientag', kosten: 150, fans: 4, zuschauer: 1.15, shop: 1, text: '15 % mehr Zuschauer, Fans +4' },
   { id: 'autogramm', name: 'Autogrammstunde', kosten: 50, fans: 2, zuschauer: 1, shop: 1.4, text: '40 % mehr Fanartikel, Fans +2' },
@@ -121,7 +120,12 @@ export const POST = {
   halbzeitGut: { von: 'Vorstand', laune: 'gut', titel: 'Halbzeitbilanz: Weiter so!', text: 'Platz {platz} zur Winterpause, Ziel war Platz {ziel}. Der Vorstand ist zufrieden und hat sogar die Vereinsheim-Heizung reparieren lassen.' },
   halbzeitSchlecht: { von: 'Vorstand', laune: 'schlecht', titel: 'Halbzeitbilanz: Da geht mehr', text: 'Platz {platz} zur Winterpause, Ziel war Platz {ziel}. Der Vorstand erwartet in der Rückrunde eine Steigerung.' },
   sponsorAngebot: { von: 'Manager-Assistent', titel: 'Sponsorenangebote: {platz}', text: 'Für {platz} liegen neue Angebote vor. Unter Verein → Sponsoren können Sie wählen. Entscheiden Sie sich nicht, nehme ich in {tage} Spieltagen das ausgewogene Angebot.' },
+  scoutTipp: { von: 'Scout', titel: 'Tipp: {spieler}', text: 'Den solltet ihr euch ansehen: {spieler}, {pos}, {alter} Jahre, Stärke {staerke}, {wo}. {preis}. Er wäre auf seiner Position eine Verstärkung.' },
   sponsorAuto: { von: 'Manager-Assistent', titel: 'Neuer Sponsor: {name}', text: 'Damit kein Geld verloren geht, habe ich für {platz} unterschrieben: {betrag} je Spieltag, {praemie} je Sieg, bis {bis}.' },
+  sponsorTreue: { von: 'Manager-Assistent', titel: '{name} will verlängern', text: '{name} war mit uns zufrieden und bietet für {platz} einen neuen Vertrag mit {prozent} % Treuebonus. Die Angebote der Konkurrenz liegen daneben, unter Verein → Sponsoren. Entscheiden Sie sich nicht, verlängere ich in {tage} Spieltagen.' },
+  sponsorKuerzt: { von: 'Manager-Assistent', titel: '{name} zahlt weniger', text: '{name} ist verärgert und überweist ab sofort {prozent} % weniger. Der Wunsch der Firma: {wunsch}. Bessert sich die Laune, kommt wieder das volle Geld.' },
+  sponsorWieder: { von: 'Manager-Assistent', titel: '{name} zahlt wieder voll', text: 'Die Wogen sind geglättet. {name} überweist ab sofort wieder den vollen Betrag.' },
+  sponsorWeg: { von: 'Manager-Assistent', titel: '{name} steigt aus', text: '{name} hat genug und kündigt den Vertrag für {platz}. Neue Angebote liegen schon auf dem Tisch, unter Verein → Sponsoren.' },
   bauFertig: { von: 'Platzwart', titel: '{name} ist fertig', text: 'Die Bauarbeiter sind abgezogen. {text}. Ich habe schon mal den Besen geschwungen.' },
   arenaFertig: { von: 'Platzwart', titel: 'Einweihung: Willkommen in der Arena!', text: 'Die Arena steht, {plaetze} Plätze, mit eigener Straßenbahnhaltestelle. Klubhaus, Akademie, Fanshop und Parkplatz sind auf dem neuesten Stand. Der Bürgermeister hat diesmal die Schere vergessen und das Band durchgebissen. Die Schubkarre steht jetzt in einer Vitrine.' },
   umzugFertig: { von: 'Platzwart', titel: 'Einweihung: Wir sind umgezogen!', text: 'Das neue Stadion steht, {plaetze} Plätze. Alles ist mit umgezogen, sogar die Schubkarre. Der Bürgermeister hat das Band beim dritten Versuch durchgeschnitten, und auf dem neuen Rasen wächst tatsächlich Gras. Ab jetzt lassen sich die alten Gebäude modernisieren.' },

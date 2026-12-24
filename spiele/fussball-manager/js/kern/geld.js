@@ -31,7 +31,7 @@ export const vorstandGeld = (stufe, art) => betragNach(stufe, VORSTAND[art]);
 export const zielGeld = (stufe, art, was) => (VORSTAND.ziele[art][was] ? betragNach(stufe, VORSTAND.ziele[art][was]) : 0);
 export const pokalPraemie = (stufe, runde) => mal(POKAL.praemie[runde], ligaDaten(stufe).pokal);
 export const saisonPraemie = (stufe, p, n) => { const x = Math.max(0, 1 - (p - 1) / (n * 0.6)); return x ? betragNach(stufe, PRAEMIE * x) : 0; };
-export const personalLohn = (stufe, st) => (st ? gebuehr(stufe, VEREIN.personalGehalt[st]) : 0);
+export const stabLohn = (stufe, k) => (k ? mal(VEREIN.personalGehalt[k], ligaDaten(stufe).stab) : 0); // Trainerstab je Spieltag, k = Können
 export const lagerPreis = stufe => gebuehr(stufe, TRAINING.lagerKosten);
 export const aktionPreis = (stufe, id) => gebuehr(stufe, AKTIONEN.find(a => a.id === id).kosten);
 

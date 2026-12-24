@@ -6,7 +6,7 @@ import { TRAINING, TRANSFER, VEREIN } from '../daten.js';
 import { gebuehr, niveau, rundeGeld } from './geld.js';
 import { zufall } from './zufall.js';
 import { erzeugeSpieler, staerke, gehalt, marktwert } from './spieler.js';
-import { personal } from './verein.js';
+import { personal, stabWert, merkeNutzen } from './stab.js';
 import { jahresPlus, lerne } from './training.js';
 import { alleNamen } from './transfer.js';
 import { eigenerVerein, vereinsDaten, basisStaerke, spielerVon, stufeVon, buche, schreibePost, euro } from './liga.js';
@@ -72,7 +72,7 @@ export function setzeMentor(stand, talentId, mentorId) {
 export const mentorFaktor = (stand, s) => { if (!s.mentor) return 1; const m = spielerVon(eigenerVerein(stand), s.mentor); return !m ? 1 : m.pos === s.pos ? TRAINING.mentorGleich : TRAINING.mentorAnders; };
 
 // ---------- Sichtungstag: einmal je Saison Talente aus der Region einladen ----------
-export const sichtungsKosten = stand => gebuehr(stufeVon(stand), TRAINING.sichtungKosten);
+export const sichtungsKosten = stand => gebuehr(stufeVon(stand), TRAINING.sichtungKosten * Math.max(0.3, 1 - stabWert(stand, 'sichtungPreis')));
 export function sichtungMoeglich(stand) {
   const j = jugend(stand);
   if (j.sichtung?.saison === stand.saison) return { ok: false, grund: 'In dieser Saison war schon Sichtungstag' };
@@ -85,7 +85,7 @@ export function sichtung(stand, r) {
   const m = sichtungMoeglich(stand);
   if (!m.ok) return m;
   const vergeben = alleNamen(stand), kandidaten = [];
-  for (let i = 0; i < TRAINING.sichtungKandidaten; i++) kandidaten.push(neuesTalent(stand, r, vergeben, TRAINING.sichtungBonus));
+  for (let i = 0; i < TRAINING.sichtungKandidaten; i++) kandidaten.push(neuesTalent(stand, r, vergeben, TRAINING.sichtungBonus + stabWert(stand, 'sichtung')));
   buche(stand, 'aktionen', -sichtungsKosten(stand));
   jugend(stand).sichtung = { saison: stand.saison, kandidaten };
   return { ok: true, kandidaten };
@@ -120,14 +120,17 @@ export function jugendSpiel(stand, r) {
   return { elf: elf.map(s => s.id), th, tg, gegner: name };
 }
 
+// Das größte Talent, so wie der Jugendtrainer es einschätzt (bei Gleichstand das stärkere)
+export const groesstesTalent = stand => [...jugend(stand).spieler].sort((a, b) => talentSchaetzung(stand, b).sterne - talentSchaetzung(stand, a).sterne || staerke(b) - staerke(a))[0] ?? null;
 // Eine Woche Jugendtraining (mit Spielpraxis aus dem A-Jugend-Spiel und Paten).
 export function jugendWoche(stand, r) {
-  const f = 1 + personal(stand, 'jugend') * TRAINING.jugendFortschritt, spiel = jugendSpiel(stand, r);
+  const f = Math.max(0.5, 1 + stabWert(stand, 'jugend')), extra = Math.max(0, stabWert(stand, 'diamant')), bestes = groesstesTalent(stand), spiel = jugendSpiel(stand, r);
   mentoren(stand);
   for (const s of jugend(stand).spieler) {
     const praxis = !spiel || spiel.elf.includes(s.id) ? 1 : TRAINING.jugendBank; // wer in der A-Jugend nicht spielt, lernt langsamer
-    const basis = jahresPlus(s) / stand.plan.length * f * praxis * mentorFaktor(stand, s);
+    const basis = jahresPlus(s) / stand.plan.length * (f + (s === bestes ? extra : 0)) * praxis * mentorFaktor(stand, s), anteil = 1 - 1 / (f + (s === bestes ? extra : 0));
     let plus = 0;
+    merkeNutzen(stand, 'jugend', basis * anteil * Object.keys(POSITIONEN[s.pos].gewichte).length);
     for (const k of Object.keys(POSITIONEN[s.pos].gewichte)) plus += lerne(s, k, basis * (0.6 + r.zahl() * 0.8));
     if (plus) s.marktwert = marktwert(s, niveau(stufeVon(stand)));
   }

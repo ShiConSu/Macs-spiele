@@ -1,18 +1,19 @@
 // Geld, Marketing und Stadion des eigenen Vereins: Eintritt, Fans, Fanartikel, Sponsoren, Ausbau, Personal, Zinsen.
 // Ohne Phaser, damit Selbsttest und Node alles direkt prüfen können. Computer-Vereine haben (noch) keine eigene Wirtschaft.
-import { STADION, PERSONAL, AKTIONEN, BRANCHEN, BRANCHEN_REGION, BRANCHEN_LAND, SPONSOR_PLAETZE, NAMEN_ANFANG, NAMEN_ENDE, SPERRE } from '../daten/inhalte.js';
+import { STADION, PERSONAL, AKTIONEN } from '../daten/inhalte.js';
 import { VEREIN } from '../daten.js';
 import { zufall } from './zufall.js';
-import { ligaDaten, rundeGeld, bauKosten, platzSchritt, personalLohn, aktionPreis, gebuehr, shirtEinkauf, bestellMenge, lagerMax, preisGrenzen } from './geld.js';
+import { ligaDaten, rundeGeld, bauKosten, platzSchritt, aktionPreis, gebuehr, shirtEinkauf, bestellMenge, lagerMax, preisGrenzen } from './geld.js';
+import { personal, personalKosten, stabWert, neuerStab, nutzenNeueSaison } from './stab.js';
 import { vereinsDaten, eigenerVerein, wochenGehaelter, buche, schreibePost, euro, platz, stufeVon, ligaIds } from './liga.js';
+import { PLAETZE, angebote, vertragAus, sponsorenPruefen, sponsorenGeld, sponsorenFans, vertragsEnde } from './sponsoren.js';
 
 const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
-export const PLAETZE = SPONSOR_PLAETZE.map(([id]) => id);
-export const platzName = id => SPONSOR_PLAETZE.find(([p]) => p === id)?.[1] ?? id;
 export const ausbauDef = id => STADION.find(a => a.id === id);
 export const aktionDef = id => AKTIONEN.find(a => a.id === id);
 
 // ---------- Anfang ----------
+const START_PERSONAL = () => Object.fromEntries(PERSONAL.map(p => [p.id, p.id === 'co' ? 1 : 0]));
 export function neuerVerein(stand) {
   const r = zufall((stand.seed ^ 0x5eed) >>> 0), st = stufeVon(stand), vd = vereinsDaten(stand.eigen);
   const anhang = vd.stufe === st ? vd.zuschauer : mische(vd.zuschauer, ligaDaten(st).zuschauer, 0.5), plaetze = startPlaetze(anhang, st);
@@ -23,12 +24,11 @@ export function neuerVerein(stand) {
     preise: uebliche(stand), lager: bestellMenge(st), autoBestellen: true,
     fans: VEREIN.fansStart, aktion: '', aktionZuletzt: Object.fromEntries(AKTIONEN.map(a => [a.id, -99])),
     sponsoren: { haupt: null, bande1: null, bande2: null }, sponsorAngebote: { haupt: [], bande1: [], bande2: [] }, sponsorLeer: { haupt: 0, bande1: 0, bande2: 0 },
-    personal: Object.fromEntries(PERSONAL.map(p => [p.id, p.id === 'co' ? 1 : 0])), verlauf: [], sponsorNr: 0, zaehler: 0, heimspiele: []
+    personal: START_PERSONAL(), stab: neuerStab(START_PERSONAL()), verlauf: [], sponsorNr: 0, zaehler: 0, heimspiele: []
   };
   stand.verein = v;
   // Der alte Hauptsponsor bleibt eine Saison, für die Banden gibt es gleich Angebote
-  const haupt = angebote(stand, r, 'haupt')[1];
-  v.sponsoren.haupt = { nr: haupt.nr, name: haupt.name, betrag: haupt.betrag, praemie: haupt.praemie, bis: stand.saison };
+  v.sponsoren.haupt = vertragAus(angebote(stand, r, 'haupt')[1], stand.saison);
   for (const p of ['bande1', 'bande2']) v.sponsorAngebote[p] = angebote(stand, r, p);
   return v;
 }
@@ -173,62 +173,10 @@ export function aktionPlanen(stand, id) {
 }
 
 // ---------- Personal ----------
-export const personal = (stand, id) => stand.verein?.personal?.[id] ?? (id === 'co' ? 1 : 0);
-export function setzePersonal(stand, id, stufe) {
-  if (!PERSONAL.some(p => p.id === id) || ![0, 1, 2, 3].includes(stufe)) return false;
-  stand.verein.personal[id] = stufe;
-  return true;
-}
-export const personalKosten = stand => PERSONAL.reduce((a, p) => a + personalLohn(stufeVon(stand), personal(stand, p.id)), 0);
-export const scoutKosten = stand => gebuehr(stufeVon(stand), VEREIN.scoutKosten[personal(stand, 'scout')]);
+// Leute, Aufträge und Gehälter stehen in stab.js.
+export { personal, setzePersonal, personalKosten } from './stab.js';
+export const scoutKosten = stand => gebuehr(stufeVon(stand), VEREIN.scoutKosten[personal(stand, 'scout')] * Math.max(0.3, 1 - stabWert(stand, 'berichte')));
 export const scoutFehler = stand => VEREIN.scoutFehler[personal(stand, 'scout')];
-
-// ---------- Sponsoren ----------
-function sponsorName(stand, r) {
-  const vergeben = new Set(PLAETZE.flatMap(p => [stand.verein.sponsoren[p]?.name, ...stand.verein.sponsorAngebote[p].map(a => a.name)]));
-  const branchen = stufeVon(stand) >= 6 ? BRANCHEN_LAND : stufeVon(stand) >= 4 ? BRANCHEN_REGION : BRANCHEN;
-  for (let i = 0; i < 50; i++) {
-    const nach = r.wahl(NAMEN_ANFANG) + r.wahl(NAMEN_ENDE), name = `${r.wahl(branchen)} ${nach}`;
-    if (!SPERRE.includes(nach) && !vergeben.has(name)) return name;
-  }
-  return `${r.wahl(branchen)} Grünland`;
-}
-// Drei Angebote je Platz: sicher (viel fest, lange), ausgewogen, erfolgsabhängig (wenig fest, hohe Siegprämie, kurz).
-export function angebote(stand, r, slot) {
-  const v = stand.verein, n = ligaIds(stand).length, l = ligaDaten(stufeVon(stand)), liga = l.sponsor * begrenze(Math.pow(stand.verein.anhang / l.zuschauer, 0.4), 0.7, 1.7); // große Vereine sind für Sponsoren mehr wert
-  const p = stand.abschluss?.platz ?? (stand.spieltag ? platz(stand) : (n + 1) / 2);
-  const wert = (0.8 + 0.4 * v.fans / 100) * (1 + 0.3 * ((n + 1) / 2 - p) / n) * (v.stadion.flutlicht ? VEREIN.flutlichtSponsor : 1) * liga * (0.92 + r.zahl() * 0.16);
-  const haupt = slot === 'haupt', fest = (haupt ? 1 : VEREIN.sponsorBande) * wert, praemie = fest * VEREIN.sponsorPraemie;
-  return [['sicher', 1.1, 0.5, 3], ['ausgewogen', 1, 1, 2], ['erfolg', 0.75, 2.2, 1]].map(([art, f, pr, lz]) => ({
-    nr: ++v.sponsorNr, art, name: sponsorName(stand, r), betrag: rundeGeld(fest * f), praemie: rundeGeld(praemie * pr), laufzeit: lz
-  }));
-}
-export function sponsorAnnehmen(stand, slot, nr) {
-  const v = stand.verein, a = v.sponsorAngebote[slot]?.find(x => x.nr === nr);
-  if (!a) return { ok: false, grund: 'Das Angebot gibt es nicht mehr' };
-  if (v.sponsoren[slot]) return { ok: false, grund: 'Der Platz ist schon vergeben' };
-  v.sponsoren[slot] = { nr: a.nr, name: a.name, betrag: a.betrag, praemie: a.praemie, bis: stand.saison + a.laufzeit - 1 };
-  v.sponsorAngebote[slot] = []; v.sponsorLeer[slot] = 0;
-  return { ok: true, grund: `${a.name} ist neuer Sponsor (${platzName(slot)}) bis ${v.sponsoren[slot].bis}.` };
-}
-// Nach jedem Spieltag: leere Plätze bekommen Angebote, nach zwei Spieltagen ohne Wahl unterschreibt der Assistent.
-export function sponsorenPruefen(stand, r) {
-  const v = stand.verein;
-  for (const slot of PLAETZE) {
-    if (v.sponsoren[slot]) continue;
-    if (!v.sponsorAngebote[slot].length) {
-      v.sponsorAngebote[slot] = angebote(stand, r, slot); v.sponsorLeer[slot] = 0;
-      schreibePost(stand, 'sponsorAngebot', { platz: platzName(slot), tage: VEREIN.sponsorAutoNach });
-      continue;
-    }
-    if (++v.sponsorLeer[slot] >= VEREIN.sponsorAutoNach) {
-      const a = v.sponsorAngebote[slot].find(x => x.art === 'ausgewogen') ?? v.sponsorAngebote[slot][0];
-      sponsorAnnehmen(stand, slot, a.nr);
-      const s = v.sponsoren[slot];
-      schreibePost(stand, 'sponsorAuto', { name: s.name, platz: platzName(slot), betrag: euro(s.betrag), praemie: euro(s.praemie), bis: s.bis });
-    }
-  }
-}
 
 // ---------- Spieltag ----------
 // Laufende Kosten: Platzpflege, Fahrten, Verbandsabgaben, Geschäftsstelle. Zur Hälfte fest, zur Hälfte nach Zuschauerzahl.
@@ -261,8 +209,7 @@ export function spieltagFinanzen(stand, naechstes, ergebnis, r) {
   if (v.autoBestellen && v.lager < bestellMenge(st) * VEREIN.nachbestellenUnter) bestellen(stand);
   else if (warLeer) schreibePost(stand, 'lagerLeer', {});
   // Sponsoren: fester Betrag jede Woche, Prämie bei Sieg
-  let sponsor = 0;
-  for (const slot of PLAETZE) { const s = v.sponsoren[slot]; if (s) sponsor += s.betrag + (ergebnis === 'sieg' ? s.praemie : 0); }
+  const sponsor = sponsorenGeld(stand, ergebnis === 'sieg');
   if (sponsor) buche(stand, 'sponsor', sponsor);
   const tv = ligaDaten(st).tv; // Fernsehgeld ab der 3. Liga
   if (tv) buche(stand, 'fernsehen', tv);
@@ -277,7 +224,8 @@ export function spieltagFinanzen(stand, naechstes, ergebnis, r) {
   const billig = v.preise.steh < l.steh * VEREIN.fansPreisNiedrig && v.preise.sitz < l.sitz * VEREIN.fansPreisNiedrig;
   let df = ergebnis === 'sieg' ? VEREIN.fansSieg : ergebnis === 'niederlage' ? -VEREIN.fansNiederlage : 0;
   if (naechstes.zuhause) df += zuTeuer ? -1.5 : billig ? 0.5 : 0;
-  df += VEREIN.heimFans[v.stadion.heim];
+  df += VEREIN.heimFans[v.stadion.heim] + stabWert(stand, 'fans');
+  df -= sponsorenFans(stand); // zwielichtige Firmen auf Trikot und Bande
   df += (VEREIN.fansStart - v.fans) * 0.03; // langsam zurück zur Mitte
   v.fans = Math.round(begrenze(v.fans + df, 0, 100) * 10) / 10;
   bauFortschritt(stand);
@@ -295,9 +243,10 @@ export function saisonwechselVerein(stand) {
   const v = stand.verein, r = zufall((stand.seed + stand.saison * 7919) >>> 0);
   for (const slot of PLAETZE) {
     const s = v.sponsoren[slot];
-    if (s && s.bis < stand.saison) { v.sponsoren[slot] = null; v.sponsorAngebote[slot] = []; }
+    if (s && s.bis < stand.saison) vertragsEnde(stand, slot);
   }
   sponsorenPruefen(stand, r);
+  nutzenNeueSaison(stand);
   v.aktion = '';
   const z = ligaDaten(stufeVon(stand)).zuschauer; // Zuschauerstamm wächst langsam Richtung Ligaschnitt, große Vereine verlieren nur wenig
   v.anhang = mische(v.anhang, z, v.anhang < z ? VEREIN.anhangSaison : VEREIN.anhangSaison / 4);
@@ -308,7 +257,7 @@ export function ligawechselVerein(stand, vorher, jetzt) {
   const alt = ligaDaten(vorher), neu = ligaDaten(jetzt);
   v.anhang = jetzt > vorher ? (v.anhang < neu.zuschauer ? mische(v.anhang, neu.zuschauer, VEREIN.anhangAufstieg) : v.anhang) : Math.round(v.anhang * 0.85);
   for (const k of ['steh', 'sitz', 'shirt']) setzePreis(stand, k, v.preise[k] * neu[k] / alt[k]);
-  for (const slot of PLAETZE) { v.sponsoren[slot] = null; v.sponsorAngebote[slot] = []; }
+  for (const slot of PLAETZE) vertragsEnde(stand, slot); // zufriedene Firmen bieten auch in der neuen Liga wieder mit
 }
 
 // ---------- Auslastung und Nutzen der Ausbauten (nur Anzeige, ändert nichts) ----------

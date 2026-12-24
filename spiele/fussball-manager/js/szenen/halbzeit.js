@@ -62,7 +62,7 @@ function raetsel(sz, f, x, b, fertig) {
       ton(sz, e.treffer ? 'sieg' : 'fehler', 0.5); fertig();
     } : null }), fett(sz, x + 14, y + 21, o.mittel, 28, offen || o.mittel === a.richtig || ist ? T.text : T.leise).setOrigin(0, 0.5), text(sz, x + b - 14, y + 21, o.gegen, 24, !offen && o.mittel === a.richtig ? T.gut : T.text2).setOrigin(1, 0.5)]);
   });
-  f.add(text(sz, x, 594, offen ? `Richtig: Angriff ${prozent(H.treffer)}. Falsch: ${prozent(H.daneben)}. Ohne Wahl ändert sich nichts.${a.sicher ? '' : ' Ein Scout ab Stufe 2 verrät, wer sich irrt.'}`
+  f.add(text(sz, x, 594, offen ? `Richtig: Angriff ${prozent(H.treffer)}, falsch: ${prozent(H.daneben)}.${a.sicher ? '' : ' Ein Scout mit dem Auftrag „Gegner ausspähen“ verrät den Irrtum.'}`
     : richtig ? `Volltreffer! Angriff ${prozent(H.treffer)} in der 2. Halbzeit.` : `Falsche Fährte. Richtig war: ${a.richtig}. Angriff ${prozent(H.daneben)}.`, 24, offen ? T.leise : richtig ? T.gut : T.schlecht, { wordWrap: { width: b } }));
 }
 
@@ -78,13 +78,15 @@ function kniffe(sz, f, x, b, fertig) {
       if (!e.ok) return;
       sz.schreibe(e.text, e.gut ? T.gelb : T.schlecht, k.id === 'joker' ? 'wechsel' : 'kabine');
       ton(sz, k.id === 'joker' ? 'wechsel' : e.gut ? 'sieg' : 'fehler', 0.5);
-      sz.kniffText = e.text; fertig();
+      fertig();
     };
     const grund = zeile(sz, x, y, b, h, { hell: an || k.gespielt, gewaehlt: k.gespielt, aktion: an ? spiele : null });
     grund.kniff = k.id;
     o.push(grund, spielsymbol(sz, x + 30, y + 28, k.symbol, 30), passend(fett(sz, x + 56, y + 28, k.name, 28).setOrigin(0, 0.5), b - 70));
-    if (k.gespielt) o.push(text(sz, x + 16, y + 52, sz.kniffText || k.folge || k.plus, 28, T.text, { wordWrap: { width: b - 32 } }));
-    else {
+    if (k.gespielt) {
+      const folge = text(sz, x + 16, y + 50, k.folge, 28, T.text, { wordWrap: { width: b - 32 } });
+      o.push(folge, text(sz, x + 16, folge.y + folge.height + 6, k.wirkung, 24, k.gut ? T.gut : T.schlecht, { wordWrap: { width: b - 32 } }));
+    } else {
       const plus = text(sz, x + 16, y + 50, k.plus, 28, T.gut, { wordWrap: { width: b - 32 } });
       o.push(plus, text(sz, x + 16, plus.y + plus.height + 6, k.moeglich ? k.minus : 'Geht nach deinem Wechsel nicht mehr', 24, T.gelb, { wordWrap: { width: b - 32 } }));
       if (!an) o.forEach(q => q.setAlpha(0.45));

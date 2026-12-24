@@ -4,7 +4,7 @@
 import { ANSPRACHE, LAUNEN, HALBZEIT, SCHWAECHEN, MUSTER, ZEUGEN, KNIFFE } from '../daten/halbzeit.js';
 import { zufall } from './zufall.js';
 import { rundeGeld } from './geld.js';
-import { personal } from './verein.js';
+import { kenntSchwaeche } from './stab.js';
 import { eigenerVerein, spielerVon, wochenGehaelter, buche, euro, wertAuf, stufeVon } from './liga.js';
 import { meinSpiel, meineSeite, istHalbzeit, bankVon, spielerAufPlatz, wechsle, maxWechselJetzt } from './spieltag.js';
 
@@ -65,7 +65,7 @@ export function redeErgebnis(stand) {
 }
 
 // ---------- Gegner-Rätsel ----------
-// Drei Aussagen, genau eine ist falsch. Mit Scout ab Stufe 2 ist bekannt, wer sich irrt.
+// Drei Aussagen, genau eine ist falsch. Hat der Scout den Gegner ausgespäht (stab.js), ist bekannt, wer sich irrt.
 export function analyse(stand) {
   const seite = meineSeite(stand), hz = seite?.hz, sp = meinSpiel(stand);
   if (!hz || !sp) return null;
@@ -79,7 +79,7 @@ export function analyse(stand) {
     return { wer: ZEUGEN[i].name, id: s.id, ja, text: satz.replace('{spieler}', name(s.pos)), irrt: ja !== (s.id === hz.schwaeche) };
   });
   const optionen = mische(Object.values(rolle), r).map(s => ({ mittel: s.mittel, gegen: s.name })), loesung = schwaecheVon(hz.schwaeche);
-  return { zeugen, optionen, sicher: personal(stand, 'scout') >= 2, gewaehlt: hz.mittel, ...(hz.mittel ? { richtig: loesung.mittel, schwaeche: loesung.name } : {}) };
+  return { zeugen, optionen, sicher: kenntSchwaeche(stand), gewaehlt: hz.mittel, ...(hz.mittel ? { richtig: loesung.mittel, schwaeche: loesung.name } : {}) };
 }
 export function setzeMittel(stand, mittel) {
   const hz = planJetzt(stand);
@@ -117,12 +117,12 @@ export function kniffKarten(stand) {
   if (!hz) return [];
   if (!hz.karten.length) hz.karten = teileAus(stand, seite);
   return hz.karten.map(k => {
-    const text = KNIFFE[k.id], s = k.spieler ? spielerVon(eigenerVerein(stand), k.spieler) : null, gespielt = hz.kniff === k.id;
+    const text = KNIFFE[k.id], s = k.spieler ? spielerVon(eigenerVerein(stand), k.spieler) : null, gespielt = hz.kniff === k.id, disco = gespielt && k.id === 'disco', gut = !disco || !!hz.discoGut;
     const raus = k.id === 'joker' && s && !gespielt ? jokerPlatz(stand, seite, s) : null;
     const moeglich = k.id === 'joker' ? !!raus && seite.wechsel < maxWechselJetzt(stand.lauf) && bankVon(stand, seite).some(x => x.id === k.spieler) : k.id !== 'fokus' || seite.auf.includes(k.spieler);
     const werte = { name: s?.name ?? '', raus: raus?.s.name ?? 'einen Mitspieler', betrag: euro(k.id === 'freibier' ? freibierBetrag(stand) : praemieBetrag(stand)) };
     const fuelle = t => t.replace(/\{(\w+)\}/g, (_, w) => werte[w] ?? '');
-    return { id: k.id, spieler: k.spieler, platz: raus?.platz ?? -1, name: text.name, symbol: text.symbol, plus: fuelle(text.plus), minus: fuelle(text.minus), folge: fuelle(text.folge), moeglich, gespielt };
+    return { id: k.id, spieler: k.spieler, platz: raus?.platz ?? -1, name: text.name, symbol: text.symbol, plus: fuelle(text.plus), minus: fuelle(text.minus), folge: disco ? text[gut ? 'gut' : 'schlecht'] : fuelle(text.folge), wirkung: disco ? `Moral ${gut ? '+7' : '−4'} %` : k.id === 'joker' ? 'Angriff +7 %' : fuelle(text.plus), gut, moeglich, gespielt };
   });
 }
 // Eine Karte spielen (nur eine je Halbzeit). Liefert den Satz für Ticker und Fenster.

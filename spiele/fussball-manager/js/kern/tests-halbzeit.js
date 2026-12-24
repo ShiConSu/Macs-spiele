@@ -46,8 +46,8 @@ export function halbzeitTests(ok) {
   ok('Rätsel: Texte vollständig, keine Aussage doppelt, Lösung vorher nicht verraten', sauber === N, sauber);
   ok('Halbzeit: Abwechslung bei Schwächen, Stimmungen und Kniffen', gesehen.size >= 6 && launen.size >= 5 && karten.size === Object.keys(KNIFFE).length, [[...gesehen], [...launen], [...karten]]);
   ok('Kniffe: immer drei verschiedene spielbare Karten mit fertigen Texten', drei === N, drei);
-  const S = kopie(H); S.verein.personal.scout = 2;
-  ok('Rätsel: Scout ab Stufe 2 verrät, wer sich irrt (Gegenprobe: ohne nicht)', analyse(S).sicher && !analyse(H).sicher);
+  const S = kopie(H); S.verein.personal.scout = 2; S.verein.stab.scout = { wer: 'adler', auftrag: 'gegner', seit: S.verein.zaehler - 1, nutzen: 0 };
+  ok('Rätsel: Scout mit Auftrag „Gegner ausspähen“ verrät, wer sich irrt (Gegenprobe: ohne nicht)', analyse(S).sicher && !analyse(H).sicher);
   ok('Halbzeit: nach dem Neuladen gleiches Rätsel, gleiche Karten, gleiches Zitat', JSON.stringify(analyse(kopie(H))) === JSON.stringify(analyse(H)) && JSON.stringify(kniffKarten(kopie(H))) === JSON.stringify(kniffKarten(kopie(H))) && kabinenZitat(kopie(H)) === kabinenZitat(H));
   const loesung = SCHWAECHEN.find(x => x.id === meineSeite(H).hz.schwaeche).mittel, falsch = SCHWAECHEN.find(x => x.mittel !== loesung).mittel;
   { const W = kopie(H), F = kopie(H), w = setzeMittel(W, loesung), f = setzeMittel(F, falsch), pw = (X, m) => planWirkung(meineSeite(X), m); setzeSchluss(meineSeite(W), true);

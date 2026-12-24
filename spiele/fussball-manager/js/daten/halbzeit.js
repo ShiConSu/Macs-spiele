@@ -66,7 +66,7 @@ export const MUSTER = [
 // Kniffe: zur Halbzeit liegen drei passende Karten aus, eine darf gespielt werden. {name}, {raus}, {betrag} füllt die Regel.
 export const KNIFFE = {
   praemie: { name: 'Siegprämie', symbol: 'kabine', plus: 'Moral +4 %', minus: 'Kostet bei Sieg {betrag}', folge: 'Bei einem Sieg gibt es {betrag} extra. Plötzlich hören alle zu.' },
-  joker: { name: 'Joker bringen', symbol: 'wechsel', plus: '{name} kommt für {raus}, Angriff +7 %', minus: 'Verbraucht einen Wechsel', folge: '{name} kommt für {raus} und brennt auf seinen Einsatz.' },
+  joker: { name: 'Joker bringen', symbol: 'wechsel', plus: '{name} kommt für {raus}, Angriff +7 %', minus: 'Verbraucht einen Wechsel', folge: '{name} kommt rein und brennt auf seinen Einsatz.' },
   fokus: { name: 'Alle Bälle auf einen', symbol: 'ball', plus: '{name} trifft dreimal so oft, Angriff +5 %', minus: 'Kostet ihn 15 Frische', folge: 'Jeder Ball geht jetzt auf {name}.' },
   eis: { name: 'Eistonne', symbol: 'uhr', plus: 'Die fünf Müdesten: Frische +25', minus: 'Sonst keine Wirkung', folge: 'Fünf Spieler steigen nacheinander in die Eistonne. Man hört es bis auf die Tribüne.' },
   disco: { name: 'Kabinen-Disco', symbol: 'publikum', plus: '60 % Chance: Moral +7 %', minus: 'Geht es schief: Moral −4 %', folge: '', gut: 'Die Kabine bebt. Alle tanzen raus auf den Platz.', schlecht: 'Die Anlage spielt nur Schlager. Die Stimmung ist hin.' },

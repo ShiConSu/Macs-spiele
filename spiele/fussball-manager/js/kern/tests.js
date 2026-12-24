@@ -1,4 +1,6 @@
 // Selbsttest der Spielregeln. Läuft im Browser über window.__spiel.selbsttest und in Node (node kern/tests.js).
+import { stabWert } from './stab.js';
+import { stabTests } from './tests-stab.js';
 import { weltTests } from './tests-welt.js';
 import { zentraleTests } from './tests-zentrale.js';
 import { zeitungTests } from './tests-zeitung.js';
@@ -16,7 +18,10 @@ import {
 import { istHalbzeit, laufVorbei, nachspielzeit, verlaengerung, minutenText, torMinute, MINUTEN_FAKTOR } from './spieltag.js';
 import { starteSpieltag, naechsteMinute, beendeSpieltag, spieltagSpielen, testSpiel, meinSpiel, meineSeite, bankVon, wechsle, tabelleLive, setzeLaufTaktik, kabinenBild } from './spieltag.js';
 import { WERTE, TRANSFER, VEREIN } from '../daten.js';
-import { kapazitaet, zuschauer as zuschauerVon, setzePreis, bauen, bestellen, sponsorAnnehmen, spieltagFinanzen, saisonwechselVerein, setzePersonal, aktionPlanen, personalKosten, auslastung, ausbauNutzen } from './verein.js';
+import { kapazitaet, zuschauer as zuschauerVon, setzePreis, bauen, bestellen, spieltagFinanzen, saisonwechselVerein, setzePersonal, aktionPlanen, personalKosten, auslastung, ausbauNutzen } from './verein.js';
+import { sponsorAnnehmen, angebote, zwielichtig, wunschVon, sponsorenSpieltag, sponsorenGeld, sponsorenFans, sponsorenPruefen, vertragsEnde } from './sponsoren.js';
+import { FIRMEN, WUENSCHE, ZWIELICHT, FIRMENZEICHEN } from '../daten/sponsoren.js';
+import { BRANCHEN, BRANCHEN_REGION, BRANCHEN_LAND } from '../daten/inhalte.js';
 import { fenster, marktListe, schaetzung, scoute, istGescoutet, gehaltsWunsch, bieten, verlaengern, setzeAufListe, angeboteErzeugen, angebotAnnehmen, angebotAblehnen, absageGrund, unverkaeuflich, besitzer, ablose } from './transfer.js';
 import { speichern, laden, loeschen, alleplaetze, exportText, importText } from './speicher.js';
 import { TRAINING } from '../daten.js';
@@ -37,7 +42,7 @@ import { ERFOLGE } from '../daten/erfolge.js';
 import { einzel, einzelWerte, setzeEinzel, entferneEinzel } from './training.js';
 import { jugend, setzeMentor, mentorKandidaten, sichtung, sichtungMoeglich, sichtungsKosten, waehleKandidat, jugendSpiel } from './jugend.js';
 import { VORSTAND } from '../daten.js';
-import { preisGrenzen, bauKosten, bestellMenge, shirtEinkauf, personalLohn, aktionPreis, lagerPreis, pokalPraemie, pleiteBei, startKasse, zielGeld, vorstandGeld, rundeGeld, niveau, platzSchritt } from './geld.js';
+import { preisGrenzen, bauKosten, bestellMenge, shirtEinkauf, stabLohn, aktionPreis, lagerPreis, pokalPraemie, pleiteBei, startKasse, zielGeld, vorstandGeld, rundeGeld, niveau, platzSchritt } from './geld.js';
 import { ELF_VORSPRUNG, neuerKader } from './welt.js';
 import { alleNamen, leererMarkt } from './transfer.js';
 import { startLigen, vereinsDaten } from './liga.js';
@@ -347,18 +352,46 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   const E = kopie(A); E.verein.sponsoren.haupt.bis = E.saison; E.spieltag = E.plan.length; E.abschluss = { platz: 3, praemie: 0, ziel: 4 };
   naechsteSaison(E);
   ok('Sponsor: Vertrag endet mit der Saison, neue Angebote kommen', !E.verein.sponsoren.haupt && E.verein.sponsorAngebote.haupt.length === 3);
+  // Sponsoren: Angebote, Wünsche, Laune
+  const beste = (liste, q) => liste.map(a => [a.betrag + q * a.praemie, a.art]).sort((a, b) => b[0] - a[0])[0][1];
+  const reihen = LIGEN.map((_, st) => { const s = neuesSpiel(400 + st, startLigen()[st][3]), r = zufall(st); let l; do l = angebote(s, r, 'haupt'); while (l.some(a => zwielichtig(a.name))); return l; });
+  ok('Sponsor: jedes der drei Angebote ist je nach Siegquote das beste, in jeder Liga', reihen.every(l => beste(l, 0.2) === 'sicher' && beste(l, 0.45) === 'ausgewogen' && beste(l, 0.7) === 'erfolg'), reihen.map(l => [0.2, 0.45, 0.7].map(q => beste(l, q))));
+  const viele = []; { const s = neuesSpiel(99), r = zufall(5); for (let i = 0; i < 300; i++) viele.push(angebote(s, r, 'bande1')); }
+  ok('Sponsor: drei Firmen mit drei verschiedenen Wünschen, zwielichtige kommen vor, aber nie als Wahl des Assistenten', viele.every(l => new Set(l.map(a => wunschVon(a.name))).size === 3 && !zwielichtig(l[1].name)) && viele.filter(l => l.some(a => zwielichtig(a.name))).length > 40);
+  ok('Sponsor: jede Branche hat Wunsch, Farbe und Zeichen', [...BRANCHEN, ...BRANCHEN_REGION, ...BRANCHEN_LAND, ...ZWIELICHT.flat()].every(b => FIRMEN[b] && WUENSCHE[FIRMEN[b][0]] && FIRMENZEICHEN[FIRMEN[b][2]]));
+  const W = neuesSpiel(98), w0 = W.verein.sponsoren, spiel = { ergebnis: 'remis', heim: false, tore: 0, karten: 0, minuten: {} };
+  w0.haupt.name = 'Fliesen Test'; w0.haupt.laune = 50; sponsorenSpieltag(W, spiel); const nett = w0.haupt.laune;
+  w0.haupt.laune = 50; sponsorenSpieltag(W, { ...spiel, karten: 4 });
+  ok('Sponsor: erfüllter Wunsch hebt die Laune, verfehlter senkt sie', nett > 50 && w0.haupt.laune < 50 && w0.haupt.zuletzt === 'nein');
+  const voll2 = sponsorenGeld(W, true); w0.haupt.laune = VEREIN.sponsorLaune.kuerztUnter; sponsorenSpieltag(W, { ...spiel, karten: 4 });
+  ok('Sponsor: verärgert zahlt er weniger, mit Brief', w0.haupt.gekuerzt && sponsorenGeld(W, true) < voll2 && W.post[0].titel.includes('zahlt weniger') && !W.post[0].text.includes('{'));
+  w0.haupt.laune = VEREIN.sponsorLaune.zahltWiederAb; sponsorenSpieltag(W, spiel);
+  ok('Sponsor: gute Laune bringt das volle Geld zurück', !w0.haupt.gekuerzt && sponsorenGeld(W, true) === voll2);
+  w0.haupt.laune = 5; sponsorenSpieltag(W, { ...spiel, karten: 4 });
+  ok('Sponsor: ganz schlechte Laune beendet den Vertrag, neue Angebote liegen sofort vor', !w0.haupt && W.verein.sponsorAngebote.haupt.length === 3 && W.post[0].titel.includes('steigt aus'));
+  const enden = laune => { const s = neuesSpiel(98), n = s.verein.sponsoren.haupt.name; s.verein.sponsoren.haupt.laune = laune; vertragsEnde(s, 'haupt'); sponsorenPruefen(s, zufall(7)); return [n, s.verein.sponsorAngebote.haupt, s]; };
+  const [treuName, treuListe, treuStand] = enden(90), [sauerName, sauerListe] = enden(40);
+  ok('Sponsor: zufriedene Firmen wollen verlängern, unzufriedene nicht (Gegenprobe)', treuListe[1].treu && treuListe[1].name === treuName && treuStand.verein.sponsorTreue === undefined && sauerListe.every(a => !a.treu && a.name !== sauerName));
+  const Zw = neuesSpiel(98), za = Zw.verein.sponsorAngebote.bande1[0], f0 = Zw.verein.fans; za.name = 'Inkasso Test'; sponsorAnnehmen(Zw, 'bande1', za.nr);
+  ok('Sponsor: zwielichtige Firma kostet Fans', Zw.verein.fans === f0 - VEREIN.zwielicht.fans.bande && sponsorenFans(Zw) > 0 && sponsorenFans(neuesSpiel(98)) === 0);
+  const Br = neuesSpiel(98), l1 = Br.verein.sponsoren.haupt.laune; medien(Br).ereignis = null; neuesEreignis(Br, zufall(1), 'trikotdesign'); entscheide(Br, 0);
+  ok('Sponsorbrief: die Antwort ändert die Laune des Hauptsponsors', Br.verein.sponsoren.haupt.laune === l1 + 12);
+  const Alt = kopie(neuesSpiel(98)); for (const k of ['laune', 'gekuerzt', 'zuletzt']) delete Alt.verein.sponsoren.haupt[k];
+  const altS = importText(exportText(Alt)), Boese = kopie(neuesSpiel(98)); Boese.verein.sponsoren.haupt.laune = 'super';
+  const Neu = kopie(neuesSpiel(98)); Neu.verein.sponsoren.haupt.laune = 33.5; Neu.verein.sponsoren.haupt.gekuerzt = true; const neuS = importText(exportText(Neu));
+  ok('Speichern: alte Verträge bekommen Laune, neue behalten sie, unsinnige werden abgelehnt', altS.ok && altS.stand.verein.sponsoren.haupt.laune === VEREIN.sponsorLaune.start && neuS.ok && JSON.stringify(neuS.stand.verein.sponsoren) === JSON.stringify(Neu.verein.sponsoren) && !(importText(exportText(Boese)).stand?.verein.sponsoren.haupt?.laune === 'super'));
   // Personal
   const P = neuesSpiel(93); setzePersonal(P, 'physio', 3); setzePersonal(P, 'co', 3); setzePersonal(P, 'scout', 3);
   starteSpieltag(P); const pv = eigenerVerein(P), bankP = pv.kader.filter(s => !pv.aufstellung.includes(s.id));
   const opferP = bankP[0], muede = bankP[1]; meineSeite(P).neueVerletzte.push({ id: opferP.id, dauer: 4 }); muede.frische = 50;
   const kP = P.kasse; beendeSpieltag(P);
   ok('Personal: Physio verkürzt Verletzungen (4 → 1 Spieltag)', opferP.verletzt === 1);
-  ok('Personal: Co-Trainer lässt Spieler schneller erholen', muede.frische === Math.min(100, Math.round(50 + 50 * (WERTE.erholung + 2 * VEREIN.coErholung) + WERTE.bankErholung)), muede.frische);
+  ok('Personal: Co-Trainer lässt Spieler schneller erholen', muede.frische === Math.min(100, Math.round(50 + 50 * (WERTE.erholung + stabWert({ verein: { personal: { co: 3 }, stab: {}, zaehler: 0 } }, 'erholung')) + WERTE.bankErholung)), muede.frische);
   // Frische: Erholung je Woche als Anteil der fehlenden Frische, Belastbarkeit aus Tempo und Kraft
   const dauer = (tmp, kra) => { const x = { frische: 100, werte: { tmp, kra } }; for (let i = 0; i < 15; i++) { nachEinsatz(x, 90); erholen(x); } return x.frische; };
   ok('Frische: Wer jede Woche durchspielt, pendelt sich ein (statt auf 40 % zu fallen), robuste Spieler höher', dauer(10, 10) >= 70 && dauer(10, 10) <= 85 && dauer(18, 18) > dauer(10, 10) && dauer(3, 3) < dauer(10, 10) && dauer(3, 3) > WERTE.frischeMin, [dauer(3, 3), dauer(10, 10), dauer(18, 18)]);
   ok('Frische (Gegenprobe): Belastung reicht von 0,7 (Tempo/Kraft 20) bis 1,3 (1)', Math.abs(belastung({ werte: { tmp: 20, kra: 20 } }) - 0.7) < 1e-9 && Math.abs(belastung({ werte: { tmp: 1, kra: 1 } }) - 1.3) < 1e-9);
-  ok('Personal: Gehälter des Personals werden gebucht', P.buchungen.some(b => b.art === 'personal' && b.betrag === -personalKosten(P)) && personalKosten(P) === 3 * personalLohn(0, 3));
+  ok('Personal: Gehälter des Personals werden gebucht', P.buchungen.some(b => b.art === 'personal' && b.betrag === -personalKosten(P)) && personalKosten(P) === 3 * stabLohn(0, 3));
   const fremdP = Object.values(P.vereine).find(v => v.id !== P.eigen).kader[0], ksc = P.kasse; scoute(P, fremdP);
   ok('Personal: Profi-Scout kostet weniger', P.kasse === ksc - VEREIN.scoutKosten[3]);
   const P0 = neuesSpiel(94); starteSpieltag(P0); const b0 = eigenerVerein(P0).kader.find(s => !eigenerVerein(P0).aufstellung.includes(s.id)); meineSeite(P0).neueVerletzte.push({ id: b0.id, dauer: 4 }); setzePersonal(P0, 'physio', 0); beendeSpieltag(P0);
@@ -579,7 +612,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   ok('Ereignis: Bedingungen werden beachtet (Bus nur vor Auswärtsspielen, Regen nur vor Heimspielen)', (() => { const B = neuesSpiel(712), z = naechstesSpielTest(B).zuhause; return z ? neuesEreignis(B, rr, 'bus') === null && !!neuesEreignis(B, rr, 'regen') : neuesEreignis(B, rr, 'regen') === null && !!neuesEreignis(B, rr, 'bus'); })());
   ok('Ereignis: Flutlicht-Ereignis nur mit Flutlicht', (() => { const F = neuesSpiel(713); if (F.verein.stadion.flutlicht) return true; return neuesEreignis(F, rr, 'flutlicht') === null; })());
   ok('Ereignis: Spielername wird eingesetzt', (() => { const F = neuesSpiel(714), e = neuesEreignis(F, rr, 'fernsehen'), s = eigenerVerein(F).kader.find(x => x.id === e.spieler); return s && F.post[0].titel === `${s.name} soll ins Fernsehen` && !F.post[0].text.includes('{'); })());
-  ok('Ereignis: alle Ereignisse haben eine gültige Standardwahl und Wirkungen', EREIGNISSE.every(e => e.wahl.length >= 2 && e.wahl[e.standard] && e.wahl.every(w => w.name && w.folge && Object.keys(w.wirkung).every(k => ['kasse', 'umsatz', 'fans', 'vertrauen', 'ruf', 'moral', 'frische', 'spielerFrische', 'heilen', 'geschenk'].includes(k)) && (!w.wagnis || (w.wagnis.chance > 0 && w.wagnis.chance < 1 && w.wagnis.gut && w.wagnis.schlecht && w.wagnis.folgeGut && w.wagnis.folgeSchlecht)))));
+  ok('Ereignis: alle Ereignisse haben eine gültige Standardwahl und Wirkungen', EREIGNISSE.every(e => e.wahl.length >= 2 && e.wahl[e.standard] && e.wahl.every(w => w.name && w.folge && Object.keys(w.wirkung).every(k => ['kasse', 'umsatz', 'fans', 'vertrauen', 'ruf', 'moral', 'frische', 'spielerFrische', 'heilen', 'geschenk', 'laune'].includes(k)) && (!w.wagnis || (w.wagnis.chance > 0 && w.wagnis.chance < 1 && w.wagnis.gut && w.wagnis.schlecht && w.wagnis.folgeGut && w.wagnis.folgeSchlecht)))));
   // Pressekonferenz
   const P7 = neuesSpiel(715), immer = { zahl: () => 0, wahl: a => a[0] };
   const pr = neuePresse(P7, immer);
@@ -1080,6 +1113,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   teil(18, () => weltTests(ok));
   teil(19, () => tickerTests(ok)); // Ticker, Wappen, Tonliste
   teil(20, () => minispielTests(ok)); // Krisen als Mini-Games
+  teil(21, () => stabTests(ok)); // Trainerstab
   zentraleTests(ok);
   zeitungTests(ok);
   return t;

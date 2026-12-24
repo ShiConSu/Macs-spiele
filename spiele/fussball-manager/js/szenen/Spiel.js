@@ -44,7 +44,7 @@ export class Spiel extends Phaser.Scene {
     this.sp = meinSpiel(stand); this.seite = meineSeite(stand);
     this.ich = this.sp.heim === stand.eigen ? 0 : 1;
     this.r = zufall((stand.lauf.zufall ^ 0x5eed) >>> 0); this.seltenDa = false; this.karten = 0; // nur für die Textauswahl
-    this.pause = false; this.tempo = 0; this.fertig = false; this.fenster = null; this.auswahlPlatz = -1; this.bankSeite = 0; this.endText = ''; this.kniffText = '';
+    this.pause = false; this.tempo = 0; this.fertig = false; this.fenster = null; this.auswahlPlatz = -1; this.bankSeite = 0; this.endText = '';
     this.pokal = istPokal(stand.lauf);
     this.stufe = stufeVon(stand, this.sp.heim); this.stadion = new Stadion(this, this.stufe, this.ich === 0);
     const b = BREITE, h = HOEHE;
