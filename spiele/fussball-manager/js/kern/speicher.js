@@ -194,7 +194,7 @@ function pruefeVerein(v, stand, alt) {
   const vertrag = x => x && ganz(x.nr, 1, 1e9) && textOk(x.name, 60) && ganz(x.betrag, 0, 1e8) && ganz(x.praemie, 0, 1e8)
     && (x.laune === undefined || zahl(x.laune, 0, 100)) && (x.zuletzt === undefined || ['', 'ja', 'nein'].includes(x.zuletzt)) && [x.gekuerzt, x.treu].every(b => b === undefined || typeof b === 'boolean'); // fehlt bei älteren Spielständen
   if (!v.sponsoren || !PLAETZE.every(k => v.sponsoren[k] === null || (vertrag(v.sponsoren[k]) && ganz(v.sponsoren[k].bis, 2000, 2200)))) return null;
-  if (!v.sponsorAngebote || !PLAETZE.every(k => Array.isArray(v.sponsorAngebote[k]) && v.sponsorAngebote[k].length <= 3 && v.sponsorAngebote[k].every(a => vertrag(a) && ['sicher', 'ausgewogen', 'erfolg'].includes(a.art) && ganz(a.laufzeit, 1, 3)))) return null;
+  if (!v.sponsorAngebote || !PLAETZE.every(k => Array.isArray(v.sponsorAngebote[k]) && v.sponsorAngebote[k].length <= 3 && v.sponsorAngebote[k].every(a => vertrag(a) && ['sicher', 'ausgewogen', 'erfolg'].includes(a.art) && ganz(a.laufzeit, 1, 3) && (a.poker === undefined || ['', 'ja', 'nein'].includes(a.poker)) && (a.abzug === undefined || ganz(a.abzug, 0, VEREIN.sponsorLaune.start))))) return null;
   if (!v.sponsorLeer || !PLAETZE.every(k => ganz(v.sponsorLeer[k], 0, 99))) return null;
   if (!Array.isArray(v.verlauf) || v.verlauf.length > VEREIN.verlaufMax || !v.verlauf.every(x => x && ganz(x.saison, 2000, 2200) && ganz(x.spieltag, 0, 99) && zahl(x.saldo, -1e10, 1e10))) return null;
   if (!ganz(v.sponsorNr, 0, 1e9) || !ganz(v.zaehler, 0, 1e6)) return null;
@@ -207,7 +207,7 @@ function pruefeVerein(v, stand, alt) {
     preise: { steh: p.steh, sitz: p.sitz, shirt: p.shirt }, lager: alt ? bestellMenge(stufe) : Math.min(v.lager, lagerMax(stufe)), autoBestellen: v.autoBestellen, fans: v.fans,
     aktion: v.aktion, aktionZuletzt: Object.fromEntries(AKTIONEN.map(a => [a.id, v.aktionZuletzt[a.id]])),
     sponsoren: Object.fromEntries(PLAETZE.map(k => [k, alt ? null : v.sponsoren[k] && kopie(v.sponsoren[k])])),
-    sponsorAngebote: Object.fromEntries(PLAETZE.map(k => [k, alt ? [] : v.sponsorAngebote[k].map(a => ({ nr: a.nr, art: a.art, name: a.name, betrag: a.betrag, praemie: a.praemie, laufzeit: a.laufzeit, treu: a.treu ?? false }))])),
+    sponsorAngebote: Object.fromEntries(PLAETZE.map(k => [k, alt ? [] : v.sponsorAngebote[k].map(a => ({ nr: a.nr, art: a.art, name: a.name, betrag: a.betrag, praemie: a.praemie, laufzeit: a.laufzeit, treu: a.treu ?? false, poker: a.poker ?? '', abzug: a.abzug ?? 0 }))])),
     sponsorLeer: Object.fromEntries(PLAETZE.map(k => [k, v.sponsorLeer[k]])),
     personal: Object.fromEntries(PERSONAL.map(x => [x.id, v.personal[x.id]])), verlauf: alt ? [] : v.verlauf.map(x => ({ saison: x.saison, spieltag: x.spieltag, saldo: x.saldo })),
     sponsorNr: v.sponsorNr, zaehler: v.zaehler,

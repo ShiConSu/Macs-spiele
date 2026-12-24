@@ -63,6 +63,9 @@ export const VEREIN = {
   sponsorBande: 0.3, flutlichtSponsor: 1.12, // Anteil einer Bande am Trikotsponsor (LIGEN.sponsor)
   sponsorArten: { sicher: { fest: 1, praemie: 0.1, laufzeit: 3 }, ausgewogen: { fest: 0.9, praemie: 0.4, laufzeit: 2 }, erfolg: { fest: 0.65, praemie: 0.85, laufzeit: 1 } }, // lohnt sich bis etwa 33 %, bis 55 % und ab 55 % Siegen
   sponsorAutoNach: 2,                   // so viele Spieltage ohne Sponsor, dann unterschreibt der Assistent
+  sponsorPoker: { // einmal je Werbeplatz nachfordern: mehr Geld, Grundchance, so viel ungeduldiger startet die Firma; weg = bei Nein ist das Angebot verloren
+    forderungen: [{ id: 'wenig', mehr: 0.1, chance: 0.7, laune: 8, weg: false }, { id: 'mittel', mehr: 0.2, chance: 0.45, laune: 14, weg: true }, { id: 'viel', mehr: 0.35, chance: 0.25, laune: 22, weg: true }],
+    fans: 0.004, platz: 0.2, treu: 0.1, zwielicht: -0.15 }, // Einfluss auf die Chance: je Fanpunkt über 55, Tabellenplatz (Spitze bis Keller), Treuebonus, zwielichtige Firma
   sponsorQuote: 0.38, sponsorQuoteSpiele: 6, // übliche Siegquote, zählt für die Schätzung wie so viele Spiele
   zwielicht: { chance: 0.25, mehr: 1.25, fans: { haupt: 4, bande: 2 }, fansJeSpiel: { haupt: 0.3, bande: 0.15 } }, // Chance je Werbeplatz, Aufschlag, Fans bei Unterschrift und je Spieltag
   sponsorLaune: { start: 60, sieg: 2, niederlage: 1.5, wunsch: 2.5, verfehlt: 2.5, zurMitte: 0.04, // Punkte je Spieltag (0 bis 100), langsam zurück zu 50

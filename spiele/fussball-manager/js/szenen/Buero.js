@@ -25,6 +25,7 @@ import { aufgaben, rotation } from '../kern/zentrale.js';
 import { zeichneTransfers, zeichneVerhandlung, zeichneProfil, oeffneProfil, oeffneVerhandlung, abgeben, verlaengernKlick, schliesse, TRANSFER_ANSICHTEN } from './transfers.js';
 import { aufListe, fenster, fensterHinweis, gehaltsWunsch } from '../kern/transfer.js';
 import { zeichneVerein, ANSICHTEN } from './verein.js';
+import { zeichneSponsorfenster } from './sponsorfenster.js';
 import { setzePreis, setzePersonal, aktionPlanen, kapazitaet } from '../kern/verein.js';
 import { zeichneTraining, TRAINING_ANSICHTEN, waehleTraining, lagerBuchen, jugendHoch, jugendWeg } from './training.js';
 import { zeichneTabelle, TABELLEN_ANSICHTEN } from './ligen.js';
@@ -182,6 +183,7 @@ export class Buero extends Phaser.Scene {
       if (f.art === 'verhandlung') zeichneVerhandlung(this);
       else if (f.art === 'profil') zeichneProfil(this);
       else if (f.art === 'akte') zeichneAkte(this);
+      else if (f.art === 'sponsor') zeichneSponsorfenster(this);
       else if (f.art === 'auswahl') this.rein(auswahlBlatt(this, f.titel, f.optionen, f.aktiv, id => { this.fenster = null; f.wahl(id); }, () => { this.fenster = null; this.neu(); }));
     }
     // Fenster liegen auch über Kopf- und Bereichsleiste

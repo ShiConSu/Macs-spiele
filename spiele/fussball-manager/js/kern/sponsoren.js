@@ -2,7 +2,7 @@
 // Jede Firma hat einen Wunsch (daten/sponsoren.js). Nach jedem Spiel ändert sich ihre Laune: Zufriedene Firmen verlängern
 // mit Treuebonus, verärgerte zahlen weniger und steigen am Ende aus. Ohne Phaser, damit Node alles prüfen kann.
 import { BRANCHEN, BRANCHEN_REGION, BRANCHEN_LAND, SPONSOR_PLAETZE, NAMEN_ANFANG, NAMEN_ENDE, SPERRE } from '../daten/inhalte.js';
-import { FIRMEN, WUENSCHE, ZWIELICHT } from '../daten/sponsoren.js';
+import { FIRMEN, WUENSCHE, ZWIELICHT, ANTWORTEN } from '../daten/sponsoren.js';
 import { VEREIN } from '../daten.js';
 import { zufall } from './zufall.js';
 import { ligaDaten, rundeGeld } from './geld.js';
@@ -49,10 +49,10 @@ export function angebote(stand, r, slot, treue = null) {
     const treu = !!treue && art === 'ausgewogen', name = treu ? treue.name : firmenName(stand, r, art === dunkel ? ZWIELICHT[ebene(stand)] : branchen.filter(b => !wuensche.has(FIRMEN[b][0])), vergeben);
     const f = treu ? treue.faktor : zwielichtig(name) ? VEREIN.zwielicht.mehr : 1;
     vergeben.add(name); wuensche.add(wunschVon(name));
-    return { nr: ++v.sponsorNr, art, name, betrag: rundeGeld(wert * a.fest * f), praemie: rundeGeld(wert * a.praemie * f), laufzeit: a.laufzeit, treu };
+    return { nr: ++v.sponsorNr, art, name, betrag: rundeGeld(wert * a.fest * f), praemie: rundeGeld(wert * a.praemie * f), laufzeit: a.laufzeit, treu, poker: '', abzug: 0 };
   });
 }
-export const vertragAus = (a, bis) => ({ nr: a.nr, name: a.name, betrag: a.betrag, praemie: a.praemie, bis, laune: REGELN.start, gekuerzt: false, zuletzt: '' });
+export const vertragAus = (a, bis) => ({ nr: a.nr, name: a.name, betrag: a.betrag, praemie: a.praemie, bis, laune: REGELN.start - (a.abzug ?? 0), gekuerzt: false, zuletzt: '' });
 export function sponsorAnnehmen(stand, slot, nr) {
   const v = stand.verein, a = v.sponsorAngebote[slot]?.find(x => x.nr === nr);
   if (!a) return { ok: false, grund: 'Das Angebot gibt es nicht mehr' };
@@ -61,6 +61,28 @@ export function sponsorAnnehmen(stand, slot, nr) {
   v.sponsorAngebote[slot] = []; v.sponsorLeer[slot] = 0;
   if (zwielichtig(a.name)) v.fans = begrenze(v.fans - VEREIN.zwielicht.fans[flaeche(slot)], 0, 100);
   return { ok: true, grund: `${a.name} ist neuer Sponsor (${platzName(slot)}) bis ${v.sponsoren[slot].bis}.` };
+}
+
+// ---------- Nachfordern ----------
+// Je Werbeplatz einmal: Das Spiel zeigt die Chance vorher. Sagt die Firma ja, zahlt sie mehr, startet aber ungeduldiger.
+export const POKER = VEREIN.sponsorPoker.forderungen;
+export const kannNachfordern = (stand, slot) => { const l = stand.verein.sponsorAngebote[slot]; return !stand.verein.sponsoren[slot] && l.length === Object.keys(VEREIN.sponsorArten).length && l.every(a => !a.poker); };
+export function pokerChance(stand, a, id) {
+  const w = VEREIN.sponsorPoker, n = ligaIds(stand).length, p = stand.spieltag >= 3 ? platz(stand) : (n + 1) / 2;
+  const chance = POKER.find(x => x.id === id).chance + (stand.verein.fans - VEREIN.fansStart) * w.fans + ((n + 1) / 2 - p) / n * w.platz + (a.treu ? w.treu : 0) + (zwielichtig(a.name) ? w.zwielicht : 0);
+  return Math.round(begrenze(chance, 0.05, 0.95) * 20) / 20;
+}
+export const pokerBetraege = (a, id) => { const f = 1 + POKER.find(x => x.id === id).mehr; return { betrag: rundeGeld(a.betrag * f), praemie: rundeGeld(a.praemie * f) }; };
+// Fester Zufall aus Karriere und Angebot: Neuladen ändert nichts. Liefert { ok, art: 'ja' | 'nein' | 'weg', satz }.
+export function nachfordern(stand, slot, nr, id) {
+  const liste = stand.verein.sponsorAngebote[slot] ?? [], a = liste.find(x => x.nr === nr), f = POKER.find(x => x.id === id);
+  if (!a || !f) return { ok: false, grund: 'Das Angebot gibt es nicht mehr' };
+  if (!kannNachfordern(stand, slot)) return { ok: false, grund: 'Für diesen Werbeplatz wurde schon verhandelt' };
+  const r = zufall((stand.seed ^ (stand.saison * 7919 + a.nr * 6151) ^ 0x90ce) >>> 0), satz = ANTWORTEN[wunschVon(a.name)];
+  if (r.zahl() < pokerChance(stand, a, id)) { Object.assign(a, pokerBetraege(a, id), { poker: 'ja', abzug: f.laune }); return { ok: true, art: 'ja', satz: satz.ja }; }
+  if (f.weg) { liste.splice(liste.indexOf(a), 1); return { ok: true, art: 'weg', satz: satz.weg }; }
+  a.poker = 'nein'; a.abzug = f.laune;
+  return { ok: true, art: 'nein', satz: r.wahl(ANTWORTEN.nein) };
 }
 // Nach jedem Spieltag: leere Plätze bekommen Angebote, nach zwei Spieltagen ohne Wahl unterschreibt der Assistent.
 export function sponsorenPruefen(stand, r) {
@@ -76,7 +98,8 @@ export function sponsorenPruefen(stand, r) {
       continue;
     }
     if (++v.sponsorLeer[slot] >= VEREIN.sponsorAutoNach) {
-      sponsorAnnehmen(stand, slot, v.sponsorAngebote[slot].find(x => x.art === 'ausgewogen').nr); // nie zwielichtig
+      const serioes = v.sponsorAngebote[slot].filter(x => !zwielichtig(x.name)); // davon gibt es immer mindestens eine
+      sponsorAnnehmen(stand, slot, (serioes.find(x => x.art === 'ausgewogen') ?? serioes[0]).nr);
       const s = v.sponsoren[slot];
       schreibePost(stand, 'sponsorAuto', { name: s.name, platz: platzName(slot), betrag: euro(s.betrag), praemie: euro(s.praemie), bis: s.bis });
     }
