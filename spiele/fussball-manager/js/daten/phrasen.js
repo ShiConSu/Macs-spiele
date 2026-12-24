@@ -37,7 +37,6 @@ export const PHRASEN = [
   ['Wir müssen unsere Hausaufgaben …', 'machen', ['abschreiben', 'verstecken', 'verbrennen']],
   ['Wer vorne keine Tore macht, kriegt sie …', 'hinten', ['per Post', 'nie bezahlt', 'zum Geburtstag']],
   ['Der Funke ist aufs Publikum …', 'übergesprungen', ['gefallen', 'losgegangen', 'geklettert']],
-  ['Wir dürfen den Sand nicht in den Kopf …', 'stecken', ['schießen', 'kippen', 'mieten']],
   ['Beim Elfmeter ist der Schütze ganz …', 'allein', ['woanders', 'nackt', 'müde']],
   ['Fußball ist ein …', 'Mannschaftssport', ['Fehler', 'Hallenbad', 'Missverständnis']],
   ['Den Ball flach …', 'halten', ['bügeln', 'essen', 'parken']],
@@ -48,6 +47,43 @@ export const PHRASEN = [
   ['Das Glück muss man sich …', 'erarbeiten', ['leihen', 'schönreden', 'schicken lassen']],
   ['Mit dem Ergebnis können wir gut …', 'leben', ['angeben', 'heizen', 'lügen']],
   ['Der Rasen ist für beide Seiten …', 'gleich', ['essbar', 'zu grün', 'gesperrt']]
+];
+// Berühmte Stilblüten aus dem Fußball, sinngemäß und bewusst ohne Namen: Hier ist das unsinnige Ende das richtige, das vernünftige ist die Falle.
+// Belege: karrierebibel.de/fussballsprueche, wissen.de „Vom Feeling her ein gutes Gefühl“, stuttgarter-zeitung.de „Die elf lustigsten Fußballsprüche“, bundesliga.com (abgerufen 24.12.2026).
+export const ZITATE = [
+  ['Mailand oder Madrid, Hauptsache …', 'Italien', ['Spanien', 'Meer', 'Buffet']],
+  ['Ich hatte vom Feeling her ein gutes …', 'Gefühl', ['Ergebnis', 'Frühstück', 'Händchen']],
+  ['Mal verliert man, und mal gewinnen …', 'die anderen', ['wir', 'alle', 'die Schiris']],
+  ['Wir dürfen jetzt nicht den Sand in den Kopf …', 'stecken', ['schießen', 'kippen', 'mieten']],
+  ['Erst hatten wir kein Glück, dann kam auch noch …', 'Pech dazu', ['der Gegner', 'Regen dazu', 'die Rechnung']],
+  ['Wir müssen gewinnen, alles andere ist …', 'primär', ['sekundär', 'egal', 'gelogen']],
+  ['Das wird doch alles von den Medien …', 'hochsterilisiert', ['hochgespielt', 'weichgekocht', 'abgeschrieben']],
+  ['Das Tor gehört zu 70 Prozent mir und zu …', '40 Prozent ihm', ['30 Prozent ihm', '10 Prozent dem Wind', 'null dem Trainer']],
+  ['Ich habe ihn nur ganz leicht …', 'retuschiert', ['touchiert', 'gestreichelt', 'frisiert']],
+  ['Das habe ich ihm dann auch …', 'verbal gesagt', ['schriftlich gegeben', 'vorgesungen', 'verschwiegen']],
+  ['Ich bin körperlich und …', 'physisch topfit', ['geistig topfit', 'finanziell topfit', 'seelisch müde']],
+  ['Die Sanitäter legten mir sofort eine …', 'Invasion', ['Infusion', 'Decke hin', 'Rechnung vor']],
+  ['Der Ball ist rund. Wäre er eckig, wäre er …', 'ein Würfel', ['kaputt', 'billiger', 'beleidigt']],
+  ['Ich sage nur ein Wort: …', 'Vielen Dank', ['Danke', 'Nein', 'Kartoffelsalat']],
+  ['Für mich gibt es nur entweder voll oder …', 'ganz', ['gar nicht', 'leer', 'halb']],
+  ['Die Lage ist aussichtslos, aber nicht …', 'kritisch', ['hoffnungslos', 'meine Schuld', 'im Fernsehen']],
+  ['Ich habe nie gezweifelt an unserer …', 'Chancenlosigkeit', ['Chance', 'Kantine', 'Mannschaft']],
+  ['Der Grund war nicht die Ursache, sondern der …', 'Auslöser', ['Schiedsrichter', 'Rasen', 'Kapitän']],
+  ['Wir müssen die Köpfe hochkrempeln und die …', 'Ärmel auch', ['Ärmel runter', 'Socken auch', 'Haare auch']],
+  ['Kein Gegentor! Das klappte gut bis zum …', 'Gegentor', ['Abpfiff', 'Anpfiff', 'Abendessen']],
+  ['Wäre, wäre, …', 'Fahrradkette', ['Lichterkette', 'Schubkarre', 'Gartenzaun']],
+  ['Das Einzige, was mich an dem Spiel stört, ist das …', 'Ergebnis', ['Wetter', 'Publikum', 'Vereinslied']],
+  ['Es gibt nur eine Möglichkeit: Sieg, Unentschieden oder …', 'Niederlage', ['Verlängerung', 'Vollmond', 'Urlaub']],
+  ['Ich weiß auch nicht, wo bei uns der Wurm …', 'hängt', ['drin ist', 'wohnt', 'parkt']],
+  ['Das war nicht ganz …', 'unrisikovoll', ['ohne Risiko', 'legal', 'geplant']],
+  ['Der Verein hat eine …', 'Obduktion auf mich', ['Option auf mich', 'Wut auf mich', 'Wette auf mich']],
+  ['Das ist ein Druckschmerz, wenn man …', 'draufdrückt', ['hinschaut', 'lacht', 'verliert']],
+  ['Ihr fünf spielt jetzt vier gegen …', 'drei', ['fünf', 'alle', 'mich']],
+  ['Ich bin sehr selbstkritisch, auch …', 'mir selbst gegenüber', ['anderen gegenüber', 'bei Regen', 'nach Feierabend']],
+  ['Ich wage eine Prognose: Es könnte …', 'so oder so ausgehen', ['knapp werden', 'gut ausgehen', 'spät werden']],
+  ['Das war europäische …', 'Weltklasse', ['Spitzenklasse', 'Mittelklasse', 'Normalgröße']],
+  ['Nach einem 0:2 ist ein 1:1 nicht mehr …', 'möglich', ['bezahlbar', 'lustig', 'erlaubt']],
+  ['Ich denke nicht vor dem Tor. Das mache ich …', 'nie', ['danach', 'montags', 'heimlich']]
 ];
 export const KETTEN = [
   [['Der Ball ist rund', 'und das Spiel', 'dauert 90 Minuten'], 'auf dem Grill'],

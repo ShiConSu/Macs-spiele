@@ -24,13 +24,14 @@ export class Phrasen extends Phaser.Scene {
     this.schwein = this.add.graphics({ x: SCHWEIN.start, y: SCHWEIN.y }); this.welt.add(this.schwein);
     this.zettel = this.add.container(ZETTEL.x, ZETTEL.y).setVisible(false); this.satz = filmtitel(this, 0, -8, '', 40).setOrigin(0.5).setAlign('center').setWordWrapWidth(1040); this.uhrbalken = this.add.graphics();
     this.zettel.add([papier(this, 0, 0, ZETTEL.b, ZETTEL.h, { schief: 5 }), this.satz, this.uhrbalken]); this.welt.add(this.zettel);
+    const zt = filmtitel(this, 0, -1, 'Berühmtes Zitat: Was wurde gesagt?', 26).setOrigin(0.5); this.zitatschild = this.add.container(-ZETTEL.b / 2 + zt.width / 2 + 6, -ZETTEL.h / 2 - 8, [papier(this, 0, 0, zt.width + 36, 44, { schief: 3, farbe: FF.senf }), zt]).setAngle(-1.5).setVisible(false); this.zettel.add(this.zitatschild);
     this.lage = this.add.container(0, 0); this.welt.add(this.lage); // Antwortkarten
     this.blase = sprechblase(this); this.blaseS = sprechblase(this); this.welt.add([this.blase.c, this.blaseS.c]);
     this.anzeige = filmanzeige(this, 'Frage', 'Am Stück', 'Schwein');
     this.film = altfilm(this, this.welt, 0.55);
     this.input.keyboard?.on('keydown', e => { if (!e.repeat && /^[1-4]$/.test(e.key)) this.tippe(+e.key - 1); });
     this.start = startkarte(this, { titel: 'Das Phrasenschwein!', knopf: 'Vors Mikrofon!', los: () => this.los(), regeln: [
-      ['Die Phrase richtig beenden', 'Karte antippen oder Taste 1 bis 4.'], ['Manchmal kommt sie in Teilen', 'Dann alle drei in der richtigen Reihenfolge.'], ['Bloß kein Versprecher!', 'Der steht morgen in der Zeitung.']] });
+      ['Die Phrase richtig beenden', 'Karte antippen oder Taste 1 bis 4.'], ['Zitate und Satzteile', 'Beim Zitat stimmt oft das unsinnigste Ende.'], ['Bloß kein Versprecher!', 'Der steht morgen in der Zeitung.']] });
     this.zeichne();
   }
   los() { this.start.destroy(); this.schwein.x = SCHWEIN.x; this.laeuft = true; this.neueFrage(); }
@@ -39,6 +40,7 @@ export class Phrasen extends Phaser.Scene {
   neueFrage() {
     const a = aufgabe(this.p); this.laune = 'normal'; this.zettel.setVisible(true); this.lage.removeAll(true);
     this.leute.forEach((g, i) => zeichneReporter(g, i, i === a.reporter ? 'fragt' : 'wartet')); this.blase.zeige(a.frage, 1e9); this.blaseS.bis = 0;
+    this.zitatschild.setVisible(!!a.zitat);
     this.karten = a.karten.map((wort, i) => {
       const drei = a.karten.length === 3, x = drei && i === 2 ? ZETTEL.x : KARTE.x[i % 2], y = KARTE.y[i >> 1], c = this.add.container(x, y);
       c.wort = wort; c.nr = i; c.male = farbe => { c.papier?.destroy(); c.papier = papier(this, 0, 0, KARTE.b, KARTE.h, { schief: 4, farbe }); c.addAt(c.papier, 0); };
