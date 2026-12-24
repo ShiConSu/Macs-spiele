@@ -73,19 +73,19 @@ export function kabine(stand) {
   if (hz.hand.length !== arten.length) for (const art of arten) hz.hand.push(neuerSatz(stand, hz, art, 0));
   const name = spielerVon(eigenerVerein(stand), hz.redner)?.name ?? 'Der Kapitän', fuelle = t => t.replaceAll('{name}', name), rest = REDE.saetze - hz.gesagt.length, letzter = hz.gesagt.at(-1);
   return {
-    temp: hz.temp, stufe: stufeBei(hz.temp), rest, moral: hz.rede, zitat: letzter ? fuelle(satzVon(letzter)[1]) : kabinenZitat(stand), tipp: l.tipp,
+    temp: hz.temp, stufe: stufeBei(hz.temp), rest, tempo: REDE.zeiger.tempo + REDE.zeiger.schneller * hz.gesagt.length, moral: hz.rede, zitat: letzter ? fuelle(satzVon(letzter)[1]) : kabinenZitat(stand), tipp: l.tipp,
     saetze: hz.hand.map((id, i) => ({ id, art: arten[i], wirkt: REDE.arten[arten[i]].name, spanne: spanne(laune, arten[i]), text: fuelle(satzVon(id)[0]) }))
   };
 }
-// Einen der drei Sätze sagen. Die Moral folgt immer dem aktuellen Stand des Barometers, aufhören geht jederzeit.
-export function sageSatz(stand, id) {
+// Einen der drei Sätze sagen. anteil (0 bis 1) = wo der Spieler den Zeiger in der Spanne gestoppt hat. Die Moral folgt immer dem aktuellen Stand des Barometers, aufhören geht jederzeit.
+export function sageSatz(stand, id, anteil = 0.5) {
   const hz = planJetzt(stand), k = kabine(stand);
   if (!hz) return { ok: false, grund: 'Nur in der Halbzeit' };
   if (!k.rest) return { ok: false, grund: 'Sie haben genug gehört' };
   const s = k.saetze.find(x => x.id === id);
   if (!s) return { ok: false, grund: 'Dieser Satz liegt nicht aus' };
-  const vorher = hz.temp, runde = hz.gesagt.length + 1;
-  hz.temp = Math.max(0, Math.min(100, vorher + wuerfel(stand, 0x9b05 + runde * 977 + s.art.length).ganz(...s.spanne)));
+  const vorher = hz.temp, runde = hz.gesagt.length + 1, [von, bis] = s.spanne, wo = Math.max(0, Math.min(1, Number(anteil) || 0));
+  hz.temp = Math.max(0, Math.min(100, Math.round(vorher + von + (bis - von) * wo)));
   hz.gesagt.push(id);
   const stufe = stufeBei(hz.temp);
   aendereMoral(meineSeite(stand), stufe.moral / (hz.rede || 1));

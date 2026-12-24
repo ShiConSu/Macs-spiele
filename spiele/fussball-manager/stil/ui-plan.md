@@ -51,4 +51,4 @@ Großer Bildschirm ist führend (seit 22.12.2026), das Handy bleibt bedienbar, a
 - 2026-12-22 · Reiter „Spielplan“: alle Spieltage der Saison auf einer Seite, jeder Spieltag mit allen Partien per Pfeil oder Antippen erreichbar; „Meine Liga“ nutzt dieselbe Spieltagskarte · Wunsch nach einem Spielplan zum Durchklicken
 - 2026-12-24 · Halbzeit ohne Reiter, alles auf einer Seite · die Hälfte der Entscheidungen lag versteckt hinter „Analyse“
 - 2026-12-24 · Halbzeit: ein Absatz des Co-Trainers statt drei Beobachtern mit einem Irrtum · eine taktische Herleitung ist verständlicher als ein Logikrätsel
-- 2026-12-24 · Ansprache als Stimmungsbarometer statt vier fester Töne · vier immer gleiche Knöpfe mit Abnutzung machten keinen Spaß; Maus über einem Satz zeigt seine Spanne auf dem Barometer
+- 2026-12-24 · Ansprache als Stimmungsbarometer statt vier fester Töne · vier immer gleiche Knöpfe mit Abnutzung machten keinen Spaß; Maus über einem Satz zeigt seine Spanne auf dem Barometer, danach stoppt ein Klick irgendwo den Zeiger

@@ -4,6 +4,7 @@ import { text, fett, zeile, passend, ton, T, F } from '../ui.js';
 import { spielsymbol } from '../ui/symbole.js';
 import { HALBZEIT } from '../daten/halbzeit.js';
 import { REDE } from '../daten/ansprachen.js';
+import { BREITE, HOEHE } from '../daten.js';
 import { ersteHaelfte, kabine, sageSatz, bericht, setzeMittel, kniffKarten, spieleKniff } from '../kern/halbzeit.js';
 import { kabinenBild } from '../kern/spieltag.js';
 
@@ -19,12 +20,14 @@ export function zeigeHalbzeit(sz) {
   if (sz.seite.hz) { coTrainer(sz, f, 492, 392, fertig); kniffe(sz, f, 900, 324, fertig); sz.sichern(); }
 }
 
-// Links: Kabinenbild, Reaktion der Mannschaft, Stimmungsbarometer und drei Sätze zur Wahl. Grün ist das Ziel, aufhören geht jederzeit.
+// Links: Kabinenbild, Reaktion der Mannschaft, Stimmungsbarometer und drei Sätze zur Wahl. Nach der Wahl läuft ein Zeiger durch die Spanne
+// des Satzes, ein Klick (oder die Leertaste) stoppt ihn. Grün ist das Ziel, aufhören geht jederzeit.
 const STUFENFARBE = [0x4f7fc9, 0x6fb6d6, F.gut, 0xf0a441, 0xe0524a], ARTFARBE = { kuehl: '#8fc4ff', warm: T.gelb, heiss: '#ff9a7a' };
 function ansprache(sz, f, x, b, fertig) {
   const st = sz.stand, bild = kabinenBild(st), a = kabine(st), BY = 352, BH = 26, px = t => x + b * t / 100, von = sz.barometerVon ?? a.temp;
+  let hinweis = null;
   sz.barometerVon = null;
-  f.add(fett(sz, x, OBEN, 'Bring sie in Stimmung', 36).setOrigin(0, 0.5));
+  f.add(fett(sz, x, OBEN, 'Triff den richtigen Ton', 36).setOrigin(0, 0.5));
   if (bild && sz.textures.exists(bild)) {
     const q = sz.textures.get(bild).getSourceImage(), sicht = 166, mass = b / q.width, oben = Math.round(q.height * 0.21);
     f.add(sz.add.image(x, 122 - oben * mass, bild).setOrigin(0).setScale(mass).setCrop(0, oben, q.width, sicht / mass));
@@ -42,12 +45,17 @@ function ansprache(sz, f, x, b, fertig) {
   // Sätze
   a.saetze.forEach((s, i) => {
     const y = 412 + i * 60, an = a.rest > 0, unten = Math.max(0, a.temp + s.spanne[0]), oben = Math.min(100, a.temp + s.spanne[1]);
-    const grund = zeile(sz, x, y, b, 54, { hell: an, aktion: an ? () => {
-      const e = sageSatz(st, s.id);
+    const sage = anteil => {
+      const e = sageSatz(st, s.id, anteil);
       if (!e.ok) return;
-      sz.barometerVon = e.vorher;
+      sz.barometerVon = e.temp; // der Zeiger steht schon dort, wo er gestoppt wurde
       sz.schreibe(`Kabine: ${e.text} ${e.folge}`, e.stufe.ziel ? T.gut : e.stufe.moral < 1 ? T.schlecht : T.text2, 'kabine');
       ton(sz, e.stufe.ziel ? 'sieg' : e.stufe.moral < 1 ? 'fehler' : 'klick', 0.5); fertig();
+    };
+    const grund = zeile(sz, x, y, b, 54, { hell: an, aktion: an ? () => {
+      vorschau.setPosition(px(unten), BY - 4).setSize(Math.max(6, b * (oben - unten) / 100), BH + 8).setVisible(true);
+      grund.setStrokeStyle(2, F.akzent, 1); hinweis.setText('Jetzt! Klick, wenn der Zeiger im Grünen ist.').setColor(T.gelb);
+      stoppeZeiger(sz, f, a.tempo, s.spanne, t => zeiger.setX(px(Math.max(0, Math.min(100, a.temp + t)))), sage);
     } : null });
     if (an) {
       grund.on('pointerover', () => vorschau.setPosition(px(unten), BY - 4).setSize(Math.max(6, b * (oben - unten) / 100), BH + 8).setVisible(true));
@@ -56,7 +64,18 @@ function ansprache(sz, f, x, b, fertig) {
     grund.satz = s.art;
     f.add([grund, text(sz, x + 14, y + 27, s.text, 24, an ? T.text : T.leise, { wordWrap: { width: b - 116 } }).setOrigin(0, 0.5), fett(sz, x + b - 14, y + 27, s.wirkt, 24, an ? ARTFARBE[s.art] : T.leise).setOrigin(1, 0.5)]);
   });
-  f.add(text(sz, x, 594, a.rest ? (!a.moral ? `${a.tipp} Bis zu drei Sätze, Ziel ist Grün.` : gut ? 'Genau richtig. Jetzt besser aufhören.' : `Noch ${a.rest === 1 ? 'ein Satz' : `${a.rest} Sätze`} möglich, aufhören geht jederzeit.`) : gut ? 'Perfekt. Genau so gehen sie wieder raus.' : 'Mehr geht nicht rein. So gehen sie wieder raus.', 24, gut ? T.gut : a.rest ? T.leise : T.text2, { wordWrap: { width: b } }));
+  hinweis = text(sz, x, 594, a.rest ? (!a.moral ? `${a.tipp} Du hast fünf Sätze, Ziel ist Grün.` : gut ? 'Genau richtig. Jetzt besser aufhören.' : `Noch ${a.rest === 1 ? 'ein Satz' : `${a.rest} Sätze`} möglich, aufhören geht jederzeit.`) : gut ? 'Perfekt. Genau so gehen sie wieder raus.' : 'Mehr hören sie nicht. So gehen sie wieder raus.', 24, gut ? T.gut : a.rest ? T.leise : T.text2, { wordWrap: { width: b } });
+  f.add(hinweis);
+}
+// Lässt den Zeiger zwischen den Enden der Spanne hin und her laufen. Der nächste Klick irgendwo stoppt ihn dort, wo er gerade zu sehen ist.
+function stoppeZeiger(sz, f, tempo, [von, bis], zeige, fertig) {
+  const start = performance.now(), weite = bis - von, tasten = sz.input.keyboard; let anteil = 0, vorbei = false;
+  const lauf = () => { const weg = ((performance.now() - start) / 1000 * tempo / weite) % 2; anteil = weg > 1 ? 2 - weg : weg; zeige(von + weite * anteil); };
+  const auf = () => { vorbei = true; sz.events.off('update', lauf); tasten?.off('keydown-SPACE', halt); };
+  const halt = () => { if (vorbei) return; auf(); fertig(anteil); };
+  const decke = sz.add.rectangle(0, 0, BREITE, HOEHE, 0x000000, 0.001).setOrigin(0).setInteractive({ useHandCursor: true });
+  decke.on('pointerdown', halt); decke.once('destroy', () => { if (!vorbei) auf(); });
+  f.add(decke); sz.events.on('update', lauf); tasten?.on('keydown-SPACE', halt);
 }
 
 // Mitte: Der Co-Trainer erzählt, was er gesehen hat. Daraus folgt genau eine der drei Antworten.

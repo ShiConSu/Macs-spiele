@@ -1,35 +1,37 @@
-// Ansprache in der Kabine: Das Stimmungsbarometer (0 = schläfrig, 100 = außer Rand und Band) soll in den grünen Bereich.
-// Bis zu drei Sätze, je Runde liegen drei aus: einer kühlt, einer wärmt, einer heizt ein. Wie stark, ist jedes Mal etwas anders. Regeln in js/kern/halbzeit.js.
+// Ansprache in der Kabine: Das Stimmungsbarometer (0 = schläfrig, 100 = außer Rand und Band) soll in den schmalen grünen Bereich.
+// Bis zu fünf Sätze, je Runde liegen drei aus: einer kühlt, einer wärmt, einer heizt ein. Nach der Wahl läuft ein Zeiger durch die Spanne
+// des Satzes, der Klick stoppt ihn. Kein Start liegt so, dass schon der erste Satz ins Ziel führen kann. Regeln in js/kern/halbzeit.js.
 export const REDE = {
-  saetze: 3, gemerkt: 24, streuung: 5,                     // gemerkt = so viele Sätze lang kommt kein Satz wieder
+  saetze: 5, gemerkt: 36, streuung: 3,                     // gemerkt = so viele Sätze lang kommt kein Satz wieder
+  zeiger: { tempo: 80, schneller: 8 },                     // Punkte je Sekunde, dazu je Satz etwas mehr
   arten: {
-    kuehl: { name: 'kühlt', von: -30, bis: -8 },
-    warm: { name: 'wärmt', von: 6, bis: 24 },
-    heiss: { name: 'heizt ein', von: 22, bis: 50 }
+    kuehl: { name: 'kühlt', von: -26, bis: -4 },
+    warm: { name: 'wärmt', von: 3, bis: 25 },
+    heiss: { name: 'heizt ein', von: 10, bis: 35 }
   },
   stufen: [
     { bis: 35, name: 'schläfrig', moral: 0.97 },
-    { bis: 62, name: 'wach', moral: 1.02 },
-    { bis: 74, name: 'Feuer und Flamme', moral: 1.06, ziel: true },
-    { bis: 88, name: 'überdreht', moral: 1.01 },
+    { bis: 66, name: 'wach', moral: 1.02 },
+    { bis: 71, name: 'Feuer und Flamme', moral: 1.06, ziel: true },
+    { bis: 87, name: 'überdreht', moral: 1.01 },
     { bis: 100, name: 'außer Rand und Band', moral: 0.95 }
   ]
 };
 // Laune nach der ersten Hälfte: start = Stand des Barometers, eigen = worauf diese Mannschaft besonders reagiert
 export const LAUNEN = {
-  hitzig: { start: 91, eigen: { art: 'heiss', mal: 1.4 }, tipp: 'Sie kochen schon. Jedes laute Wort ist Öl im Feuer.',
+  hitzig: { start: 95, eigen: { art: 'kuehl', mal: 0.75 }, tipp: 'Sie kochen. Ruhige Worte dringen kaum durch.',
     zitate: ['Zwei Spieler diskutieren durch die geschlossene Tür weiter mit dem Schiedsrichter.', 'Einer tritt gegen den Mülleimer. Der Mülleimer gewinnt.', 'Alle reden gleichzeitig, am lautesten über den Schiedsrichter.'] },
-  geknickt: { start: 20, eigen: { art: 'heiss', mal: 0.5 }, tipp: 'Sie sind niedergeschlagen. Geschrei wirkt nur halb.',
+  geknickt: { start: 22, eigen: { art: 'heiss', mal: 0.7 }, tipp: 'Sie sind niedergeschlagen. Geschrei wirkt schwächer.',
     zitate: ['Niemand sagt etwas. Der Kapitän zählt die Fliesen.', 'Alle starren auf ihre Schuhe. Selbst der Tee sieht traurig aus.', 'Einer fragt leise, ob man auch zur Halbzeit gehen darf.'] },
-  gluecklos: { start: 36, eigen: { art: 'warm', mal: 1.4 }, tipp: 'Nur das Glück fehlte. Zuspruch wirkt besonders gut.',
+  gluecklos: { start: 28, eigen: { art: 'warm', mal: 1.4 }, tipp: 'Nur das Glück fehlte. Zuspruch wirkt besonders gut.',
     zitate: ['„Der Ball will einfach nicht rein!“, ruft der Sturm im Chor.', 'Einer hängt ein Hufeisen über die Tür. Es fällt herunter.', '„Noch so eine Chance, dann klappt es“, murmelt einer immer wieder.'] },
-  bequem: { start: 26, eigen: { art: 'warm', mal: 0.5 }, tipp: 'Sie sind zu zufrieden. Nette Worte wirken nur halb.',
+  bequem: { start: 22, eigen: { art: 'warm', mal: 0.5 }, tipp: 'Sie sind zu zufrieden. Nette Worte wirken nur halb.',
     zitate: ['Einer verteilt schon Kuchen. Zwei planen laut die Siegesfeier.', 'Die Abwehr macht Selfies mit der Anzeigetafel.', '„Läuft doch!“, sagt einer und zieht die Schuhe aus.'] },
-  hungrig: { start: 46, eigen: { art: 'warm', mal: 1.4 }, tipp: 'Sie brennen auf mehr. Schon ein Lob zündet richtig.',
+  hungrig: { start: 28, eigen: { art: 'warm', mal: 1.4 }, tipp: 'Sie brennen auf mehr. Schon ein Lob zündet richtig.',
     zitate: ['Keiner setzt sich hin. Alle wollen sofort wieder raus.', 'Der Kapitän klatscht jeden ab, zweimal.', '„Noch eins, noch eins!“, schallt es durch den Gang.'] },
   schlaefrig: { start: 10, eigen: { art: 'heiss', mal: 1.3 }, tipp: 'Sie schlafen fast. Lautes wirkt besonders stark.',
     zitate: ['Einer gähnt. Ein anderer fragt, gegen wen wir heute spielen.', 'Im Entmüdungsbecken wird gedöst, dabei war noch gar nichts los.', 'Der Zeugwart meldet: Fünf Trikots sind noch völlig trocken.'] },
-  wartend: { start: 30, eigen: null, tipp: 'Sie warten auf dich. Alles wirkt ganz normal.',
+  wartend: { start: 24, eigen: null, tipp: 'Sie warten auf dich. Alles wirkt ganz normal.',
     zitate: ['Alle schauen dich an. Einer hält schon den Stift für die Tafel bereit.', '„Und jetzt, Trainer?“, fragt der Kapitän.', 'Die Mannschaft sitzt aufrecht da wie vor einer Klassenarbeit.'] }
 };
 // [Satz oder Tat des Trainers, Reaktion der Kabine]. {name} = ein Spieler aus der Elf. Neue Sätze immer hinten anfügen, der Spielstand merkt sich die Nummer.
@@ -48,7 +50,13 @@ export const SAETZE = {
     ['Du bindest dir in aller Ruhe die Schuhe zu.', 'Alle schauen zu. Bei der zweiten Schleife ist es still.'],
     ['„Eins nach dem anderen. Erst passen, dann schießen.“', 'Alle nicken. Das klingt machbar.'],
     ['Du lässt kalte Handtücher verteilen.', 'Es zischt fast, als sie im Nacken landen.'],
-    ['„Wir haben noch 45 Minuten Zeit. Das ist eine Menge.“', '{name} rechnet kurz nach und lehnt sich zurück.']
+    ['„Wir haben noch 45 Minuten Zeit. Das ist eine Menge.“', '{name} rechnet kurz nach und lehnt sich zurück.'],
+    ['Du schaltest das Radio ein. Es läuft Fahrstuhlmusik.', 'Einer schwebt innerlich schon im dritten Stock.'],
+    ['„Niemand verlässt den Raum, bevor alle gelächelt haben.“', '{name} lächelt als Letzter. Es sieht ungewohnt aus.'],
+    ['Du schälst in aller Ruhe einen Apfel.', 'Alle warten, ob die Schale reißt. Sie reißt nicht.'],
+    ['„Ich habe auch schon mal ein Spiel verloren. Es tat kaum weh.“', '{name} nickt langsam. Das beruhigt.'],
+    ['Du machst das große Licht aus.', 'Im Halbdunkel flüstern auf einmal alle.'],
+    ['„Schuhe aus, Füße hoch, zwei Minuten Pause.“', 'Es riecht streng. Aber es ist friedlich.']
   ],
   warm: [
     ['„Ich würde mit keiner anderen Elf tauschen.“', '{name} wischt sich eine Träne weg. War natürlich Schweiß.'],
@@ -64,7 +72,13 @@ export const SAETZE = {
     ['„Nach dem Spiel gibt es Bratwurst.“', 'Es kommt Bewegung in die Bank.'],
     ['Du malst einen Ball und ein Tor an die Tafel.', '„Da rein?“, fragt {name}. Genau da rein.'],
     ['„Ihr spielt besser, als ihr glaubt.“', 'Man sieht, wie sie anfangen, es zu glauben.'],
-    ['„Holt euch gegenseitig ab, wenn einer hängen lässt!“', '{name} stupst seinen Nachbarn an. Der stupst zurück.']
+    ['„Holt euch gegenseitig ab, wenn einer hängen lässt!“', '{name} stupst seinen Nachbarn an. Der stupst zurück.'],
+    ['„Heute feiern wir jeden gewonnenen Zweikampf!“', 'Zwei üben schon einmal den Jubel.'],
+    ['Du zeigst ein Foto vom letzten Sieg.', '{name} hatte da noch eine bessere Frisur. Alle lachen.'],
+    ['„Ich habe allen erzählt, wie gut ihr seid.“', 'Jetzt müssen sie es nur noch beweisen.'],
+    ['Du schreibst „WIR“ groß an die Tafel.', '{name} malt ein Ausrufezeichen dahinter.'],
+    ['„Der Platzwart sagt, ihr seid die Besten seit Jahren.“', 'Der Platzwart sagt sonst nie etwas.'],
+    ['Du stellst dich zur Mannschaft in den Kreis.', 'Arm in Arm schaukelt der ganze Kreis hin und her.']
   ],
   heiss: [
     ['Du trittst gegen die Taktiktafel.', 'Die Tafel fällt um. {name} steht vor Schreck stramm.'],
@@ -80,6 +94,12 @@ export const SAETZE = {
     ['„Wer nicht dreckig vom Platz kommt, geht zu Fuß heim!“', '{name} reibt sich schon einmal Rasen aufs Knie.'],
     ['Du lässt alle auf die Bänke steigen und hüpfen.', 'Die Bank kracht. Egal, weiter!'],
     ['Du pustest mit aller Kraft in die Trillerpfeife.', 'Allen klingeln die Ohren. Jetzt hören sie aber zu.'],
-    ['„Heute schreiben wir Geschichte!“', '{name} fragt, ob das benotet wird. Der Rest tobt.']
+    ['„Heute schreiben wir Geschichte!“', '{name} fragt, ob das benotet wird. Der Rest tobt.'],
+    ['Du reißt die Kabinentür auf. „Hört ihr die Fans?“', 'Man hört sie. Alle springen auf.'],
+    ['„Ich will Gras fliegen sehen!“', 'Der Platzwart im Flur wird blass.'],
+    ['Du zählst laut von zehn herunter.', 'Bei drei hält es keinen mehr auf der Bank.'],
+    ['Du trommelst mit zwei Trinkflaschen auf den Spind.', '{name} trommelt mit. Der Spind gibt nach.'],
+    ['„Wer als Letzter draußen ist, trägt nachher die Taschen!“', 'Im Türrahmen stecken drei Mann gleichzeitig fest.'],
+    ['Du hältst die Eckfahne hoch wie ein Schwert.', '„Attacke!“, schreit {name}. Alle schreien mit.']
   ]
 };
