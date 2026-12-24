@@ -23,7 +23,7 @@ Großer Bildschirm ist führend (seit 22.12.2026), das Handy bleibt bedienbar, a
 - Anzeigetafel mit Torgefahr-Welle (oben wir, unten der Gegner, Minuten darunter, Fußbälle für Tore), Ticker links, Vergleichswerte und Konferenz rechts
 - Unten: Pause, Tempo, Ton, Wechseln, Taktik; rechts alle anderen Plätze untereinander
 - Wechseln im ganzen Bildschirm: Feld links, passende Ersatzspieler rechts
-- Halbzeit: „Kabine“ (Bild und Ansprache) und „Analyse“ (Gegner-Rätsel mit Notizen des Co-Trainers, Fokus-Spieler, Joker, Siegprämie) als zwei Reiter
+- Halbzeit: eine Seite mit drei Spalten, links Kabinenbild, Stimmung und Ansprache, Mitte Gegner-Rätsel, rechts drei Kniff-Karten; Zahlen der ersten Hälfte in der Kopfzeile
 - Taktik: Ausrichtung, Pressing, Härte, Schlussphase
 
 ## Saisonende
@@ -48,3 +48,4 @@ Großer Bildschirm ist führend (seit 22.12.2026), das Handy bleibt bedienbar, a
 - 2026-12-22 · Trikot-Symbol statt „Elf“ für Spieler der Startelf · Symbol ist schneller erfasst als ein Wort
 - 2026-12-22 · Halbzeit-Reiter heißt „Analyse“, Kräfte entfallen, Schlussoffensive ist Teil der Taktik · Begriff passte nicht, Kräfte doppelten die Taktik
 - 2026-12-22 · Reiter „Spielplan“: alle Spieltage der Saison auf einer Seite, jeder Spieltag mit allen Partien per Pfeil oder Antippen erreichbar; „Meine Liga“ nutzt dieselbe Spieltagskarte · Wunsch nach einem Spielplan zum Durchklicken
+- 2026-12-24 · Halbzeit ohne Reiter, alles auf einer Seite · die Hälfte der Entscheidungen lag versteckt hinter „Analyse“

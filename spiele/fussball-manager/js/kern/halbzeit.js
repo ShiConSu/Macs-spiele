@@ -1,0 +1,190 @@
+// Halbzeit des eigenen Vereins: Ansprache nach Stimmung, Gegner-Rätsel und ein Kniff aus drei Karten. Texte und Zahlen in daten/halbzeit.js.
+// hz = { schwaeche (verdeckt), mittel, rede (Wirkung der Ansprache, 0 = noch keine), karten [{ id, spieler }], kniff, praemie, fokus, joker, jokerAktiv, kurve, socken }
+// Alles kommt aus einem eigenen festen Zufall. Der Spielverlauf ohne Eingriffe bleibt gleich, und Neuladen ändert nichts.
+import { ANSPRACHE, LAUNEN, HALBZEIT, SCHWAECHEN, MUSTER, ZEUGEN, KNIFFE } from '../daten/halbzeit.js';
+import { zufall } from './zufall.js';
+import { rundeGeld } from './geld.js';
+import { personal } from './verein.js';
+import { eigenerVerein, spielerVon, wochenGehaelter, buche, euro, wertAuf, stufeVon } from './liga.js';
+import { meinSpiel, meineSeite, istHalbzeit, bankVon, spielerAufPlatz, wechsle, maxWechselJetzt } from './spieltag.js';
+
+const wuerfel = (stand, salz) => zufall(((stand.lauf?.zufall ?? 1) ^ salz) >>> 0);
+const mische = (liste, r) => { const l = [...liste]; for (let i = l.length - 1; i > 0; i--) { const j = r.ganz(0, i); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+const aendereMoral = (seite, f) => { seite.moral = Math.max(0.5, Math.min(1.45, Math.round(seite.moral * f * 1000) / 1000)); };
+const schwaecheVon = id => SCHWAECHEN.find(x => x.id === id);
+
+export function neuerPlan(stand) {
+  return { schwaeche: wuerfel(stand, 0x4a12b).wahl(SCHWAECHEN).id, mittel: '', rede: 0, karten: [], kniff: '', praemie: false, fokus: 0, joker: 0, jokerAktiv: false, kurve: false, socken: false };
+}
+// Plan in der Pause. Laufende Spiele von vor dem Umbau bekommen die fehlenden Felder.
+function planJetzt(stand) {
+  const hz = meineSeite(stand)?.hz;
+  if (!hz || !istHalbzeit(stand.lauf)) return null;
+  hz.rede ??= 0; hz.karten ??= []; hz.kniff ??= ''; hz.kurve ??= false; hz.socken ??= false;
+  return hz;
+}
+
+// ---------- Ansprache ----------
+// Zahlen der ersten Hälfte aus Sicht des eigenen Vereins
+export function ersteHaelfte(stand) {
+  const sp = meinSpiel(stand), i = sp.heim === stand.eigen ? 0 : 1, a = sp.stat[i], z = sp.stat[1 - i], summe = a.besitz + z.besitz;
+  const gegentore = sp.tore_liste.filter(t => t.seite !== i);
+  return { d: sp.tore[i] - sp.tore[1 - i], schuesse: a.schuesse, gegner: z.schuesse, besitz: summe ? Math.round(100 * a.besitz / summe) : 50, gelb: a.gelb, rot: a.rot, spaet: gegentore.some(t => t.minute >= 38) };
+}
+export function kabinenLaune(stand) {
+  const e = ersteHaelfte(stand);
+  if (e.rot || e.gelb >= 2) return 'hitzig';
+  if (e.d <= -2 || (e.d < 0 && e.spaet)) return 'geknickt';
+  if (e.d > 0) return e.d >= 2 || e.gegner >= e.schuesse ? 'bequem' : 'hungrig';
+  if (e.schuesse - e.gegner >= 2) return 'gluecklos';
+  if (!e.schuesse || e.gegner - e.schuesse >= 2) return 'schlaefrig';
+  return 'wartend';
+}
+export const kabinenZitat = stand => wuerfel(stand, 0x31c7).wahl(LAUNEN[kabinenLaune(stand)].zitate);
+export const abgenutzt = (stand, art) => (stand.reden ?? []).includes(art);
+// Wirkung einer Ansprache jetzt. Wer sich wiederholt, wird weniger gehört.
+function redeWirkung(stand, art) {
+  const f = LAUNEN[kabinenLaune(stand)].wirkung[art];
+  return f > 1 && abgenutzt(stand, art) ? Math.round((1 + (f - 1) * HALBZEIT.abgenutzt) * 1000) / 1000 : f;
+}
+export function halbzeitAnsprache(stand, art) {
+  const lauf = stand.lauf, seite = meineSeite(stand), hz = planJetzt(stand);
+  if (!hz || !Object.hasOwn(ANSPRACHE, art) || lauf.ansprache) return null;
+  hz.rede = redeWirkung(stand, art);
+  hz.redeMuede = LAUNEN[kabinenLaune(stand)].wirkung[art] > 1 && abgenutzt(stand, art);
+  aendereMoral(seite, hz.rede);
+  lauf.ansprache = art;
+  stand.reden = [...(stand.reden ?? []), art].slice(-HALBZEIT.gemerkt);
+  return redeErgebnis(stand);
+}
+export function redeErgebnis(stand) {
+  const hz = meineSeite(stand)?.hz;
+  if (!stand.lauf?.ansprache || !hz?.rede) return null;
+  const l = LAUNEN[kabinenLaune(stand)];
+  return { faktor: hz.rede, laune: l.name, grund: l.grund, muede: !!hz.redeMuede };
+}
+
+// ---------- Gegner-Rätsel ----------
+// Drei Aussagen, genau eine ist falsch. Mit Scout ab Stufe 2 ist bekannt, wer sich irrt.
+export function analyse(stand) {
+  const seite = meineSeite(stand), hz = seite?.hz, sp = meinSpiel(stand);
+  if (!hz || !sp) return null;
+  const r = wuerfel(stand, 0x7a11e), gegner = sp.seiten.find(x => x !== seite), gv = stand.vereine[gegner.id];
+  const muster = r.wahl(stufeVon(stand) >= 3 ? MUSTER : MUSTER.slice(0, 4)), andere = mische(SCHWAECHEN.filter(x => x.id !== hz.schwaeche), r).slice(0, 2);
+  const rolle = Object.fromEntries([[muster.loesung, schwaecheVon(hz.schwaeche)], ...['A', 'B', 'C'].filter(x => x !== muster.loesung).map((x, i) => [x, andere[i]])]);
+  const name = pos => { const da = gegner.auf.map(id => id && spielerVon(gv, id)).filter(s => s?.pos === pos); return r.wahl(da.length ? da : gv.kader.filter(s => s.pos === pos)).name; };
+  const benutzt = [], zeugen = mische(muster.aussagen, r).map((a, i) => {
+    const s = rolle[a[0]], ja = a[1] === '+', satz = r.wahl(s[ja ? 'ja' : 'nein'].filter(t => !benutzt.includes(t)));
+    benutzt.push(satz);
+    return { wer: ZEUGEN[i].name, id: s.id, ja, text: satz.replace('{spieler}', name(s.pos)), irrt: ja !== (s.id === hz.schwaeche) };
+  });
+  const optionen = mische(Object.values(rolle), r).map(s => ({ mittel: s.mittel, gegen: s.name })), loesung = schwaecheVon(hz.schwaeche);
+  return { zeugen, optionen, sicher: personal(stand, 'scout') >= 2, gewaehlt: hz.mittel, ...(hz.mittel ? { richtig: loesung.mittel, schwaeche: loesung.name } : {}) };
+}
+export function setzeMittel(stand, mittel) {
+  const hz = planJetzt(stand);
+  if (!hz) return { ok: false, grund: 'Nur in der Halbzeit' };
+  if (hz.mittel) return { ok: false, grund: 'Das Gegenmittel steht schon' };
+  if (!SCHWAECHEN.some(x => x.mittel === mittel)) return { ok: false, grund: 'Diese Wahl gibt es nicht' };
+  hz.mittel = mittel;
+  return { ok: true, treffer: schwaecheVon(hz.schwaeche).mittel === mittel };
+}
+
+// ---------- Kniffe ----------
+export const praemieBetrag = stand => Math.max(50, rundeGeld(wochenGehaelter(eigenerVerein(stand)) * HALBZEIT.praemie.anteil));
+export const freibierBetrag = stand => Math.max(20, rundeGeld(wochenGehaelter(eigenerVerein(stand)) * HALBZEIT.freibier.anteil));
+const frischeVon = (seite, s) => seite.kond[s.id] ?? s.frische;
+const feldspieler = (stand, seite) => spielerAufPlatz(stand, seite).filter(k => k.s && k.pos !== 'TW');
+// Wen ersetzt der Joker? Den Schwächsten auf seiner Position.
+function jokerPlatz(stand, seite, joker) {
+  return feldspieler(stand, seite).filter(k => k.pos === joker.pos).sort((a, z) => wertAuf(a.s, a.pos, frischeVon(seite, a.s)) - wertAuf(z.s, z.pos, frischeVon(seite, z.s)))[0] ?? null;
+}
+const muedeste = (stand, seite) => feldspieler(stand, seite).map(k => k.s).sort((a, z) => frischeVon(seite, a) - frischeVon(seite, z)).slice(0, HALBZEIT.eis.anzahl);
+function teileAus(stand, seite) {
+  const r = wuerfel(stand, 0x5ca4d), pool = [{ id: 'praemie', spieler: 0 }, { id: 'disco', spieler: 0 }, { id: 'socken', spieler: 0 }];
+  const bank = bankVon(stand, seite).filter(s => s.pos !== 'TW' && jokerPlatz(stand, seite, s)).sort((a, z) => wertAuf(z, z.pos, frischeVon(seite, z)) - wertAuf(a, a.pos, frischeVon(seite, a))).slice(0, 4);
+  if (bank.length && seite.wechsel < maxWechselJetzt(stand.lauf)) pool.push({ id: 'joker', spieler: r.wahl(bank).id });
+  const sturm = feldspieler(stand, seite).filter(k => k.pos === 'ST').sort((a, z) => wertAuf(z.s, 'ST', frischeVon(seite, z.s)) - wertAuf(a.s, 'ST', frischeVon(seite, a.s)))[0];
+  if (sturm) pool.push({ id: 'fokus', spieler: sturm.s.id });
+  const m = muedeste(stand, seite);
+  if (m.length && frischeVon(seite, m.at(-1)) <= 75) pool.push({ id: 'eis', spieler: 0 });
+  if (meinSpiel(stand).heim === stand.eigen) pool.push({ id: 'freibier', spieler: 0 });
+  return mische(pool, r).slice(0, HALBZEIT.karten);
+}
+// Die ausliegenden Karten mit fertigen Texten. moeglich = false, wenn ein Wechsel die Karte inzwischen verhindert.
+export function kniffKarten(stand) {
+  const hz = planJetzt(stand), seite = meineSeite(stand);
+  if (!hz) return [];
+  if (!hz.karten.length) hz.karten = teileAus(stand, seite);
+  return hz.karten.map(k => {
+    const text = KNIFFE[k.id], s = k.spieler ? spielerVon(eigenerVerein(stand), k.spieler) : null, gespielt = hz.kniff === k.id;
+    const raus = k.id === 'joker' && s && !gespielt ? jokerPlatz(stand, seite, s) : null;
+    const moeglich = k.id === 'joker' ? !!raus && seite.wechsel < maxWechselJetzt(stand.lauf) && bankVon(stand, seite).some(x => x.id === k.spieler) : k.id !== 'fokus' || seite.auf.includes(k.spieler);
+    const werte = { name: s?.name ?? '', raus: raus?.s.name ?? 'einen Mitspieler', betrag: euro(k.id === 'freibier' ? freibierBetrag(stand) : praemieBetrag(stand)) };
+    const fuelle = t => t.replace(/\{(\w+)\}/g, (_, w) => werte[w] ?? '');
+    return { id: k.id, spieler: k.spieler, platz: raus?.platz ?? -1, name: text.name, symbol: text.symbol, plus: fuelle(text.plus), minus: fuelle(text.minus), folge: fuelle(text.folge), moeglich, gespielt };
+  });
+}
+// Eine Karte spielen (nur eine je Halbzeit). Liefert den Satz für Ticker und Fenster.
+export function spieleKniff(stand, id) {
+  const hz = planJetzt(stand), seite = meineSeite(stand), H = HALBZEIT;
+  if (!hz) return { ok: false, grund: 'Nur in der Halbzeit' };
+  if (hz.kniff) return { ok: false, grund: 'Es ist nur ein Kniff je Spiel erlaubt' };
+  const k = kniffKarten(stand).find(x => x.id === id);
+  if (!k) return { ok: false, grund: 'Diese Karte liegt nicht aus' };
+  if (!k.moeglich) return { ok: false, grund: 'Das geht nach deinem Wechsel nicht mehr' };
+  let text = k.folge, gut = true;
+  if (id === 'praemie') { hz.praemie = true; aendereMoral(seite, H.praemie.moral); }
+  else if (id === 'joker') {
+    const e = wechsle(stand, seite, k.platz, k.spieler);
+    if (!e.ok) return e;
+    hz.joker = k.spieler; hz.jokerAktiv = true;
+  } else if (id === 'fokus') { hz.fokus = k.spieler; seite.kond[k.spieler] = Math.max(0, seite.kond[k.spieler] - H.fokus.frische); }
+  else if (id === 'eis') for (const s of muedeste(stand, seite)) seite.kond[s.id] = Math.min(100, frischeVon(seite, s) + H.eis.frische);
+  else if (id === 'disco') { gut = wuerfel(stand, 0xd15c0).zahl() < H.disco.chance; aendereMoral(seite, gut ? H.disco.gut : H.disco.schlecht); text = KNIFFE.disco[gut ? 'gut' : 'schlecht']; hz.discoGut = gut; }
+  else if (id === 'freibier') { hz.kurve = true; buche(stand, 'aktionen', -freibierBetrag(stand)); }
+  else if (id === 'socken') hz.socken = true;
+  hz.kniff = id;
+  return { ok: true, text, gut };
+}
+
+// ---------- Wirkung im Spiel ----------
+// Faktoren auf Angriff und Abwehr in Minute m (Analyse und Kniffe nur in der zweiten Hälfte, Schlussoffensive ist Taktik)
+export function planWirkung(seite, m) {
+  const hz = seite.hz, H = HALBZEIT; let angriff = 1, abwehr = 1;
+  if ((seite.schluss || hz?.schluss) && m >= H.schluss.ab) { angriff *= H.schluss.angriff; abwehr *= H.schluss.abwehr; }
+  if (!hz || m <= 45) return { angriff, abwehr };
+  if (hz.mittel) angriff *= schwaecheVon(hz.schwaeche)?.mittel === hz.mittel ? H.treffer : H.daneben;
+  if (hz.jokerAktiv && seite.auf.includes(hz.joker)) angriff *= H.joker.angriff;
+  if (hz.kniff === 'fokus' && seite.auf.includes(hz.fokus)) angriff *= H.fokus.angriff;
+  if (hz.kurve) angriff *= H.freibier.angriff;
+  return { angriff, abwehr };
+}
+export function torGewichte(hz, m) {
+  if (!hz) return null;
+  const g = {};
+  if (m > 45 && hz.fokus) g[hz.fokus] = HALBZEIT.fokus.gewicht;
+  if (hz.jokerAktiv && hz.joker) g[hz.joker] = (g[hz.joker] ?? 1) * HALBZEIT.joker.gewicht;
+  return g;
+}
+// Tor für Seite i: Der Fokus-Spieler reißt alle mit, die Glückssocken entscheiden sich beim ersten Tor nach der Pause.
+export function torFolge(seiten, i, m, fokus) {
+  if (fokus) aendereMoral(seiten[i], HALBZEIT.fokus.tor);
+  const j = seiten.findIndex(s => s.hz?.socken);
+  if (j < 0 || m <= 45) return '';
+  seiten[j].hz.socken = false;
+  aendereMoral(seiten[j], i === j ? HALBZEIT.socken.gut : HALBZEIT.socken.schlecht);
+  return i === j ? 'gut' : 'schlecht';
+}
+// Nach dem Abpfiff: Prämie bei Sieg und ein Rückblick auf die Pause für den Spielbericht
+export function planNachSpiel(stand, seite, sieg) {
+  const hz = seite?.hz, texte = [];
+  if (!hz) return texte;
+  const pause = [];
+  if (hz.rede) pause.push(hz.rede > 1.01 ? 'Ansprache saß' : hz.rede >= 1 ? 'Ansprache verpuffte' : 'Ansprache ging daneben');
+  if (hz.mittel) pause.push(schwaecheVon(hz.schwaeche).mittel === hz.mittel ? `${hz.mittel} war das richtige Mittel` : `${hz.mittel} war das falsche Mittel`);
+  if (hz.kniff) pause.push(`Kniff: ${KNIFFE[hz.kniff].name}`);
+  if (pause.length) texte.push(`Zur Pause: ${pause.join(', ')}`);
+  if (hz.praemie && sieg) { const b = praemieBetrag(stand); buche(stand, 'gehaelter', -b); texte.push(`Siegprämie ausgezahlt: ${euro(b)}`); }
+  return texte;
+}

@@ -4,6 +4,8 @@ import { zentraleTests } from './tests-zentrale.js';
 import { zeitungTests } from './tests-zeitung.js';
 import { tickerTests } from './tests-ticker.js';
 import { minispielTests } from './tests-minispiele.js';
+import { halbzeitTests } from './tests-halbzeit.js';
+import { halbzeitAnsprache } from './halbzeit.js';
 import { VEREINE, FORMATIONEN, SPERRE } from '../daten/inhalte.js';
 import { zufall } from './zufall.js';
 import { erzeugeSpieler, positionsStaerke, staerke, gehalt, marktwert } from './spieler.js';
@@ -12,7 +14,7 @@ import {
   naechsteSaison, saisonVorbei, platz, wochenGehaelter, saisonFinanzen, eigenerVerein, ungelesen, plaetze, saisonAbschluss as saisonAbschlussLiga
 } from './liga.js';
 import { istHalbzeit, laufVorbei, nachspielzeit, verlaengerung, minutenText, torMinute, MINUTEN_FAKTOR } from './spieltag.js';
-import { starteSpieltag, naechsteMinute, beendeSpieltag, spieltagSpielen, testSpiel, meinSpiel, meineSeite, bankVon, wechsle, halbzeitAnsprache, tabelleLive, setzeLaufTaktik, kabinenBild } from './spieltag.js';
+import { starteSpieltag, naechsteMinute, beendeSpieltag, spieltagSpielen, testSpiel, meinSpiel, meineSeite, bankVon, wechsle, tabelleLive, setzeLaufTaktik, kabinenBild } from './spieltag.js';
 import { WERTE, TRANSFER, VEREIN } from '../daten.js';
 import { kapazitaet, zuschauer as zuschauerVon, setzePreis, bauen, bestellen, sponsorAnnehmen, spieltagFinanzen, saisonwechselVerein, setzePersonal, aktionPlanen, personalKosten, auslastung, ausbauNutzen } from './verein.js';
 import { fenster, marktListe, schaetzung, scoute, istGescoutet, gehaltsWunsch, bieten, verlaengern, setzeAufListe, angeboteErzeugen, angebotAnnehmen, angebotAblehnen, absageGrund, unverkaeuflich, besitzer, ablose } from './transfer.js';
@@ -25,9 +27,7 @@ import { LIGEN, aufsteiger, absteiger } from '../daten/inhalte.js';
 import { POKAL, KARRIERE } from '../daten.js';
 import { stufeVon, ligaIds, tabelleSortiert, ligenWechsel, schnittStaerke, basisStaerke } from './liga.js';
 import { pokalRunde, imPokal, neuerPokal, pokalFaellig, pokalTage, elfmeterSchiessen } from './pokal.js';
-import { planSetzen, planWirkung, schwaecheTipp, praemieBetrag, spielerAufPlatz, analyse, setzeSchluss } from './spieltag.js';
 import { belastung, nachEinsatz, erholen } from './liga.js';
-import { HALBZEIT } from '../daten/inhalte.js';
 import { startePokal, beendePokal, verlaengerungSteht, maxWechselJetzt, spielAus, spielLaeuft, tauschePlaetze, stelleUm, setzePressing, setzeHaerte, istPokal } from './spieltag.js';
 import { neuesEreignis, entscheide, neuePresse, antworte, serie, geldWert, geldVon, medien, presseLage, wirkungText, sonderZustellen, medienNeueSaison } from './medien.js';
 import { EREIGNISSE } from '../daten/medien.js';
@@ -1076,64 +1076,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   ok('Ausbau-Nutzen: Flutlicht zählt die besseren Sponsorverträge mit', fest > 0 && fl.euro >= rundeGeld(2 * fest * (VEREIN.flutlichtSponsor - 1)) && fl.lang.includes('Sponsoren'), fl.euro);
   ok('Ausbaukosten: jede weitere Stufe eines Gebäudes ist teurer, Fanshop ist in der Kreisliga der günstigste Einstieg', Object.values(VEREIN.stufenKosten).every(l => l.every((x, i) => !i || x > l[i - 1])) && ['dach', 'flutlicht', 'heizung', 'heim', 'internat'].every(id => bauKosten(0, 'shop') < bauKosten(0, id)));
   });
-  // ---------- Halbzeit-Spielplan ----------
-  teil(17, () => {
-  const zurHalbzeit = seed => { const X = neuesSpiel(seed); starteSpieltag(X); for (let i = 0; i < 70 && !istHalbzeit(X.lauf); i++) naechsteMinute(X); return X; };
-  const H = zurHalbzeit(1600), hz = meineSeite(H).hz, bank = bankVon(H, meineSeite(H));
-  ok('Spielplan: Joker sitzt auf der Bank (kein Torwart), Tipp nennt zwei Schwächen, eine davon stimmt', istHalbzeit(H.lauf) && !!hz && bank.some(s => s.id === hz.joker && s.pos !== 'TW') && hz.tipp.length === 2 && hz.tipp[0] !== hz.tipp[1] && hz.tipp.includes(hz.schwaeche));
-  const V = neuesSpiel(1600); starteSpieltag(V);
-  ok('Spielplan (Gegenprobe): vor der Halbzeit lässt sich nichts festlegen', !planSetzen(V, 'mittel', HALBZEIT.schwaechen[0].mittel).ok && meineSeite(V).hz.mittel === '' && !planSetzen(H, 'kraefte', 'voll').ok);
-  // Wirkung als Zahl: erste Hälfte nichts, zweite Hälfte Gegenmaßnahme, ab 75 Schlussoffensive (Taktik)
-  const W = kopie(H), wz = meineSeite(W).hz, richtig = HALBZEIT.schwaechen.find(x => x.id === wz.schwaeche).mittel;
-  const tr = planSetzen(W, 'mittel', richtig); setzeSchluss(meineSeite(W), true);
-  const pw = m => planWirkung(meineSeite(W), m), nah = (a, b) => Math.abs(a - b) < 1e-9;
-  ok('Spielplan: richtige Gegenmaßnahme wirkt erst in der zweiten Hälfte, die Schlussoffensive erst ab 75', tr.treffer && nah(pw(30).angriff, 1) && nah(pw(60).angriff, 1.12) && nah(pw(80).angriff, 1.12 * 1.15) && nah(pw(80).abwehr, 0.8) && nah(pw(60).abwehr, 1), [pw(60), pw(80)]);
-  // Analyse: Notizen des Co-Trainers, drei verschiedene Gegenmittel, eines davon passt
-  const an = analyse(H), anS = (() => { const S = kopie(H); S.verein.personal.scout = 2; return analyse(S); })(), passt = m => HALBZEIT.schwaechen.find(x => x.id === meineSeite(H).hz.schwaeche).mittel === m;
-  ok('Analyse: zwei Notizen ohne Scout, eine mit Scout; drei verschiedene Gegenmittel, genau eines passt; Notizen ohne Platzhalter', an.notizen.length === 2 && !an.sicher && anS.notizen.length === 1 && anS.sicher && new Set(an.optionen).size === 3 && an.optionen.filter(passt).length === 1 && [...an.notizen, ...anS.notizen].every(n => n.length > 20 && !n.includes('{')), an);
-  ok('Analyse (Gegenprobe): gleiche Notizen nach dem Neuladen', JSON.stringify(analyse(kopie(H))) === JSON.stringify(an));
-  const vielfalt = new Set(); for (let n = 0; n < 30; n++) vielfalt.add(meineSeite(zurHalbzeit(1800 + n)).hz.schwaeche);
-  ok('Analyse: über 30 Spiele kommen mindestens 5 verschiedene Schwächen vor', vielfalt.size >= 5, [...vielfalt]);
-  const F = kopie(H), falsch = HALBZEIT.schwaechen.find(x => x.id !== meineSeite(F).hz.schwaeche).mittel;
-  ok('Spielplan: falsche Gegenmaßnahme kostet etwas, zweiter Versuch ist gesperrt', planSetzen(F, 'mittel', falsch).treffer === false && nah(planWirkung(meineSeite(F), 60).angriff, 0.97) && !planSetzen(F, 'mittel', richtig).ok);
-  ok('Spielplan: Scout ab Stufe 2 verrät die Schwäche genau', (() => { const S = kopie(H); S.verein.personal.scout = 2; const t = schwaecheTipp(S); return t.length === 1 && t[0] === meineSeite(S).hz.schwaeche && schwaecheTipp(H).length === 2; })());
-  // Joker: nur zur Halbzeit eingewechselt sticht er
-  const J = kopie(H), js = meineSeite(J), platzJ = js.auf.findIndex((id, i) => FORMATIONEN[js.formation][i].pos === 'ST');
-  wechsle(J, js, platzJ, js.hz.joker);
-  const J2 = kopie(H); naechsteMinute(J2); const js2 = meineSeite(J2); wechsle(J2, js2, platzJ, js2.hz.joker);
-  ok('Joker: zur Halbzeit eingewechselt bringt er +5 % Angriff, später eingewechselt nicht (Gegenprobe)', js.hz.jokerAktiv && nah(planWirkung(js, 60).angriff, 1.05) && !js2.hz.jokerAktiv && nah(planWirkung(js2, 60).angriff, 1));
-  // Prämie: Moral sofort, Geld nur bei Sieg
-  const P = kopie(H), ps = meineSeite(P), m0 = ps.moral; planSetzen(P, 'praemie', true); const m1 = ps.moral; planSetzen(P, 'praemie', false);
-  ok('Prämie: Moral +5 %, zurücknehmen stellt sie wieder her', nah(m1, Math.round(m0 * 1.05 * 1000) / 1000) && Math.abs(ps.moral - m0) < 0.002);
-  const geld = (mitPraemie, fuehrung) => {
-    BELOHNUNG.an = false;
-    try {
-      const Q = kopie(H), sp = meinSpiel(Q), i = sp.heim === Q.eigen ? 0 : 1; sp.tore[i] = fuehrung ? 9 : 0; sp.tore[1 - i] = fuehrung ? 0 : 9;
-      if (mitPraemie) planSetzen(Q, 'praemie', true);
-      const k = Q.kasse; beendeSpieltag(Q); return Q.kasse - k;
-    } finally { BELOHNUNG.an = true; }
-  };
-  const betrag = praemieBetrag(H);
-  ok('Prämie: kostet bei Sieg genau den Betrag auf dem Knopf, bei Niederlage nichts', geld(true, true) - geld(false, true) === -betrag && geld(true, false) === geld(false, false) && betrag >= 50, { mit: geld(true, true), ohne: geld(false, true), betrag });
-  // Fokus-Spieler trifft öfter (über viele Spiele), und Vollgas/Treffer bringt mehr eigene Tore
-  let fokusTore = 0, ohneTore = 0, toreMit = 0, toreOhne = 0;
-  for (let n = 0; n < 60; n++) {
-    const X = zurHalbzeit(1700 + n), se = meineSeite(X), mf = spielerAufPlatz(X, se).find(k => k.pos === 'MF').s.id;
-    const A = kopie(X), B = kopie(X), C = kopie(X);
-    planSetzen(A, 'fokus', mf); // nur Fokus
-    planSetzen(C, 'mittel', HALBZEIT.schwaechen.find(x => x.id === meineSeite(C).hz.schwaeche).mittel); setzeSchluss(meineSeite(C), true);
-    for (const Q of [A, B, C]) for (let i = 0; i < 80 && !laufVorbei(Q); i++) naechsteMinute(Q);
-    const tore = (Q, nurId) => { const sp = meinSpiel(Q), i = sp.heim === Q.eigen ? 0 : 1; return sp.tore_liste.filter(t => t.seite === i && t.minute > 45 && (!nurId || t.id === nurId)).length; };
-    fokusTore += tore(A, mf); ohneTore += tore(B, mf); toreMit += tore(C); toreOhne += tore(B);
-  }
-  ok('Fokus-Spieler: trifft in der 2. Hälfte mindestens doppelt so oft wie ohne Fokus', fokusTore >= 2 * ohneTore && fokusTore >= 6, { fokusTore, ohneTore });
-  ok('Spielplan: richtige Gegenmaßnahme und Schlussoffensive bringen mehr Tore in der 2. Hälfte', toreMit > toreOhne * 1.1, { toreMit, toreOhne });
-  // Speichern
-  const SV = kopie(H); planSetzen(SV, 'praemie', true); setzeSchluss(meineSeite(SV), true);
-  const isv = importText(exportText(SV)), SV2 = kopie(SV); meineSeite(SV2).hz.mittel = 'Zaubertrick';
-  const isv2 = importText(exportText(SV2));
-  ok('Speichern: Halbzeit-Spielplan übersteht Export und Import, mit unbekannten Werten wird das laufende Spiel verworfen', isv.ok && JSON.stringify(meineSeite(isv.stand).hz) === JSON.stringify(meineSeite(SV).hz) && meineSeite(isv.stand).schluss === true && isv2.ok && !isv2.stand.lauf);
-  });
+  teil(17, () => halbzeitTests(ok)); // Ansprache, Rätsel, Kniffe
   teil(18, () => weltTests(ok));
   teil(19, () => tickerTests(ok)); // Ticker, Wappen, Tonliste
   teil(20, () => minispielTests(ok)); // Krisen als Mini-Games
