@@ -1,4 +1,5 @@
 // Selbsttest der Spielregeln. Läuft im Browser über window.__spiel.selbsttest und in Node (node kern/tests.js).
+import { BANDEN, flaechen } from '../daten/banden.js';
 import { stabWert } from './stab.js';
 import { stabTests } from './tests-stab.js';
 import { weltTests } from './tests-welt.js';
@@ -17,7 +18,7 @@ import { istHalbzeit, laufVorbei, nachspielzeit, verlaengerung, minutenText, tor
 import { starteSpieltag, naechsteMinute, beendeSpieltag, spieltagSpielen, testSpiel, meinSpiel, meineSeite, bankVon, wechsle, halbzeitAnsprache, tabelleLive, setzeLaufTaktik, kabinenBild } from './spieltag.js';
 import { WERTE, TRANSFER, VEREIN } from '../daten.js';
 import { kapazitaet, zuschauer as zuschauerVon, setzePreis, bauen, bestellen, spieltagFinanzen, saisonwechselVerein, setzePersonal, aktionPlanen, personalKosten, auslastung, ausbauNutzen } from './verein.js';
-import { sponsorAnnehmen, angebote, zwielichtig, wunschVon, sponsorenSpieltag, sponsorenGeld, sponsorenFans, sponsorenPruefen, vertragsEnde, nachfordern, pokerChance, kannNachfordern, POKER } from './sponsoren.js';
+import { sponsorAnnehmen, angebote, zwielichtig, wunschVon, sponsorenSpieltag, sponsorenGeld, sponsorenFans, sponsorenPruefen, vertragsEnde, bandenFirmen, nachfordern, pokerChance, kannNachfordern, POKER } from './sponsoren.js';
 import { FIRMEN, WUENSCHE, ZWIELICHT, FIRMENZEICHEN, ANTWORTEN } from '../daten/sponsoren.js';
 import { BRANCHEN, BRANCHEN_REGION, BRANCHEN_LAND } from '../daten/inhalte.js';
 import { fenster, marktListe, schaetzung, scoute, istGescoutet, gehaltsWunsch, bieten, verlaengern, setzeAufListe, angeboteErzeugen, angebotAnnehmen, angebotAblehnen, absageGrund, unverkaeuflich, besitzer, ablose } from './transfer.js';
@@ -376,6 +377,9 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   ok('Sponsor: zwielichtige Firma kostet Fans', Zw.verein.fans === f0 - VEREIN.zwielicht.fans.bande && sponsorenFans(Zw) > 0 && sponsorenFans(neuesSpiel(98)) === 0);
   const Br = neuesSpiel(98), l1 = Br.verein.sponsoren.haupt.laune; medien(Br).ereignis = null; neuesEreignis(Br, zufall(1), 'trikotdesign'); entscheide(Br, 0);
   ok('Sponsorbrief: die Antwort ändert die Laune des Hauptsponsors', Br.verein.sponsoren.haupt.laune === l1 + 12);
+  // Werbung im Stadionbild
+  const Bf = kopie(neuesSpiel(98)); ok('Banden: ohne Vertrag leer, sonst Nord und Süd mit der richtigen Firma', bandenFirmen(Bf).nord === null && (sponsorAnnehmen(Bf, 'bande2', Bf.verein.sponsorAngebote.bande2[0].nr), bandenFirmen(Bf).nord === null && bandenFirmen(Bf).sued === Bf.verein.sponsoren.bande2.name));
+  ok('Banden: jeder Ort hat Flächen im Bild, rechts gespiegelt und immer von links nach rechts lesbar', BANDEN.length === 3 && [0, 1, 2].every(o => ['nord', 'sued'].every(s => { const l = flaechen(o, s); return l.length >= 4 && l.every(f => f.rechts[0] > 0 && f.runter[1] > 0 && f.form.every(([x, y]) => x > 0 && x < 1440 && y > 0 && y < 810)) && l.filter(f => f.form.every(p => p[0] < 720)).length * 2 === l.length; })));
   // Nachfordern: über viele Karrieren trifft die angezeigte Chance zu
   const zaehle = id => { const z = { ja: 0, nein: 0, weg: 0, soll: 0 }; for (let i = 0; i < 400; i++) { const s = kopie(sv0); s.seed = i * 7717; const a = s.verein.sponsorAngebote.bande1[1]; z.soll += pokerChance(s, a, id); z[nachfordern(s, 'bande1', a.nr, id).art]++; } return z; };
   const sv0 = neuesSpiel(98), zw = zaehle('wenig'), zv = zaehle('viel');

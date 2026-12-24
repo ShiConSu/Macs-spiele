@@ -1,8 +1,8 @@
 // Fenster zu einem Sponsorenangebot: unterschreiben oder einmal nachfordern (Regeln in kern/sponsoren.js).
 import { text, fett, zahl, knopf, hauptknopf, tafel, passend, fensterRahmen, ton, T, F, K } from '../ui.js';
 import { firmenlogo } from '../ui/firmenlogo.js';
-import { VEREIN } from '../daten.js';
-import { euro } from '../kern/liga.js';
+import { trikot } from '../ui/werbung.js';
+import { euro, vereinsDaten } from '../kern/liga.js';
 import { platzName, sponsorAnnehmen, zwielichtig, wunschName, wunschText, saisonWert, POKER, kannNachfordern, pokerChance, pokerBetraege, nachfordern } from '../kern/sponsoren.js';
 
 const W = { x: 280, y: 84, b: 720, h: 548, r: 1000, u: 632 };
@@ -19,7 +19,7 @@ export function zeichneSponsorfenster(sz) {
   if (!a && f.antwort?.art !== 'weg') { sz.fenster = null; return; }
   const name = a?.name ?? f.name;
   sz.rein(fensterRahmen(sz, `Angebot: ${platzName(f.slot).replace(/ \(.*/, '')}`, () => zu(sz), W));
-  sz.rein(firmenlogo(sz, x + 44, W.y + 112, name, 88), passend(fett(sz, x + 112, W.y + 84, name, 36).setOrigin(0, 0.5), 540));
+  sz.rein(f.slot === 'haupt' ? trikot(sz, x + 44, W.y + 112, vereinsDaten(st.eigen), name, 84) : firmenlogo(sz, x + 44, W.y + 112, name, 88), passend(fett(sz, x + 112, W.y + 84, name, 36).setOrigin(0, 0.5), 540));
   if (!a) { // zu hoch gepokert
     antwort(sz, f.antwort, W.y + 188);
     sz.rein(text(sz, mitte, W.y + 320, 'Die anderen Angebote für diesen Platz gelten weiter.', 28, T.text2).setOrigin(0.5));

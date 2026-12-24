@@ -1,5 +1,6 @@
 // Zeichnet die Arena als Comic: Bild der Stufe, Sitze in Vereinsfarbe, Zuschauer, Dach, Geplantes. Figuren kommen aus ui/zuschauer.js.
 import { gefaerbt, zwischen } from './dorfplatz.js';
+import { maleBanden } from './werbung.js';
 import { mensch, zz } from './zuschauer.js';
 import { ARENA_BILDER, ARENA_TEILE, ARENA_TOP, ARENA_PARKHAUS, UNTERRANG, OBERRANG, LUKEN, BALKON, OBERKANTE } from '../daten/arenaort.js';
 import { VORLAGE_B } from '../daten/stadionort.js';
@@ -33,6 +34,7 @@ export function maleArenaort(s, c, B, H, o) {
   const a = o.ausbau, f = [o.farbe1, o.farbe2], n = a.arenaRang, bild = x => s.textures.get(arenaBild(x)).getSourceImage(), m = BILD_B / VORLAGE_B, voll = (o.voll.steh + o.voll.sitz) / 2;
   c.save(); c.scale(B / BILD_B, H / BILD_H); c.imageSmoothingQuality = 'high';
   c.drawImage(bild('arena' + n), 0, 0, BILD_B, BILD_H);
+  maleBanden(c, 2, o.firmen);
   c.drawImage(gefaerbt(bild('sitze' + n), o.farbe1), ...ARENA_TEILE['sitze' + n]);
   c.save(); c.scale(m, m);
   c.save();
