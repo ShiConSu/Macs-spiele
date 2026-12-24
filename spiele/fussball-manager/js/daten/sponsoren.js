@@ -12,6 +12,18 @@ export const WUENSCHE = {
   ruhe: { name: 'Keine Fragen', text: 'zahlt viel, aber die Fans murren', ziel: 0 }
 };
 
+// Antworten beim Nachfordern, passend zum Wunsch: ja = zahlt mehr, weg = Angebot ist verloren. nein gilt für alle: Es bleibt beim alten Betrag.
+export const ANTWORTEN = {
+  nein: ['Netter Versuch. Es bleibt bei der Zahl auf dem Zettel.', 'Mein Steuerberater hat gelacht. Laut. Es bleibt dabei.', 'Mehr ist nicht drin, dafür gibt es Kekse.'],
+  volles: { ja: 'Bei so vielen Leuten? Na gut, aber ich will Köpfe zählen!', weg: 'Für das Geld stelle ich mich lieber selbst an die Straße und winke.' },
+  oben: { ja: 'Einverstanden. Aber dann will ich Sie oben in der Tabelle sehen.', weg: 'Diese Zahl steht höher als Ihr Verein. Guten Tag.' },
+  tore: { ja: 'Abgemacht! Für jedes Tor hüpfe ich einmal durchs Büro.', weg: 'Das war ein Eigentor, mein Lieber.' },
+  jugend: { ja: 'Na schön. Aber nur, weil es für die Kinder ist.', weg: 'Mein Enkel verhandelt besser. Er ist vier.' },
+  fans: { ja: 'Überredet! Die Kurve ist es mir wert.', weg: 'Bei dem Preis vergeht mir die gute Stimmung.' },
+  fair: { ja: 'Ein fairer Vorschlag. Hand drauf!', weg: 'Das war ein grobes Foul. Ich zeige Ihnen Rot.' },
+  ruhe: { ja: 'Geht klar. Den Aufpreis gibt es im Umschlag.', weg: 'Dieses Gespräch hat nie stattgefunden.' }
+};
+
 // Zwielichtige Firmen je Ligagröße (Ort, Region, Land): zahlen mehr, kosten aber Fans. Der Assistent unterschreibt dort nie.
 export const ZWIELICHT = [['Inkasso', 'Pfandhaus', 'Schnellkredit'], ['Inkasso', 'Schnellkredit', 'Briefkastenfirma'], ['Schnellkredit', 'Briefkastenfirma', 'Inselholding']];
 
