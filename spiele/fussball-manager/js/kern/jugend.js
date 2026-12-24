@@ -8,6 +8,7 @@ import { zufall } from './zufall.js';
 import { erzeugeSpieler, staerke, gehalt, marktwert } from './spieler.js';
 import { personal, stabWert, merkeNutzen } from './stab.js';
 import { jahresPlus, lerne } from './training.js';
+import { neueHeimat } from './eigengewaechs.js';
 import { alleNamen } from './transfer.js';
 import { eigenerVerein, vereinsDaten, basisStaerke, spielerVon, stufeVon, buche, schreibePost, euro } from './liga.js';
 import { POSITIONEN } from '../daten/inhalte.js';
@@ -204,7 +205,7 @@ export function hochziehen(stand, id) {
   j.spieler = j.spieler.filter(x => x !== s);
   delete s.mentor; delete s.pause; briefErledigt(stand, id);
   s.vertrag = { gehalt: rundeGeld(gehalt(staerke(s), niveau(stufeVon(stand))) * TRAINING.jugendGehalt), bis: stand.saison + TRAINING.jugendVertrag };
-  s.frische = 100;
+  s.frische = 100; s.heimat = neueHeimat(stand);
   v.kader.push(s);
   if (stand.saisonstart) stand.saisonstart[s.id] = staerke(s);
   return { ok: true, spieler: s };

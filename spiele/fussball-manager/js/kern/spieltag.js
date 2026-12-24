@@ -14,6 +14,7 @@ import { stabWert, abwehrHilfe, verletzungsFaktor, dauerMitPhysio, kenntSchwaech
 import { zufall } from './zufall.js';
 import { fensterPruefen, angeboteErzeugen, scoutTipp } from './transfer.js';
 import { positionsStaerke } from './spieler.js';
+import { eigenSpieltag } from './eigengewaechs.js';
 import { medien, vorDemSpiel, nachDemSpiel, neueMedienFragen } from './medien.js';
 import { rekordeSpieltag } from './rekorde.js';
 import { ferneLigen } from './welt.js';
@@ -524,6 +525,7 @@ export function beendeSpieltag(stand) {
   const k = karriere(stand);
   if (!k.entlassen && k.angebote.length) k.angebote = [];
   nachDemSpiel(stand, sp, r); // Presse nach dem Ergebnis, Schlagzeilen
+  eigenSpieltag(stand, minuten, sp.tore_liste.filter(t => t.seite === i && t.id).map(t => t.id)); // Debüt, erstes Tor, Liebling der Fans
   if (ergebnis !== 'sieg') medien(stand).moral = Math.round(medien(stand).moral * (1 + stabWert(stand, 'trost')) * 1000) / 1000; // Co-Trainer richtet das Team auf
   scoutTipp(stand);
   vertrauenSpieltag(stand, ergebnis);

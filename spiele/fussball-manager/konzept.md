@@ -44,6 +44,7 @@ Was wir aus Tests der Vorbilder lernen: Spieler lieben die Breite (Sport und Wir
 ### 5. Jugend
 - Jugendabteilung mit jährlichem Talentejahrgang. Qualität hängt von Jugendtrainer und Ausbau ab. Hochziehen in den Profikader.
 - Jedes Talent hat ein Porträt und eine von acht Eigenheiten (js/daten/nachwuchs.js), die beim Lernen, im Spiel oder bei der Ermüdung wirkt.
+- Eigengewächse (js/daten/eigengewaechs.js): Wer aus der Jugend zu den Profis kommt, trägt ein Herz im Kader und verlängert für 10 % weniger Gehalt. Ligadebüt und erstes Tor bringen Fans, das Debüt steht mit Porträt in der Zeitung. Nach 15 Ligaspielen ist er Liebling der Fans, nach 90 Vereinsikone. Ein Verkauf oder ein ausgelaufener Vertrag kostet je nach Stufe 2, 6 oder 12 Fans-Punkte, die Zahl steht vor dem Verkauf dabei.
 - Rund sechs Briefe je Saison verlangen Entscheidungen über Talente (Abwerbung, Schulnoten, Heimweh). Sie bringen oder kosten Trainingsmonate.
 - Jahrgänge schwanken. Ausnahmetalente mit fünf Sternen sind selten, guter Ausbau erhöht die Chance, garantiert aber nichts. Ziel: Bei vollem Ausbau ist mit 19 etwa die Hälfte gut genug für die erste Elf, ohne Ausbau rund jeder Zwanzigste.
 

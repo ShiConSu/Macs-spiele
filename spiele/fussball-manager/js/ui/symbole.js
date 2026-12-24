@@ -67,6 +67,8 @@ function trikot(c, px) {
   koerper(c, px, p, FARBEN.gruen, 4);
   c.lineWidth = 5; c.strokeStyle = 'rgba(10,40,20,.55)'; c.beginPath(); c.moveTo(-16, -40); c.quadraticCurveTo(0, -24, 16, -40); c.stroke(); // Kragen
 }
+// Herz: Zeichen für Eigengewächse
+function herz(c, px) { koerper(c, px, new Path2D('M0 40C-20 24-44 6-44-14A23 23 0 0 1 0-24A23 23 0 0 1 44-14C44 6 20 24 0 40Z'), FARBEN.rot, 4); }
 function zeichne(c, art, px) {
   c.lineJoin = 'round';
   if (art === 'ball') ball(c, px);
@@ -75,9 +77,10 @@ function zeichne(c, art, px) {
   else if (art === 'wechsel') { pfeil(c, px, -22, true, FARBEN.gruen); pfeil(c, px, 22, false, FARBEN.rot); }
   else if (art === 'pfiff') pfeife(c, px);
   else if (art === 'trikot') trikot(c, px);
+  else if (art === 'herz') herz(c, px);
   else { const p = new Path2D(), m = new DOMMatrix().scale(0.42).translate(-128, -128); p.addPath(new Path2D(SYMBOLPFADE[art]), m); koerper(c, px, p, FARBEN[FARBE_VON[art]], 4, 2); }
 }
-export const SYMBOLE = ['ball', 'gelb', 'rot', 'gelbrot', 'wechsel', 'pfiff', 'trikot', ...Object.keys(SYMBOLPFADE)];
+export const SYMBOLE = ['ball', 'gelb', 'rot', 'gelbrot', 'wechsel', 'pfiff', 'trikot', 'herz', ...Object.keys(SYMBOLPFADE)];
 
 // Bild eines Symbols, g = Höhe in Spielpixeln
 export function spielsymbol(s, x, y, art, g = 32) {

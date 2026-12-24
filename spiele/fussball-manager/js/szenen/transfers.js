@@ -6,6 +6,7 @@ import { TRANSFER } from '../daten.js';
 import { vereinsDaten, eigenerVerein, spielerVon, euro } from '../kern/liga.js';
 import { staerke } from '../kern/spieler.js';
 import { scoutKosten } from '../kern/verein.js';
+import { eigenStufe, verkaufsAerger } from '../kern/eigengewaechs.js';
 import {
   fenster, fensterHinweis, marktListe, schaetzung, scoute, istGescoutet, besitzer, ablose, gehaltsWunsch, wunschLaufzeit,
   bieten, verlaengern, aufListe, setzeAufListe, angebotAnnehmen, angebotAblehnen, rolle, absageGrund, unverkaeuflich
@@ -95,6 +96,8 @@ function zeichneAngebotDetail(sz, z, x, offen) {
   sz.rein(sz.add.rectangle(x + 24, Y + 250, b - 48, 1, 0xffffff, 0.12).setOrigin(0));
   sz.rein(fett(sz, x + 24, Y + 274, ro.stamm ? 'Steht in deiner Elf' : `Nummer ${ro.rang} von ${ro.von} auf seiner Position`, 24, ro.stamm ? T.gelb : T.text).setOrigin(0, 0.5));
   sz.rein(passend(text(sz, x + 24, Y + 300, ro.ersatz ? `Ersatz wäre ${ro.ersatz.name}, Stärke ${runde1(staerke(ro.ersatz))}` : 'Auf seiner Position rückt niemand nach', 24, ro.ersatz ? T.text2 : T.schlecht).setOrigin(0, 0.5), b - 48));
+  const aerger = verkaufsAerger(st, s);
+  if (aerger) sz.rein(passend(text(sz, x + 24, Y + 325, `${eigenStufe(st, s).name}: Ein Verkauf kostet ${aerger} Fans-Punkte`, 24, T.schlecht).setOrigin(0, 0.5), b - 48));
   const kn = (b - 64) / 2;
   if (a) {
     const p = Math.round((a.betrag / Math.max(1, s.marktwert) - 1) * 100);
@@ -199,6 +202,8 @@ export function zeichneProfil(sz) {
     regler(sz, W.y + 232, 'Preis', euro(f.preis), () => { f.preis = Math.max(20, weniger(f.preis)); sz.neu(); }, () => { f.preis = mehr(f.preis); sz.neu(); }, `Marktwert ${euro(s.marktwert)}`);
     if (l) sz.rein(knopf(sz, m, W.y + 296, 300, KNOPF_H, 'Von der Liste nehmen', () => { setzeAufListe(st, s, 0); f.meldung = 'Von der Liste genommen.'; f.farbe = T.gut; sz.sichern(); sz.neu(); }, { farbe: K.gefahr }));
     else sz.rein(text(sz, W.x + 24, W.y + 288, 'Vereine bieten nur im offenen Transferfenster.', 24, T.text2).setOrigin(0, 0.5));
+    const aerger = verkaufsAerger(st, s);
+    if (aerger) sz.rein(text(sz, W.x + 24, W.y + 340, `${eigenStufe(st, s).name}: Ein Verkauf kostet ${aerger} Fans-Punkte.`, 24, T.schlecht).setOrigin(0, 0.5));
     sz.rein(hauptknopf(sz, m, W.u - 44, 300, 48, l ? 'Preis ändern' : 'Zum Verkauf anbieten', () => { setzeAufListe(st, s, f.preis); f.meldung = `${s.name} steht für ${euro(f.preis)} auf der Liste.`; f.farbe = T.gut; sz.sichern(); sz.neu(); }));
   } else {
     const endet = s.vertrag.bis <= st.saison;

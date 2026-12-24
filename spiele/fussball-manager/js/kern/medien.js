@@ -104,9 +104,10 @@ function post(stand, von, titel, text) {
   return stand.postNr;
 }
 const postVon = (stand, nr) => stand.post.find(p => p.nr === nr);
-export function schlagzeile(stand, titel) {
+// bild: { kopf, wer } zeigt statt des üblichen Fotos das Porträt eines Eigengewächses
+export function schlagzeile(stand, titel, bild) {
   const z = medien(stand).zeitung;
-  z.unshift({ saison: stand.saison, spieltag: stand.spieltag, titel });
+  z.unshift({ saison: stand.saison, spieltag: stand.spieltag, titel, ...bild });
   if (z.length > MEDIEN.zeitungMax) z.length = MEDIEN.zeitungMax;
 }
 
