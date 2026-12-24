@@ -10,6 +10,10 @@ import { EREIGNISSE } from '../daten/medien.js';
 import { PRUEFER, BELEGE, neuePruefung, schritt, ablegen, beleg, ordnung, ergebnis, bilanz } from './pruefer.js';
 
 import { SCHWALBE, neueSchule, schritt as sprung, druecke, lasse, plan, laufDauer, flugDauer, anteil as glaubwuerdig, ergebnis as schulErgebnis, bilanz as schulBilanz } from './schwalbe.js';
+import { SICHTEN, neueSichtung, schritt as sichtSchritt, waehle, ballhoehe, anteil as sichtAnteil, ergebnis as sichtErgebnis } from './sichten.js';
+import { sichtung, freieKoepfe, neuerJahrgang, jugend } from './jugend.js';
+import { staerke } from './spieler.js';
+import { KOEPFE } from '../daten/nachwuchs.js';
 import { schreibePost } from './liga.js';
 import { startKasse } from './geld.js';
 import { vorstandsLaune } from './vorstand.js';
@@ -44,6 +48,14 @@ function schulSpieler(seed, fehler, schreien = 'gut') {
   }
   return p;
 }
+// Testspieler am Sichtungstag: klickt nach `warten` Sekunden, wahl(p) sagt, wen
+const ALLE = [...Array(KOEPFE).keys()];
+function sichtSpieler(seed, warten, wahl) {
+  const p = neueSichtung(seed, ALLE);
+  while (!p.fertig) { sichtSchritt(p, DT); if (p.phase === 'zeigen' && p.t >= warten) waehle(p, wahl(p)); }
+  return p;
+}
+const ruhigster = p => { const u = k => (k.raus || k.gipfel.length < 3 ? 9 : (Math.max(...k.gipfel) - Math.min(...k.gipfel)) / k.basis); return p.kinder.reduce((b, k, i) => (u(k) < u(p.kinder[b]) ? i : b), 0); };
 const anteil = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1)).filter(Boolean).length / n;
 
 export function minispielTests(ok) {
@@ -70,6 +82,17 @@ export function minispielTests(ok) {
   ok('Schwalbe: Nichtstun läuft von allein zu Ende und fällt durch', (() => { const p = neueSchule(1); for (let i = 0; i < 60 * 60 && !p.fertig; i++) sprung(p, DT); return p.fertig && schulErgebnis(p) === 'abgebrannt' && glaubwuerdig(p) === 0 && p.gesamt < 40; })());
   ok('Schwalbe: wer beim Landen schon drückt, schreit sofort los, wer vorher loslässt, nicht', (() => { const los = halten => { const p = neueSchule(3); while (p.t < laufDauer(p) * SCHWALBE.ziel) sprung(p, DT); druecke(p); druecke(p); druecke(p); if (!halten) lasse(p); for (let i = 0; i < 200 && p.phase === 'flug'; i++) sprung(p, DT); return p.phase === 'schrei' && p.schreit; }; return los(true) && !los(false); })());
   ok('Schwalbe: zu frühes Klicken im Anlauf zählt nicht, ein zweiter Klick im Flug auch nicht', (() => { const p = neueSchule(2); sprung(p, 0.1); const frueh = druecke(p); while (p.t < laufDauer(p) * SCHWALBE.ziel) sprung(p, DT); druecke(p); sprung(p, 0.1); druecke(p); const n = p.noten[1]; sprung(p, 0.4); return !frueh && p.noten[0] === 10 && !druecke(p) && p.noten[1] === n; })());
+  ok('Sichtungstag: je Runde genau ein Talent, sechs verschiedene, kein Kind doppelt in einer Runde', [1, 2, 3, 4].every(s => { const p = neueSichtung(s, ALLE); return p.gruppen.every((g, i) => g.length === SICHTEN.kinder[i] && g.filter(k => k.talent).length === 1 && new Set(g.map(k => k.kopf)).size === g.length) && new Set(p.gruppen.map(g => g.find(k => k.talent).kopf)).size === SICHTEN.runden; }));
+  ok('Sichtungstag: wer auf die Ballhöhe schaut, findet fast alle Talente', anteil(40, s => sichtSpieler(s, 4, ruhigster).gefunden.length >= 5) >= 0.95);
+  ok('Sichtungstag: Raten bringt so gut wie nie die Bestnote', anteil(200, s => { const r = zufall(s); return sichtErgebnis(sichtSpieler(s, 1, p => r.ganz(0, p.kinder.length - 1))) === 'held'; }) <= 0.03);
+  ok('Sichtungstag: Nichtstun läuft zu Ende und fällt durch', (() => { const p = sichtSpieler(1, 99, () => 0); return p.fertig && sichtErgebnis(p) === 'abgebrannt' && sichtAnteil(p) === 0 && p.punkte.length === SICHTEN.runden; })());
+  ok('Sichtungstag: beim Talent fällt der Ball nie, die Höhe bleibt gleich', [1, 2, 3, 4, 5].every(s => { const p = neueSichtung(s, ALLE); for (let i = 0; i < 600; i++) { sichtSchritt(p, DT); const k = p.kinder.find(k => k.talent); if (k.unten || ballhoehe(k) > k.basis * 1.05 || k.gipfel.some(h => Math.abs(h / k.basis - 1) > SICHTEN.ruhig + 1e-9)) return false; } return true; }));
+  ok('Sichtungstag: zweiter Versuch zählt halb, zwei Fehlgriffe beenden die Runde', (() => { const los = n => { const p = neueSichtung(5, ALLE); sichtSchritt(p, DT); const f = p.kinder.map((k, i) => [k, i]).filter(([k]) => !k.talent).map(([, i]) => i); for (let i = 0; i < n; i++) waehle(p, f[i]); const w = waehle(p, p.kinder.findIndex(k => k.talent)); return [p.punkte[0], w]; }; return los(0)[0] === 10 && los(1)[0] === 5 && los(2)[0] === 0 && !los(2)[1]; })());
+  ok('Sichtungstag: Ausgang bestimmt Zahl und Stärke der Kandidaten, entdeckte Kinder stehen zur Wahl und überstehen das Speichern', (() => {
+    const neu = spiel => { const X = neuesSpiel(4711); X.kasse = 1e5; neuerJahrgang(X, zufall(3)); const frei = freieKoepfe(X), k = frei.slice(-4), e = sichtung(X, zufall(8), spiel && { art: spiel, koepfe: k }); return { X, k, l: e.kandidaten, m: e.kandidaten.reduce((a, x) => a + staerke(x), 0) / e.kandidaten.length }; };
+    const h = neu('held'), g = neu('glimpflich'), a = neu('abgebrannt'), t = neu(null); const pl = {}, la = { setItem: (k, v) => { pl[k] = v; }, getItem: k => pl[k] ?? null }; speichern(h.X, 1, la); const z = laden(1, la);
+    return h.l.length === 3 && a.l.length === 2 && t.l.length === 3 && h.m > g.m && Math.abs(g.m - t.m) < 1e-9 && g.m > a.m && h.l.every((x, i) => x.kopf === h.k[i]) && z?.jugend.sichtung.art === 'held' && jugend(z).sichtung.kandidaten[0].kopf === h.k[0];
+  })());
   ok('Vorstand und Buchhalter: Gesicht passt zu Vertrauen und Kasse', (() => { const X = neuesSpiel(2010), k = karriere(X), l = [80, 60, 40].map(v => { k.vertrauen = v; return vorstandsLaune(X); }), start = buchhalterLage(X).laune; X.verein.verlauf = [1, 2].map(t => ({ saison: X.saison, spieltag: t, saldo: 1e6 })); const plus = buchhalterLage(X).laune; X.kasse = -1; return l.join() === 'gut,mittel,schlecht' && start === 'mittel' && plus === 'gut' && buchhalterLage(X).laune === 'schlecht'; })());
   ok('Vorstand: sein Gesicht steht im Brief und übersteht das Speichern', (() => { const X = neuesSpiel(2011), pl = {}, la = { setItem: (k, v) => { pl[k] = v; }, getItem: k => pl[k] ?? null }; schreibePost(X, 'antragNein', { text: 'Nein.' }); speichern(X, 1, la); return X.post[0].laune === 'schlecht' && laden(1, la).post[0].laune === 'schlecht'; })());
 

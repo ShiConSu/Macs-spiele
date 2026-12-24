@@ -2,7 +2,7 @@
 // Hauptfigur ist eine Schwalbe in kurzer Hose, die Jury sind drei Trillerpfeifen. Regeln in kern/schwalbe.js, Look in ui/lehrfilm.js. Start wie Brand aus szenen/krisenpost.js.
 import { BREITE, HOEHE } from '../daten.js';
 import { text, zahl, ton } from '../ui.js';
-import { FT, FF, TAKT, ruhig, ladeKulisse, filmtitel, papier, sprechblase, altfilm, startkarte, abspann, filmfenster, filmanzeige } from '../ui/lehrfilm.js';
+import { FT, FF, TAKT, ruhig, ladeKulisse, filmtitel, papier, sprechblase, altfilm, startkarte, abspann, filmfenster, filmanzeige, trefferwort } from '../ui/lehrfilm.js';
 import { lautstaerke } from '../ui/klang.js';
 import { SCHWALBE, neueSchule, schritt, druecke, lasse, plan, laufDauer, flugDauer, anteil, ergebnis, bilanz } from '../kern/schwalbe.js';
 
@@ -60,15 +60,8 @@ export class Schwalbe extends Phaser.Scene {
   // Wort zum Treffer, bei „Perfekt“ mit Sternen; mehrere perfekte Treffer hintereinander zählen hoch und klingen höher
   treffer(x, y, note, frueh, wort = '') {
     const [, name, farbe] = TREFFER.find(([ab]) => note >= ab), perfekt = note >= 10; this.serie = perfekt ? this.serie + 1 : 0;
-    const satz = wort || (perfekt && this.serie > 1 ? `${this.serie}× perfekt!` : name || (frueh ? 'Zu früh!' : 'Zu spät!')), t = filmtitel(this, 0, -2, satz, 40).setOrigin(0.5);
-    if (farbe === FF.rot) t.setColor('#f3e7c6');
-    const c = this.add.container(x, y, [papier(this, 0, 0, t.width + 44, 66, { schief: 5, farbe }), t]).setAngle(-4); this.welt.add(c);
+    trefferwort(this, this.welt, x, y, wort || (perfekt && this.serie > 1 ? `${this.serie}× perfekt!` : name || (frueh ? 'Zu früh!' : 'Zu spät!')), farbe, perfekt);
     ton(this, perfekt ? 'erfolg' : note >= 7 ? 'kasse' : note >= 4 ? 'wechsel' : 'fehler', perfekt ? 0.5 : 0.3, { rate: perfekt ? Math.min(1.5, 1 + (this.serie - 1) * 0.07) : 1 });
-    if (!ruhig()) {
-      c.setScale(0.3); this.tweens.add({ targets: c, scale: perfekt ? 1.15 : 1, duration: 130, ease: 'Back.Out' });
-      if (perfekt) for (let i = 0; i < 10; i++) { const w = i * 0.628, st = this.add.star(x, y, 5, 7, 17, i % 2 ? FF.senf : FF.creme).setStrokeStyle(3, FF.tinte); this.welt.add(st); this.tweens.add({ targets: st, x: x + Math.cos(w) * 175, y: y + Math.sin(w) * 105, angle: 200, scale: 0.8, duration: 480, ease: 'Cubic.Out', onComplete: () => st.destroy() }); }
-    }
-    this.tweens.add({ targets: c, y: y - 26, alpha: 0, delay: 520, duration: 220, onComplete: () => c.destroy() });
   }
   // Farbige Welle am Druckpunkt; still = 1 lässt den Kreis dort stehen, wo er beim Klick war
   welle(x, y, r, note, flach = 1, still = 0) {

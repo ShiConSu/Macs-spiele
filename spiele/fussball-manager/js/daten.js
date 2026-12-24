@@ -106,6 +106,7 @@ export const TRAINING = {
   einzel: { max: 3, fokus: 2.5, rest: 0.7, frische: 3 }, // Einzeltraining: gewählter Wert viel schneller, Rest etwas langsamer, kostet Frische
   mentorAb: 26, mentorMax: 3, mentorGleich: 1.5, mentorAnders: 1.25, // Pate aus dem Profikader (gleiche Position wirkt stärker)
   sichtungKosten: 500, sichtungKandidaten: 3, sichtungBonus: 0.8, // Sichtungstag (Kreisliga), Kandidaten etwas besser als der Jahrgang
+  sichtungAusgang: { held: 0.8, glimpflich: 0, abgebrannt: -0.8 }, sichtungWenig: 2, // Ausgang des Mini-Games: Stärke der Kandidaten; wer nichts sieht, hat nur zwei zur Wahl
   jugendSpielMin: 3, jugendSpiele: 8, jugendLuecke: 1, jugendGegner: 0.3, jugendBank: 0.75,     // A-Jugend spielt ab 3 Talenten (Lücken füllt die B-Jugend); so viele Ergebnisse bleiben gespeichert
   talentFehler: [2, 1.5, 1, 0],          // Schätzung des Talents je Jugendtrainer-Stufe (± Sterne)
   jugendGehalt: 0.8, jugendVertrag: 3,

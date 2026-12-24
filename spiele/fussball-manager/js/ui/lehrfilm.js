@@ -40,6 +40,16 @@ export function sprechblase(s) {
     c.setVisible(true).setScale(0.8); s.tweens.add({ targets: c, scale: GROSS, duration: 160, ease: 'Back.Out' });
   } };
 }
+// Rückmeldung zu einem Treffer: Wort auf schiefem Papier, bei perfekt mit Sternen. Steigt kurz auf und verschwindet.
+export function trefferwort(s, welt, x, y, satz, farbe, perfekt = false) {
+  const t = filmtitel(s, 0, -2, satz, 40).setOrigin(0.5); if (farbe === FF.rot) t.setColor('#f3e7c6');
+  const c = s.add.container(x, y, [papier(s, 0, 0, t.width + 44, 66, { schief: 5, farbe }), t]).setAngle(-4); welt.add(c);
+  if (!ruhig()) {
+    c.setScale(0.3); s.tweens.add({ targets: c, scale: perfekt ? 1.15 : 1, duration: 130, ease: 'Back.Out' });
+    if (perfekt) for (let i = 0; i < 10; i++) { const w = i * 0.628, st = s.add.star(x, y, 5, 7, 17, i % 2 ? FF.senf : FF.creme).setStrokeStyle(3, FF.tinte); welt.add(st); s.tweens.add({ targets: st, x: x + Math.cos(w) * 175, y: y + Math.sin(w) * 105, angle: 200, scale: 0.8, duration: 480, ease: 'Cubic.Out', onComplete: () => st.destroy() }); }
+  }
+  s.tweens.add({ targets: c, y: y - 26, alpha: 0, delay: 520, duration: 220, onComplete: () => c.destroy() });
+}
 // Balken auf Papier: setze(anteil, farbe, zusatz)
 export function filmbalken(s, x, y, b, name) {
   const karte = papier(s, x + b / 2, y + 27, b, 54, { schief: 2 }), t = fett(s, x + 16, y + 17, name, 28, FT.tinte).setOrigin(0, 0.5), w = fett(s, x + b - 16, y + 17, '', 28, FT.tinte).setOrigin(1, 0.5);
@@ -88,14 +98,14 @@ export function filmanzeige(s, links, mitte, rechts) {
   return { links: l, rechts: r, zeit: t => { if (zeit.text !== t) zeit.setText(t); } };
 }
 // Startkarte. regeln: drei Paare [Überschrift, Satz], die dritte ist die Warnung
-export function startkarte(s, { titel, regeln, knopf, los }) {
+export function startkarte(s, { titel, regeln, knopf, los, zurueck = 'Zurück zum Brief' }) {
   const o = amt(s), m = 282;
   o.add([papier(s, m, 204, 540, 376, { schief: 6 }), filmtitel(s, m, 70, titel, 40).setOrigin(0.5)]);
   regeln.forEach(([a, b], i) => {
     const y = 134 + i * 58;
     o.add([s.add.circle(52, y + 11, 17, i === 2 ? FF.senf : FF.petrol).setStrokeStyle(3, FF.tinte), filmtitel(s, 52, y + 11, i === 2 ? '!' : String(i + 1), 18, i === 2 ? FT.tinte : FT.creme).setOrigin(0.5), fett(s, 84, y, a, 28, FT.tinte).setOrigin(0, 0.5), text(s, 84, y + 23, b, 28, FT.leise).setOrigin(0, 0.5)]);
   });
-  o.add([filmknopf(s, 152, 346, 232, 50, knopf, los), filmknopf(s, 412, 346, 232, 50, 'Zurück zum Brief', () => s.daten.zurueck(), { haupt: false })]);
+  o.add([filmknopf(s, 152, 346, 232, 50, knopf, los), filmknopf(s, 412, 346, 232, 50, zurueck, () => s.daten.zurueck(), { haupt: false })]);
   return o;
 }
 // Abspann: Ausgang in einem Satz, das ausführliche Ergebnis steht danach in der Mail

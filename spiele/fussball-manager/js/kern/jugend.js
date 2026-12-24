@@ -33,6 +33,7 @@ function gibKopf(stand, s, neben = []) {
   if (!frei.length) for (let i = 0; i < KOEPFE; i++) frei.push(i); // mehr Talente als Porträts: dann kommt eines doppelt vor
   s.kopf = zufall((s.id * 2654435761 ^ stand.seed ^ 0x4b0f) >>> 0).wahl(frei);
 }
+export const freieKoepfe = stand => { const belegt = new Set(jugend(stand).spieler.map(s => s.kopf)); return [...Array(KOEPFE).keys()].filter(k => !belegt.has(k)); };
 // Ältere Spielstände: Talente ohne Kopf bekommen einen
 export function koepfeErgaenzen(stand) { const j = jugend(stand); for (const s of [...j.spieler, ...(j.sichtung?.kandidaten ?? [])]) if (s.kopf === undefined) gibKopf(stand, s); }
 // Lerntempo durch die Eigenheit, für einen Wert k
@@ -113,13 +114,17 @@ export function sichtungMoeglich(stand) {
   if (stand.kasse < sichtungsKosten(stand)) return { ok: false, grund: 'Nicht genug Geld' };
   return { ok: true };
 }
-export function sichtung(stand, r) {
+// spiel: Ausgang des Mini-Games { art, koepfe: Köpfe der entdeckten Talente }; ohne Mini-Game schickt der Trainer drei ordentliche Kandidaten.
+export function sichtung(stand, r, spiel = null) {
   const m = sichtungMoeglich(stand);
   if (!m.ok) return m;
-  const vergeben = alleNamen(stand), kandidaten = [];
-  for (let i = 0; i < TRAINING.sichtungKandidaten; i++) kandidaten.push(neuesTalent(stand, r, vergeben, TRAINING.sichtungBonus + stabWert(stand, 'sichtung'), 0, kandidaten));
+  const vergeben = alleNamen(stand), kandidaten = [], plus = TRAINING.sichtungAusgang[spiel?.art] ?? 0, anzahl = spiel?.art === 'abgebrannt' ? TRAINING.sichtungWenig : TRAINING.sichtungKandidaten;
+  for (let i = 0; i < anzahl; i++) kandidaten.push(neuesTalent(stand, r, vergeben, TRAINING.sichtungBonus + plus + stabWert(stand, 'sichtung'), 0, kandidaten));
+  // Die entdeckten Kinder stehen zur Wahl: ihre Köpfe zuerst, dann erst andere
+  const frei = freieKoepfe(stand), entdeckt = [...new Set(spiel?.koepfe ?? [])].filter(k => frei.includes(k)), rest = kandidaten.map(k => k.kopf).filter(k => !entdeckt.includes(k));
+  if (entdeckt.length) kandidaten.forEach((k, i) => { k.kopf = entdeckt[i] ?? rest.shift() ?? k.kopf; });
   buche(stand, 'aktionen', -sichtungsKosten(stand));
-  jugend(stand).sichtung = { saison: stand.saison, kandidaten };
+  jugend(stand).sichtung = { saison: stand.saison, kandidaten, ...(spiel ? { art: spiel.art } : {}) };
   return { ok: true, kandidaten };
 }
 // Einen Kandidaten aufnehmen; die anderen gehen wieder.

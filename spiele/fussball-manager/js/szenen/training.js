@@ -7,9 +7,10 @@ import { eigenerVerein, euro, spielerVon } from '../kern/liga.js';
 import { staerke } from '../kern/spieler.js';
 import { personal, personVon } from '../kern/stab.js';
 import { training, stammIntensitaet, setzeTraining, trainingslager, lagerMoeglich, lagerKosten, fortschritt, veraenderung, einzel, einzelWerte, setzeEinzel, entferneEinzel } from '../kern/training.js';
-import { jugend, hochziehen, entlassen, talentSchaetzung, mentorKandidaten, setzeMentor, sichtung, sichtungMoeglich, sichtungsKosten, waehleKandidat, eigenheit } from '../kern/jugend.js';
+import { jugend, hochziehen, entlassen, talentSchaetzung, mentorKandidaten, setzeMentor, sichtungMoeglich, sichtungsKosten, eigenheit } from '../kern/jugend.js';
 import { talentBild } from '../ui/talentkopf.js';
 import { zufall } from '../kern/zufall.js';
+import { sichtungFragen, sichtungFenster, zeichneKandidaten } from './sichtungstag.js';
 
 const { x: X, y: Y, b: B, h: H, r: R } = INHALT, LINKS = 560, RX = X + LINKS + 16, RB = R - RX;
 const zeilenHoehe = n => Math.min(30, Math.floor((H - 104) / Math.max(1, n)));
@@ -146,34 +147,22 @@ export function pateWaehlen(sz, talentId, mentorId) {
   sz.sichern(); sz.neu();
   return e;
 }
-export function sichtungStarten(sz) {
-  const s = sz.stand, e = sichtung(s, zufall((s.seed ^ s.saison * 17 ^ 0x51c7) >>> 0));
-  sz.meldung = e.ok ? '' : e.grund;
-  sz.sichern(); sz.neu();
-  return e;
-}
-export function kandidatNehmen(sz, id) {
-  const e = waehleKandidat(sz.stand, id);
-  sz.meldung = e.ok ? `${e.spieler.vorname} ${e.spieler.name} kommt in die Jugend.` : e.grund;
-  sz.sichern(); sz.neu();
-  return e;
-}
-
 // Links alle Talente als Karten mit Porträt, rechts das gewählte Talent mit allem, was man tun kann.
 const LB = 824, DX = X + LB + 16, DB = B - LB - 16;
 function jugendAnsicht(sz) {
   const s = sz.stand, j = jugend(s), b = j.bilanz ?? [0, 0, 0], l = j.spiele?.[0];
   const kand = j.sichtung?.saison === s.saison ? j.sichtung.kandidaten : [];
-  if (kand.length) { sz.rein(tafel(sz, X, Y, B, H)); return sichtungstag(sz, kand, j); }
+  if (kand.length && !sz.sichtungLaeuft) { sz.rein(tafel(sz, X, Y, B, H)); return zeichneKandidaten(sz, kand, j); }
   sz.rein(tafel(sz, X, Y, LB, H), tafel(sz, DX, Y, DB, H));
   const n = j.spieler.length, m = sichtungMoeglich(s), fertig = j.sichtung?.saison === s.saison;
   sz.rein(fett(sz, X + 24, Y + 30, n ? `${n} ${n === 1 ? 'Talent' : 'Talente'}, Trainer: ${personal(s, 'jugend') ? personVon(s, 'jugend')?.name ?? 'im Amt' : 'keiner'}` : 'Keine Talente in der Jugend', 36).setOrigin(0, 0.5));
   const aj = n < TRAINING.jugendSpielMin ? `Die A-Jugend spielt erst ab ${TRAINING.jugendSpielMin} Talenten.` : `A-Jugend: ${b[0]} Siege, ${b[1]} Remis, ${b[2]} Niederlagen` + (l ? `, zuletzt ${l.th}:${l.tg}` : '');
   sz.rein(passend(text(sz, X + 24, Y + 58, aj, 28, T.text2).setOrigin(0, 0.5), LB - 290));
-  sz.rein(knopf(sz, X + LB - 134, Y + 40, 220, KNOPF_H, fertig ? 'Sichtung war schon' : `Sichtungstag ${euro(sichtungsKosten(s))}`, () => sichtungStarten(sz), { farbe: K.flaeche }).setAktiv(m.ok));
+  sz.rein(knopf(sz, X + LB - 134, Y + 40, 220, KNOPF_H, fertig ? 'Sichtung war schon' : `Sichtungstag ${euro(sichtungsKosten(s))}`, () => sichtungFragen(sz), { farbe: K.flaeche }).setAktiv(m.ok));
   const liste = [...j.spieler].sort((a, c) => staerke(c) - staerke(a)), wahl = liste.find(x => x.id === sz.talentWahl) ?? liste[0];
   if (!wahl) {
     sz.rein(text(sz, X + LB / 2, Y + 290, 'Im Sommer kommt der nächste Jahrgang.\nOder du lädst zum Sichtungstag ein.', 28, T.text2, { align: 'center' }).setOrigin(0.5));
+    if (sz.sichtungOffen) sichtungFenster(sz);
     return;
   }
   const kb = (LB - 24 - 32) / 5, kh = 244;
@@ -187,7 +176,7 @@ function jugendAnsicht(sz) {
     sz.rein(balken(sz, x + 10, y + 230, kb - 20, 6, Math.max(0.02, Math.min(1, fortschritt(sp)))));
   });
   talentDetail(sz, wahl);
-  if (sz.pateFuer) pateFenster(sz);
+  if (sz.pateFuer) pateFenster(sz); else if (sz.sichtungOffen) sichtungFenster(sz);
 }
 function talentDetail(sz, sp) {
   const s = sz.stand, v = eigenerVerein(s), t = talentSchaetzung(s, sp), e = eigenheit(sp), x = DX + 20, b = DB - 40, pate = sp.mentor ? spielerVon(v, sp.mentor) : null, frage = sz.jugendFrage === sp.id;
@@ -211,20 +200,6 @@ function talentDetail(sz, sp) {
   sz.rein(knopf(sz, x + b / 2, Y + 478, b, KNOPF_H, 'Zu den Profis holen', () => jugendHoch(sz, sp.id)).setAktiv(v.kader.length < TRANSFER.kaderMax));
   sz.rein(knopf(sz, x + b / 2, Y + 524, b, KNOPF_H, pate ? `Pate: ${pate.name}` : 'Pate wählen', () => { sz.pateFuer = sp.id; sz.neu(); }, { farbe: pate ? K.wahl : K.flaeche }));
   sz.rein(knopf(sz, x + b / 2, Y + 568, b, 34, frage ? 'Wirklich entlassen?' : 'Entlassen', () => jugendWeg(sz, sp.id), { farbe: frage ? K.gefahr : K.flaeche, groesse: 24 }));
-}
-// Drei Kandidaten, einer darf bleiben
-function sichtungstag(sz, kand, j) {
-  sz.rein(fett(sz, X + B / 2, Y + 36, 'Sichtungstag: Einer darf bleiben', 36).setOrigin(0.5));
-  kand.forEach((sp, i) => {
-    const b = (B - 48 - 32) / 3, x = X + 24 + i * (b + 16), y = Y + 68, m = x + b / 2, t = talentSchaetzung(sz.stand, sp), e = eigenheit(sp);
-    sz.rein(sz.add.rectangle(x, y, b, 508, F.flaeche).setOrigin(0).setRounded(10));
-    sz.rein(talentBild(sz, sp.kopf, m - 90, y + 16, 180, 180));
-    sz.rein(passend(fett(sz, m, y + 220, `${sp.vorname} ${sp.name}`, 36).setOrigin(0.5), b - 32), text(sz, m, y + 248, `${POSITIONEN[sp.pos].name}, ${sp.alter} Jahre`, 28, T.text2).setOrigin(0.5));
-    sz.rein(zahl(sz, m, y + 292, runde1(staerke(sp)), 84).setOrigin(0.5));
-    sz.rein(text(sz, m, y + 336, sterne(t), 36).setOrigin(0.5), text(sz, m, y + 360, `Talent ${genau(t)}`, 24, T.leise).setOrigin(0.5));
-    if (e) sz.rein(fett(sz, m, y + 392, e.name, 28).setOrigin(0.5), text(sz, m, y + 408, e.wirkung, 24, T.akzent, { align: 'center', wordWrap: { width: b - 40 } }).setOrigin(0.5, 0));
-    sz.rein(knopf(sz, m, y + 474, b - 40, KNOPF_H, 'Aufnehmen', () => kandidatNehmen(sz, sp.id), { farbe: K.flaeche }).setAktiv(j.spieler.length < TRAINING.jugendMax));
-  });
 }
 // Fenster: Pate für ein Talent auswählen
 function pateFenster(sz) {
