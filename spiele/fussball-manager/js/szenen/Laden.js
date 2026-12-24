@@ -11,6 +11,8 @@ import { ortBild } from '../ui/stadionort.js';
 import { KRISENORTE } from '../ui/lehrfilm.js';
 import { LADETEILE, BLITZE, BALL, FLUTLICHTER, TRIBUENEN } from '../daten/ladebild.js';
 import { TONLISTE, istStumm } from '../ui/klang.js';
+import { KOEPFE } from '../daten/nachwuchs.js';
+import { talentName } from '../ui/talentkopf.js';
 import { erzeugeHintergrund, hintergrund, hd, schriftzug, F } from '../ui.js';
 
 const MINDESTENS = 3500; // so lange ist das Bild mindestens zu sehen (ms), Antippen kürzt ab
@@ -90,6 +92,7 @@ export class Laden extends Phaser.Scene {
       this.load.image(`kabine_${st}_${g}`, `assets/bilder/kabine/${st}_${g}.jpg`);
     }
     for (const n of LEUTE_BILDER) this.load.image('vorstand_' + n, `assets/bilder/vorstand/${n}.webp`);
+    for (let i = 0; i < KOEPFE; i++) this.load.image(talentName(i), `assets/bilder/talente/talent_${i}.webp`);
     for (const n of ARENA_BILDER) this.load.image(arenaBild(n), `assets/bilder/arena2/${n}.webp`);
     for (const n of ORT_BILDER) this.load.image(ortBild(n), `assets/bilder/stadion2/${n}.webp`);
     for (const n of STADION_BILDER) this.load.image(bildName(n), `assets/bilder/stadion/${n}.webp`);

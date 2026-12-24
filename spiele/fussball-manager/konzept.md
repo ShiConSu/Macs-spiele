@@ -43,6 +43,9 @@ Was wir aus Tests der Vorbilder lernen: Spieler lieben die Breite (Sport und Wir
 
 ### 5. Jugend
 - Jugendabteilung mit jährlichem Talentejahrgang. Qualität hängt von Jugendtrainer und Ausbau ab. Hochziehen in den Profikader.
+- Jedes Talent hat ein Porträt und eine von acht Eigenheiten (js/daten/nachwuchs.js), die beim Lernen, im Spiel oder bei der Ermüdung wirkt.
+- Rund sechs Briefe je Saison verlangen Entscheidungen über Talente (Abwerbung, Schulnoten, Heimweh). Sie bringen oder kosten Trainingsmonate.
+- Jahrgänge schwanken. Ausnahmetalente mit fünf Sternen sind selten, guter Ausbau erhöht die Chance, garantiert aber nichts. Ziel: Bei vollem Ausbau ist mit 19 etwa die Hälfte gut genug für die erste Elf, ohne Ausbau rund jeder Zwanzigste.
 
 ### 6. Finanzen
 - Kontostand, Saisonbudget (Gehälter und Transfers) vom Vorstand.

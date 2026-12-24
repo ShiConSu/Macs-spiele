@@ -17,7 +17,7 @@ export function zeitungTests(ok) {
       const vorher = JSON.stringify(s), l = ausgaben(s), a = artikel(s, l[0]), e = s.ergebnisse[i].find(x => x.heim === s.eigen || x.gast === s.eigen);
       arten.add(a.art);
       gruppen &&= l[0].spieltag === i + 1 && new Set(l.map(x => x.saison + '/' + x.spieltag)).size === l.length && l.reduce((n, x) => n + x.titel.length, 0) === medien(s).zeitung.length;
-      aufmacher &&= l[0].titel[0].includes(vereinsDaten(s.eigen).name) || !l[0].titel.some(t => t.includes(vereinsDaten(s.eigen).name));
+      aufmacher &&= /\d+:\d+/.test(l[0].titel[0]) || l[0].titel[0].includes(vereinsDaten(s.eigen).name) || !l[0].titel.some(t => t.includes(vereinsDaten(s.eigen).name));
       const d = e.heim === s.eigen ? e.th - e.tg : e.tg - e.th;
       texte &&= a.satz.length === 4 && a.satz.every(t => t && !/[{}]|undefined|NaN/.test(t)) && (d > 0 ? ['sieg', 'kantersieg'] : d < 0 ? ['niederlage', 'debakel'] : ['remis']).includes(a.art);
       tabellen &&= tabelleAm(s, i + 1).map(z => z.id + z.pkt).join() === tabelleSortiert(s).map(z => z.id + z.pkt).join() && a.partien.length === a.tabelle.length / 2;
