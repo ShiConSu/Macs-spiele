@@ -63,6 +63,9 @@ export function sponsorAnnehmen(stand, slot, nr) {
   return { ok: true, grund: `${a.name} ist neuer Sponsor (${platzName(slot)}) bis ${v.sponsoren[slot].bis}.` };
 }
 
+// Firmen auf den Banden im Stadionbild (ui/werbung.js)
+export const bandenFirmen = stand => ({ nord: stand.verein.sponsoren.bande1?.name ?? null, sued: stand.verein.sponsoren.bande2?.name ?? null });
+
 // ---------- Nachfordern ----------
 // Je Werbeplatz einmal: Das Spiel zeigt die Chance vorher. Sagt die Firma ja, zahlt sie mehr, startet aber ungeduldiger.
 export const POKER = VEREIN.sponsorPoker.forderungen;
