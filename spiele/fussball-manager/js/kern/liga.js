@@ -12,6 +12,7 @@ import { neuesTraining, merkeSaisonstart, veraenderung } from './training.js';
 import { leereJugend, neuerJahrgang, jugendSaisonwechsel, jahrgangsUrteil } from './jugend.js';
 import { charakter } from './charakter.js';
 import { derbyPruefen } from './derby.js';
+import { feierSaisonende, feierNachwirkung } from './feiern.js';
 import { zufall } from './zufall.js';
 import { fensterPruefen, vertraegeZumSaisonende, leererMarkt, angeboteErzeugen } from './transfer.js';
 import { bausteine, prestigeSaisonwechsel, hoheErwartung } from './prestige.js';
@@ -272,6 +273,7 @@ export function saisonAbschluss(stand, neuHier = false) {
   if (neuHier) return;
   karriereSaisonende(stand, { platz: p, ziel: stand.ziel, bewegung, pokalSieg: stand.abschluss.pokal });
   rekordeSaison(stand); // Rekorde und Erfolge der Saison (zählt nur, verändert nichts)
+  feierSaisonende(stand, stand.abschluss); // Feier bestellen, nach dem Titel in der 1. Liga ist die Karriere vollendet
 }
 
 // Auf- und Abstieg: die besten Vereine jeder unteren Liga (Anzahl: aufsteiger in daten/ligen.js) tauschen mit den letzten der Liga darüber.
@@ -291,7 +293,7 @@ export function ligenWechsel(stand) {
 }
 
 export function naechsteSaison(stand) {
-  if (!saisonVorbei(stand)) return false;
+  if (!saisonVorbei(stand) || stand.vollendet) return false; // Meister der 1. Liga: Das Spiel ist zu Ende
   akteSchreiben(stand); // Spielerakte: Saison abschließen, bevor die Spieler altern und wechseln
   const r = zufall(stand.zufall), alt = stand.saison;
   const aelter = [];
@@ -315,6 +317,7 @@ export function naechsteSaison(stand) {
   stand.plan = spielplan(ligaIds(stand));
   anfragenVerteilen(stand);
   medienNeueSaison(stand);
+  feierNachwirkung(stand, stand.feiern?.saison === alt ? stand.feiern.moral : 1);
   stand.saison++; stand.spieltag = 0; stand.tabelle = leereTabelle(stand.ligen.flat()); stand.ergebnisse = [];
   neuerPokal(stand);
   stand.zufall = r.s; delete stand.abschluss; stand.warnungKasse = -99;

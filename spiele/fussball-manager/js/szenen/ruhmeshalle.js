@@ -4,6 +4,7 @@ import { text, fett, zahl, tafel, passend, INHALT, T, F } from '../ui.js';
 import { ERFOLGE, REKORDE } from '../daten/erfolge.js';
 import { vereinsDaten } from '../kern/liga.js';
 import { wirkungText } from '../kern/medien.js';
+import { polaroid } from '../ui/fest.js';
 import { rekorde, trainerBilanz, bestenliste, erfolgeAnzahl } from '../kern/rekorde.js';
 
 const { x: X, y: Y, b: B, h: H, r: R } = INHALT;
@@ -49,4 +50,13 @@ export function zeichneErfolge(sz) {
     if (da) sz.rein(text(sz, x + bk - 14, y + 26, String(r.erfolge[e.id]), 24, T.leise).setOrigin(1, 0.5));
     sz.rein(passend(text(sz, x + 14, y + 54, e.text, 24, T.text2).setOrigin(0, 0.5), bk - 28), passend(text(sz, x + 14, y + 76, wirkungText(s, e.belohnung), 24, da ? T.leise : T.gut).setOrigin(0, 0.5), bk - 28));
   });
+}
+
+// Fotos der Feiern (Aufstiege, Titel, Pokalsiege), neueste zuerst
+export function zeichneFotos(sz) {
+  const album = [...(sz.stand.album ?? [])].reverse(), bk = 288, hk = 252;
+  sz.rein(tafel(sz, X, Y, B, H));
+  if (!album.length) { sz.rein(fett(sz, X + B / 2, Y + H / 2 - 20, 'Hier hängen bald deine schönsten Momente', 36).setOrigin(0.5), text(sz, X + B / 2, Y + H / 2 + 20, 'Von jedem Aufstieg, jeder Meisterschaft und jedem Pokalsieg bleibt ein Foto.', 28, T.text2).setOrigin(0.5)); return; }
+  sz.rein(fett(sz, X + 24, Y + 30, album.length === 1 ? '1 Foto' : `${album.length} Fotos`, 36).setOrigin(0, 0.5));
+  sz.blaettern('fotos', album, 8, R - 12, Y + 30).forEach((f, i) => sz.rein(polaroid(sz, X + 24 + (i % 4) * (bk + 16), Y + 60 + Math.floor(i / 4) * (hk + 12), bk, hk, f)));
 }
