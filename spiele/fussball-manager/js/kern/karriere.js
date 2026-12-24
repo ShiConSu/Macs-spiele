@@ -6,6 +6,7 @@ import { KARRIERE, VORSTAND } from '../daten.js';
 import { zufall } from './zufall.js';
 import { pleiteBei, startKasse, zielGeld } from './geld.js';
 import { weltFenster } from './welt.js';
+import { pokalAnpassen } from './pokal.js';
 import {
   vereinsDaten, eigenerVerein, stufeVon, saisonVorbei, saisonAbschluss, ligaIds, spielplan, platz, vorstandsZiel, schreibePost, euro, besteElf, schnittStaerke, buche
 } from './liga.js';
@@ -114,13 +115,14 @@ export function wechsleVerein(stand, id) {
   if (k.stationen.length > 20) k.stationen.shift();
   k.entlassen = false; k.grund = ''; k.angebote = []; k.vertrauen = KARRIERE.vertrauenNeu; k.gewarnt = false; k.zielwahl = null; k.wunsch = null; k.antraege = null;
   const rw = zufall((stand.zufall ^ 0x3a7e) >>> 0); weltFenster(stand, rw); stand.zufall = rw.s; // Kader der neuen Nachbarligen
+  pokalAnpassen(stand);
   stand.plan = spielplan(ligaIds(stand));
   // Die neue Liga kann mehr oder weniger Spieltage haben. Ergebnisse gibt es nur von Ligen mit vollen Kadern.
   if (vorbei) stand.spieltag = stand.plan.length;
   const tage = Math.min(stand.spieltag, stand.plan.length);
   stand.ergebnisse = Array.from({ length: tage }, (_, i) => (stand.ergebnisse[i] ?? []).filter(e => stand.vereine[e.heim]));
   stand.kasse = startKasse(stufeVon(stand)); stand.buchungen = []; stand.warnungKasse = -99;
-  if (stand.markt) { stand.markt.eigeneListe = []; stand.markt.angebote = []; }
+  if (stand.markt) { stand.markt.eigeneListe = []; stand.markt.angebote = []; const meine = new Set(eigenerVerein(stand).kader.map(x => x.id)); stand.markt.liste = stand.markt.liste.filter(l => !meine.has(l.id)); }
   stand.verein = undefined; neuerVerein(stand);
   stand.training = neuesTraining();
   medienNeueSaison(stand, true);

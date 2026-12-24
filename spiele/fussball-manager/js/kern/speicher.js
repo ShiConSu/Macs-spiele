@@ -167,7 +167,9 @@ function pruefeMarkt(m, s, ids) {
   const vids = VEREINE.map(v => v.id), eigen = new Set(s.vereine[s.eigen].kader.map(x => x.id));
   const mitKader = Object.keys(s.vereine), fremd = new Set(mitKader.filter(id => id !== s.eigen).flatMap(id => s.vereine[id].kader.map(x => x.id)));
   if (!Array.isArray(m.vereinslos) || m.vereinslos.length > 60 || !m.vereinslos.every(sp => pruefeSpieler(sp, ids))) return null;
-  if (!Array.isArray(m.liste) || m.liste.length > 120 || !m.liste.every(l => l && fremd.has(l.id))) return null;
+  if (!Array.isArray(m.liste) || m.liste.length > 120) return null;
+  const liste = m.liste.filter(l => !eigen.has(l?.id)); // alte Spielstände: Nach einem Vereinswechsel standen die neuen eigenen Spieler noch auf der Liste
+  if (!liste.every(l => l && fremd.has(l.id))) return null;
   if (!Array.isArray(m.eigeneListe) || m.eigeneListe.length > 40 || !m.eigeneListe.every(l => l && eigen.has(l.id) && ganz(l.preis, 0, 1e9))) return null;
   if (!Array.isArray(m.angebote) || m.angebote.length > 40 || !m.angebote.every(a => a && ganz(a.nr, 1, 1e9) && eigen.has(a.spieler) && mitKader.includes(a.von) && a.von !== s.eigen && ganz(a.betrag, 0, 1e9))) return null;
   if (!Array.isArray(m.gescoutet) || m.gescoutet.length > 300 || !m.gescoutet.every(id => ganz(id, 1, 1e6))) return null;
@@ -175,7 +177,7 @@ function pruefeMarkt(m, s, ids) {
   const vereinOk = x => x === '' || vids.includes(x);
   if (!Array.isArray(m.transfers) || m.transfers.length > 40 || !m.transfers.every(t => t && ganz(t.saison, 2000, 2200) && ganz(t.spieltag, 0, 99) && textOk(t.name, 90) && vereinOk(t.von) && vereinOk(t.nach) && ganz(t.betrag, 0, 1e9))) return null;
   if (!textOk(m.fensterId, 20) || !ganz(m.angebotNr, 0, 1e9)) return null;
-  return { vereinslos: m.vereinslos, liste: m.liste.map(l => ({ id: l.id })), angebote: m.angebote.map(a => ({ nr: a.nr, spieler: a.spieler, von: a.von, betrag: a.betrag })),
+  return { vereinslos: m.vereinslos, liste: liste.map(l => ({ id: l.id })), angebote: m.angebote.map(a => ({ nr: a.nr, spieler: a.spieler, von: a.von, betrag: a.betrag })),
     eigeneListe: m.eigeneListe.map(l => ({ id: l.id, preis: l.preis })), gescoutet: [...m.gescoutet],
     versuche: Object.fromEntries(Object.entries(m.versuche)), transfers: m.transfers.map(t => ({ saison: t.saison, spieltag: t.spieltag, name: t.name, von: t.von, nach: t.nach, betrag: t.betrag })),
     fensterId: m.fensterId, angebotNr: m.angebotNr };
