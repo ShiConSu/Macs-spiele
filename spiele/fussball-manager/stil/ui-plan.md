@@ -23,7 +23,7 @@ Großer Bildschirm ist führend (seit 22.12.2026), das Handy bleibt bedienbar, a
 - Anzeigetafel mit Torgefahr-Welle (oben wir, unten der Gegner, Minuten darunter, Fußbälle für Tore), Ticker links, Vergleichswerte und Konferenz rechts
 - Unten: Pause, Tempo, Ton, Wechseln, Taktik; rechts alle anderen Plätze untereinander
 - Wechseln im ganzen Bildschirm: Feld links, passende Ersatzspieler rechts
-- Halbzeit: eine Seite mit drei Spalten, links Kabinenbild, Stimmung und Ansprache, Mitte Bericht des Co-Trainers mit drei Antworten, rechts drei Kniff-Karten; Zahlen der ersten Hälfte in der Kopfzeile
+- Halbzeit: eine Seite mit drei Spalten, links Kabinenbild, Stimmungsbarometer und drei Sätze, Mitte Bericht des Co-Trainers mit drei Antworten, rechts drei Kniff-Karten; Zahlen der ersten Hälfte in der Kopfzeile
 - Taktik: Ausrichtung, Pressing, Härte, Schlussphase
 
 ## Saisonende
@@ -51,3 +51,4 @@ Großer Bildschirm ist führend (seit 22.12.2026), das Handy bleibt bedienbar, a
 - 2026-12-22 · Reiter „Spielplan“: alle Spieltage der Saison auf einer Seite, jeder Spieltag mit allen Partien per Pfeil oder Antippen erreichbar; „Meine Liga“ nutzt dieselbe Spieltagskarte · Wunsch nach einem Spielplan zum Durchklicken
 - 2026-12-24 · Halbzeit ohne Reiter, alles auf einer Seite · die Hälfte der Entscheidungen lag versteckt hinter „Analyse“
 - 2026-12-24 · Halbzeit: ein Absatz des Co-Trainers statt drei Beobachtern mit einem Irrtum · eine taktische Herleitung ist verständlicher als ein Logikrätsel
+- 2026-12-24 · Ansprache als Stimmungsbarometer statt vier fester Töne · vier immer gleiche Knöpfe mit Abnutzung machten keinen Spaß; Maus über einem Satz zeigt seine Spanne auf dem Barometer

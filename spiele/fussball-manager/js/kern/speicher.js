@@ -2,7 +2,9 @@
 // Nichts wird blind übernommen: jeder Stand wird vor dem Laden vollständig geprüft.
 import { verlaufOk } from './zentrale.js';
 import { VEREINE, LIGEN, FORMATIONEN, TAKTIKEN, PRESSING, HAERTE, POSITIONEN, STADION, PERSONAL, AKTIONEN } from '../daten/inhalte.js';
-import { ANSPRACHE, HALBZEIT, KNIFFE } from '../daten/halbzeit.js';
+import { HALBZEIT, KNIFFE } from '../daten/halbzeit.js';
+import { REDE } from '../daten/ansprachen.js';
+import { satzOk } from './halbzeit.js';
 import { LAGEN } from '../daten/spiellagen.js';
 import { SPEICHER_PRAEFIX, SPEICHERPLAETZE, WERTE, VEREIN, TRAINING, POKAL, KARRIERE, VORSTAND } from '../daten.js';
 import { STAND_VERSION, spielplan, platz, vereinsDaten, startLigen, ligaIds, besteElf, eintragen, schreibePost, stufeVon, LIGA_MAX, SPIELTAGE_MAX, BUCHUNGEN_MAX } from './liga.js';
@@ -77,7 +79,7 @@ function pruefeLauf(l, s) {
     if (l.spieltag !== s.spieltag || !ganz(l.minute, 0, ende) || !ganz(l.zufall, 0, 2 ** 32) || typeof l.halbzeit !== 'boolean') return false;
     const nachOk = n => n === undefined || (Array.isArray(n) && n.length === 2 && n.every(x => ganz(x, -1, 10)));
     if (!(l.plus === undefined || ganz(l.plus, 0, 10)) || !nachOk(l.nach)) return false;
-    if (!(l.ansprache === '' || l.ansprache in ANSPRACHE) || !Array.isArray(l.ticker) || l.ticker.length > 60 || !l.ticker.every(t => t && textOk(t.text, 300) && textOk(t.farbe, 10) && (t.m === undefined || textOk(t.m, 8)) && (t.art === undefined || textOk(t.art, 16)))) return false;
+    if (!textOk(l.ansprache, 12) || !Array.isArray(l.ticker) || l.ticker.length > 60 || !l.ticker.every(t => t && textOk(t.text, 300) && textOk(t.farbe, 10) && (t.m === undefined || textOk(t.m, 8)) && (t.art === undefined || textOk(t.art, 16)))) return false;
     if (!verlaufOk(l.druck)) return false; // Verlaufsleiste (fehlt bei älteren Spielständen)
     if (!Array.isArray(l.spiele) || l.spiele.length !== n / 2) return false;
     return l.spiele.every(sp => sp && vids.includes(sp.heim) && vids.includes(sp.gast) && Array.isArray(sp.tore) && sp.tore.every(t => ganz(t, 0, 99))
@@ -103,7 +105,7 @@ function pruefeLauf(l, s) {
 function planOk(hz, kader) {
   const idOk = id => id === 0 || kader.has(id), fehltOder = (k, ok) => hz[k] === undefined || ok(hz[k]), ja = x => typeof x === 'boolean', kniff = id => Object.hasOwn(KNIFFE, id);
   return !!hz && textOk(hz.mittel, 40) && fehltOder('lage', x => x === '' || lageOk(x)) && fehltOder('wer', w => w && typeof w === 'object' && Object.values(w).length <= 12 && Object.values(w).every(x => Number.isInteger(x))) && idOk(hz.fokus) && idOk(hz.joker) && ja(hz.jokerAktiv) && ja(hz.praemie)
-    && ['schluss', 'kurve', 'socken', 'redeMuede', 'discoGut'].every(k => fehltOder(k, ja)) && fehltOder('rede', x => zahl(x, 0, 1.5)) && fehltOder('kniff', x => x === '' || kniff(x))
+    && ['schluss', 'kurve', 'socken', 'redeMuede', 'discoGut'].every(k => fehltOder(k, ja)) && fehltOder('rede', x => zahl(x, 0, 1.5)) && fehltOder('temp', x => ganz(x, -1, 100)) && fehltOder('redner', idOk) && ['hand', 'gesagt'].every(k => fehltOder(k, l => Array.isArray(l) && l.length <= 3 && l.every(satzOk))) && fehltOder('kniff', x => x === '' || kniff(x))
     && fehltOder('karten', l => Array.isArray(l) && l.length <= HALBZEIT.karten && l.every(k => k && kniff(k.id) && idOk(k.spieler)));
 }
 const lageOk = id => LAGEN.some(l => l.id === id);
@@ -371,7 +373,7 @@ export function pruefeStand(s) {
     const stand = { ...s, markt, naechsteId: Math.max(s.naechsteId, hoechste), plan, warnungKasse: ganz(s.warnungKasse, -99, 99) ? s.warnungKasse : -99, abschluss, training, statistik, chronik, medien };
     if (s.gesagt !== undefined) stand.gesagt = pruefeGesagt(s.gesagt); // schon gehörte Tickersätze
     if (!abschluss) delete stand.abschluss;
-    if (!(Array.isArray(s.reden) && s.reden.length <= HALBZEIT.gemerkt && s.reden.every(a => Object.hasOwn(ANSPRACHE, a)))) delete stand.reden; // letzte Halbzeitansprachen
+    if (!(Array.isArray(s.reden) && s.reden.length <= REDE.gemerkt && s.reden.every(satzOk))) delete stand.reden; // zuletzt gehörte Sätze in der Kabine
     if (!(Array.isArray(s.lagen) && s.lagen.length <= HALBZEIT.lagenGemerkt && s.lagen.every(lageOk))) delete stand.lagen; // letzte Berichte des Co-Trainers
     if (!(Array.isArray(s.letzteFortschritte) && s.letzteFortschritte.length <= 40 && s.letzteFortschritte.every(x => Array.isArray(x) && x.length === 2 && ganz(x[0], 1, 1e6) && WERTE_LISTE.includes(x[1])))) delete stand.letzteFortschritte;
     if (verein) stand.verein = verein; else { delete stand.verein; neuerVerein(stand); }

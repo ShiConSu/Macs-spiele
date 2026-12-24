@@ -1,9 +1,10 @@
-// Regeltests zur Halbzeit: Ansprache nach Stimmung, Bericht des Co-Trainers, Kniffe, Speichern.
-import { ANSPRACHE, LAUNEN, HALBZEIT, KNIFFE } from '../daten/halbzeit.js';
+// Regeltests zur Halbzeit: Ansprache mit Barometer, Bericht des Co-Trainers, Kniffe, Speichern.
+import { HALBZEIT, KNIFFE } from '../daten/halbzeit.js';
+import { REDE, LAUNEN, SAETZE } from '../daten/ansprachen.js';
 import { LAGEN, PLAENE } from '../daten/spiellagen.js';
 import { neuesSpiel, spielerVon, eigenerVerein } from './liga.js';
 import { starteSpieltag, naechsteMinute, beendeSpieltag, istHalbzeit, laufVorbei, meinSpiel, meineSeite, bankVon, wechsle, setzeSchluss } from './spieltag.js';
-import { halbzeitAnsprache, kabinenLaune, kabinenZitat, redeErgebnis, bericht, lageZahlen, passtLage, setzeMittel, kniffKarten, spieleKniff, planWirkung, torFolge, praemieBetrag, freibierBetrag } from './halbzeit.js';
+import { kabine, sageSatz, stufeBei, kabinenLaune, kabinenZitat, bericht, lageZahlen, passtLage, setzeMittel, kniffKarten, spieleKniff, planWirkung, torFolge, praemieBetrag, freibierBetrag } from './halbzeit.js';
 import { exportText, importText } from './speicher.js';
 import { BELOHNUNG } from './rekorde.js';
 
@@ -15,8 +16,6 @@ const falscherPlan = X => bericht(X).antworten.find(a => a.id !== lageVon(X).pla
 export function halbzeitTests(ok) {
   const H = zurHalbzeit(1600);
   // ---------- Ansprache ----------
-  const arten = Object.keys(ANSPRACHE), beste = Object.entries(LAUNEN).map(([id, l]) => [id, arten.filter(a => l.wirkung[a] === Math.max(...Object.values(l.wirkung)))]);
-  ok('Ansprache: jede Stimmung hat genau eine beste und mindestens eine schädliche Ansprache, jede Ansprache ist irgendwo die beste', beste.every(([id, b]) => b.length === 1 && Object.values(LAUNEN[id].wirkung).some(w => w < 1)) && new Set(beste.map(([, b]) => b[0])).size === arten.length, beste);
   const lage = (tore, schuesse, karten = {}, spaet = false) => {
     const X = kopie(H), sp = meinSpiel(X), i = sp.heim === X.eigen ? 0 : 1;
     sp.tore[i] = tore[0]; sp.tore[1 - i] = tore[1]; sp.stat[i].schuesse = schuesse[0]; sp.stat[1 - i].schuesse = schuesse[1]; Object.assign(sp.stat[i], { gelb: 0, rot: 0 }, karten);
@@ -25,12 +24,21 @@ export function halbzeitTests(ok) {
   };
   const faelle = [['hitzig', lage([1, 0], [3, 1], { gelb: 2 })], ['geknickt', lage([0, 2], [2, 3])], ['geknickt', lage([0, 1], [2, 2], {}, true)], ['gluecklos', lage([0, 0], [4, 1])], ['bequem', lage([2, 0], [4, 1])], ['bequem', lage([1, 0], [1, 3])], ['hungrig', lage([1, 0], [4, 1])], ['schlaefrig', lage([0, 0], [0, 1])], ['wartend', lage([1, 1], [2, 2])]];
   ok('Ansprache: die Stimmung folgt aus Spielstand, Schüssen, Karten und spätem Gegentor', faelle.every(([soll, X]) => kabinenLaune(X) === soll && LAUNEN[soll].zitate.includes(kabinenZitat(X))), faelle.map(([s, X]) => [s, kabinenLaune(X)]));
-  { const X = lage([2, 0], [4, 1]), m = meineSeite(X).moral, e = halbzeitAnsprache(X, 'fordernd'), Y = lage([2, 0], [4, 1]); Y.reden = ['lobend', 'fordernd'];
-    const y = halbzeitAnsprache(Y, 'fordernd');
-    ok('Ansprache: wirkt sofort auf die Moral, nur einmal, Ergebnis bleibt lesbar', e.faktor === 1.06 && nah(meineSeite(X).moral, m * 1.06) && halbzeitAnsprache(X, 'ruhig') === null && redeErgebnis(X).faktor === 1.06);
-    ok('Ansprache: Wiederholung bringt nur die halbe Wirkung, gemerkt werden zwei', y.faktor === 1.03 && y.muede && Y.reden.length === 2 && !e.muede);
-    const Z = lage([2, 0], [4, 1]); Z.reden = ['lobend'];
-    ok('Ansprache (Gegenprobe): die falsche Ansprache schadet auch bei Wiederholung voll', halbzeitAnsprache(Z, 'lobend').faktor === LAUNEN.bequem.wirkung.lobend); }
+  const arten = Object.keys(REDE.arten), sag = (X, art) => sageSatz(X, kabine(X).saetze.find(s => s.art === art).id);
+  const saetze = arten.flatMap(a => SAETZE[a]);
+  ok('Ansprache: mindestens zwölf Sätze je Art, keiner doppelt, jeder mit Reaktion, kurz genug', arten.every(a => SAETZE[a].length >= 12) && new Set(saetze.map(s => s[0])).size === saetze.length && saetze.every(([t, r]) => t.length <= 62 && r.length > 9 && r.length <= 84 && !/[{}]/.test((t + r).replaceAll('{name}', ''))), saetze.filter(([t, r]) => t.length > 62 || r.length > 84));
+  ok('Ansprache: Barometer deckt 0 bis 100 ab, genau eine Stufe ist das Ziel und die beste', stufeBei(0) === REDE.stufen[0] && stufeBei(100) === REDE.stufen.at(-1) && REDE.stufen.filter(s => s.ziel).length === 1 && REDE.stufen.every(s => s.ziel || s.moral < REDE.stufen.find(z => z.ziel).moral));
+  { const X = lage([0, 0], [2, 2]), se = meineSeite(X), m = se.moral, k = kabine(X), vor = k.temp, e = sag(X, 'heiss'), k2 = kabine(X);
+    ok('Ansprache: drei Sätze liegen aus, vorher wirkt nichts, danach folgt die Moral dem Barometer', k.saetze.length === 3 && k.moral === 0 && e.temp - vor >= REDE.arten.heiss.von && e.temp - vor <= REDE.arten.heiss.bis && nah(se.moral, m * stufeBei(e.temp).moral) && k2.rest === 2);
+    ok('Ansprache: nach dem Satz kommt seine Reaktion und ein neuer Satz derselben Art', k2.zitat === e.folge && k2.saetze[2].id !== k.saetze[2].id && k2.saetze[2].art === 'heiss' && k2.saetze[0].id === k.saetze[0].id);
+    sag(X, 'kuehl'); sag(X, 'warm'); const z = kabine(X), alt = se.moral;
+    ok('Ansprache: höchstens drei Sätze, es zählt nur der letzte Stand', z.rest === 0 && nah(se.moral, m * stufeBei(z.temp).moral) && !sageSatz(X, z.saetze[0].id).ok && se.moral === alt); }
+  { const span = (tore, schuesse, karten, art) => kabine(lage(tore, schuesse, karten)).saetze.find(s => s.art === art).spanne;
+    ok('Ansprache: Niedergeschlagene reagieren auf Geschrei halb so stark, Überhitzte stärker (Gegenprobe: Ratlose normal)', span([0, 2], [2, 3], {}, 'heiss')[1] === REDE.arten.heiss.bis / 2 && span([1, 0], [3, 1], { gelb: 2 }, 'heiss')[1] > REDE.arten.heiss.bis && span([1, 1], [2, 2], {}, 'heiss')[1] === REDE.arten.heiss.bis); }
+  { const X = lage([1, 1], [2, 2]), gehoert = [], doppelt = []; for (let n = 0; n < 12; n++) { X.lauf.zufall += 991; Object.assign(meineSeite(X).hz, { temp: -1, hand: [], gesagt: [], rede: 0 }); const da = kabine(X).saetze.map(s => s.id); da.forEach(id => { if (gehoert.slice(-15).includes(id)) doppelt.push(id); }); gehoert.push(...da); }
+    ok('Ansprache: in fünf Spielen hintereinander liegt kein Satz zweimal aus', !doppelt.length && X.reden.length <= REDE.gemerkt, doppelt); }
+  { const X = lage([1, 1], [2, 2]), a = kabine(kopie(X)), b = kabine(kopie(X)); sag(X, 'warm'); const Y = kopie(X), c = kabine(X), d = kabine(Y);
+    ok('Ansprache: Neuladen ändert weder Barometer noch Sätze', JSON.stringify(a) === JSON.stringify(b) && JSON.stringify(c) === JSON.stringify(d) && sag(X, 'heiss').temp === sag(Y, 'heiss').temp); }
   // ---------- Bericht des Co-Trainers ----------
   const heil = t => typeof t === 'string' && t.length > 9 && !/[{}]|undefined|NaN|einer von ihnen/.test(t);
   const kaputteLage = LAGEN.filter(l => !PLAENE[l.plan] || l.gegner.length < 2 || l.wir.length < 2 || Object.keys(l.falsch).length !== 3 || l.falsch[l.plan] || Object.keys(l.falsch).some(p => !PLAENE[p])).map(l => l.id);
@@ -91,23 +99,23 @@ export function halbzeitTests(ok) {
     ok('Kniff Glückssocken: nur das erste Tor nach der Pause zählt, für uns +12 %, gegen uns −3 %', nah(nachTor, m * 1.12) && se.moral === nachTor && nah(sy.moral, m * 0.97)); }
   // Vor der Pause geht nichts
   const V = neuesSpiel(1600); starteSpieltag(V);
-  ok('Halbzeit (Gegenprobe): vor der Pause wirkt keine Entscheidung', !setzeMittel(V, plan).ok && bericht(V) === null && !kniffKarten(V).length && !spieleKniff(V, 'praemie').ok && !halbzeitAnsprache(V, 'lobend'));
+  ok('Halbzeit (Gegenprobe): vor der Pause wirkt keine Entscheidung', !setzeMittel(V, plan).ok && bericht(V) === null && !kniffKarten(V).length && !spieleKniff(V, 'praemie').ok && kabine(V) === null && !sageSatz(V, 'warm-0').ok);
   // Kluge Entscheidungen lohnen sich, falsche kosten Punkte
   let klug = 0, nichts = 0, dumm = 0;
+  const mitte = 68, rede = (X, besser) => { for (;;) { const k = kabine(X); if (!k.rest || (besser && k.stufe.ziel && k.moral)) return; const weg = s => Math.abs(k.temp + (s.spanne[0] + s.spanne[1]) / 2 - mitte); sageSatz(X, k.saetze.reduce((a, z) => ((besser ? weg(z) < weg(a) : weg(z) > weg(a)) ? z : a)).id); } };
   for (let n = 0; n < 60; n++) {
-    const X = zurHalbzeit(1900 + n), l = LAUNEN[kabinenLaune(X)].wirkung, _ = bericht(X), [A, B, C] = [X, X, X].map(kopie);
-    const extrem = f => arten.reduce((a, z) => (f(l[z], l[a]) ? z : a));
-    halbzeitAnsprache(A, extrem((p, q) => p > q)); setzeMittel(A, lageVon(A).plan); halbzeitAnsprache(C, extrem((p, q) => p < q)); setzeMittel(C, falscherPlan(C));
+    const X = zurHalbzeit(1900 + n); bericht(X); const [A, B, C] = [X, X, X].map(kopie);
+    rede(A, true); setzeMittel(A, lageVon(A).plan); rede(C, false); setzeMittel(C, falscherPlan(C));
     const diff = Q => { while (!laufVorbei(Q)) naechsteMinute(Q); const sp = meinSpiel(Q), i = sp.heim === Q.eigen ? 0 : 1; return sp.tore[i] - sp.tore[1 - i]; };
     klug += diff(A); nichts += diff(B); dumm += diff(C);
   }
   ok('Halbzeit: gute Entscheidungen verbessern das Torverhältnis, schlechte verschlechtern es', klug > nichts && nichts > dumm, { klug, nichts, dumm });
   // ---------- Speichern ----------
-  const SV = kopie(H); kniffKarten(SV); halbzeitAnsprache(SV, 'ruhig'); setzeMittel(SV, falsch); spieleKniff(SV, kniffKarten(SV)[0].id);
+  const SV = kopie(H); kniffKarten(SV); sag(SV, 'kuehl'); setzeMittel(SV, falsch); spieleKniff(SV, kniffKarten(SV)[0].id);
   const e1 = importText(exportText(SV)), kaputt = kopie(SV); meineSeite(kaputt).hz.kniff = 'zaubertrank'; const e2 = importText(exportText(kaputt));
-  ok('Speichern: Entscheidungen überstehen Export und Import, unbekannte Kniffe verwerfen nur das laufende Spiel', e1.ok && JSON.stringify(meineSeite(e1.stand).hz) === JSON.stringify(meineSeite(SV).hz) && e1.stand.reden.length === 1 && e1.stand.lagen.length === 1 && e2.ok && !e2.stand.lauf);
-  const alt = kopie(H); delete alt.lagen; meineSeite(alt).hz = { schwaeche: 'tempo', tipp: ['tempo', 'seite'], mittel: 'Steilpässe', fokus: 0, joker: 0, jokerAktiv: false, praemie: false }; const e3 = importText(exportText(alt)), wAlt = planWirkung(meineSeite(alt), 60);
-  ok('Speichern: laufendes Spiel von vor dem Umbau lädt und bekommt Bericht und Karten', e3.ok && !!e3.stand.lauf && wAlt.angriff === 1 && kniffKarten(e3.stand).length === 3 && heil(bericht(e3.stand).text) && !bericht(e3.stand).gewaehlt);
+  ok('Speichern: Entscheidungen überstehen Export und Import, unbekannte Kniffe verwerfen nur das laufende Spiel', e1.ok && JSON.stringify(meineSeite(e1.stand).hz) === JSON.stringify(meineSeite(SV).hz) && e1.stand.reden.length === 4 && e1.stand.lagen.length === 1 && e2.ok && !e2.stand.lauf);
+  const alt = kopie(H); delete alt.lagen; meineSeite(alt).hz = { schwaeche: 'tempo', tipp: ['tempo', 'seite'], mittel: 'Steilpässe', rede: 1.06, redeMuede: false, fokus: 0, joker: 0, jokerAktiv: false, praemie: false }; alt.lauf.ansprache = 'lobend'; alt.reden = ['lobend']; const e3 = importText(exportText(alt)), wAlt = planWirkung(meineSeite(alt), 60);
+  ok('Speichern: laufendes Spiel von vor dem Umbau lädt und bekommt Bericht und Karten', e3.ok && !!e3.stand.lauf && wAlt.angriff === 1 && kniffKarten(e3.stand).length === 3 && heil(bericht(e3.stand).text) && !bericht(e3.stand).gewaehlt && !e3.stand.reden && kabine(e3.stand).rest === 3 && kabine(e3.stand).saetze.length === 3);
   const krumm = kopie(SV); meineSeite(krumm).hz.lage = 'gibtsnicht'; const e4 = importText(exportText(krumm)), krumm2 = kopie(SV); krumm2.lagen = ['x']; const e5 = importText(exportText(krumm2));
   ok('Speichern (Gegenprobe): unbekannte Lage verwirft nur das laufende Spiel, falsche Merkliste nur sich selbst', e4.ok && !e4.stand.lauf && e5.ok && !!e5.stand.lauf && !e5.stand.lagen);
 }

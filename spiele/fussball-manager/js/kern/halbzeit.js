@@ -1,8 +1,9 @@
-// Halbzeit des eigenen Vereins: Ansprache nach Stimmung, Bericht des Co-Trainers mit taktischer Entscheidung und ein Kniff aus drei Karten.
-// Texte und Zahlen in daten/halbzeit.js und daten/spiellagen.js.
-// hz = { lage ('' = noch keine), wer (genannte Spieler, id je Rolle), mittel (gewählter Plan), rede (Wirkung der Ansprache, 0 = noch keine), karten [{ id, spieler }], kniff, praemie, fokus, joker, jokerAktiv, kurve, socken }
+// Halbzeit des eigenen Vereins: Ansprache mit Stimmungsbarometer, Bericht des Co-Trainers mit taktischer Entscheidung und ein Kniff aus drei Karten.
+// Texte und Zahlen in daten/halbzeit.js, daten/ansprachen.js und daten/spiellagen.js.
+// hz = { lage ('' = noch keine), wer (genannte Spieler, id je Rolle), mittel (gewählter Plan), temp (Barometer 0–100), hand (ausliegende Sätze), gesagt (Sätze bisher), rede (Moral durch die Ansprache, 0 = noch keine), redner (genannter Spieler), karten [{ id, spieler }], kniff, praemie, fokus, joker, jokerAktiv, kurve, socken }
 // Alles kommt aus einem eigenen festen Zufall. Der Spielverlauf ohne Eingriffe bleibt gleich, und Neuladen ändert nichts.
-import { ANSPRACHE, LAUNEN, HALBZEIT, KNIFFE } from '../daten/halbzeit.js';
+import { HALBZEIT, KNIFFE } from '../daten/halbzeit.js';
+import { REDE, LAUNEN, SAETZE } from '../daten/ansprachen.js';
 import { LAGEN, PLAENE, ANREDEN } from '../daten/spiellagen.js';
 import { zufall } from './zufall.js';
 import { rundeGeld } from './geld.js';
@@ -16,13 +17,14 @@ const aendereMoral = (seite, f) => { seite.moral = Math.max(0.5, Math.min(1.45, 
 const lageVon = hz => LAGEN.find(x => x.id === hz?.lage) ?? null;
 
 export function neuerPlan() {
-  return { lage: '', wer: {}, mittel: '', rede: 0, karten: [], kniff: '', praemie: false, fokus: 0, joker: 0, jokerAktiv: false, kurve: false, socken: false };
+  return { lage: '', wer: {}, mittel: '', temp: -1, hand: [], gesagt: [], redner: 0, rede: 0, karten: [], kniff: '', praemie: false, fokus: 0, joker: 0, jokerAktiv: false, kurve: false, socken: false };
 }
 // Plan in der Pause. Laufende Spiele von vor dem Umbau bekommen die fehlenden Felder.
 function planJetzt(stand) {
   const hz = meineSeite(stand)?.hz;
   if (!hz || !istHalbzeit(stand.lauf)) return null;
   if (!lageVon(hz)) { hz.lage = ''; hz.wer = {}; hz.mittel = ''; delete hz.schwaeche; } // auch Halbzeiten aus der Zeit der drei Beobachter
+  if (!Array.isArray(hz.hand)) { hz.temp = -1; hz.hand = []; hz.gesagt = []; hz.redner = 0; delete hz.redeMuede; }
   hz.rede ??= 0; hz.karten ??= []; hz.kniff ??= ''; hz.kurve ??= false; hz.socken ??= false;
   return hz;
 }
@@ -44,27 +46,53 @@ export function kabinenLaune(stand) {
   return 'wartend';
 }
 export const kabinenZitat = stand => wuerfel(stand, 0x31c7).wahl(LAUNEN[kabinenLaune(stand)].zitate);
-export const abgenutzt = (stand, art) => (stand.reden ?? []).includes(art);
-// Wirkung einer Ansprache jetzt. Wer sich wiederholt, wird weniger gehört.
-function redeWirkung(stand, art) {
-  const f = LAUNEN[kabinenLaune(stand)].wirkung[art];
-  return f > 1 && abgenutzt(stand, art) ? Math.round((1 + (f - 1) * HALBZEIT.abgenutzt) * 1000) / 1000 : f;
+export const stufeBei = temp => REDE.stufen.find(x => temp <= x.bis) ?? REDE.stufen.at(-1);
+const satzVon = id => { const [art, nr] = id.split('-'); return SAETZE[art]?.[nr]; };
+export const satzOk = id => typeof id === 'string' && /^[a-z]+-\d+$/.test(id) && !!satzVon(id);
+// Wirkung einer Art auf diese Laune, in Punkten auf dem Barometer
+function spanne(laune, art) {
+  const a = REDE.arten[art], mal = LAUNEN[laune].eigen?.art === art ? LAUNEN[laune].eigen.mal : 1;
+  return [Math.round(a.von * mal), Math.round(a.bis * mal)];
 }
-export function halbzeitAnsprache(stand, art) {
-  const lauf = stand.lauf, seite = meineSeite(stand), hz = planJetzt(stand);
-  if (!hz || !Object.hasOwn(ANSPRACHE, art) || lauf.ansprache) return null;
-  hz.rede = redeWirkung(stand, art);
-  hz.redeMuede = LAUNEN[kabinenLaune(stand)].wirkung[art] > 1 && abgenutzt(stand, art);
-  aendereMoral(seite, hz.rede);
-  lauf.ansprache = art;
-  stand.reden = [...(stand.reden ?? []), art].slice(-HALBZEIT.gemerkt);
-  return redeErgebnis(stand);
+// Legt für eine Art einen neuen Satz aus, der länger nicht zu hören war.
+function neuerSatz(stand, hz, art, runde) {
+  const alle = SAETZE[art].map((_, i) => `${art}-${i}`).filter(id => !hz.hand.includes(id) && !hz.gesagt.includes(id)), zuletzt = stand.reden ?? [], frisch = alle.filter(id => !zuletzt.includes(id));
+  const id = wuerfel(stand, 0x31c7 + runde * 101 + Object.keys(REDE.arten).indexOf(art) * 13).wahl(frisch.length ? frisch : alle);
+  stand.reden = [...zuletzt.filter(x => x !== id), id].slice(-REDE.gemerkt);
+  return id;
 }
-export function redeErgebnis(stand) {
-  const hz = meineSeite(stand)?.hz;
-  if (!stand.lauf?.ansprache || !hz?.rede) return null;
-  const l = LAUNEN[kabinenLaune(stand)];
-  return { faktor: hz.rede, laune: l.name, grund: l.grund, muede: !!hz.redeMuede };
+// Alles fürs Fenster: Barometer, drei Sätze mit Spanne, letzte Reaktion, Rest der Sätze
+export function kabine(stand) {
+  const hz = planJetzt(stand);
+  if (!hz) return null;
+  const laune = kabinenLaune(stand), l = LAUNEN[laune], arten = Object.keys(REDE.arten);
+  if (hz.temp < 0) {
+    hz.temp = Math.max(3, Math.min(97, l.start + wuerfel(stand, 0x7e39).ganz(-REDE.streuung, REDE.streuung)));
+    hz.redner = wuerfel(stand, 0x4e3e).wahl(feldspieler(stand, meineSeite(stand))).s.id;
+  }
+  if (hz.hand.length !== arten.length) for (const art of arten) hz.hand.push(neuerSatz(stand, hz, art, 0));
+  const name = spielerVon(eigenerVerein(stand), hz.redner)?.name ?? 'Der Kapitän', fuelle = t => t.replaceAll('{name}', name), rest = REDE.saetze - hz.gesagt.length, letzter = hz.gesagt.at(-1);
+  return {
+    temp: hz.temp, stufe: stufeBei(hz.temp), rest, moral: hz.rede, zitat: letzter ? fuelle(satzVon(letzter)[1]) : kabinenZitat(stand), tipp: l.tipp,
+    saetze: hz.hand.map((id, i) => ({ id, art: arten[i], wirkt: REDE.arten[arten[i]].name, spanne: spanne(laune, arten[i]), text: fuelle(satzVon(id)[0]) }))
+  };
+}
+// Einen der drei Sätze sagen. Die Moral folgt immer dem aktuellen Stand des Barometers, aufhören geht jederzeit.
+export function sageSatz(stand, id) {
+  const hz = planJetzt(stand), k = kabine(stand);
+  if (!hz) return { ok: false, grund: 'Nur in der Halbzeit' };
+  if (!k.rest) return { ok: false, grund: 'Sie haben genug gehört' };
+  const s = k.saetze.find(x => x.id === id);
+  if (!s) return { ok: false, grund: 'Dieser Satz liegt nicht aus' };
+  const vorher = hz.temp, runde = hz.gesagt.length + 1;
+  hz.temp = Math.max(0, Math.min(100, vorher + wuerfel(stand, 0x9b05 + runde * 977 + s.art.length).ganz(...s.spanne)));
+  hz.gesagt.push(id);
+  const stufe = stufeBei(hz.temp);
+  aendereMoral(meineSeite(stand), stufe.moral / (hz.rede || 1));
+  hz.rede = stufe.moral; stand.lauf.ansprache = 'rede';
+  const platz = hz.hand.indexOf(id);
+  hz.hand[platz] = neuerSatz(stand, hz, s.art, runde);
+  return { ok: true, vorher, temp: hz.temp, stufe, text: s.text, folge: kabine(stand).zitat };
 }
 
 // ---------- Bericht des Co-Trainers ----------
@@ -210,7 +238,7 @@ export function planNachSpiel(stand, seite, sieg) {
   const hz = seite?.hz, texte = [];
   if (!hz) return texte;
   const pause = [];
-  if (hz.rede) pause.push(hz.rede > 1.01 ? 'Ansprache saß' : hz.rede >= 1 ? 'Ansprache verpuffte' : 'Ansprache ging daneben');
+  if (hz.rede) pause.push(hz.rede > 1.02 ? 'Ansprache saß' : hz.rede >= 1 ? 'Ansprache war in Ordnung' : 'Ansprache ging daneben');
   const lage = hz.mittel && lageVon(hz);
   if (lage) pause.push(`„${PLAENE[hz.mittel].name}“ war ${lage.plan === hz.mittel ? 'der richtige' : 'der falsche'} Plan`);
   if (hz.kniff) pause.push(`Kniff: ${KNIFFE[hz.kniff].name}`);
