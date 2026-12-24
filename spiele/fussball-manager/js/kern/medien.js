@@ -10,6 +10,8 @@ import { staerke } from './spieler.js';
 import { ausbauDef, baustelle, naechsteStufe, ausbauFertig, gesperrt } from './verein.js';
 import { launeAendern, offenePlaetze } from './sponsoren.js';
 import { karriere } from './karriere.js';
+import { DERBY, DERBY_SCHLAGZEILEN } from '../daten/derby.js';
+import { derbySteht, istDerby, briefWerte, derbyAntwort } from './derby.js';
 import { zufall } from './zufall.js';
 import { jugend, eigenheit, trainingsMonate, verkaufeTalent, talentAbloese } from './jugend.js';
 
@@ -37,7 +39,7 @@ function spielerName(stand, id) { const s = eigenerVerein(stand).kader.find(x =>
 function werteFuer(stand, e, spielerId) {
   const t = e.talent ? talentVon(stand, spielerId) : null;
   const n = naechstesSpiel(stand), erstesGeld = e.wahl.map(w => geldVon(stand, w.wirkung)).find(x => x) ?? 0;
-  return { ...(t ? { talent: `${t.vorname} ${t.name}`, abloese: euro(talentAbloese(stand, t)) } : {}), spieler: spielerName(stand, spielerId), verein: vereinsDaten(stand.eigen).name, gegner: n ? vereinsDaten(n.gegner).name : 'dem Gegner', geld: euro(Math.abs(erstesGeld)), sponsor: stand.verein?.sponsoren?.haupt?.name ?? 'Unser Hauptsponsor' };
+  return { ...(t ? { talent: `${t.vorname} ${t.name}`, abloese: euro(talentAbloese(stand, t)) } : {}), spieler: spielerName(stand, spielerId), verein: vereinsDaten(stand.eigen).name, ...(e.derby ? briefWerte(stand) : {}), gegner: n ? vereinsDaten(n.gegner).name : 'dem Gegner', geld: euro(Math.abs(erstesGeld)), sponsor: stand.verein?.sponsoren?.haupt?.name ?? 'Unser Hauptsponsor' };
 }
 
 // Wirkung als kurzer Text für die Knöpfe, z. B. „−400 €, Fans +1“.
@@ -61,6 +63,7 @@ export function wirkungText(stand, w, wagnis) {
   if (w.spielerFrische) teile.push('Frische Spieler ' + zahl(w.spielerFrische));
   if (w.heilen) teile.push(`Verletzung −${w.heilen} Sp.`);
   if (w.geschenk) teile.unshift(geschenkText(stand, w.geschenk));
+  if (w.derby) teile.push({ wette: `Sieg: Fans +${DERBY.wette} extra, Niederlage: Fans −${DERBY.wette} extra`, kontern: 'aber viel mehr Fouls und Karten', ruhig: 'Faires Spiel, weniger Karten als sonst im Derby' }[w.derby]);
   return teile.join(', ') || 'keine Folgen';
 }
 
@@ -96,6 +99,7 @@ export function wirkeAus(stand, w, spielerId = 0) {
   if (w.geschenk) verschenke(stand, w.geschenk);
   if (w.monate) { const s = talentVon(stand, spielerId); if (s) trainingsMonate(stand, s, w.monate); }
   if (w.verkauf) verkaufeTalent(stand, spielerId);
+  if (w.derby) derbyAntwort(stand, w.derby);
 }
 // Belohnung eines Erfolgs: wirkt sofort, ein Sonderereignis kommt nach dem Spieltag. Liefert den Text für die Post.
 export function belohne(stand, belohnung, ereignis) {
@@ -139,7 +143,8 @@ const talentKandidaten = (stand, e) => [...jugend(stand).spieler].sort((a, b) =>
   .slice(0, e.talent === 'stark' ? 2 : undefined).filter(s => !e.art || eigenheit(s)?.id === e.art);
 function moeglich(stand, e) {
   const n = naechstesSpiel(stand);
-  if (medien(stand).gesehen.includes(e.id) && !e.sonder && !e.presse) return false;
+  if (medien(stand).gesehen.includes(e.id) && !e.sonder && !e.presse && !e.derby) return false;
+  if (e.derby && !derbySteht(stand)) return false;
   if (e.sponsor && !stand.verein?.sponsoren?.haupt) return false;
   if (e.talent && !talentKandidaten(stand, e).length) return false;
   if (e.nur === 'heim') return !!n?.zuhause;
@@ -157,7 +162,7 @@ export function neuesEreignis(stand, r, id, nurTalent = false) {
   const m = medien(stand);
   if (m.ereignis || karriere(stand).entlassen || saisonVorbei(stand)) return null;
   // Sonderereignisse nur auf Bestellung (nach einem Erfolg), Krisen nur an ihrem Termin, nie zufällig
-  const liste = EREIGNISSE.filter(e => (id ? e.id === id : nurTalent ? !!e.talent : !e.sonder && !e.krise && !e.presse && !e.talent) && moeglich(stand, e));
+  const liste = EREIGNISSE.filter(e => (id ? e.id === id : nurTalent ? !!e.talent : !e.sonder && !e.krise && !e.presse && !e.talent && !e.derby) && moeglich(stand, e));
   if (!liste.length) return null;
   const e = r.wahl(liste);
   // Bei „verletzt“ geht es um einen Verletzten, sonst um einen der sechs Besten
@@ -254,7 +259,8 @@ export function nachDemSpiel(stand, sp, r) {
   m.moral = 1;
   // Zeitung: eigenes Spiel
   const d = ich - du, art = d >= 3 ? 'kantersieg' : d > 0 ? 'sieg' : d === 0 ? 'remis' : d > -3 ? 'niederlage' : 'debakel';
-  if (!m.zeitung.some(z => z.saison === stand.saison && z.spieltag === stand.spieltag)) schlagzeile(stand, fuelle(r.wahl(ZEITUNG_SPIEL[art]), werte));
+  const ausgang = d > 0 ? 'sieg' : d < 0 ? 'niederlage' : 'remis';
+  if (!m.zeitung.some(z => z.saison === stand.saison && z.spieltag === stand.spieltag)) schlagzeile(stand, fuelle(r.wahl(istDerby(stand, sp.heim, sp.gast) ? DERBY_SCHLAGZEILEN[ausgang] : ZEITUNG_SPIEL[art]), werte));
   // Zeitung: Wechsel an der Tabellenspitze der eigenen Liga
   const vorne = tabelleSortiert(stand)[0]?.id;
   if (stand.spieltag >= 2 && m.fuehrer && vorne !== m.fuehrer) schlagzeile(stand, fuelle(ZEITUNG_LIGA.tabellenfuehrer, { verein: vereinsDaten(vorne).name }), { club: vorne });
@@ -269,7 +275,8 @@ export function nachDemSpiel(stand, sp, r) {
 export function neueMedienFragen(stand, r) {
   if (saisonVorbei(stand) || karriere(stand).entlassen) return;
   const m = medien(stand);
-  // Erst bestellte Sonderereignisse (nach Erfolgen), dann der Zufall
+  derbyBrief(stand, r); // ist an den Spieltag gebunden, darum zuerst
+  // Dann bestellte Sonderereignisse (nach Erfolgen), dann der Zufall
   while (m.warte?.length && !m.ereignis) neuesEreignis(stand, r, m.warte.shift());
   // Fällige Krise (passt sie gerade nicht, kommt sie am nächsten passenden Spieltag)
   for (const k of krisenTermine(stand)) if (!m.ereignis && stand.spieltag >= k.tag) neuesEreignis(stand, r, k.id);
@@ -278,6 +285,7 @@ export function neueMedienFragen(stand, r) {
   const wurf = r.zahl(); // immer würfeln, damit die Zufallsfolge gleich bleibt
   if (!m.ereignis && wurf < MEDIEN.ereignisChance) neuesEreignis(stand, r);
 }
+export function derbyBrief(stand, r) { return derbySteht(stand) ? neuesEreignis(stand, r, 'derby') : null; }
 export function torjaeger(stand) {
   let best = null;
   for (const id of ligaIds(stand)) for (const s of stand.vereine[id].kader) {

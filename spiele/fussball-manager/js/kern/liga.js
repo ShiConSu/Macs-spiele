@@ -6,11 +6,12 @@ import { niveau, startKasse, saisonPraemie } from './geld.js';
 import { weltErweitern, weltFenster, fernEntwickeln, marktwerteNeu, abstiegsKlausel, ferneLigen, grosseWelt, MODELL } from './welt.js';
 import { neuerPokal } from './pokal.js';
 import { testSpiel } from './spieltag.js';
-import { neueMedien, medienNeueSaison, sonderZustellen } from './medien.js';
+import { neueMedien, medienNeueSaison, sonderZustellen, derbyBrief } from './medien.js';
 import { neueKarriere, karriereSaisonende, anfragenVerteilen } from './karriere.js';
 import { neuesTraining, merkeSaisonstart, veraenderung } from './training.js';
 import { leereJugend, neuerJahrgang, jugendSaisonwechsel, jahrgangsUrteil } from './jugend.js';
 import { charakter } from './charakter.js';
+import { derbyPruefen } from './derby.js';
 import { zufall } from './zufall.js';
 import { fensterPruefen, vertraegeZumSaisonende, leererMarkt, angeboteErzeugen } from './transfer.js';
 import { neuerVerein, saisonwechselVerein, ligawechselVerein } from './verein.js';
@@ -90,6 +91,7 @@ export function neuesSpiel(seed = Math.floor(Math.random() * 1e9), eigen = VEREI
   stand.statistik = {}; stand.chronik = [];
   neuerPokal(stand); neueKarriere(stand); stand.medien = neueMedien(); neueRekorde(stand);
   merkeSaisonstart(stand);
+  derbyPruefen(stand);
   schreibePost(stand, 'willkommen', { verein: vereinsDaten(eigen).name, ziel: stand.ziel });
   fensterPruefen(stand);
   return stand;
@@ -326,6 +328,8 @@ export function naechsteSaison(stand) {
   saisonwechselVerein(stand);
   fensterPruefen(stand);
   angeboteErzeugen(stand); // gelistete Spieler bekommen gleich zum Sommerfenster Angebote
+  derbyPruefen(stand); // Auf- oder Abstieg: neuer Rivale, oder der alte ist wieder da
   sonderZustellen(stand); // z. B. Meisterfeier oder Aufstiegsgeschenk nach der Saison
+  derbyBrief(stand, zufall((stand.seed ^ (stand.saison * 40503)) >>> 0)); // Derby gleich am ersten Spieltag
   return true;
 }

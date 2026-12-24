@@ -19,6 +19,7 @@ import { eigenSpieltag } from './eigengewaechs.js';
 import { charakter, lageFaktor, kapitaenVon, kapitaenFaktor, kapitaenDerElf, kartenFaktoren } from './charakter.js';
 import { medien, vorDemSpiel, nachDemSpiel, neueMedienFragen } from './medien.js';
 import { rekordeSpieltag } from './rekorde.js';
+import { istDerby, derbyFouls, nachDerby } from './derby.js';
 import { ferneLigen } from './welt.js';
 import {
   vereinsDaten, eigenerVerein, spielerVon, besteElf, pruefeAufstellung, ersetzeAusfaelle, werteAus, verfuegbar, wertAuf,
@@ -63,6 +64,7 @@ export function starteSpieltag(stand) {
   if (meine) meine.moral = grundMoral(stand); // Teamgeist aus dem Trainingslager, Ereignisse und Presse
   if (meine) meine.hz = neuerPlan();
   const sp = meinSpiel(stand);
+  if (sp && istDerby(stand, sp.heim, sp.gast)) sp.hitze = derbyFouls(stand); // im Derby wird mehr gefoult
   return stand.lauf;
 }
 
@@ -306,7 +308,7 @@ function spielMinute(stand, sp, m, r, plus = 0) {
   }
   // Fouls und Karten
   const f0 = spielweise(sp.seiten[0]).foul, f1 = spielweise(sp.seiten[1]).foul;
-  if (r.zahl() < WERTE.foulJeMinute * mf * (f0 + f1) / 2) {
+  if (r.zahl() < WERTE.foulJeMinute * mf * (sp.hitze ?? 1) * (f0 + f1) / 2) {
     const i = f0 === f1 ? r.ganz(0, 1) : r.zahl() < f0 / (f0 + f1) ? 0 : 1, seite = sp.seiten[i], k = zufallsSpieler(stand, seite, r, { ST: 1, MF: 1.5, AB: 2, TW: 0.1 }, kartenFaktoren(aufPlatz(stand.vereine[seite.id], seite)));
     if (k?.s) {
       const x = r.zahl();
@@ -456,6 +458,7 @@ export function beendeSpieltag(stand) {
   // Karriere: Vertrauen des Vorstands; Anfragen anderer Vereine gelten nur bis zum ersten Spieltag
   const k = karriere(stand);
   if (!k.entlassen && k.angebote.length) k.angebote = [];
+  if (istDerby(stand, sp.heim, sp.gast)) nachDerby(stand, ich, du); // Bilanz, Wette, Reaktion des Rivalen
   nachDemSpiel(stand, sp, r); // Presse nach dem Ergebnis, Schlagzeilen
   eigenSpieltag(stand, minuten, sp.tore_liste.filter(t => t.seite === i && t.id).map(t => t.id)); // Debüt, erstes Tor, Liebling der Fans
   if (ergebnis !== 'sieg') medien(stand).moral = Math.round(medien(stand).moral * (1 + stabWert(stand, 'trost')) * 1000) / 1000; // Co-Trainer richtet das Team auf

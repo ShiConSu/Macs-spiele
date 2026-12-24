@@ -30,6 +30,7 @@ import { KOEPFE } from '../daten/nachwuchs.js';
 import { leereJugend, neuerJahrgang, koepfeErgaenzen } from './jugend.js';
 import { zufall } from './zufall.js';
 import { pruefeGesagt } from './ticker.js';
+import { pruefeDerby, derbyPruefen } from './derby.js';
 import { neueRekorde, pruefeRekorde, pruefeAkte } from './rekorde.js';
 import { WUNSCH_ARTEN } from './vorstand.js';
 import { erspielteLiga, merkeLiga } from './freischaltung.js';
@@ -83,7 +84,7 @@ function pruefeLauf(l, s) {
     if (!verlaufOk(l.druck)) return false; // Verlaufsleiste (fehlt bei älteren Spielständen)
     if (!Array.isArray(l.spiele) || l.spiele.length !== n / 2) return false;
     return l.spiele.every(sp => sp && vids.includes(sp.heim) && vids.includes(sp.gast) && Array.isArray(sp.tore) && sp.tore.every(t => ganz(t, 0, 99))
-      && (sp.nv === undefined || typeof sp.nv === 'boolean')
+      && (sp.nv === undefined || typeof sp.nv === 'boolean') && (sp.hitze === undefined || zahl(sp.hitze, 0.5, 2))
       && Array.isArray(sp.tore_liste) && sp.tore_liste.length <= 99 && sp.tore_liste.every(t => t && ganz(t.minute, 1, ende) && (t.plus === undefined || ganz(t.plus, 1, 10)) && ganz(t.seite, 0, 1) && textOk(t.name, 40)) && nachOk(sp.nach)
       && (sp.karten === undefined || (Array.isArray(sp.karten) && sp.karten.length <= 40 && sp.karten.every(k => k && ganz(k.minute, 1, ende) && ganz(k.seite, 0, 1) && ['gelb', 'rot', 'gelbrot'].includes(k.art))))
       && Array.isArray(sp.stat) && sp.stat.length === 2 && sp.stat.every(st => st && ['schuesse', 'aufsTor', 'ecken', 'gelb', 'rot'].every(k => ganz(st[k], 0, 999)) && zahl(st.besitz, 0, ende + 20))
@@ -392,6 +393,9 @@ export function pruefeStand(s) {
       neuerPokal(stand);
       if (alt) for (const tag of pokalTage(stand)) if (tag <= stand.spieltag) pokalRunde(stand);
     }
+    const derby = pruefeDerby(s.derby, vids); // Rivale (fehlt bei älteren Spielständen)
+    if (derby) stand.derby = derby; else delete stand.derby;
+    if (!derby || derby.eigen === stand.eigen && !ligaIds(stand).includes(derby.rival)) derbyPruefen(stand);
     if (umrechnen(stand)) schreibePost(stand, 'neueBetraege', {});
     return stand;
   } catch { return null; }

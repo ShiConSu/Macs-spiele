@@ -8,6 +8,7 @@ import { zeitungTests } from './tests-zeitung.js';
 import { nachwuchsTests } from './tests-nachwuchs.js';
 import { eigengewaechsTests } from './tests-eigengewaechs.js';
 import { charakterTests } from './tests-charakter.js';
+import { derbyTests } from './tests-derby.js';
 import { tickerTests } from './tests-ticker.js';
 import { minispielTests } from './tests-minispiele.js';
 import { halbzeitTests } from './tests-halbzeit.js';
@@ -652,7 +653,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   ok('Ereignis: Bedingungen werden beachtet (Bus nur vor Auswärtsspielen, Regen nur vor Heimspielen)', (() => { const B = neuesSpiel(712), z = naechstesSpielTest(B).zuhause; return z ? neuesEreignis(B, rr, 'bus') === null && !!neuesEreignis(B, rr, 'regen') : neuesEreignis(B, rr, 'regen') === null && !!neuesEreignis(B, rr, 'bus'); })());
   ok('Ereignis: Flutlicht-Ereignis nur mit Flutlicht', (() => { const F = neuesSpiel(713); if (F.verein.stadion.flutlicht) return true; return neuesEreignis(F, rr, 'flutlicht') === null; })());
   ok('Ereignis: Spielername wird eingesetzt', (() => { const F = neuesSpiel(714), e = neuesEreignis(F, rr, 'fernsehen'), s = eigenerVerein(F).kader.find(x => x.id === e.spieler); return s && F.post[0].titel === `${s.name} soll ins Fernsehen` && !F.post[0].text.includes('{'); })());
-  ok('Ereignis: alle Ereignisse haben eine gültige Standardwahl und Wirkungen', EREIGNISSE.every(e => e.wahl.length >= 2 && e.wahl[e.standard] && e.wahl.every(w => w.name && w.folge && Object.keys(w.wirkung).every(k => ['kasse', 'umsatz', 'fans', 'vertrauen', 'ruf', 'moral', 'frische', 'spielerFrische', 'heilen', 'geschenk', 'laune', ...(e.talent ? ['monate', 'verkauf'] : [])].includes(k)) && (!w.wagnis || (w.wagnis.chance > 0 && w.wagnis.chance < 1 && w.wagnis.gut && w.wagnis.schlecht && w.wagnis.folgeGut && w.wagnis.folgeSchlecht)))));
+  ok('Ereignis: alle Ereignisse haben eine gültige Standardwahl und Wirkungen', EREIGNISSE.every(e => e.wahl.length >= 2 && e.wahl[e.standard] && e.wahl.every(w => w.name && w.folge && Object.keys(w.wirkung).every(k => ['kasse', 'umsatz', 'fans', 'vertrauen', 'ruf', 'moral', 'frische', 'spielerFrische', 'heilen', 'geschenk', 'laune', ...(e.derby ? ['derby'] : []), ...(e.talent ? ['monate', 'verkauf'] : [])].includes(k)) && (!w.wagnis || (w.wagnis.chance > 0 && w.wagnis.chance < 1 && w.wagnis.gut && w.wagnis.schlecht && w.wagnis.folgeGut && w.wagnis.folgeSchlecht)))));
   // Pressekonferenz (Regeln des Mini-Games in tests-minispiele.js)
   const P7 = neuesSpiel(715), pr = neuesEreignis(P7, rr, 'phrasenschwein');
   ok('Presse: Brief mit eingesetzter Frage zum nächsten Gegner', pr && P7.post[0].nr === pr.nr && P7.post[0].text.includes('Pressesprecher schicken') && !/[{}]/.test(P7.post[0].text), P7.post[0].text);
@@ -1058,11 +1059,11 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   const T = neuesSpiel(1453); for (let i = 0; i < 4; i++) spieltagSpielen(T);
   const p = platz(T), n = ligaIds(T).length; medien(T).ereignis = null; medien(T).gesehen = [];
   ok('Ereignis-Bedingung: Bürgermeister nur oben, Krisengipfel nur unten', !!neuesEreignis(kopie(T), zufall(1), 'buergermeister') === (p <= 2) && !!neuesEreignis(kopie(T), zufall(1), 'krisengipfel') === (p >= n - 1));
-  // Über eine Saison: deutlich mehr Entscheidungen als früher (Chance 45 %), keine doppelt (Pressekonferenzen zählen extra)
+  // Über eine Saison: deutlich mehr Entscheidungen als früher (Chance 45 %), keine doppelt (Pressekonferenzen und Derbys zählen extra)
   let anzahl = 0, doppelt = false;
   for (const seed of [1460, 1461]) {
     const X = neuesSpiel(seed), ids = [];
-    while (!saisonVorbei(X)) { const vor = medien(X).ereignis?.id; spieltagSpielen(X); karriere(X).entlassen = false; const jetzt = medien(X).ereignis?.id; if (jetzt && jetzt !== vor && jetzt !== 'phrasenschwein') { if (ids.includes(jetzt)) doppelt = true; ids.push(jetzt); } }
+    while (!saisonVorbei(X)) { const vor = medien(X).ereignis?.id; spieltagSpielen(X); karriere(X).entlassen = false; const jetzt = medien(X).ereignis?.id; if (jetzt && jetzt !== vor && !['phrasenschwein', 'derby'].includes(jetzt)) { if (ids.includes(jetzt)) doppelt = true; ids.push(jetzt); } }
     anzahl += ids.length;
   }
   ok('Ereignisse: etwa 8 bis 14 je Saison, keines doppelt', anzahl >= 14 && anzahl <= 30 && !doppelt, anzahl);
@@ -1152,6 +1153,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   teil(21, () => stabTests(ok)); // Trainerstab
   teil(22, () => eigengewaechsTests(ok)); // Spieler aus der eigenen Jugend
   teil(23, () => charakterTests(ok)); // Eigenarten der Profis, Kapitän
+  teil(24, () => derbyTests(ok)); // Rivale, Derby, Wette
   zentraleTests(ok);
   zeitungTests(ok);
   nachwuchsTests(ok);

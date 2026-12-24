@@ -13,6 +13,7 @@
 // sonder: true → kommt nie zufällig, nur nach einem Erfolg (siehe daten/erfolge.js).
 // krise: true → kommt nie zufällig, sondern an einem festen Tag, höchstens einmal je Saison.
 // presse: true → Pressekonferenz, kommt an eigenen Terminen (kern/medien.js), mehrmals je Saison. {frage} passt zur Lage.
+// derby: true → Brief vor dem Derby (daten/derby.js), kommt nie zufällig. In wirkung heißt derby: Antwort auf die Stichelei.
 // spiel: Mini-Game { szene, wert, zahlen, held, glimpflich, abgebrannt }. wert und zahlen beschriften das Ergebnis in der Mail
 //        (zahlen: [Text, 1 gut / 0 neutral / -1 schlecht], Reihenfolge wie bilanz() in kern/). Je Ausgang { wirkung, folge, schlagzeile? }. Nie als standard,
 //        es muss immer Antworten ohne Mini-Game geben.
@@ -20,6 +21,7 @@
 // geschenk: { id, anteil } → Ausbau-Stufe des Stadions, der Verein zahlt nur anteil der Kosten (0 = gratis).
 
 import { TALENTBRIEFE } from './nachwuchs.js';
+import { DERBYBRIEF } from './derby.js';
 
 export const ZEITUNG = 'Grünland-Bote';
 
@@ -462,7 +464,8 @@ export const EREIGNISSE = [
       { name: 'Pressesprecher schicken', wirkung: {}, folge: 'Er sagt zwanzig Minuten lang „Kein Kommentar“. Das Schwein schläft ein.' }
     ] },
   // ---------- Briefe über Talente (daten/nachwuchs.js), immer am Ende der Liste ----------
-  ...TALENTBRIEFE
+  ...TALENTBRIEFE,
+  DERBYBRIEF
 ];
 // Pressekonferenz vor dem nächsten Spiel. Die Lage bestimmt die Frage.
 export const PRESSE_FRAGEN = {

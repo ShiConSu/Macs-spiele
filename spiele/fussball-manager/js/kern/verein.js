@@ -3,6 +3,7 @@
 import { STADION, PERSONAL, AKTIONEN } from '../daten/inhalte.js';
 import { VEREIN } from '../daten.js';
 import { zufall } from './zufall.js';
+import { derbyZuschauer, derbyFans } from './derby.js';
 import { ligaDaten, rundeGeld, bauKosten, platzSchritt, aktionPreis, gebuehr, shirtEinkauf, bestellMenge, lagerMax, preisGrenzen } from './geld.js';
 import { personal, personalKosten, stabWert, neuerStab, nutzenNeueSaison } from './stab.js';
 import { vereinsDaten, eigenerVerein, wochenGehaelter, buche, schreibePost, euro, platz, stufeVon, ligaIds } from './liga.js';
@@ -75,6 +76,7 @@ const preisFaktor = (preis, ref, e) => begrenze(Math.pow(ref / Math.max(1, preis
 
 // Zuschauer bei einem Heimspiel: Grundinteresse × Tabelle × Gegner × Fans × Preis, begrenzt durch die Plätze.
 export function zuschauer(stand, gegnerId, r, faktor = 1) {
+  faktor *= derbyZuschauer(stand, gegnerId);
   const v = stand.verein, n = ligaIds(stand).length, p = stand.spieltag === 0 ? (n + 1) / 2 : platz(stand);
   const form = 1 + 0.25 * ((n + 1) / 2 - p) / n, l = ligaDaten(stufeVon(stand)), gegner = begrenze(Math.pow(vereinsDaten(gegnerId).zuschauer / l.zuschauer, 0.2), 0.75, 1.3);
   const ausbau = (v.stadion.dach ? 1.08 : 1) * (v.stadion.flutlicht ? 1.04 : 1) * VEREIN.parkplatz[v.stadion.parkplatz ?? 0];
@@ -237,6 +239,7 @@ export function spieltagFinanzen(stand, naechstes, ergebnis, r) {
   const billig = v.preise.steh < l.steh * VEREIN.fansPreisNiedrig && v.preise.sitz < l.sitz * VEREIN.fansPreisNiedrig;
   let df = ergebnis === 'sieg' ? VEREIN.fansSieg : ergebnis === 'niederlage' ? -VEREIN.fansNiederlage : 0;
   if (naechstes.zuhause) df += zuTeuer ? -1.5 : billig ? 0.5 : 0;
+  df += derbyFans(stand, naechstes.gegner, ergebnis);
   df += VEREIN.heimFans[v.stadion.heim] + stabWert(stand, 'fans');
   df -= sponsorenFans(stand); // zwielichtige Firmen auf Trikot und Bande
   df += (VEREIN.fansStart - v.fans) * 0.03; // langsam zurück zur Mitte

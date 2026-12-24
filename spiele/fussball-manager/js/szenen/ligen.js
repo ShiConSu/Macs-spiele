@@ -1,10 +1,11 @@
 // Oberfläche für den Bereich „Liga“: eigene Liga, alle anderen Ligen und der Pokal (Rekorde, Erfolge in ruhmeshalle.js).
 // Alle Funktionen bekommen die Büro-Szene (sz) und zeichnen in deren Inhaltsbereich.
-import { text, fett, tafel, wappen, passend, umschalter, blaettern, zeile, INHALT, KNOPF_H, T, F } from '../ui.js';
+import { text, fett, tafel, wappen, passend, umschalter, blaettern, zeile, spielsymbol, INHALT, KNOPF_H, T, F } from '../ui.js';
 import { LIGEN, aufsteiger, absteiger } from '../daten/inhalte.js';
 import { vereinsDaten, tabelleSortiert, stufeVon, ligaIds, euro } from '../kern/liga.js';
 import { imPokal, rundenName, pokalTage, pokalName } from '../kern/pokal.js';
 import { pokalPraemie } from '../kern/geld.js';
+import { rivale } from '../kern/derby.js';
 import { zeichneRekorde, zeichneErfolge } from './ruhmeshalle.js';
 
 const { x: X, y: Y, b: B, h: H } = INHALT, HB = (B - 16) / 2, X2 = X + HB + 16;
@@ -15,6 +16,9 @@ export const ort = id => vereinsDaten(id).name.split(' ').at(-1);
 export function zeichneTabelle(sz) {
   ({ plan: spielplanAnsicht, andere, pokal, rekorde: zeichneRekorde, erfolge: zeichneErfolge }[sz.tabellenAnsicht] ?? liga)(sz);
 }
+
+// Name mit Flamme dahinter, wenn es der Erzrivale ist. Liefert alle Teile.
+export const rivalenName = (sz, stand, id, name) => (id === rivale(stand) ? sz.add.container(0, 0, [name, spielsymbol(sz, name.x + name.displayWidth + 16, name.y, 'derby', 20)]) : name);
 
 // Markierung links am Rand: grün = Aufstiegsplatz, rot = Abstiegsplatz.
 function zone(stand, stufe, i, n) {
@@ -31,7 +35,7 @@ export function zeichneLigatabelle(sz, stand, st, x, y, b, spalten, { zh = 30, n
     if (ich) o.push(sz.add.rectangle(x + 10, m, b - 20, zh - 2, F.flaecheHoch).setOrigin(0, 0.5).setRounded(6));
     else if (i % 2) o.push(sz.add.rectangle(x + 10, m, b - 20, zh - 2, F.flaeche, 0.5).setOrigin(0, 0.5).setRounded(6));
     if (zf !== null) o.push(sz.add.rectangle(x + 4, m, 4, zh - 8, zf).setOrigin(0, 0.5).setRounded(2));
-    o.push(text(sz, x + 44, m, `${i + 1}.`, 28, f).setOrigin(1, 0.5), wappen(sz, x + 66, m, vd, Math.min(24, zh - 4)), passend((ich ? fett : text)(sz, x + 86, m, vd.name, 28, f).setOrigin(0, 0.5), namen));
+    o.push(text(sz, x + 44, m, `${i + 1}.`, 28, f).setOrigin(1, 0.5), wappen(sz, x + 66, m, vd, Math.min(24, zh - 4)), rivalenName(sz, stand, z.id, passend((ich ? fett : text)(sz, x + 86, m, vd.name, 28, f).setOrigin(0, 0.5), namen - 24)));
     spalten.forEach(([, r, inhalt], k) => o.push((k === spalten.length - 1 ? fett : text)(sz, x + r, m, String(inhalt(z)), 28, ich ? f : k === spalten.length - 1 ? T.text : T.text2).setOrigin(1, 0.5)));
   });
   return o;
@@ -42,6 +46,7 @@ const legende = (sz, x, y, st, oben = sz.stand.ligen.length - 1) => {
     const t = text(sz, nx + 16, y, name, 24, T.leise).setOrigin(0, 0.5);
     sz.rein(sz.add.rectangle(nx, y, 4, 16, farbe).setOrigin(0, 0.5).setRounded(2), t); nx += t.width + 40;
   }
+  if (st === stufeVon(sz.stand)) sz.rein(spielsymbol(sz, nx + 6, y, 'derby', 20), text(sz, nx + 22, y, 'Rivale', 24, T.leise).setOrigin(0, 0.5));
 };
 // Eine Partie in einer Karte: Heim links, Ergebnis Mitte, Gast rechts
 function partie(sz, x, y, b, heim, gast, mitte, farbe) {
@@ -91,10 +96,10 @@ function spielplanAnsicht(sz) {
     let erg = i < s.spieltag ? '–:–' : '', farbe = T.leise;
     if (e) { const [a, g] = heim ? [e.th, e.tg] : [e.tg, e.th]; erg = `${a}:${g}`; farbe = a > g ? T.gut : a < g ? T.schlecht : T.text2; }
     sz.rein(text(sz, zx + 36, m, `${i + 1}.`, 24, T.leise).setOrigin(1, 0.5), text(sz, zx + 46, m, heim ? 'H' : 'A', 24, heim ? T.text : T.text2).setOrigin(0, 0.5),
-      wappen(sz, zx + 80, m, vereinsDaten(geg), Math.min(22, zh - 6)), passend(text(sz, zx + 98, m, ort(geg), 24, i === s.spieltag ? T.gelb : T.text).setOrigin(0, 0.5), sb - 170),
+      wappen(sz, zx + 80, m, vereinsDaten(geg), Math.min(22, zh - 6)), rivalenName(sz, s, geg, passend(text(sz, zx + 98, m, ort(geg), 24, i === s.spieltag ? T.gelb : T.text).setOrigin(0, 0.5), sb - 196)),
       fett(sz, zx + sb - 12, m, erg, 24, farbe).setOrigin(1, 0.5));
   });
-  sz.rein(text(sz, X + 24, Y + H - 18, 'H = Heimspiel, A = Auswärtsspiel', 24, T.leise).setOrigin(0, 0.5));
+  sz.rein(text(sz, X + 24, Y + H - 18, 'H = Heimspiel, A = Auswärtsspiel', 24, T.leise).setOrigin(0, 0.5), spielsymbol(sz, X + 350, Y + H - 18, 'derby', 20), text(sz, X + 366, Y + H - 18, 'Derby', 24, T.leise).setOrigin(0, 0.5));
   spieltagKarte(sz, x2, Y, b2, H);
 }
 

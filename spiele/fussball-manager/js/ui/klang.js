@@ -3,7 +3,7 @@ import { buehne } from '../kern/ticker.js';
 
 export const TONLISTE = [
   'klick', 'wechsel', 'papier', 'kasse', 'erfolg', 'fehler', 'titel', 'meister', 'sieg', 'niederlage', 'herzschlag',
-  'anpfiff', 'foulpfiff', 'halbzeitpfiff', 'abpfiff', 'schuss', 'pfosten', 'netz', 'horn', 'klatschen', 'gesang_1', 'gesang_2',
+  'anpfiff', 'foulpfiff', 'halbzeitpfiff', 'abpfiff', 'schuss', 'pfosten', 'netz', 'horn', 'klatschen', 'gesang_1', 'gesang_2', 'gesang_derby',
   ...['klein', 'mittel', 'gross'].flatMap(g => [`atmo_${g}`, `jubel_${g}`]), ...['klein', 'gross'].flatMap(g => [`raunen_${g}`, `stoehnen_${g}`, `pfiffe_${g}`, `applaus_${g}`])
 ];
 const MENGE = /^(atmo|jubel|raunen|stoehnen|pfiffe|applaus|gesang|klatschen|horn)/; // diese Töne regelt „Stadion“, alle anderen „Effekte“
@@ -63,8 +63,8 @@ export class Stadion {
   stopp() { this.uhr?.remove(); this.takt?.remove(); for (const k of this.laufend) { k.stop(); k.destroy(); } this.laufend = []; for (const k of this.s.sound.sounds.filter(x => MENGE.test(x.key))) k.stop(); }
 }
 
-// Wie laut ist es im Stadion? Führung daheim, enge Schlussphase und Pokal heben die Stimmung, Rückstand daheim drückt sie.
-export function stimmung({ tore, minute, pokal = false }) {
+// Wie laut ist es im Stadion? Führung daheim, enge Schlussphase, Pokal und Derby heben die Stimmung, Rückstand daheim drückt sie.
+export function stimmung({ tore, minute, pokal = false, derby = false }) {
   const d = tore[0] - tore[1], eng = Math.abs(d) <= 1;
-  return Math.max(0.3, Math.min(1, 0.5 + (d > 0 ? 0.12 : d < -1 ? -0.15 : 0) + (eng && minute >= 75 ? 0.2 : 0) + (eng && minute >= 88 ? 0.1 : 0) + (pokal ? 0.08 : 0)));
+  return Math.max(0.3, Math.min(1, 0.5 + (d > 0 ? 0.12 : d < -1 ? -0.15 : 0) + (eng && minute >= 75 ? 0.2 : 0) + (eng && minute >= 88 ? 0.1 : 0) + (pokal ? 0.08 : 0) + (derby ? 0.12 : 0)));
 }

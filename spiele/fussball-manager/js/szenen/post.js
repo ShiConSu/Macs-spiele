@@ -1,8 +1,9 @@
 // Oberfläche für Post und Zeitung (Bereich „Zentrale“): Briefe mit Entscheidungen zu Ereignissen, Lokalzeitung.
-import { text, fett, zahl, tafel, zeile, passend, balken, runde1, spielsymbol, schriftGroesse, INHALT, T, F } from '../ui.js';
+import { text, fett, zahl, tafel, zeile, passend, balken, runde1, spielsymbol, wappen, schriftGroesse, INHALT, T, F } from '../ui.js';
 import { POSITIONEN, WERTNAMEN } from '../daten/inhalte.js';
 import { zeichneZeitung } from './zeitung.js';
-import { eigenerVerein, euro } from '../kern/liga.js';
+import { derbyLage, rivale } from '../kern/derby.js';
+import { eigenerVerein, euro, vereinsDaten } from '../kern/liga.js';
 import { staerke } from '../kern/spieler.js';
 import { talentSchaetzung } from '../kern/jugend.js';
 import { medien, briefSpieler, ereignisDaten, entscheide, wirkungText, spielText } from '../kern/medien.js';
@@ -57,6 +58,7 @@ function briefe(sz) {
     if (mitBild) sz.rein(talentBild(sz, kopf, x + 28, oben, g, g));
     if (wer) steckbrief(sz, wer, x + 28 + (mitBild ? g + 24 : 0), oben, R - 28);
   }
+  if (frage && ereignisDaten(medien(sz.stand).ereignis.id).derby) derbyVergleich(sz, x + 28, brief.y + brief.height + 20, R - 28);
   if (p.film) zeichneErgebnis(sz, p.film, x + 16, brief.y + brief.height + 14, b - 32);
   if (frage === 'ereignis') plakat(sz, x + 16, brief.y + brief.height + 16, b - 32, U - 12 - wahl.length * (hz + 8) - 8, id => waehle(sz, id));
   wahl.forEach((w, i) => {
@@ -64,6 +66,18 @@ function briefe(sz) {
     sz.rein(zeile(sz, x + 16, yy, b - 32, hz, { hell: true, aktion: () => waehle(sz, w.id) })).wahl = w.id;
     sz.rein(passend(fett(sz, x + 32, yy + 17, w.name, 28).setOrigin(0, 0.5), b - 64), passend(text(sz, x + 32, yy + 39, w.info, 24, T.akzent).setOrigin(0, 0.5), b - 64));
   });
+}
+// Vor dem Derby: beide Vereine im Vergleich und wer vor einer Gelbsperre steht. Danach richtet sich, welche Antwort klug ist.
+function derbyVergleich(sz, x, y, rechts) {
+  const st = sz.stand, l = derbyLage(st); if (!l) return;
+  const b = rechts - x, ml = x + 250, mr = x + 420, [ich, du] = l.zuhause ? [ml, mr] : [mr, ml], g = vereinsDaten(rivale(st));
+  sz.rein(sz.add.rectangle(x - 12, y - 8, b + 24, 152, F.grund, 0.45).setOrigin(0).setRounded(10));
+  sz.rein(wappen(sz, ich, y + 18, vereinsDaten(st.eigen), 38), wappen(sz, du, y + 18, g, 38), text(sz, x + 4, y + 18, l.zuhause ? 'Heimspiel' : 'Auswärtsspiel', 24, T.text2).setOrigin(0, 0.5));
+  const reihe = (m, name, a, c, besser) => sz.rein(text(sz, x + 4, m, name, 24, T.text2).setOrigin(0, 0.5), fett(sz, ich, m, a, 28, besser > 0 ? T.gut : T.text).setOrigin(0.5), fett(sz, du, m, c, 28, besser < 0 ? T.gut : T.text).setOrigin(0.5));
+  reihe(y + 50, 'Stärke der Elf', runde1(l.staerke[0]), runde1(l.staerke[1]), l.staerke[0] - l.staerke[1]);
+  if (l.platz) reihe(y + 76, 'Tabellenplatz', `${l.platz[0]}.`, `${l.platz[1]}.`, l.platz[1] - l.platz[0]);
+  sz.rein(text(sz, x + 4, y + 102, 'Derby-Bilanz', 24, T.text2).setOrigin(0, 0.5), text(sz, x + 236, y + 102, l.bilanz, 24).setOrigin(0, 0.5));
+  sz.rein(text(sz, x + 4, y + 128, 'Nächste Gelbe = Sperre', 24, T.text2).setOrigin(0, 0.5), passend(text(sz, x + 236, y + 128, l.gelb.length ? l.gelb.join(', ') : 'niemand', 24, l.gelb.length ? T.gelb : T.text).setOrigin(0, 0.5), b - 240));
 }
 // Steckbrief, solange die Entscheidung offen ist: links die wichtigsten Angaben, rechts die Werte seiner Position, darunter ein Vergleich.
 // Talente: geschätztes Talent und bester eigener Profi. Profis: Frische, Vertrag, Marktwert und wer ihn ersetzen könnte.
