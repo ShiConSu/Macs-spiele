@@ -63,8 +63,8 @@ export const VEREIN = {
   sponsorBande: 0.3, sponsorPraemie: 0.17, flutlichtSponsor: 1.12, // Anteil am Trikotsponsor (LIGEN.sponsor); Siegprämie als Anteil des Festbetrags
   sponsorAutoNach: 2,                   // so viele Spieltage ohne Sponsor, dann unterschreibt der Assistent
   aktionAbstand: 3,                     // Spieltage zwischen zwei gleichen Aktionen
-  personalGehalt: [0, 25, 55, 105],     // Kreisliga, je Spieltag, Stufe 0–3 (höhere Ligen: LIGEN.preis)
-  coErholung: 0.03, physio: 0.25, twTrainer: 0.03, heizung: 0.02, jugend: 0.6,
+  personalGehalt: [0, 25, 55, 105],     // je Spieltag nach Können 1–3, mal LIGEN.stab (Wirkung: daten/stab.js)
+  heizung: 0.02, jugend: 0.6,
   scoutKosten: [60, 45, 30, 15], scoutFehler: [1.5, 1.2, 0.9, 0.6],
   verlaufMax: 14,
   heimspieleMax: 7                      // so viele Heimspiele merkt sich die Auslastung
@@ -86,12 +86,10 @@ export const TRAINING = {
   },
   erholungFrische: 8,                    // Schwerpunkt Erholung: so viel Frische extra
   einsatzBonus: 1.15, bankFaktor: 0.8,    // wer mindestens 45 Minuten spielt, lernt mehr
-  coFaktor: 0.1,                         // je Co-Trainer-Stufe über 1 mehr Fortschritt
   erfahrene: 0.15,                       // Jahresfortschritt für 28- bis 30-Jährige mit Training
   lagerKosten: 600, lagerEinheiten: 2, lagerTeamgeist: 3, teamgeist: 1.04,
   // Jugend
   jahrgang: 3, jugendAbstand: 5.5, jugendMax: 10, jugendAusscheiden: 19,
-  jugendFortschritt: 0.15,               // je Jugendtrainer-Stufe schneller
   einzel: { max: 3, fokus: 2.5, rest: 0.7, frische: 3 }, // Einzeltraining: gewählter Wert viel schneller, Rest etwas langsamer, kostet Frische
   mentorAb: 26, mentorMax: 3, mentorGleich: 1.5, mentorAnders: 1.25, // Pate aus dem Profikader (gleiche Position wirkt stärker)
   sichtungKosten: 500, sichtungKandidaten: 3, sichtungBonus: 0.8, // Sichtungstag (Kreisliga), Kandidaten etwas besser als der Jahrgang

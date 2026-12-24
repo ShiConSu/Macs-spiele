@@ -1,4 +1,6 @@
 // Selbsttest der Spielregeln. Läuft im Browser über window.__spiel.selbsttest und in Node (node kern/tests.js).
+import { stabWert } from './stab.js';
+import { stabTests } from './tests-stab.js';
 import { weltTests } from './tests-welt.js';
 import { zentraleTests } from './tests-zentrale.js';
 import { zeitungTests } from './tests-zeitung.js';
@@ -37,7 +39,7 @@ import { ERFOLGE } from '../daten/erfolge.js';
 import { einzel, einzelWerte, setzeEinzel, entferneEinzel } from './training.js';
 import { jugend, setzeMentor, mentorKandidaten, sichtung, sichtungMoeglich, sichtungsKosten, waehleKandidat, jugendSpiel } from './jugend.js';
 import { VORSTAND } from '../daten.js';
-import { preisGrenzen, bauKosten, bestellMenge, shirtEinkauf, personalLohn, aktionPreis, lagerPreis, pokalPraemie, pleiteBei, startKasse, zielGeld, vorstandGeld, rundeGeld, niveau, platzSchritt } from './geld.js';
+import { preisGrenzen, bauKosten, bestellMenge, shirtEinkauf, stabLohn, aktionPreis, lagerPreis, pokalPraemie, pleiteBei, startKasse, zielGeld, vorstandGeld, rundeGeld, niveau, platzSchritt } from './geld.js';
 import { ELF_VORSPRUNG, neuerKader } from './welt.js';
 import { alleNamen, leererMarkt } from './transfer.js';
 import { startLigen, vereinsDaten } from './liga.js';
@@ -353,12 +355,12 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   const opferP = bankP[0], muede = bankP[1]; meineSeite(P).neueVerletzte.push({ id: opferP.id, dauer: 4 }); muede.frische = 50;
   const kP = P.kasse; beendeSpieltag(P);
   ok('Personal: Physio verkürzt Verletzungen (4 → 1 Spieltag)', opferP.verletzt === 1);
-  ok('Personal: Co-Trainer lässt Spieler schneller erholen', muede.frische === Math.min(100, Math.round(50 + 50 * (WERTE.erholung + 2 * VEREIN.coErholung) + WERTE.bankErholung)), muede.frische);
+  ok('Personal: Co-Trainer lässt Spieler schneller erholen', muede.frische === Math.min(100, Math.round(50 + 50 * (WERTE.erholung + stabWert({ verein: { personal: { co: 3 }, stab: {}, zaehler: 0 } }, 'erholung')) + WERTE.bankErholung)), muede.frische);
   // Frische: Erholung je Woche als Anteil der fehlenden Frische, Belastbarkeit aus Tempo und Kraft
   const dauer = (tmp, kra) => { const x = { frische: 100, werte: { tmp, kra } }; for (let i = 0; i < 15; i++) { nachEinsatz(x, 90); erholen(x); } return x.frische; };
   ok('Frische: Wer jede Woche durchspielt, pendelt sich ein (statt auf 40 % zu fallen), robuste Spieler höher', dauer(10, 10) >= 70 && dauer(10, 10) <= 85 && dauer(18, 18) > dauer(10, 10) && dauer(3, 3) < dauer(10, 10) && dauer(3, 3) > WERTE.frischeMin, [dauer(3, 3), dauer(10, 10), dauer(18, 18)]);
   ok('Frische (Gegenprobe): Belastung reicht von 0,7 (Tempo/Kraft 20) bis 1,3 (1)', Math.abs(belastung({ werte: { tmp: 20, kra: 20 } }) - 0.7) < 1e-9 && Math.abs(belastung({ werte: { tmp: 1, kra: 1 } }) - 1.3) < 1e-9);
-  ok('Personal: Gehälter des Personals werden gebucht', P.buchungen.some(b => b.art === 'personal' && b.betrag === -personalKosten(P)) && personalKosten(P) === 3 * personalLohn(0, 3));
+  ok('Personal: Gehälter des Personals werden gebucht', P.buchungen.some(b => b.art === 'personal' && b.betrag === -personalKosten(P)) && personalKosten(P) === 3 * stabLohn(0, 3));
   const fremdP = Object.values(P.vereine).find(v => v.id !== P.eigen).kader[0], ksc = P.kasse; scoute(P, fremdP);
   ok('Personal: Profi-Scout kostet weniger', P.kasse === ksc - VEREIN.scoutKosten[3]);
   const P0 = neuesSpiel(94); starteSpieltag(P0); const b0 = eigenerVerein(P0).kader.find(s => !eigenerVerein(P0).aufstellung.includes(s.id)); meineSeite(P0).neueVerletzte.push({ id: b0.id, dauer: 4 }); setzePersonal(P0, 'physio', 0); beendeSpieltag(P0);
@@ -1137,6 +1139,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   teil(18, () => weltTests(ok));
   teil(19, () => tickerTests(ok)); // Ticker, Wappen, Tonliste
   teil(20, () => minispielTests(ok)); // Krisen als Mini-Games
+  teil(21, () => stabTests(ok)); // Trainerstab
   zentraleTests(ok);
   zeitungTests(ok);
   return t;

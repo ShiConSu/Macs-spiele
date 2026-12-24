@@ -3,7 +3,8 @@
 import { STADION, PERSONAL, AKTIONEN, BRANCHEN, BRANCHEN_REGION, BRANCHEN_LAND, SPONSOR_PLAETZE, NAMEN_ANFANG, NAMEN_ENDE, SPERRE } from '../daten/inhalte.js';
 import { VEREIN } from '../daten.js';
 import { zufall } from './zufall.js';
-import { ligaDaten, rundeGeld, bauKosten, platzSchritt, personalLohn, aktionPreis, gebuehr, shirtEinkauf, bestellMenge, lagerMax, preisGrenzen } from './geld.js';
+import { ligaDaten, rundeGeld, bauKosten, platzSchritt, aktionPreis, gebuehr, shirtEinkauf, bestellMenge, lagerMax, preisGrenzen } from './geld.js';
+import { personal, personalKosten, stabWert, neuerStab, nutzenNeueSaison } from './stab.js';
 import { vereinsDaten, eigenerVerein, wochenGehaelter, buche, schreibePost, euro, platz, stufeVon, ligaIds } from './liga.js';
 
 const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -13,6 +14,7 @@ export const ausbauDef = id => STADION.find(a => a.id === id);
 export const aktionDef = id => AKTIONEN.find(a => a.id === id);
 
 // ---------- Anfang ----------
+const START_PERSONAL = () => Object.fromEntries(PERSONAL.map(p => [p.id, p.id === 'co' ? 1 : 0]));
 export function neuerVerein(stand) {
   const r = zufall((stand.seed ^ 0x5eed) >>> 0), st = stufeVon(stand), vd = vereinsDaten(stand.eigen);
   const anhang = vd.stufe === st ? vd.zuschauer : mische(vd.zuschauer, ligaDaten(st).zuschauer, 0.5), plaetze = startPlaetze(anhang, st);
@@ -23,7 +25,7 @@ export function neuerVerein(stand) {
     preise: uebliche(stand), lager: bestellMenge(st), autoBestellen: true,
     fans: VEREIN.fansStart, aktion: '', aktionZuletzt: Object.fromEntries(AKTIONEN.map(a => [a.id, -99])),
     sponsoren: { haupt: null, bande1: null, bande2: null }, sponsorAngebote: { haupt: [], bande1: [], bande2: [] }, sponsorLeer: { haupt: 0, bande1: 0, bande2: 0 },
-    personal: Object.fromEntries(PERSONAL.map(p => [p.id, p.id === 'co' ? 1 : 0])), verlauf: [], sponsorNr: 0, zaehler: 0, heimspiele: []
+    personal: START_PERSONAL(), stab: neuerStab(START_PERSONAL()), verlauf: [], sponsorNr: 0, zaehler: 0, heimspiele: []
   };
   stand.verein = v;
   // Der alte Hauptsponsor bleibt eine Saison, für die Banden gibt es gleich Angebote
@@ -173,14 +175,9 @@ export function aktionPlanen(stand, id) {
 }
 
 // ---------- Personal ----------
-export const personal = (stand, id) => stand.verein?.personal?.[id] ?? (id === 'co' ? 1 : 0);
-export function setzePersonal(stand, id, stufe) {
-  if (!PERSONAL.some(p => p.id === id) || ![0, 1, 2, 3].includes(stufe)) return false;
-  stand.verein.personal[id] = stufe;
-  return true;
-}
-export const personalKosten = stand => PERSONAL.reduce((a, p) => a + personalLohn(stufeVon(stand), personal(stand, p.id)), 0);
-export const scoutKosten = stand => gebuehr(stufeVon(stand), VEREIN.scoutKosten[personal(stand, 'scout')]);
+// Leute, Aufträge und Gehälter stehen in stab.js.
+export { personal, setzePersonal, personalKosten } from './stab.js';
+export const scoutKosten = stand => gebuehr(stufeVon(stand), VEREIN.scoutKosten[personal(stand, 'scout')] * Math.max(0.3, 1 - stabWert(stand, 'berichte')));
 export const scoutFehler = stand => VEREIN.scoutFehler[personal(stand, 'scout')];
 
 // ---------- Sponsoren ----------
@@ -277,7 +274,7 @@ export function spieltagFinanzen(stand, naechstes, ergebnis, r) {
   const billig = v.preise.steh < l.steh * VEREIN.fansPreisNiedrig && v.preise.sitz < l.sitz * VEREIN.fansPreisNiedrig;
   let df = ergebnis === 'sieg' ? VEREIN.fansSieg : ergebnis === 'niederlage' ? -VEREIN.fansNiederlage : 0;
   if (naechstes.zuhause) df += zuTeuer ? -1.5 : billig ? 0.5 : 0;
-  df += VEREIN.heimFans[v.stadion.heim];
+  df += VEREIN.heimFans[v.stadion.heim] + stabWert(stand, 'fans');
   df += (VEREIN.fansStart - v.fans) * 0.03; // langsam zurück zur Mitte
   v.fans = Math.round(begrenze(v.fans + df, 0, 100) * 10) / 10;
   bauFortschritt(stand);
@@ -298,6 +295,7 @@ export function saisonwechselVerein(stand) {
     if (s && s.bis < stand.saison) { v.sponsoren[slot] = null; v.sponsorAngebote[slot] = []; }
   }
   sponsorenPruefen(stand, r);
+  nutzenNeueSaison(stand);
   v.aktion = '';
   const z = ligaDaten(stufeVon(stand)).zuschauer; // Zuschauerstamm wächst langsam Richtung Ligaschnitt, große Vereine verlieren nur wenig
   v.anhang = mische(v.anhang, z, v.anhang < z ? VEREIN.anhangSaison : VEREIN.anhangSaison / 4);

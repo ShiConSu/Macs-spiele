@@ -1,11 +1,11 @@
 // Oberfläche für Training, Einzeltraining und Jugend (Bereich „Team“).
 // Alle Funktionen bekommen die Büro-Szene (sz) und zeichnen in deren Inhaltsbereich.
 import { text, fett, zahl, knopf, tafel, zeile, position, umschalter, balken, passend, fensterRahmen, runde1, FENSTER, INHALT, KNOPF_H, T, F, K } from '../ui.js';
-import { POSITIONEN, STUFEN, WERTNAMEN } from '../daten/inhalte.js';
+import { POSITIONEN, WERTNAMEN } from '../daten/inhalte.js';
 import { TRAINING, TRANSFER } from '../daten.js';
 import { eigenerVerein, euro, spielerVon } from '../kern/liga.js';
 import { staerke } from '../kern/spieler.js';
-import { personal } from '../kern/verein.js';
+import { personal, personVon } from '../kern/stab.js';
 import { training, stammIntensitaet, setzeTraining, trainingslager, lagerMoeglich, lagerKosten, fortschritt, veraenderung, einzel, einzelWerte, setzeEinzel, entferneEinzel } from '../kern/training.js';
 import { jugend, hochziehen, entlassen, talentSchaetzung, mentorKandidaten, setzeMentor, sichtung, sichtungMoeglich, sichtungsKosten, waehleKandidat } from '../kern/jugend.js';
 import { zufall } from '../kern/zufall.js';
@@ -163,7 +163,7 @@ function jugendAnsicht(sz) {
   sz.rein(tafel(sz, X, Y, B, H));
   const kand = j.sichtung?.saison === s.saison ? j.sichtung.kandidaten : [];
   if (kand.length) return sichtungstag(sz, kand, j);
-  sz.rein(fett(sz, X + 24, Y + 30, j.spieler.length ? `${j.spieler.length} Talente, Trainer: ${STUFEN[personal(s, 'jugend')]}` : 'Keine Talente in der Jugend', 36).setOrigin(0, 0.5));
+  sz.rein(fett(sz, X + 24, Y + 30, j.spieler.length ? `${j.spieler.length} Talente, Trainer: ${personal(s, 'jugend') ? personVon(s, 'jugend')?.name ?? 'im Amt' : 'keiner'}` : 'Keine Talente in der Jugend', 36).setOrigin(0, 0.5));
   const aj = j.spieler.length < TRAINING.jugendSpielMin ? `Die A-Jugend spielt erst ab ${TRAINING.jugendSpielMin} Talenten.` : `A-Jugend: ${b[0]} Siege, ${b[1]} Remis, ${b[2]} Niederlagen` + (l ? `, zuletzt ${l.th}:${l.tg}` : '');
   sz.rein(passend(text(sz, X + 24, Y + 58, aj, 28, T.text2).setOrigin(0, 0.5), 620));
   const m = sichtungMoeglich(s), fertig = j.sichtung?.saison === s.saison;
