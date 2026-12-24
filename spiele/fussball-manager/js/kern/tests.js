@@ -18,8 +18,8 @@ import { istHalbzeit, laufVorbei, nachspielzeit, verlaengerung, minutenText, tor
 import { starteSpieltag, naechsteMinute, beendeSpieltag, spieltagSpielen, testSpiel, meinSpiel, meineSeite, bankVon, wechsle, halbzeitAnsprache, tabelleLive, setzeLaufTaktik, kabinenBild } from './spieltag.js';
 import { WERTE, TRANSFER, VEREIN } from '../daten.js';
 import { kapazitaet, zuschauer as zuschauerVon, setzePreis, bauen, bestellen, spieltagFinanzen, saisonwechselVerein, setzePersonal, aktionPlanen, personalKosten, auslastung, ausbauNutzen } from './verein.js';
-import { sponsorAnnehmen, angebote, zwielichtig, wunschVon, sponsorenSpieltag, sponsorenGeld, sponsorenFans, sponsorenPruefen, vertragsEnde } from './sponsoren.js';
-import { FIRMEN, WUENSCHE, ZWIELICHT, FIRMENZEICHEN } from '../daten/sponsoren.js';
+import { sponsorAnnehmen, angebote, zwielichtig, wunschVon, sponsorenSpieltag, sponsorenGeld, sponsorenFans, sponsorenPruefen, vertragsEnde, nachfordern, pokerChance, kannNachfordern, POKER } from './sponsoren.js';
+import { FIRMEN, WUENSCHE, ZWIELICHT, FIRMENZEICHEN, ANTWORTEN } from '../daten/sponsoren.js';
 import { BRANCHEN, BRANCHEN_REGION, BRANCHEN_LAND } from '../daten/inhalte.js';
 import { fenster, marktListe, schaetzung, scoute, istGescoutet, gehaltsWunsch, bieten, verlaengern, setzeAufListe, angeboteErzeugen, angebotAnnehmen, angebotAblehnen, absageGrund, unverkaeuflich, besitzer, ablose } from './transfer.js';
 import { speichern, laden, loeschen, alleplaetze, exportText, importText } from './speicher.js';
@@ -377,6 +377,20 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   ok('Sponsor: zwielichtige Firma kostet Fans', Zw.verein.fans === f0 - VEREIN.zwielicht.fans.bande && sponsorenFans(Zw) > 0 && sponsorenFans(neuesSpiel(98)) === 0);
   const Br = neuesSpiel(98), l1 = Br.verein.sponsoren.haupt.laune; medien(Br).ereignis = null; neuesEreignis(Br, zufall(1), 'trikotdesign'); entscheide(Br, 0);
   ok('Sponsorbrief: die Antwort ändert die Laune des Hauptsponsors', Br.verein.sponsoren.haupt.laune === l1 + 12);
+  // Nachfordern: über viele Karrieren trifft die angezeigte Chance zu
+  const zaehle = id => { const z = { ja: 0, nein: 0, weg: 0, soll: 0 }; for (let i = 0; i < 400; i++) { const s = kopie(sv0); s.seed = i * 7717; const a = s.verein.sponsorAngebote.bande1[1]; z.soll += pokerChance(s, a, id); z[nachfordern(s, 'bande1', a.nr, id).art]++; } return z; };
+  const sv0 = neuesSpiel(98), zw = zaehle('wenig'), zv = zaehle('viel');
+  ok('Nachfordern: Ausgang passt zur angezeigten Chance; wenig verliert nie, viel verliert das Angebot', Math.abs(zw.ja - zw.soll) < 40 && Math.abs(zv.ja - zv.soll) < 40 && zw.weg === 0 && zw.nein > 0 && zv.nein === 0 && zv.weg > 0, { zw, zv });
+  const poker = (id, art) => { for (let i = 0; i < 200; i++) { const s = kopie(sv0); s.seed = i * 7717; const a = s.verein.sponsorAngebote.bande1[1], vor = a.betrag, e = nachfordern(s, 'bande1', a.nr, id); if (e.art === art) return { s, a, vor }; } };
+  const pj = poker('viel', 'ja'), pw = poker('viel', 'weg');
+  ok('Nachfordern: ja bringt mehr Geld, dann ist Schluss mit Verhandeln, auch bei den anderen Firmen', pj.a.betrag === rundeGeld(pj.vor * 1.35) && !kannNachfordern(pj.s, 'bande1') && kannNachfordern(pj.s, 'bande2') && pj.s.verein.sponsorAngebote.bande1.every(a => !nachfordern(pj.s, 'bande1', a.nr, 'wenig').ok));
+  sponsorAnnehmen(pj.s, 'bande1', pj.a.nr);
+  ok('Nachfordern: die Firma startet ungeduldiger, aber über der Kürzungsgrenze', pj.s.verein.sponsoren.bande1.laune === VEREIN.sponsorLaune.start - 22 && POKER.every(p => VEREIN.sponsorLaune.start - p.laune > VEREIN.sponsorLaune.kuerztUnter));
+  pw.s.verein.sponsorAngebote.bande1[0].name = 'Inkasso Test'; const pwL = importText(exportText(pw.s)); for (let i = 0; i < 2; i++) sponsorenPruefen(pw.s, zufall(i));
+  ok('Nachfordern: verlorenes Angebot fehlt auch nach dem Laden, der Assistent nimmt die übrige seriöse Firma', pwL.ok && pwL.stand.verein.sponsorAngebote.bande1.length === 2 && !kannNachfordern(pwL.stand, 'bande1') && pw.s.verein.sponsoren.bande1 && !zwielichtig(pw.s.verein.sponsoren.bande1.name));
+  const Ch = kopie(sv0), ca = Ch.verein.sponsorAngebote.bande1[1], c0 = pokerChance(Ch, ca, 'mittel'); Ch.verein.fans = 95; const c1 = pokerChance(Ch, ca, 'mittel'); ca.treu = true;
+  ok('Nachfordern: zufriedene Fans und Treue erhöhen die Chance', c1 > c0 && pokerChance(Ch, ca, 'mittel') > c1);
+  ok('Nachfordern: jeder Wunsch hat eigene Antworten', Object.keys(WUENSCHE).every(w => ANTWORTEN[w]?.ja && ANTWORTEN[w]?.weg));
   const Alt = kopie(neuesSpiel(98)); for (const k of ['laune', 'gekuerzt', 'zuletzt']) delete Alt.verein.sponsoren.haupt[k];
   const altS = importText(exportText(Alt)), Boese = kopie(neuesSpiel(98)); Boese.verein.sponsoren.haupt.laune = 'super';
   const Neu = kopie(neuesSpiel(98)); Neu.verein.sponsoren.haupt.laune = 33.5; Neu.verein.sponsoren.haupt.gekuerzt = true; const neuS = importText(exportText(Neu));

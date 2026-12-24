@@ -13,9 +13,10 @@ import { zeichneVorstand } from './vorstand.js';
 import { zeichneStab } from './stab.js';
 import { leuteBild, buchhalterBild, spruch } from './leute.js';
 import { vereinsDaten, eigenerVerein, wochenGehaelter, saisonFinanzen, euro, stufeVon } from '../kern/liga.js';
+import { oeffneSponsorfenster, ART } from './sponsorfenster.js';
 import { firmenlogo } from '../ui/firmenlogo.js';
 import {
-  PLAETZE, platzName, sponsorAnnehmen, zwielichtig, wunschName, wunschText, festBetrag, siegPraemie, saisonWert, launeStufe, launeFolge
+  PLAETZE, platzName, zwielichtig, wunschName, wunschText, festBetrag, siegPraemie, saisonWert, launeStufe, launeFolge
 } from '../kern/sponsoren.js';
 import {
   kapazitaet, zuschauer, bauen, naechsteStufe, setzePreis, bestellen, aktionPlanen, aktionMoeglich,
@@ -26,7 +27,6 @@ const { x: X, y: Y, b: B, h: H, r: R } = INHALT, HB = (B - 16) / 2, X2 = X + HB 
 export const ANSICHTEN = [['finanzen', 'Finanzen'], ['sponsoren', 'Sponsoren'], ['stadion', 'Stadion'], ['fans', 'Fans'], ['personal', 'Personal'], ['vorstand', 'Vorstand']];
 const plus = w => (w > 0 ? '+' : '') + euro(w);
 const farbe = w => (w < 0 ? T.schlecht : w > 0 ? T.gut : T.text2);
-const ART = { sicher: 'Sicher', ausgewogen: 'Ausgewogen', erfolg: 'Viel bei Sieg' };
 const tausend = n => n.toLocaleString('de-DE');
 
 // Nächstes Heimspiel (für die Zuschauerschätzung)
@@ -105,14 +105,15 @@ function sponsorVertrag(sz, slot, y, h) {
 function sponsorAngebote(sz, slot, y, h) {
   const st = sz.stand, v = st.verein, rest = Math.max(1, VEREIN.sponsorAutoNach - v.sponsorLeer[slot]), b = 330;
   sz.rein(text(sz, X + 24, y + 34, platzName(slot).replace(/ \(.*/, ''), 24, T.text2).setOrigin(0, 0.5), fett(sz, X + 24, y + 64, 'Platz ist frei', 28, T.gelb).setOrigin(0, 0.5));
-  sz.rein(text(sz, X + 24, y + 88, `Der Assistent wählt\nin ${rest} ${rest === 1 ? 'Spieltag' : 'Spieltagen'} das\nausgewogene Angebot.`, 24, T.leise));
+  sz.rein(text(sz, X + 24, y + 88, `Der Assistent wählt\nin ${rest} ${rest === 1 ? 'Spieltag' : 'Spieltagen'} ${v.sponsorAngebote[slot].some(a => a.art === 'ausgewogen') ? 'das\nausgewogene' : 'ein'} Angebot.`, 24, T.leise));
   v.sponsorAngebote[slot].forEach((a, j) => {
     const x = X + 220 + j * (b + 8), yy = y + 10, dunkel = zwielichtig(a.name);
-    sz.rein(zeile(sz, x, yy, b, h - 20, { aktion: aktion(sz, () => sponsorAnnehmen(st, slot, a.nr)) })).angebot = a.nr;
+    sz.rein(zeile(sz, x, yy, b, h - 20, { aktion: () => oeffneSponsorfenster(sz, slot, a.nr) })).angebot = a.nr;
     sz.rein(firmenlogo(sz, x + 38, yy + 36, a.name, 48));
     sz.rein(passend(fett(sz, x + 74, yy + 24, a.name, 28).setOrigin(0, 0.5), b - 88));
     sz.rein(text(sz, x + 74, yy + 48, `${ART[a.art]}, ${a.laufzeit} ${a.laufzeit === 1 ? 'Saison' : 'Saisons'}`, 24, T.text2).setOrigin(0, 0.5));
-    if (a.treu) sz.rein(fett(sz, x + b - 14, yy + 82, 'Treuebonus', 24, T.gut).setOrigin(1, 0.5));
+    const marke = a.poker === 'ja' ? 'ausgehandelt' : a.treu ? 'Treuebonus' : '';
+    if (marke) sz.rein(fett(sz, x + b - 14, yy + 82, marke, 24, T.gut).setOrigin(1, 0.5));
     sz.rein(passend(text(sz, x + 14, yy + 82, dunkel ? 'Zwielichtig' : `Wunsch: ${wunschName(a.name)}`, 24, dunkel ? T.schlecht : T.text).setOrigin(0, 0.5), b - 28));
     sz.rein(passend(text(sz, x + 14, yy + 102, dunkel ? `Fans −${VEREIN.zwielicht.fans[slot === 'haupt' ? 'haupt' : 'bande']} sofort, danach langsam weniger` : wunschText(st, a.name), 24, T.text2).setOrigin(0, 0.5), b - 28));
     sz.rein(passend(text(sz, x + 14, yy + 126, `${euro(a.betrag)} je Spieltag, ${euro(a.praemie)} je Sieg`, 24, T.text).setOrigin(0, 0.5), b - 28));
