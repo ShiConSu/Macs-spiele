@@ -1118,9 +1118,9 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   ok('Sonderereignis: zum Saisonstart wird das erste bestellte Ereignis zugestellt', medien(W1).ereignis?.id === 'meisterfeier' && medien(W1).warte.length === 1);
   medienNeueSaison(W1, true);
   ok('Sonderereignis: beim Vereinswechsel verfallen bestellte Ereignisse', medien(W1).warte.length === 0);
-  // Presse: dreimal je Saison, je Saisonabschnitt einmal, nie dieselbe Frage zweimal hintereinander
+  // Presse: einmal je Saisonhälfte, nie dieselbe Frage zweimal hintereinander
   const tage = [1507, 1508, 1509].map(seed => { const P = neuesSpiel(seed), da = []; let nr = 0; while (!saisonVorbei(P)) { const e = medien(P).ereignis; if (e?.id === 'phrasenschwein' && e.nr !== nr) { nr = e.nr; da.push([P.spieltag, medien(P).presseFrage]); } spieltagSpielen(P); karriere(P).entlassen = false; } return { n: P.plan.length, da }; });
-  ok('Presse: drei Pressekonferenzen je Saison, in jedem Drittel eine, die Frage wechselt', tage.every(({ n, da }) => da.length === 3 && da.every(([t], i) => t >= n * i / 3 && t < n * (i + 1) / 3) && da[0][1] !== da[1][1] && da[1][1] !== da[2][1]), tage);
+  ok('Presse: zwei Pressekonferenzen je Saison, in jeder Hälfte eine, die Frage wechselt', tage.every(({ n, da }) => da.length === 2 && da.every(([t], i) => t >= n * i / 2 && t < n * (i + 1) / 2) && da[0][1] !== da[1][1]), tage);
   ok('Presse: direkt nach einer Pressekonferenz ist keine neue fällig', (() => { const P = neuesSpiel(1510); P.spieltag = 1; medien(P).presseZuletzt = 1; return !presseFaellig(P); })());
   const PA = neuesSpiel(1511); Object.assign(medien(PA), { presse: { nr: 1, lage: 'normal', gegner: 'x', antwort: '' }, gegnerMoral: 1 }); const pi = importText(exportText(PA));
   ok('Presse: alte Spielstände mit offener Pressefrage laden weiter', pi.ok && pi.stand.medien.presse === undefined, pi.grund);
