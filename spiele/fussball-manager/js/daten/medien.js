@@ -22,6 +22,7 @@
 
 import { TALENTBRIEFE } from './nachwuchs.js';
 import { DERBYBRIEF } from './derby.js';
+import { FORTSETZUNGEN } from './fortsetzungen.js';
 
 export const ZEITUNG = 'Grünland-Bote';
 
@@ -466,7 +467,9 @@ export const EREIGNISSE = [
     ] },
   // ---------- Briefe über Talente (daten/nachwuchs.js), immer am Ende der Liste ----------
   ...TALENTBRIEFE,
-  DERBYBRIEF
+  DERBYBRIEF,
+  // Fortsetzungen früherer Entscheidungen (daten/fortsetzungen.js), kommen nie zufällig
+  ...FORTSETZUNGEN
 ];
 // Pressekonferenz vor dem nächsten Spiel. Die Lage bestimmt die Frage.
 export const PRESSE_FRAGEN = {

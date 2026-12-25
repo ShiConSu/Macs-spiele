@@ -141,6 +141,10 @@ export const MEDIEN = {
   presseJeSaison: 2,     // Pressekonferenzen je Saison (Mini-Game), eine je Hälfte, möglichst vor Spitzenspiel, Kellerduell, Serie, klarem Favoriten oder Außenseiter
   favorit: 1.5,          // so viel stärker (Schnitt der besten Elf) gilt als klarer Favorit
   geld: 0.3,             // Beträge der Ereignisse (daten/medien.js) mal diesem Wert gelten in der Kreisliga
+  geschichteOefter: 3,   // so viel öfter kommen Briefe, deren Antwort ein Nachspiel haben kann
+  geschichtePause: 4,    // so viele Saisons, bis sich dieselbe Fortsetzung wiederholen darf
+  geschichteWarten: 6,   // so viele Spieltage wartet eine fällige Fortsetzung auf Platz in der Post, danach entfällt sie
+  geschichtenMax: 6,     // so viele Fortsetzungen können gleichzeitig unterwegs sein
   zeitungMax: 80         // so viele Schlagzeilen bleiben im Archiv
 };
 

@@ -9,6 +9,7 @@ import { nachwuchsTests } from './tests-nachwuchs.js';
 import { eigengewaechsTests } from './tests-eigengewaechs.js';
 import { charakterTests } from './tests-charakter.js';
 import { derbyTests } from './tests-derby.js';
+import { fortsetzungTests } from './tests-fortsetzung.js';
 import { feiernTests } from './tests-feiern.js';
 import { trainerTests } from './tests-trainer.js';
 import { prestigeTests } from './tests-prestige.js';
@@ -1066,7 +1067,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   let anzahl = 0, doppelt = false;
   for (const seed of [1460, 1461]) {
     const X = neuesSpiel(seed), ids = [];
-    while (!saisonVorbei(X)) { const vor = medien(X).ereignis?.id; spieltagSpielen(X); karriere(X).entlassen = false; const jetzt = medien(X).ereignis?.id; if (jetzt && jetzt !== vor && !['phrasenschwein', 'derby'].includes(jetzt)) { if (ids.includes(jetzt)) doppelt = true; ids.push(jetzt); } }
+    while (!saisonVorbei(X)) { const vor = medien(X).ereignis?.id; spieltagSpielen(X); karriere(X).entlassen = false; const jetzt = medien(X).ereignis?.id; if (jetzt && jetzt !== vor && !['phrasenschwein', 'derby'].includes(jetzt) && !EREIGNISSE.find(x => x.id === jetzt).fortsetzung) { if (ids.includes(jetzt)) doppelt = true; ids.push(jetzt); } }
     anzahl += ids.length;
   }
   ok('Ereignisse: etwa 8 bis 14 je Saison, keines doppelt', anzahl >= 14 && anzahl <= 30 && !doppelt, anzahl);
@@ -1159,7 +1160,8 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   teil(24, () => prestigeTests(ok)); // Prestige des Vereins
   teil(25, () => derbyTests(ok)); // Rivale, Derby, Wette
   teil(26, () => feiernTests(ok)); // Feiern, Finale, Spielende
-  teil(27, () => trainerTests(ok)); // Der eigene Trainer: Typen und Wirkungen
+  teil(27, () => fortsetzungTests(ok)); // Briefe mit Fortsetzung
+  teil(28, () => trainerTests(ok)); // Der eigene Trainer: Typen und Wirkungen
   zentraleTests(ok);
   zeitungTests(ok);
   nachwuchsTests(ok);

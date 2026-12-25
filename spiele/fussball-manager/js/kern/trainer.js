@@ -28,5 +28,6 @@ export function anrede(stand, text) {
   if (!trainer(stand)?.frau) return text;
   return text.replace(/(^|, |\. |„)Trainer(?=[ ,.:!?“]|$)(?! und Mannschaft)/g, '$1Trainerin')
     .replace(/über den Trainer\b/g, 'über die Trainerin')
-    .replace(/\bals Trainer\b/g, 'als Trainerin').replace(/^Der Trainer privat/, 'Die Trainerin privat').replace(/klatscht der Trainer\b/, 'klatscht die Trainerin').replace(/^Trainer und Mannschaft/, 'Trainerin und Mannschaft');
+    .replace(/\bals Trainer\b/g, 'als Trainerin').replace(/^Der Trainer privat/, 'Die Trainerin privat').replace(/klatscht der Trainer\b/, 'klatscht die Trainerin').replace(/^Trainer und Mannschaft/, 'Trainerin und Mannschaft')
+    .replace(/\b([Ll]ieb|Wert|Nass)er Trainer\b/g, '$1e Trainerin').replace(/\bmein (liebe Trainerin)/g, 'meine $1').replace(/\bHallo Trainer\b/g, 'Hallo Trainerin').replace(/\bfür den Trainer\b/g, 'für die Trainerin');
 }
