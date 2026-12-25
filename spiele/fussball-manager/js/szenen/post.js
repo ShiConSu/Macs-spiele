@@ -3,7 +3,7 @@ import { text, fett, zahl, tafel, zeile, passend, balken, runde1, spielsymbol, w
 import { POSITIONEN, WERTNAMEN } from '../daten/inhalte.js';
 import { zeichneZeitung } from './zeitung.js';
 import { derbyLage, rivale } from '../kern/derby.js';
-import { eigenerVerein, euro, vereinsDaten } from '../kern/liga.js';
+import { eigenerVerein, euro, vereinsDaten, berichtKurz } from '../kern/liga.js';
 import { staerke } from '../kern/spieler.js';
 import { talentSchaetzung } from '../kern/jugend.js';
 import { medien, briefSpieler, ereignisDaten, entscheide, wirkungText, spielText, hatNachspiel, wahlName } from '../kern/medien.js';
@@ -13,10 +13,16 @@ import { leuteBild, vorstandsBild } from './leute.js';
 import { plakat, starteFilm, zeichneFilmrahmen, zeichneErgebnis } from './krisenpost.js';
 
 const { x: X, y: Y, b: B, h: H, r: R, u: U } = INHALT;
-export const POST_ANSICHTEN = [['briefe', 'Post'], ['zeitung', 'Zeitung']];
+export const POST_ANSICHTEN = [['briefe', 'Post'], ['berichte', 'Wochenberichte'], ['zeitung', 'Zeitung']];
 export const BRIEFE_JE_SEITE = 9;
 
-export function zeichnePost(sz) { (sz.postAnsicht === 'zeitung' ? zeichneZeitung : briefe)(sz); }
+export function zeichnePost(sz) { ({ zeitung: zeichneZeitung, berichte }[sz.postAnsicht] ?? briefe)(sz); }
+// Briefe: alles, was man lesen oder beantworten sollte, die offene Frage immer zuoberst. Berichte: der Alltag, je Spieltag einer.
+export function postListe(stand, ansicht) {
+  if (ansicht === 'berichte') return stand.post.filter(p => p.bericht);
+  const nr = medien(stand).ereignis?.nr, l = stand.post.filter(p => !p.bericht), i = l.findIndex(p => p.nr === nr);
+  return i > 0 ? [l[i], ...l.slice(0, i), ...l.slice(i + 1)] : l;
+}
 
 export function offeneEntscheidungen(stand) {
   return medien(stand).ereignis ? 1 : 0;
@@ -28,7 +34,7 @@ export function entscheidungZu(stand, nr) {
 
 // ---------- Briefe ----------
 function briefe(sz) {
-  const post = sz.stand.post, lb = 460, x = X + lb + 16, b = R - x;
+  const post = postListe(sz.stand, 'briefe'), lb = 460, x = X + lb + 16, b = R - x;
   sz.rein(tafel(sz, X, Y, lb, H), tafel(sz, x, Y, b, H));
   sz.blaettern('post', post, BRIEFE_JE_SEITE, X + lb - 12, U - 32).forEach((p, i) => {
     const yy = Y + 12 + i * 58, frage = entscheidungZu(sz.stand, p.nr), art = p.gelesen ? text : fett;
@@ -72,6 +78,35 @@ function briefe(sz) {
     sz.rein(zeile(sz, x + 16, yy, b - 32, hz, { hell: true, aktion: () => waehle(sz, w.id) })).wahl = w.id;
     sz.rein(passend(fett(sz, x + 32, yy + 17, w.name, 28).setOrigin(0, 0.5), b - 64), passend(text(sz, x + 32, yy + 39, w.info, 24, T.akzent).setOrigin(0, 0.5), b - 64));
   });
+}
+// ---------- Wochenberichte ----------
+const TEILNAME = { ausfall: 'Ausfälle', training: 'Training' };
+function berichte(sz) {
+  const l = postListe(sz.stand, 'berichte'), lb = 460, x = X + lb + 16, b = R - x;
+  sz.rein(tafel(sz, X, Y, lb, H), tafel(sz, x, Y, b, H));
+  if (!l.length) { sz.rein(text(sz, x + b / 2, Y + H / 2, 'Nach dem ersten Spiel liegt hier der Wochenbericht', 28, T.leise).setOrigin(0.5)); return; }
+  const p = l.find(z => z.nr === sz.berichtOffen) ?? l[0]; sz.berichtOffen = p.nr;
+  if (!p.gelesen) { p.gelesen = true; sz.sichern(); }
+  sz.blaettern('berichte', l, BRIEFE_JE_SEITE, X + lb - 12, U - 32).forEach((q, i) => {
+    const yy = Y + 12 + i * 58, kurz = berichtKurz(q);
+    sz.rein(zeile(sz, X + 12, yy, lb - 24, 54, { gewaehlt: q === p, blank: true, aktion: () => { sz.berichtOffen = q.nr; sz.neu(); } })).brief = q.nr;
+    if (!q.gelesen) sz.rein(sz.add.circle(X + 34, yy + 27, 6, F.blau));
+    sz.rein(passend((q.gelesen ? text : fett)(sz, X + 56, yy + 16, q.titel, 28).setOrigin(0, 0.5), lb - 84), passend(text(sz, X + 56, yy + 38, kurz || (q.titel.startsWith('Pokal') ? 'Verbandspokal' : 'Keine besonderen Vorkommnisse'), 24, T.leise).setOrigin(0, 0.5), lb - 84));
+  });
+  const kopf = [text(sz, x + 28, Y + 28, `${p.von}, Saison ${p.saison}`, 24, T.leise).setOrigin(0, 0.5), fett(sz, x + 28, Y + 46, p.titel, 36, T.text, { wordWrap: { width: b - 56 } })];
+  // Erst groß setzen; passt es nicht auf die Seite, alles eine Stufe kleiner und enger
+  const oben = Y + 60 + kopf[1].height;
+  for (const [groesse, luft] of [[28, 20], [24, 14], [24, 6]]) {
+    const teile = []; let y = oben;
+    const absatz = (titel, t, farbe) => {
+      if (titel) { const k = fett(sz, x + 28, y, titel, 28, farbe); teile.push(k); y += k.height + 2; }
+      const a = text(sz, x + 28, y, t, groesse, T.text2, { wordWrap: { width: b - 56 }, lineSpacing: luft > 6 ? 4 : 0 }); teile.push(a); y += a.height + luft;
+    };
+    absatz('', p.text);
+    for (const t of p.teile ?? []) absatz(TEILNAME[t.art] ?? t.titel, t.text, t.art === 'ausfall' ? T.gelb : T.text);
+    if (y - luft <= U - 16 || luft === 6) { sz.rein(...kopf, ...teile); sz.berichtUnten = y - luft; return; }
+    teile.forEach(t => t.destroy());
+  }
 }
 // Vor dem Derby: beide Vereine im Vergleich und wer vor einer Gelbsperre steht. Danach richtet sich, welche Antwort klug ist.
 function derbyVergleich(sz, x, y, rechts) {
@@ -118,7 +153,7 @@ function steckbrief(sz, { sp, talent }, x, y, rechts, unten) {
 // Knöpfe für die offene Entscheidung: Name und Wirkung.
 export function optionen(stand) {
   const e = ereignisDaten(medien(stand).ereignis.id);
-  return e.wahl.map((w, i) => ({ id: i, name: wahlName(stand, w), info: (w.spiel ? spielText(stand, w.spiel) : wirkungText(stand, w.wirkung, w.wagnis)) + (hatNachspiel(stand, e.id, i) ? ' · Nachspiel möglich' : '') }));
+  return e.wahl.map((w, i) => ({ id: i, name: wahlName(stand, w) + (w.spiel && hatNachspiel(stand, e.id, i) ? ' (Nachspiel möglich)' : ''), info: (w.spiel ? spielText(stand, w.spiel) : wirkungText(stand, w.wirkung, w.wagnis)) + (!w.spiel && hatNachspiel(stand, e.id, i) ? ' · Nachspiel möglich' : '') }));
 }
 export function waehle(sz, id) {
   const sp = ereignisDaten(medien(sz.stand).ereignis?.id)?.wahl[id]?.spiel;

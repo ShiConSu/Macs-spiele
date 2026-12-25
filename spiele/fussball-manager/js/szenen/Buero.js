@@ -16,7 +16,7 @@ import { SCHAERFE } from '../ui/thema.js';
 import { POSITIONEN, TAKTIKEN, FORMATIONEN, WERTNAMEN } from '../daten/inhalte.js';
 import {
   vereinsDaten, eigenerVerein, spielerVon, plaetze, besteElf, setzeFormation, setzeSpieler, pruefeAufstellung,
-  platz, saisonVorbei, stufeVon, ungelesen, euro, verfuegbar, wertAuf, belastbarkeit
+  platz, saisonVorbei, stufeVon, ungelesen, ungeleseneBerichte, euro, verfuegbar, wertAuf, belastbarkeit
 } from '../kern/liga.js';
 import { starteSpieltag, startePokal } from '../kern/spieltag.js';
 import { pokalFaellig, imPokal } from '../kern/pokal.js';
@@ -39,7 +39,7 @@ import { zeichneTabelle, TABELLEN_ANSICHTEN } from './ligen.js';
 import { zeichneAkte, oeffneAkte, schliesseAkte } from './akte.js';
 import { annehmen as jobAnnehmen, ablehnen as jobAblehnen } from './vorstand.js';
 import { karriere } from '../kern/karriere.js';
-import { zeichnePost, POST_ANSICHTEN, offeneEntscheidungen, entscheidungZu, optionen, waehle } from './post.js';
+import { zeichnePost, postListe, POST_ANSICHTEN, offeneEntscheidungen, entscheidungZu, optionen, waehle } from './post.js';
 import { medien, neuesEreignis } from '../kern/medien.js';
 import { zufall } from '../kern/zufall.js';
 
@@ -93,7 +93,7 @@ export class Buero extends Phaser.Scene {
     if (stand.lauf) { this.scene.start('Spiel', { stand, nr }); return; } // laufender Spieltag geht vor
     if (zielSzene(stand, '')) { this.scene.start(zielSzene(stand, ''), { stand, nr }); return; } // offene Feier oder vollendete Karriere
     this.auswahl = { platz: -1, spieler: 0 }; this.seite = { liste: 0, kader: 0, post: 0, zeitung: 0, markt: 0 }; this.zuletzt = {};
-    this.postAnsicht = 'briefe'; this.postOffen = stand.post[0]?.nr ?? 0; this.filmLaeuft = 0; this.kaderAnsicht = 'vertrag'; this.kaderWahl = 0;
+    this.postAnsicht = 'briefe'; this.postOffen = postListe(stand, 'briefe')[0]?.nr ?? 0; this.berichtOffen = 0; this.filmLaeuft = 0; this.kaderAnsicht = 'vertrag'; this.kaderWahl = 0;
     this.menueWunsch = ''; this.meldungText = ''; this.meldung = ''; this.fenster = null; this.kasseAlt = undefined;
     this.transfer = { ansicht: 'markt', pos: '', alter: '', sortierung: 'staerke', nurListe: false };
     this.vereinAnsicht = 'finanzen'; this.trainingAnsicht = 'plan'; this.jugendFrage = 0; this.talentWahl = 0; this.pateFuer = 0; this.sichtungOffen = false; this.sichtungLaeuft = false; this.tabellenAnsicht = 'liga'; this.planTag = null; this.wechselFrage = ''; this.antragFrage = '';
@@ -154,8 +154,8 @@ export class Buero extends Phaser.Scene {
       k.add([f, t]);
       if (an) k.add(this.add.rectangle(x + 6, 93, b - 12, 3, F.weiss).setOrigin(0));
       x += b;
-      const n = r.ansicht === 'briefe' ? ungelesen(s) : r.ansicht === 'angebote' ? s.markt.angebote.length : 0;
-      if (n) { k.add(marke(this, x + 6, 76, n, r.ansicht === 'briefe' && !offeneEntscheidungen(s) ? F.leise : F.gelb)); x += 28; }
+      const n = r.ansicht === 'briefe' ? ungelesen(s) : r.ansicht === 'berichte' ? ungeleseneBerichte(s) : r.ansicht === 'angebote' ? s.markt.angebote.length : 0;
+      if (n) { k.add(marke(this, x + 6, 76, n, r.ansicht === 'berichte' || r.ansicht === 'briefe' && !offeneEntscheidungen(s) ? F.leise : F.gelb)); x += 28; }
       return f;
     });
     if (this.bereich === 'Menü') k.add(zahl(this, x + 12, 76, 'Einstellungen', 28).setOrigin(0, 0.5));
