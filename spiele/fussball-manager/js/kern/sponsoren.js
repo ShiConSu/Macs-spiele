@@ -1,6 +1,7 @@
 // Sponsoren des eigenen Vereins: Angebote, Verträge, Wünsche und Laune.
 // Jede Firma hat einen Wunsch (daten/sponsoren.js). Nach jedem Spiel ändert sich ihre Laune: Zufriedene Firmen verlängern
 // mit Treuebonus, verärgerte zahlen weniger und steigen am Ende aus. Ohne Phaser, damit Node alles prüfen kann.
+import { trainerWert } from './trainer.js';
 import { BRANCHEN, BRANCHEN_REGION, BRANCHEN_LAND, SPONSOR_PLAETZE, NAMEN_ANFANG, NAMEN_ENDE, SPERRE } from '../daten/inhalte.js';
 import { FIRMEN, WUENSCHE, ZWIELICHT, ANTWORTEN } from '../daten/sponsoren.js';
 import { VEREIN } from '../daten.js';
@@ -47,7 +48,7 @@ function firmenName(stand, r, branchen, vergeben) {
 export function angebote(stand, r, slot, treue = null) {
   const v = stand.verein, n = ligaIds(stand).length, l = ligaDaten(stufeVon(stand)), liga = l.sponsor * begrenze(Math.pow(v.anhang / l.zuschauer, 0.4), 0.7, 1.7); // große Vereine sind für Sponsoren mehr wert
   const p = stand.abschluss?.platz ?? (stand.spieltag ? platz(stand) : (n + 1) / 2);
-  const wert = (0.8 + 0.4 * v.fans / 100) * (1 + 0.3 * ((n + 1) / 2 - p) / n) * (v.stadion.flutlicht ? VEREIN.flutlichtSponsor : 1) * sponsorFaktor(stand) * liga * (0.92 + r.zahl() * 0.16) * anteile(stufeVon(stand))[slot];
+  const wert = (0.8 + 0.4 * v.fans / 100) * (1 + 0.3 * ((n + 1) / 2 - p) / n) * (v.stadion.flutlicht ? VEREIN.flutlichtSponsor : 1) * sponsorFaktor(stand) * trainerWert(stand, 'sponsoren') * liga * (0.92 + r.zahl() * 0.16) * anteile(stufeVon(stand))[slot];
   const vergeben = new Set(PLAETZE.flatMap(k => [v.sponsoren[k]?.name, ...v.sponsorAngebote[k].map(a => a.name)])), wuensche = new Set();
   if (treue) { vergeben.add(treue.name); wuensche.add(wunschVon(treue.name)); }
   const branchen = [BRANCHEN, BRANCHEN_REGION, BRANCHEN_LAND][ebene(stand)], dunkel = r.zahl() < VEREIN.zwielicht.chance ? r.wahl(['sicher', 'erfolg']) : '';

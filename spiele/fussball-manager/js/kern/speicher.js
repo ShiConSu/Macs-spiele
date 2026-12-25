@@ -1,5 +1,6 @@
 // Speichern in drei Speicherplätzen (localStorage), Export als Datei und Import mit strenger Prüfung.
 // Nichts wird blind übernommen: jeder Stand wird vor dem Laden vollständig geprüft.
+import { trainer, pruefeTrainer } from './trainer.js';
 import { verlaufOk } from './zentrale.js';
 import { VEREINE, LIGEN, FORMATIONEN, TAKTIKEN, PRESSING, HAERTE, POSITIONEN, STADION, PERSONAL, AKTIONEN } from '../daten/inhalte.js';
 import { HALBZEIT, KNIFFE } from '../daten/halbzeit.js';
@@ -55,7 +56,7 @@ export function loeschen(nr, speicher) { try { speicherOk(speicher).removeItem(s
 export function platzInfo(nr, speicher) {
   const s = laden(nr, speicher);
   if (!s) return null;
-  return { verein: vereinsDaten(s.eigen).name, saison: s.saison, spieltag: s.spieltag, spieltage: s.plan.length, platz: s.spieltag ? platz(s) : null, laeuft: s.lauf ? s.lauf.minute : null, erspielt: erspielteLiga(s), vollendet: !!s.vollendet };
+  return { verein: vereinsDaten(s.eigen).name, saison: s.saison, spieltag: s.spieltag, spieltage: s.plan.length, platz: s.spieltag ? platz(s) : null, laeuft: s.lauf ? s.lauf.minute : null, erspielt: erspielteLiga(s), vollendet: !!s.vollendet, trainer: trainer(s) };
 }
 export const alleplaetze = speicher => Array.from({ length: SPEICHERPLAETZE }, (_, i) => platzInfo(i + 1, speicher));
 
@@ -411,8 +412,8 @@ export function pruefeStand(s) {
     const derby = pruefeDerby(s.derby, vids); // Rivale (fehlt bei älteren Spielständen)
     if (derby) stand.derby = derby; else delete stand.derby;
     if (!derby || derby.eigen === stand.eigen && !ligaIds(stand).includes(derby.rival)) derbyPruefen(stand);
-    // Feiern, Fotos und das Spielende (fehlen bei älteren Spielständen)
-    for (const [k, w] of [['feiern', pruefeFeiern(s.feiern)], ['album', pruefeAlbum(s.album)], ['vollendet', pruefeVollendet(s.vollendet, stand)]]) if (w) stand[k] = w; else delete stand[k];
+    // Feiern, Fotos, Spielende und der eigene Trainer (fehlen bei älteren Spielständen)
+    for (const [k, w] of [['feiern', pruefeFeiern(s.feiern)], ['album', pruefeAlbum(s.album)], ['vollendet', pruefeVollendet(s.vollendet, stand)], ['trainer', pruefeTrainer(s.trainer)]]) if (w) stand[k] = w; else delete stand[k];
     if (umrechnen(stand)) schreibePost(stand, 'neueBetraege', {});
     return stand;
   } catch { return null; }

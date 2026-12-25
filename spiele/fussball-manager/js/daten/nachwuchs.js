@@ -5,7 +5,7 @@
 export const EIGENHEITEN = [
   { id: 'fleiss', name: 'Trainingsheld', text: 'Als Erster auf dem Platz, als Letzter unter der Dusche. Vor Publikum zittern ihm die Knie.', wirkung: 'Lernt 25 % schneller, im Spiel 3 % schwächer', lernen: 1.25, spiel: 0.97 },
   { id: 'strasse', name: 'Straßenkicker', text: 'Hat das Fußballspielen zwischen Garagentoren gelernt. Pünktlichkeit leider nicht.', wirkung: 'Lernt 15 % langsamer, im Spiel 5 % stärker', lernen: 0.85, spiel: 1.05 },
-  { id: 'schule', name: 'Musterschüler', text: 'Schreibt bei der Taktikbesprechung mit und korrigiert danach den Trainer.', wirkung: 'Lernt 10 % schneller', lernen: 1.1 },
+  { id: 'schule', name: 'Musterschüler', text: 'Schreibt bei der Taktikbesprechung mit und verbessert danach die Tafel.', wirkung: 'Lernt 10 % schneller', lernen: 1.1 },
   { id: 'spaet', name: 'Spätzünder', text: 'Schläft morgens, mittags und im Mannschaftsbus. Irgendwann wacht er auf.', wirkung: 'Lernt bis 17 langsam, ab 18 um 30 % schneller', lernen: 0.75, lernenAb18: 1.3 },
   { id: 'stimmung', name: 'Stimmungskanone', text: 'Kennt 300 Witze, davon vier gute. Alle kommen gern zum Training.', wirkung: 'Alle anderen Talente lernen 8 % schneller', gruppe: 1.08 },
   { id: 'ausdauer', name: 'Dauerläufer', text: 'Joggt zum Training, beim Training und wieder nach Hause.', wirkung: 'Ermüdet bei den Profis 30 % langsamer', muede: 0.7 },

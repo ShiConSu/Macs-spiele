@@ -1,5 +1,6 @@
 import { Laden } from './szenen/Laden.js';
 import { Titel } from './szenen/Titel.js';
+import { Trainerwahl } from './szenen/Trainerwahl.js';
 import { Buero } from './szenen/Buero.js';
 import { Spiel } from './szenen/Spiel.js';
 import { Ende } from './szenen/Ende.js';
@@ -28,6 +29,6 @@ const spiel = new Phaser.Game({
   backgroundColor: '#0a1220',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 2 },
-  scene: [Laden, Titel, Buero, Spiel, Ende, Brand, Pruefer, Schwalbe, Phrasen, Sichtung, Feier, Finale]
+  scene: [Laden, Titel, Trainerwahl, Buero, Spiel, Ende, Brand, Pruefer, Schwalbe, Phrasen, Sichtung, Feier, Finale]
 });
 window.__phaser = spiel; // nur für die Testschnittstelle

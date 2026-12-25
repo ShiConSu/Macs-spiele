@@ -168,7 +168,7 @@ export const EREIGNISSE = [
     text: 'Unser Hauptsponsor lädt die ganze Mannschaft zu seinem Firmenjubiläum ein. Leider am Abend vor dem Spiel, mit Buffet und Live-Band.',
     standard: 1, wahl: [
       { name: 'Alle gehen hin', wirkung: { umsatz: 600, vertrauen: 2, frische: -6, moral: 0.98 }, folge: 'Der Sponsor ist gerührt und legt etwas drauf. Um Mitternacht tanzt der Torwart Polonaise.' },
-      { name: 'Nur Trainer und Kapitän', wirkung: { vertrauen: 1 }, folge: 'Höflich und kurz. Der Sponsor hätte sich mehr gewünscht.' },
+      { name: 'Nur Sie und der Kapitän', wirkung: { vertrauen: 1 }, folge: 'Höflich und kurz. Der Sponsor hätte sich mehr gewünscht.' },
       { name: 'Absagen', wirkung: { vertrauen: -3 }, folge: 'Der Sponsor ist verschnupft. Der Vorstand ruft zweimal an.' }
     ] },
   { id: 'hochzeit', titel: '{spieler} heiratet',
@@ -310,11 +310,11 @@ export const EREIGNISSE = [
       { name: 'Keine Zeit für Politik', wirkung: { vertrauen: -2, moral: 1.01 }, folge: 'Volle Konzentration. Der Bürgermeister ist eingeschnappt.' }
     ] },
   { id: 'krisengipfel', titel: 'Fans fordern Aussprache', nur: 'keller',
-    text: 'Nach den schlechten Ergebnissen stehen fünfzig Fans mit Transparenten vor dem Vereinsheim und wollen mit Trainer und Mannschaft reden.',
+    text: 'Nach den schlechten Ergebnissen stehen fünfzig Fans mit Transparenten vor dem Vereinsheim und wollen mit Ihnen und der Mannschaft reden.',
     standard: 2, wahl: [
       { name: 'Raus zu den Fans', wirkung: {}, folge: 'Trainer und Mannschaft stellen sich den Fans.',
         wagnis: { chance: 0.6, gut: { fans: 4, moral: 1.04 }, schlecht: { fans: -2, moral: 0.96 }, folgeGut: 'Ehrliche Worte, am Ende gibt es Applaus. Die Mannschaft ist wie befreit.', folgeSchlecht: 'Es wird laut, ein Becher fliegt. Die Spieler sind verunsichert.', schlagzeileGut: 'Aussprache bei {verein}: Fans stehen hinter der Mannschaft' } },
-      { name: 'Nur der Trainer spricht', wirkung: { fans: 1, vertrauen: 1 }, folge: 'Sie stellen sich allein vor die Fans. Der Vorstand rechnet Ihnen das hoch an.' },
+      { name: 'Nur Sie sprechen', wirkung: { fans: 1, vertrauen: 1 }, folge: 'Sie stellen sich allein vor die Fans. Der Vorstand rechnet Ihnen das hoch an.' },
       { name: 'Training hinter verschlossenen Türen', wirkung: { fans: -3, moral: 1.02 }, folge: 'Die Mannschaft trainiert in Ruhe. Die Transparente hängen jetzt am Zaun.' }
     ] },
   // ---------- Sponsoren melden sich (nur mit Hauptsponsor, Absender ist der Sponsor) ----------
@@ -364,7 +364,7 @@ export const EREIGNISSE = [
     text: '{sponsor} hat einen Stand auf der Gewerbeschau und möchte, dass zwei Spieler am Sonntag Autogramme geben.',
     standard: 0, wahl: [
       { name: 'Zwei Spieler schicken', wirkung: { fans: 2, frische: -2, laune: 12 }, folge: 'Lange Schlangen am Stand. {sponsor} strahlt.' },
-      { name: 'Den Trainer schicken', wirkung: { vertrauen: 1, laune: 5 }, folge: 'Sie geben selbst Autogramme. Erstaunlich viele Menschen wollen eins.' },
+      { name: 'Selbst hingehen', wirkung: { vertrauen: 1, laune: 5 }, folge: 'Sie geben selbst Autogramme. Erstaunlich viele Menschen wollen eins.' },
       { name: 'Absagen', wirkung: { vertrauen: -1, laune: -8 }, folge: 'Der Stand bleibt ohne Fußballer. {sponsor} verteilt Kugelschreiber.' }
     ] },
   { id: 'stadionname', titel: 'Stadion umbenennen?', sponsor: true, nur: 'ohneNamen',

@@ -1,6 +1,7 @@
 // Meilenstein 5: Jugendabteilung. Jeden Sommer kommt ein Talentejahrgang (16–17 Jahre).
 // Qualität hängt von Jugendtrainer und Jugendinternat ab. Talente lernen jede Woche, der Trainer holt sie
 // in den Profikader oder lässt sie gehen. Mit 19 verlässt ein Jugendspieler ohne Profivertrag den Verein.
+import { trainerWert } from './trainer.js';
 import { KADER_AUFBAU } from '../daten/inhalte.js';
 import { TRAINING, TRANSFER, VEREIN } from '../daten.js';
 import { gebuehr, niveau, rundeGeld, wertFuer } from './geld.js';
@@ -170,7 +171,7 @@ export function jugendWoche(stand, r) {
     if (fans && stand.verein) stand.verein.fans = Math.min(100, Math.round((stand.verein.fans + fans) * 10) / 10);
     if (s.pause > 0) { if (!--s.pause) delete s.pause; continue; } // fällt nach einem Brief eine Weile aus
     const praxis = !spiel || spiel.elf.includes(s.id) ? 1 : TRAINING.jugendBank; // wer in der A-Jugend nicht spielt, lernt langsamer
-    const basis = jahresPlus(s) / stand.plan.length * (f + (s === bestes ? extra : 0)) * praxis * mentorFaktor(stand, s) * gruppenFaktor(alle, s), anteil = 1 - 1 / (f + (s === bestes ? extra : 0));
+    const basis = jahresPlus(s) / stand.plan.length * (f + (s === bestes ? extra : 0)) * praxis * mentorFaktor(stand, s) * gruppenFaktor(alle, s) * trainerWert(stand, 'talente'), anteil = 1 - 1 / (f + (s === bestes ? extra : 0));
     let plus = 0;
     merkeNutzen(stand, 'jugend', basis * anteil * Object.keys(POSITIONEN[s.pos].gewichte).length);
     for (const k of Object.keys(POSITIONEN[s.pos].gewichte)) plus += lerne(s, k, basis * lernFaktor(s, k) * (0.6 + r.zahl() * 0.8));

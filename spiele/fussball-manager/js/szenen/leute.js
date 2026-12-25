@@ -1,6 +1,7 @@
 // Vorstand und Buchhalter als Comicbild mit einem Satz dazu. Bilder: assets/bilder/vorstand (drei Karrierestufen, drei Launen).
 import { text, passend, T, F } from '../ui.js';
 import { SPRUECHE } from '../daten/inhalte.js';
+import { anrede } from '../kern/trainer.js';
 import { kabinenStufe } from '../kern/spieltag.js';
 
 export const LAUNEN = ['gut', 'mittel', 'schlecht'];
@@ -8,7 +9,7 @@ export const LEUTE_BILDER = ['kreis', 'profi', 'bundes', 'buchhalter'].flatMap(w
 export const vorstandsBild = (stand, laune) => `vorstand_${kabinenStufe(stand)}_${laune}`;
 export const buchhalterBild = laune => `vorstand_buchhalter_${laune}`;
 // Je Spieltag ein anderer Satz, beim Neuzeichnen bleibt er gleich
-export const spruch = (stand, wer, laune) => { const l = SPRUECHE[wer][laune]; return l[(stand.saison * 7 + stand.spieltag) % l.length]; };
+export const spruch = (stand, wer, laune) => { const l = SPRUECHE[wer][laune]; return anrede(stand, l[(stand.saison * 7 + stand.spieltag) % l.length]); };
 
 // Bild in Breite b und Höhe h (oben und unten beschnitten, wenn es flacher ist als 16:9). Ohne Satz bleibt der Streifen weg.
 export function leuteBild(sz, bild, x, y, b, h, satz = '') {

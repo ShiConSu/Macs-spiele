@@ -2,6 +2,7 @@
 // Texte und Zahlen in daten/halbzeit.js, daten/ansprachen.js und daten/spiellagen.js.
 // hz = { lage ('' = noch keine), wer (genannte Spieler, id je Rolle), mittel (gewählter Plan), temp (Barometer 0–100), hand (ausliegende Sätze), gesagt (Sätze bisher), rede (Moral durch die Ansprache, 0 = noch keine), redner (genannter Spieler), karten [{ id, spieler }], kniff, praemie, fokus, joker, jokerAktiv, kurve, socken }
 // Alles kommt aus einem eigenen festen Zufall. Der Spielverlauf ohne Eingriffe bleibt gleich, und Neuladen ändert nichts.
+import { redeMoral, anrede } from './trainer.js';
 import { HALBZEIT, KNIFFE } from '../daten/halbzeit.js';
 import { REDE, LAUNEN, SAETZE } from '../daten/ansprachen.js';
 import { LAGEN } from '../daten/spiellagen.js';
@@ -73,7 +74,7 @@ export function kabine(stand) {
   if (hz.hand.length !== arten.length) for (const art of arten) hz.hand.push(neuerSatz(stand, hz, art, 0));
   const name = spielerVon(eigenerVerein(stand), hz.redner)?.name ?? 'Der Kapitän', fuelle = t => t.replaceAll('{name}', name), rest = REDE.saetze - hz.gesagt.length, letzter = hz.gesagt.at(-1);
   return {
-    temp: hz.temp, stufe: stufeBei(hz.temp), rest, tempo: REDE.zeiger.tempo + REDE.zeiger.schneller * hz.gesagt.length, moral: hz.rede, zitat: letzter ? fuelle(satzVon(letzter)[1]) : kabinenZitat(stand), tipp: l.tipp,
+    temp: hz.temp, stufe: stufeBei(hz.temp), rest, tempo: REDE.zeiger.tempo + REDE.zeiger.schneller * hz.gesagt.length, moral: hz.rede, zitat: letzter ? fuelle(satzVon(letzter)[1]) : anrede(stand, kabinenZitat(stand)), gesagt: letzter ? fuelle(satzVon(letzter)[0]) : '', tipp: l.tipp,
     saetze: hz.hand.map((id, i) => ({ id, art: arten[i], wirkt: REDE.arten[arten[i]].name, spanne: spanne(laune, arten[i]), text: fuelle(satzVon(id)[0]) }))
   };
 }
@@ -88,8 +89,9 @@ export function sageSatz(stand, id, anteil = 0.5) {
   hz.temp = Math.max(0, Math.min(100, Math.round(vorher + von + (bis - von) * wo)));
   hz.gesagt.push(id);
   const stufe = stufeBei(hz.temp);
-  aendereMoral(meineSeite(stand), stufe.moral / (hz.rede || 1));
-  hz.rede = stufe.moral; stand.lauf.ansprache = 'rede';
+  const moral = redeMoral(stand, stufe.moral);
+  aendereMoral(meineSeite(stand), moral / (hz.rede || 1));
+  hz.rede = moral; stand.lauf.ansprache = 'rede';
   const platz = hz.hand.indexOf(id);
   hz.hand[platz] = neuerSatz(stand, hz, s.art, runde);
   return { ok: true, vorher, temp: hz.temp, stufe, text: s.text, folge: kabine(stand).zitat };

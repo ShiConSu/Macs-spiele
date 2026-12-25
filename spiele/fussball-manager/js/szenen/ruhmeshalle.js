@@ -4,6 +4,7 @@ import { text, fett, zahl, tafel, passend, INHALT, T, F } from '../ui.js';
 import { ERFOLGE, REKORDE } from '../daten/erfolge.js';
 import { vereinsDaten } from '../kern/liga.js';
 import { wirkungText } from '../kern/medien.js';
+import { trainer, anrede } from '../kern/trainer.js';
 import { polaroid } from '../ui/fest.js';
 import { rekorde, trainerBilanz, bestenliste, erfolgeAnzahl } from '../kern/rekorde.js';
 
@@ -22,7 +23,7 @@ export function zeichneRekorde(sz) {
   });
   // Rechts: Trainerbilanz und Bestenliste
   const z = trainerBilanz(s);
-  sz.rein(fett(sz, x + 24, Y + 32, 'Deine Bilanz', 36).setOrigin(0, 0.5), text(sz, R - 24, Y + 32, z.saisons ? `${z.saisons} ${z.saisons === 1 ? 'Saison' : 'Saisons'}` : 'Erste Saison', 24, T.text2).setOrigin(1, 0.5));
+  sz.rein(passend(fett(sz, x + 24, Y + 32, trainer(s) ? `Bilanz ${trainer(s).name}` : 'Deine Bilanz', 36).setOrigin(0, 0.5), b - 150), text(sz, R - 24, Y + 32, z.saisons ? `${z.saisons} ${z.saisons === 1 ? 'Saison' : 'Saisons'}` : 'Erste Saison', 24, T.text2).setOrigin(1, 0.5));
   [[z.s, 'Siege'], [z.u, 'Remis'], [z.n, 'Niederl.'], [`${z.sp ? Math.round(100 * z.s / z.sp) : 0} %`, 'Quote']].forEach(([w, n], i) => {
     const m = x + 24 + (b - 48) * (i + 0.5) / 4;
     sz.rein(zahl(sz, m, Y + 84, String(w), 60).setOrigin(0.5), text(sz, m, Y + 126, n, 24, T.leise).setOrigin(0.5));
@@ -46,9 +47,9 @@ export function zeichneErfolge(sz) {
     const x = X + 24 + (i % 4) * (bk + 12), y = Y + 84 + Math.floor(i / 4) * (hk + 8), da = r.erfolge[e.id] !== undefined;
     sz.rein(sz.add.rectangle(x, y, bk, hk, da ? F.flaecheHoch : F.flaeche).setOrigin(0).setRounded(10));
     sz.rein(sz.add.circle(x + 26, y + 26, 13, da ? F.gut : F.spur), fett(sz, x + 26, y + 26, da ? '✓' : '?', 24, da ? T.akzentText : T.leise).setOrigin(0.5));
-    sz.rein(passend(fett(sz, x + 48, y + 26, e.name, 28, da ? T.text : T.text2).setOrigin(0, 0.5), bk - (da ? 110 : 64)));
+    sz.rein(passend(fett(sz, x + 48, y + 26, anrede(s, e.name), 28, da ? T.text : T.text2).setOrigin(0, 0.5), bk - (da ? 110 : 64)));
     if (da) sz.rein(text(sz, x + bk - 14, y + 26, String(r.erfolge[e.id]), 24, T.leise).setOrigin(1, 0.5));
-    sz.rein(passend(text(sz, x + 14, y + 54, e.text, 24, T.text2).setOrigin(0, 0.5), bk - 28), passend(text(sz, x + 14, y + 76, wirkungText(s, e.belohnung), 24, da ? T.leise : T.gut).setOrigin(0, 0.5), bk - 28));
+    sz.rein(passend(text(sz, x + 14, y + 54, anrede(s, e.text), 24, T.text2).setOrigin(0, 0.5), bk - 28), passend(text(sz, x + 14, y + 76, wirkungText(s, e.belohnung), 24, da ? T.leise : T.gut).setOrigin(0, 0.5), bk - 28));
   });
 }
 
