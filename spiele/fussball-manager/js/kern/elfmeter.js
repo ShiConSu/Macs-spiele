@@ -1,6 +1,7 @@
 // Elfmeterschießen zum Selberspielen, ohne Bildschirm: Wir wählen den Schützen, zielen und dosieren die Kraft. Beim Gegner setzen wir die Handschuhe unseres Torwarts und den Moment des Sprungs.
 // Der gegnerische Torwart verrät sich mit Körper oder Augen. Nur eins von beiden ist ehrlich, das merkt man sich von Schuss zu Schuss.
-import { ELFER, TYPEN, NOTIZEN, ELFERTEXTE, ECKEN } from '../daten/elfmeter.js';
+import { ELFER, POSEN, FIGURMASS, TYPEN, NOTIZEN, ELFERTEXTE, ECKEN } from '../daten/elfmeter.js';
+import { TORWARTMASKEN } from '../daten/elfermaske.js';
 import { zufall } from './zufall.js';
 
 const klemme = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -62,17 +63,32 @@ export function fadenkreuz(p, s, ziel, t) {
 export function gruen(p, s) { const g = ELFER.gut, halb = klemme(g.eng + g.je * (ruhe(p, s) - g.ab), g.eng, g.weit) / 2; return [g.um - halb, g.um + halb]; }
 // Wohin der Ball bei dieser Kraft fliegt: genau aufs Ziel, mit zu viel Kraft darüber
 export const flugziel = (p, s, ziel, kraft) => ({ x: ziel.x, y: ziel.y + ELFER.steigt * Math.max(0, kraft - gruen(p, s)[1]) });
-// Wo ein Torwart liegt oder steht, wenn seine Handschuhe bei hand sind. Pixel, x ab Tormitte, y ab Rasen. Danach wird gezeichnet und gehalten, damit beides dasselbe ist.
+// Wo ein Torwart liegt oder steht, wenn seine Handschuhe bei hand sind: pose, Ort (x ab Tormitte, y ab Rasen, in Pixeln) und Drehung nach oben. Danach wird gezeichnet und gehalten, damit beides dasselbe ist.
 export function lage(hand, seite = spalte(hand.x)) {
-  const hx = hand.x * ELFER.tor[0], hy = Math.max(14, hand.y * ELFER.tor[1]), L = ELFER.figur.lang;
-  if (!seite) { const hoch = hy > 180, y = hoch ? Math.max(0, hy - 250) : 0; return { seite, hoch, hx, hy, fx: hx, fy: y, kx: hx, ky: y + (hy < 81 ? 140 : 180) }; }
-  const fy = Math.max(10, hy - 150); return { seite, hoch: false, hx, hy, fx: hx - seite * Math.sqrt(L * L - (hy - fy) ** 2), fy, kx: hx, ky: hy };
+  const x = hand.x * ELFER.tor[0], y = Math.max(14, hand.y * ELFER.tor[1]);
+  if (!seite) { const pose = y < 150 ? 'bereit' : 'streckt'; return { pose, seite, x, y: pose === 'bereit' ? 0 : Math.max(0, y - POSEN.streckt.griff), w: 0 }; }
+  const lang = q => Math.hypot(POSEN[q].x - POSEN[q].fuss[0], POSEN[q].y - POSEN[q].fuss[1]) * FIGURMASS, steil = Math.asin((y - Math.max(10, y - 150)) / lang('flach')), pose = steil < 0.5 ? 'flach' : 'hoch', q = POSEN[pose];
+  return { pose, seite, x, y, w: steil - Math.atan2(q.fuss[1] - q.y, q.x - q.fuss[0]) };
+}
+// Hat er den Ball in Reichweite der Handschuhe, geht er ganz an den Ball: So steht oder fliegt er dann
+export function fanglage(hand, ziel) {
+  const seite = spalte(hand.x); if (seite) return lage(ziel, seite);
+  const l = lage(hand); for (let q = 0; q <= 130; q += 6) for (const v of [q, -q]) for (const pose of [l.pose, l.pose === 'bereit' ? 'streckt' : 'bereit']) { const n = { ...l, pose, y: pose === 'bereit' ? 0 : Math.max(0, ziel.y * ELFER.tor[1] - POSEN.streckt.griff), x: l.x + v }; if (trifft(n, ziel)) return n; } // im Stehen: den kürzesten Schritt, bis Bein, Handschuh oder Körper am Ball ist
+  return l;
+}
+const felder = Object.fromEntries(Object.entries(TORWARTMASKEN).map(([k, m]) => [k, { b: m.b, z: m.z.split(' ').map(h => [...h].map(c => parseInt(c, 16).toString(2).padStart(4, '0')).join('').padStart(m.b, '0').slice(-m.b)) }]));
+// Trifft der Ball den gemalten Torwart? Liefert den Bildpunkt oder null
+export function trifft(l, ziel) {
+  const dx = ziel.x * ELFER.tor[0] - l.x, dy = ziel.y * ELFER.tor[1] - l.y, m = l.seite || 1, u = dx * m, c = Math.cos(l.w), s = Math.sin(l.w), q = POSEN[l.pose], f = felder[l.pose];
+  const px = q.x + (u * c + dy * s) / FIGURMASS, py = q.y - (dy * c - u * s) / FIGURMASS, r = ELFER.ball / FIGURMASS + 5, n = Math.ceil(r / 8);
+  for (let j = Math.floor(py / 8) - n; j <= Math.floor(py / 8) + n; j++) for (let i = Math.floor(px / 8) - n; i <= Math.floor(px / 8) + n; i++) if (f.z[j]?.[i] === '1' && Math.hypot(i * 8 + 4 - px, j * 8 + 4 - py) <= r) return [px, py];
+  return null;
 }
 // Berührt der Torwart den Ball? 'hand', 'koerper', 'fuss' oder ''
 export function beruehrt(hand, ziel, reich) {
-  const l = lage(hand), x = ziel.x * ELFER.tor[0], y = ziel.y * ELFER.tor[1]; if (Math.hypot(x - l.hx, y - l.hy) <= reich) return 'hand';
-  const dx = l.kx - l.fx, dy = l.ky - l.fy, t = klemme(((x - l.fx) * dx + (y - l.fy) * dy) / (dx * dx + dy * dy), 0, 1), nah = Math.hypot(x - l.fx - t * dx, y - l.fy - t * dy) <= ELFER.figur.dick + ELFER.figur.ball + (!l.seite && y - l.fy < 100 ? ELFER.figur.stand : 0); // im Stehen sind die Beine breiter als der Körper
-  return !nah ? '' : t < 0.4 ? 'fuss' : 'koerper';
+  if (Math.hypot((ziel.x - hand.x) * ELFER.tor[0], ziel.y * ELFER.tor[1] - Math.max(14, hand.y * ELFER.tor[1])) <= reich) return 'hand';
+  const l = lage(hand), t = trifft(l, ziel); if (!t) return '';
+  return (l.seite ? t[0] < 200 : t[1] > POSEN[l.pose].y - 170) ? 'fuss' : 'koerper';
 }
 // Reichweite ihrer Handschuhe bei unserem Schuss
 export const reichweiteSie = (p, s, kraft) => ELFER.sie.hand * (1 + p.sie.halten + Math.min(0.5, ELFER.sie.weich * Math.max(0, gruen(p, s)[0] - kraft)) - ELFER.sie.fest * Math.max(0, kraft - gruen(p, s)[0]) - ELFER.sie.sauber * (ruhe(p, s) - 0.5));

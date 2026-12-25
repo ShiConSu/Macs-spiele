@@ -1,5 +1,6 @@
 // Selbsttest für das Elfmeterschießen zum Selberspielen (elfmeter.js). Wird von tests.js mit ausgeführt.
-import { ELFER, TYPEN, NOTIZEN, ELFERTEXTE } from '../daten/elfmeter.js';
+import { TORWARTMASKEN } from '../daten/elfermaske.js';
+import { ELFER, POSEN, TYPEN, NOTIZEN, ELFERTEXTE } from '../daten/elfmeter.js';
 import { CHARAKTERE } from '../daten/charakter.js';
 import { VEREINE } from '../daten/inhalte.js';
 import { zufall } from './zufall.js';
@@ -7,7 +8,7 @@ import { neuesSpiel, saisonVorbei } from './liga.js';
 import { spieltagSpielen, starteSpieltag, beendeSpieltag, startePokal, naechsteMinute, laufVorbei, beendePokal, meinSpiel } from './spieltag.js';
 import { elferAufbauen, imPokal, pokalFaellig } from './pokal.js';
 import { exportText, importText } from './speicher.js';
-import { neuesElfer, wirSchiessen, dran, freie, entscheidend, ruhe, wackeln, fadenkreuz, gruen, flugziel, lage, beruehrt, reichweiteSie, ankunft, reichweite, gegnerziel, spalte, schiesse, springe, gewonnen, SPALTEN } from './elfmeter.js';
+import { neuesElfer, wirSchiessen, dran, freie, entscheidend, ruhe, wackeln, fadenkreuz, gruen, flugziel, lage, fanglage, trifft, beruehrt, reichweiteSie, ankunft, reichweite, gegnerziel, spalte, schiesse, springe, gewonnen, SPALTEN } from './elfmeter.js';
 
 const kopie = s => JSON.parse(JSON.stringify(s)), IDS = Object.keys(TYPEN).filter(k => k !== 'muede');
 const mach = (k, mehr = 0) => { const r = zufall(k * 77 + 5), team = m => ({ torwart: { name: 'Keeper', wert: 8 }, schuetzen: Array.from({ length: 10 }, (_, i) => ({ id: i + 1, name: `S${i}`, wert: r.normal(8 + m, 1.6), typ: r.wahl(IDS) })) }); return neuesElfer(k * 991, k % 2, team(mehr), team(0)); };
@@ -44,8 +45,12 @@ export function elfmeterTests(ok) {
   const falsch0 = []; let nVon = 0, nDrin = 0;
   for (let k = 1; k <= 300; k++) { const x = mach(k), r = zufall(k * 3); while (!x.ende) { const wir = wirSchiessen(x), e = wir ? schiesse(x, ...blind(x, r)) : springe(x, ...blind(x, r)); if (['pfosten', 'latte', 'daneben'].includes(e.art)) continue; nVon++; const nah = Math.hypot((e.ziel.x - e.hand.x) * ELFER.tor[0], (e.ziel.y - e.hand.y) * ELFER.tor[1]) <= e.reich - 15; if (nah) nDrin++; if (nah && e.drin) falsch0.push(k); if (e.drin === !!beruehrt(e.hand, e.ziel, e.reich)) falsch0.push(-k); } }
   ok('Elfmeter: kein Ball geht rein, den der Torwart erreicht hat, und keiner wird ohne Berührung gehalten', !falsch0.length && nDrin > 100, [falsch0.slice(0, 5), nVon, nDrin]);
-  const hand = { x: 0.7, y: 0.3 }, l = lage(hand), fern = lage({ x: -0.7, y: 0.8 });
-  ok('Elfmeter: der Torwart ist auch im Flug gleich lang, der Körper hält mit, die falsche Ecke bleibt frei', Math.abs(Math.hypot(l.hx - l.fx, l.hy - l.fy) - ELFER.figur.lang) < 0.01 && Math.abs(Math.hypot(fern.hx - fern.fx, fern.hy - fern.fy) - ELFER.figur.lang) < 0.01 && beruehrt(hand, hand, 50) === 'hand' && beruehrt(hand, { x: 0.35, y: 0.18 }, 50) === 'koerper' && beruehrt(hand, { x: -0.7, y: 0.3 }, 100) === '' && [-50, 0, 50].every(q => beruehrt({ x: 0, y: 0.5 }, { x: q / ELFER.tor[0], y: 0.05 }, 40) === 'fuss') && beruehrt(hand, { x: (l.fx + 20) / ELFER.tor[0], y: l.fy / ELFER.tor[1] }, 50) === 'fuss');
+  // Umrisse der gemalten Posen: Raster vollständig, Handschuhe am richtigen Ort, der ganze Körper hält mit
+  const hand = { x: 0.7, y: 0.3 }, l = lage(hand), px = (x, y) => ({ x: x / ELFER.tor[0], y: y / ELFER.tor[1] });
+  ok('Elfmeter: jede Pose hat einen Umriss, darin liegen Handschuhe und Füße', Object.entries(TORWARTMASKEN).length === 4 && Object.entries(TORWARTMASKEN).every(([k, m]) => POSEN[k] && m.z.split(' ').every(z => /^[0-9a-f]+$/.test(z) && parseInt(z.slice(0, 1), 16) >= 0 && z.length * 4 < m.b + 4) && Math.abs(m.b * 8 - POSEN[k].x) < 420));
+  ok('Elfmeter: im Flug halten Handschuhe, Körper und Beine, die falsche Ecke bleibt frei', l.seite === 1 && !!trifft(l, hand) && beruehrt(hand, hand, 50) === 'hand' && beruehrt(hand, px(150, 60), 50) === 'koerper' && beruehrt(hand, px(70, 20), 50) === 'fuss' && beruehrt(hand, { x: -0.7, y: 0.3 }, 100) === '' && beruehrt(hand, px(100, 200), 50) === '' && beruehrt({ x: -0.7, y: 0.3 }, px(-150, 60), 50) === 'koerper');
+  ok('Elfmeter: im Stehen halten Bauch, Kopf und beide Beine', [[0, 150], [0, 200]].every(q => beruehrt({ x: 0, y: 0.1 }, px(...q), 30) === 'koerper') && [-50, 50].every(q => beruehrt({ x: 0, y: 0.45 }, px(q, 20), 40) === 'fuss'));
+  ok('Elfmeter: ein gefangener Ball ist immer an der gemalten Figur', Array.from({ length: 400 }, (_, i) => { const r = zufall(i + 1), h = { x: r.zahl() * 1.6 - 0.8, y: r.zahl() * 0.9 }, w = r.zahl() * 6.28, z = { x: h.x + 80 * r.zahl() * Math.cos(w) / ELFER.tor[0], y: Math.max(0.03, Math.min(0.97, h.y + 80 * r.zahl() * Math.sin(w) / ELFER.tor[1])) }; return beruehrt(h, z, 82) !== 'hand' || !!trifft(fanglage(h, z), z); }).every(Boolean));
   ok('Elfmeter: weich geschossen kommt ihr Torwart weiter, fest geschossen kürzer, zu viel Kraft lässt den Ball steigen', reichweiteSie(d, s, 0.3) > reichweiteSie(d, s, 0.76) && reichweiteSie(d, s, 0.76) > reichweiteSie(d, s, gruen(d, s)[1]) && flugziel(d, s, ecke, gruen(d, s)[1]).y === ecke.y && flugziel(d, s, ecke, 1).y > ecke.y + 0.4 && schiesse(kopie(d), 0, { x: 0.8, y: 0.5 }, 1).art === 'daneben' && [ecke, { x: -0.8, y: 0.2 }].every(z => !schiesse(kopie(d), 0, z, 0.12).drin));
   const stark = { ...s, sicher: 0.9 }, schwach = { ...s, sicher: 0.2 }, weg = Math.max(...Array.from({ length: 300 }, (_, i) => { const z = fadenkreuz(d, schwach, mitte, i / 17); return Math.hypot((z.x - mitte.x) * ELFER.tor[0], (z.y - mitte.y) * ELFER.tor[1]); }));
   const breit = w => gruen(d, w)[1] - gruen(d, w)[0]; ok('Elfmeter: gute Schützen haben einen viel breiteren grünen Bereich, er bleibt immer im Balken', breit(stark) > 3 * breit(schwach) && [0, 0.5, 1].every(q => { const [von, bis] = gruen(d, { ...s, sicher: q }); return von > 0.5 && bis < 0.95 && bis - von > 0.03; }));

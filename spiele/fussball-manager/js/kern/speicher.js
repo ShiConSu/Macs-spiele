@@ -1,5 +1,6 @@
 // Speichern in drei Speicherplätzen (localStorage), Export als Datei und Import mit strenger Prüfung.
 // Nichts wird blind übernommen: jeder Stand wird vor dem Laden vollständig geprüft.
+import { pruefeSaisontor } from './saisonfinale.js';
 import { trainer, pruefeTrainer } from './trainer.js';
 import { verlaufOk } from './zentrale.js';
 import { VEREINE, LIGEN, FORMATIONEN, TAKTIKEN, PRESSING, HAERTE, POSITIONEN, STADION, PERSONAL, AKTIONEN } from '../daten/inhalte.js';
@@ -393,6 +394,7 @@ export function pruefeStand(s) {
     const stand = { ...s, markt, naechsteId: Math.max(s.naechsteId, hoechste), plan, warnungKasse: ganz(s.warnungKasse, -99, 99) ? s.warnungKasse : -99, abschluss, training, statistik, chronik, medien };
     if (s.gesagt !== undefined) stand.gesagt = pruefeGesagt(s.gesagt); // schon gehörte Tickersätze
     if (!abschluss) delete stand.abschluss;
+    const tor = pruefeSaisontor(s.saisontor, vids); if (tor) stand.saisontor = tor; else delete stand.saisontor;
     if (!(Array.isArray(s.reden) && s.reden.length <= REDE.gemerkt && s.reden.every(satzOk))) delete stand.reden; // zuletzt gehörte Sätze in der Kabine
     if (!(Array.isArray(s.lagen) && s.lagen.length <= HALBZEIT.lagenGemerkt && s.lagen.every(lageOk))) delete stand.lagen; // letzte Berichte des Co-Trainers
     if (!(Array.isArray(s.letzteFortschritte) && s.letzteFortschritte.length <= 40 && s.letzteFortschritte.every(x => Array.isArray(x) && x.length === 2 && ganz(x[0], 1, 1e6) && WERTE_LISTE.includes(x[1])))) delete stand.letzteFortschritte;

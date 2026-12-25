@@ -20,6 +20,7 @@ import { eigenSpieltag } from './eigengewaechs.js';
 import { charakter, lageFaktor, kapitaenVon, kapitaenFaktor, kapitaenDerElf, kartenFaktoren } from './charakter.js';
 import { medien, vorDemSpiel, nachDemSpiel, neueMedienFragen } from './medien.js';
 import { rekordeSpieltag } from './rekorde.js';
+import { merkeSaisontor } from './saisonfinale.js';
 import { istDerby, derbyFouls, nachDerby } from './derby.js';
 import { ferneLigen } from './welt.js';
 import { feierBestellen } from './feiern.js';
@@ -456,6 +457,7 @@ export function beendeSpieltag(stand) {
   const haelfte = stand.plan.length / 2;
   if (stand.spieltag === haelfte) schreibePost(stand, platz(stand) <= stand.ziel ? 'halbzeitGut' : 'halbzeitSchlecht', { platz: platz(stand), ziel: stand.ziel });
   if (stand.kasse < lohn * 4 && stand.spieltag - stand.warnungKasse >= 4) { schreibePost(stand, 'kasseKnapp', { kasse: euro(stand.kasse) }); stand.warnungKasse = stand.spieltag; }
+  merkeSaisontor(stand, sp, stand.spieltag); // Tor der Saison
   rekordeSpieltag(stand, sp, zuschauer); // Rekorde, Bestenliste, Erfolge (zählt nur, verändert nichts)
   delete stand.lauf;
   // Karriere: Vertrauen des Vorstands; Anfragen anderer Vereine gelten nur bis zum ersten Spieltag
@@ -509,6 +511,7 @@ export function beendePokal(stand, elfer = null) {
   const e = pokalLiveAuswerten(stand, lauf, r, elfer);
   const ms = lauf.spiele.find(x => x.heim === stand.eigen || x.gast === stand.eigen), m = e.meins;
   if (ms && m) { const sieger = m.th !== m.tg ? (m.th > m.tg ? m.heim : m.gast) : (m.elf?.[0] > m.elf?.[1] ? m.heim : m.gast); planNachSpiel(stand, ms.seiten[ms.heim === stand.eigen ? 0 : 1], sieger === stand.eigen); }
+  if (ms) merkeSaisontor(stand, ms, 0);
   stand.zufall = (stand.zufall ^ r.s) >>> 0;
   delete stand.lauf;
   if (e.gewonnen && stand.pokal.sieger === stand.eigen) feierBestellen(stand, 'pokal');

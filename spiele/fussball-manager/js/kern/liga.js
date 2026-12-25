@@ -259,6 +259,7 @@ function nahePartien(stand, tag, r) {
 }
 // Satz des Vorstands zum Tabellenplatz (n = Vereine in der Liga)
 export function abschlussSatz(p, n, bewegung = '') {
+  if (bewegung === 'auf' && p > 1) return `Platz ${p} reicht für den Aufstieg. Der Vorstand umarmt die Tabelle.`;
   if (p <= 3) return ABSCHLUSS[p - 1];
   if (bewegung === 'ab') return `Platz ${p}. ${ABSCHLUSS[7]}`;
   return `Platz ${p}. ${ABSCHLUSS[p <= n * 0.35 ? 3 : p <= n * 0.6 ? 4 : p <= n * 0.8 ? 5 : 6]}`;
@@ -312,10 +313,8 @@ export function ligenWechsel(stand) {
   return { auf: auf.flatMap(([, ids]) => ids), ab: ab.flatMap(([, ids]) => ids) };
 }
 
-export function naechsteSaison(stand) {
-  if (!saisonVorbei(stand) || stand.vollendet) return false; // Meister der 1. Liga: Das Spiel ist zu Ende
-  akteSchreiben(stand); // Spielerakte: Saison abschließen, bevor die Spieler altern und wechseln
-  const r = zufall(stand.zufall), alt = stand.saison;
+// Alle werden ein Jahr älter, Verträge laufen aus, Karrieren enden. kern/saisonfinale.js spielt das für die Abschiede an einer Kopie durch.
+export function sommerwechsel(stand, r) {
   const aelter = [];
   for (const v of Object.values(stand.vereine)) for (const s of v.kader) {
     const eigen = v.id === stand.eigen, vorher = staerke(s);
@@ -323,7 +322,13 @@ export function naechsteSaison(stand) {
     if (eigen && staerke(s) < vorher - 0.05) aelter.push([s, Math.round((staerke(s) - vorher) * 10) / 10]);
   }
   for (const s of stand.markt?.vereinslos ?? []) entwickle(r, s);
-  const { abgaenge, jugend } = vertraegeZumSaisonende(stand, r, alt);
+  return { aelter, ...vertraegeZumSaisonende(stand, r, stand.saison) };
+}
+
+export function naechsteSaison(stand) {
+  if (!saisonVorbei(stand) || stand.vollendet) return false; // Meister der 1. Liga: Das Spiel ist zu Ende
+  akteSchreiben(stand); // Spielerakte: Saison abschließen, bevor die Spieler altern und wechseln
+  const r = zufall(stand.zufall), alt = stand.saison, { aelter, abgaenge, jugend } = sommerwechsel(stand, r);
   const a = stand.abschluss ?? { platz: platz(stand), praemie: 0, ziel: stand.ziel };
   schreibePost(stand, 'saisonende', { laune: a.platz <= a.ziel ? 'gut' : a.platz <= a.ziel + 2 ? 'mittel' : 'schlecht', saison: alt, platz: a.platz, abschluss: abschlussSatz(a.platz, stand.plan.length / 2 + 1, a.bewegung), ziel: a.ziel, praemie: euro(a.praemie), abgaenge: abgaenge.join(', ') || 'keine', jugend: jugend.length ? ` Aus der eigenen Jugend rücken auf: ${jugend.join(', ')}.` : '' });
   // Auf- und Abstieg für alle Ligen, Kader rund um die neue Liga, danach neuer Spielplan und neuer Pokal
@@ -346,7 +351,7 @@ export function naechsteSaison(stand) {
   if (ausAlter.length) schreibePost(stand, 'vorbereitung', { aelter: ausAlter.map(([s, d]) => `${s.name} (${String(d).replace('.', ',')})`).join(', ') });
   const { weg, neu } = jugendSaisonwechsel(stand, r);
   schreibePost(stand, 'jugendJahrgang', { urteil: jahrgangsUrteil(neu), anzahl: neu.length, namen: neu.map(s => `${s.vorname} ${s.name} (${s.pos}, ${s.alter})`).join(', ') || 'niemand, die Jugend ist voll', weg: weg.length ? `Ohne Profivertrag verlassen uns: ${weg.join(', ')}. ` : '' });
-  stand.statistik = {};
+  stand.statistik = {}; delete stand.saisontor;
   if (stand.training) stand.training.teamgeist = 0;
   merkeSaisonstart(stand);
   schreibePost(stand, 'saisonstart', { saison: stand.saison, ziel: stand.ziel });

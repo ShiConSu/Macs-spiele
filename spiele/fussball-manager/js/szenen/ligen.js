@@ -21,7 +21,7 @@ export function zeichneTabelle(sz) {
 export const rivalenName = (sz, stand, id, name) => (id === rivale(stand) ? sz.add.container(0, 0, [name, spielsymbol(sz, name.x + name.displayWidth + 16, name.y, 'derby', 20)]) : name);
 
 // Markierung links am Rand: grün = Aufstiegsplatz, rot = Abstiegsplatz.
-function zone(stand, stufe, i, n) {
+export function zone(stand, stufe, i, n) {
   if (i < aufsteiger(stufe) && stufe < stand.ligen.length - 1) return F.gut;
   if (i >= n - absteiger(stufe)) return F.schlecht;
   return null;
