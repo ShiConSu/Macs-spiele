@@ -18,12 +18,14 @@ import { stadionBild } from '../kern/verein.js';
 import { bandenFirmen, stadionName } from '../kern/sponsoren.js';
 import { stufeVon, vereinsDaten, ligaName } from '../kern/liga.js';
 
-const { x: X, y: Y, b: B, r: R, u: U } = INHALT, TINTE = '#1d1a14', GRAU = '#5b5142', GRUEN = 0x1f5a3a, ROT = '#a8321f';
-const TEXT = 'Zeitungstext, Georgia, serif', TITEL = 'Schlagzeile, Georgia, serif', KOPF = 'Zeitungskopf, Georgia, serif';
-const satz = (sz, x, y, inhalt, px, extra = {}) => sz.rein(sz.add.text(x, y, inhalt, { fontFamily: TEXT, fontSize: px + 'px', color: TINTE, resolution: SCHAERFE, ...extra }));
-const titelSatz = (sz, x, y, inhalt, px, extra = {}) => satz(sz, x, y, inhalt, px, { fontFamily: TITEL, ...extra });
+const { x: X, y: Y, b: B, r: R, u: U } = INHALT;
+export const TINTE = '#1d1a14', GRAU = '#5b5142', GRUEN = 0x1f5a3a, ROT = '#a8321f';
+const TEXT = 'Zeitungstext, Georgia, serif', TITEL = 'Schlagzeile, Georgia, serif';
+export const KOPF = 'Zeitungskopf, Georgia, serif';
+export const satz = (sz, x, y, inhalt, px, extra = {}) => sz.rein(sz.add.text(x, y, inhalt, { fontFamily: TEXT, fontSize: px + 'px', color: TINTE, resolution: SCHAERFE, ...extra }));
+export const titelSatz = (sz, x, y, inhalt, px, extra = {}) => satz(sz, x, y, inhalt, px, { fontFamily: TITEL, ...extra });
 // Farbfoto auf Zeitungspapier: Ausschnitt füllt das Feld, das Papier schimmert leicht durch
-function druck(sz, name, x, y, b, h, key, male) {
+export function druck(sz, name, x, y, b, h, key, male) {
   const alt = sz.textures.exists(name) ? sz.textures.get(name) : null;
   if (alt?.fotoStand !== key) {
     if (alt) sz.textures.remove(name);
@@ -36,7 +38,7 @@ function druck(sz, name, x, y, b, h, key, male) {
   sz.rein(sz.add.image(x, y, name).setOrigin(0).setDisplaySize(b, h));
 }
 // quelle: Texturname, wahlweise [Texturname, Bild im Atlas]. rand: so viel vom Bildrand fällt weg. oben: 0 = oben, 0.5 = Mitte.
-function ausschnitt(sz, c, w, h, quelle, rand = 0, oben = 0.5) {
+export function ausschnitt(sz, c, w, h, quelle, rand = 0, oben = 0.5) {
   const f = sz.textures.getFrame(...[quelle].flat()), qb = f.cutWidth * (1 - rand), qh = f.cutHeight * (1 - rand), m = Math.max(w / qb, h / qh), aw = w / m, ah = h / m;
   c.drawImage(f.source.image, f.cutX + (f.cutWidth - aw) / 2, f.cutY + (f.cutHeight - ah) * oben, aw, ah, 0, 0, w, h);
 }
@@ -69,7 +71,7 @@ function meldungsbild(sz, m) {
   return teil && sz.textures.exists('zeitungsteile') ? ['zeitungsteile', teil] : null;
 }
 // Text mit großem Anfangsbuchstaben über drei Zeilen. Liefert die Höhe.
-function artikelText(sz, x, y, b, inhalt) {
+export function artikelText(sz, x, y, b, inhalt) {
   const kopf = /^[„\d]*./.exec(inhalt)[0], initial = titelSatz(sz, x, y - 13, kopf, 74, { color: ROT }), ein = initial.width + 8, probe = satz(sz, 0, 0, '', 17), zeilen = [''];
   for (const wort of inhalt.slice(kopf.length).split(' ')) {
     const n = zeilen.length - 1, neu = (zeilen[n] ? zeilen[n] + ' ' : '') + wort; probe.setText(neu);

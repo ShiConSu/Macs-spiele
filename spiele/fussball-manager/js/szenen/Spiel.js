@@ -17,13 +17,15 @@ import { eigenartSymbol } from '../ui/eigenart.js';
 import {
   istHalbzeit, spielAus, minutenText, istPokal, maxWechselJetzt, verlaengerungSteht, beendePokal, tauschePlaetze, stelleUm, setzePressing, setzeHaerte, wertJetzt,
   setzeSchluss, naechsteMinute, beendeSpieltag, meinSpiel, meineSeite, bankVon, wechsle, setzeLaufTaktik,
-  tabelleLive, spielerAufPlatz
+  tabelleLive, laufVorbei, spielerAufPlatz
 } from '../kern/spieltag.js';
 import { merkeVerlauf, VERLAUF_SCHRITT } from '../kern/zentrale.js';
 import { TICKER } from '../daten/ticker.js';
 import { waehleSatz, fuelleSatz, lagen, torLagen } from '../kern/ticker.js';
 import { rundenName } from '../kern/pokal.js';
 import { sicher, momentNachSpiel, feierOffen, vollendet } from '../kern/feiern.js';
+import { finaleLage, finaleStand, finaleSatz, worum } from '../kern/saisonfinale.js';
+import { liveTabelle } from './livetabelle.js';
 import { festbild, festfarben, konfetti, schatten, wimpelkette, zielSzene } from '../ui/fest.js';
 import { speichern } from '../kern/speicher.js';
 import { regelTests } from '../kern/tests.js';
@@ -53,6 +55,7 @@ export class Spiel extends Phaser.Scene {
     this.pause = false; this.tempo = 0; this.fertig = false; this.fenster = null; this.auswahlPlatz = -1; this.bankSeite = 0; this.endText = '';
     this.pokal = istPokal(stand.lauf); this.derby = !this.pokal && istDerby(stand, this.sp.heim, this.sp.gast);
     this.vorher = this.pokal ? null : sicher(stand); // was vor dem Spiel schon feststand
+    this.finale = finaleLage(stand); this.drin = this.finale && finaleStand(stand, this.finale).drin; this.zittert = !!this.finale && spielAus(stand.lauf, this.sp); // letzter Spieltag, und es geht noch um etwas
     this.stufe = stufeVon(stand, this.sp.heim); this.stadion = new Stadion(this, this.stufe, this.ich === 0);
     const b = BREITE, h = HOEHE;
     hintergrund(this);
@@ -68,8 +71,10 @@ export class Spiel extends Phaser.Scene {
     this.live = text(this, b - 24, 100, '', 24, T.text2).setOrigin(1, 0.5);
     this.verlauf = this.add.container(0, 0);
 
-    tafel(this, 24, 196, 776, 448);
-    tafel(this, 816, 196, 440, 448);
+    // Links der Ticker, rechts Statistik und andere Plätze. Im Saisonfinale steht links groß die Live-Tabelle, der Ticker rückt nach rechts.
+    this.tx = this.finale ? 664 : 24; this.tb = this.finale ? 592 : 776;
+    if (this.finale) this.tabelle = liveTabelle(this, this.finale, 24, 196, 624, 448); else tafel(this, 816, 196, 440, 448);
+    tafel(this, this.tx, 196, this.tb, 448);
     this.ticker = this.add.container(0, 0); this.rechts = this.add.container(0, 0);
 
     // Steuerleiste
@@ -82,18 +87,20 @@ export class Spiel extends Phaser.Scene {
     this.taktikKnopf = knopf(this, 1100, ky, 300, kh, '', () => this.zeigeTaktik(), { farbe: K.flaeche });
     this.weiterKnopf = hauptknopf(this, b / 2, ky, 400, kh, '', () => this.verlassen()).setVisible(false);
 
-    if (!stand.lauf.ticker.length) { this.schreibe(this.satz('anpfiff', this.ich), FARBE.normal, 'pfiff'); ton(this, 'anpfiff', 0.8); this.stadion.menge(this.derby ? 'gesang_derby' : 'applaus', this.derby ? this.derbyLaut() : 0.5); }
+    if (!stand.lauf.ticker.length) { this.schreibe(this.satz('anpfiff', this.ich), FARBE.normal, 'pfiff'); ton(this, 'anpfiff', 0.8); this.stadion.menge(this.derby ? 'gesang_derby' : 'applaus', this.derby ? this.derbyLaut() : 0.5); if (this.finale) { this.schreibe(finaleSatz(stand, this.finale, 'anpfiff', this.r), FARBE.gelb, 'pfiff'); this.stadion.menge('gesang_1', this.ich ? 0.35 : 0.6); } }
     this.zeichneAlles();
     this.takt = this.time.addEvent({ delay: 1000, loop: true, callback: () => this.minute() });
     this.taktGeben();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.input.keyboard?.removeAllListeners());
     this.input.keyboard?.on('keydown-SPACE', () => this.umschaltenPause());
     meldeBereit(this);
-    if (spielAus(stand.lauf, this.sp)) this.abpfiff();
+    if (this.schluss()) this.abpfiff();
     else if (istHalbzeit(stand.lauf)) this.zeigeHalbzeit();
     else if (verlaengerungSteht(stand.lauf)) this.zeigeVerlaengerung();
   }
 
+  // Im Saisonfinale ist erst Schluss, wenn auf allen Plätzen abgepfiffen ist
+  schluss() { return this.finale ? laufVorbei(this.stand) : spielAus(this.stand.lauf, this.sp); }
   sichern() { speichern(this.stand, this.nr); }
   taktGeben() {
     this.takt.delay = WERTE.sekundenProMinute * 1000 / TEMPO[this.tempo];
@@ -127,7 +134,7 @@ export class Spiel extends Phaser.Scene {
   // Tor auf einem anderen Platz: Nachbarn in der Tabelle, späte Tore und Ausgleiche immer, sonst nur ab und zu.
   konferenz(e, m) {
     const s = e.spiel, t = s.tore, d = t[e.seite] - t[1 - e.seite], tab = this.pokal ? [] : tabelleLive(this.stand).map(z => z.id), ich = tab.indexOf(this.stand.eigen);
-    const nah = tab.length && [s.heim, s.gast].some(id => Math.abs(tab.indexOf(id) - ich) <= 2);
+    const nah = tab.length && [s.heim, s.gast].some(id => Math.abs(tab.indexOf(id) - ich) <= 2 || (this.finale && Math.abs(tab.indexOf(id) + 0.5 - this.finale.grenze) <= 2));
     if (!nah && this.r.zahl() > (m >= 85 ? 0.6 : 0.25)) return;
     const l = [...(nah && m >= 30 ? ['wichtig'] : []), ...(m >= 85 ? ['spaet'] : []), ...(d === 1 ? ['fuehrung'] : d === 0 ? ['ausgleich'] : d >= 3 ? ['klar'] : [])];
     this.schreibe(this.satz('konferenz', 0, { lagen: l, heimort: ort(s.heim), fuer: ort(e.seite === 0 ? s.heim : s.gast), gegenort: ort(e.seite === 0 ? s.gast : s.heim), spieler: e.spieler, stand: `${t[0]}:${t[1]}` }), FARBE.grau, 'konferenz');
@@ -146,15 +153,15 @@ export class Spiel extends Phaser.Scene {
     let y = 206;
     for (const [i, z] of liste.entries()) {
       const [, alt, rest] = z.m === undefined ? z.text.match(/^\s*([\d+]+)'\s+(.*)$/s) ?? [] : []; // Spielstand von vor dem neuen Design
-      const tor = z.art === 'tor' || z.art === 'gegentor', t = (tor ? fett : text)(this, 132, 0, rest ?? z.text, 28, tor ? T.text : i ? T.text2 : z.farbe, { wordWrap: { width: 650 }, maxLines: 2 });
+      const tor = z.art === 'tor' || z.art === 'gegentor', t = (tor ? fett : text)(this, this.tx + 108, 0, rest ?? z.text, 28, tor ? T.text : i ? T.text2 : z.farbe, { wordWrap: { width: this.tb - 126 }, maxLines: this.finale ? 3 : 2 });
       const h = t.height + (tor ? 20 : 12);
       if (y + h > unten) { t.destroy(); break; }
-      if (tor) c.add(zeile(this, 36, y, 752, h - 4, { hell: true }));
-      if (tor) c.add(this.add.rectangle(36, y + 6, 5, h - 16, z.art === 'tor' ? F.gut : F.schlecht).setOrigin(0).setRounded(2)); // grün = unser Tor, rot = Gegentor
+      if (tor) c.add(zeile(this, this.tx + 12, y, this.tb - 24, h - 4, { hell: true }));
+      if (tor) c.add(this.add.rectangle(this.tx + 12, y + 6, 5, h - 16, z.art === 'tor' ? F.gut : F.schlecht).setOrigin(0).setRounded(2)); // grün = unser Tor, rot = Gegentor
       const m = y + h / 2 - 2;
       t.setOrigin(0, 0.5).setY(m);
-      c.add([zahl(this, 52, m, `${z.m ?? alt ?? ''}'`, 28, tor ? T.text : T.leise).setOrigin(0, 0.5), t]);
-      this.zeichen(c, 108, m, z);
+      c.add([zahl(this, this.tx + 28, m, `${z.m ?? alt ?? ''}'`, 28, tor ? T.text : T.leise).setOrigin(0, 0.5), t]);
+      this.zeichen(c, this.tx + 84, m, z);
       y += h;
     }
   }
@@ -195,10 +202,11 @@ export class Spiel extends Phaser.Scene {
   zeichneAlles() {
     const l = this.stand.lauf ?? this.endLauf, sp = this.sp, noch = maxWechselJetzt(l) - this.seite.wechsel;
     this.anzeige.setText(`${sp.tore[0]} : ${sp.tore[1]}`);
-    this.uhr.setText(this.fertig ? this.endText || 'Abpfiff' : istHalbzeit(l) ? 'Halbzeit' : verlaengerungSteht(l) ? 'Verlängerung' : `${this.derby ? 'Derby, ' : ''}${minutenText(l)}. Minute`);
-    this.wechselKnopf.beschrifte(noch > 0 ? `Wechseln, noch ${noch}` : 'Umstellen').setAktiv(!this.fertig);
+    this.uhr.setText(this.fertig ? this.endText || 'Abpfiff' : istHalbzeit(l) ? 'Halbzeit' : verlaengerungSteht(l) ? 'Verlängerung' : `${this.derby ? 'Derby, ' : this.finale ? 'Saisonfinale, ' : ''}${minutenText(l)}. Minute`);
+    this.wechselKnopf.beschrifte(noch > 0 ? `Wechseln, noch ${noch}` : 'Umstellen').setAktiv(!this.fertig && !this.zittert);
     this.taktikKnopf.beschrifte('Taktik: ' + (TAKTIKEN.find(t => t.id === this.seite.taktik)?.name ?? ''));
     this.zeichneTicker(); this.zeichneVerlauf(l);
+    if (this.finale) { this.live.setText(`Letzter Spieltag, es geht um ${worum(this.stand, this.finale)}`); this.tabelle.zeige(l.spiele, this.fertig); return; }
     const live = this.stand.lauf && !this.pokal ? tabelleLive(this.stand) : null;
     this.live.setText(live ? `Live: Platz ${live.findIndex(z => z.id === this.stand.eigen) + 1}` : this.pokal ? `Pokal, ${rundenName((this.stand.lauf ?? this.endLauf).runde)}` : '');
     const c = this.rechts, x = 836, b = 400; c.removeAll(true);
@@ -214,12 +222,13 @@ export class Spiel extends Phaser.Scene {
   // ---------- Takt ----------
   minute() {
     if (this.fertig || this.pause || this.fenster || !this.stand.lauf) return;
+    const zittert = this.finale && spielAus(this.stand.lauf, this.sp);
     const ereignisse = naechsteMinute(this.stand), m = this.stand.lauf.minute, l = this.stand.lauf;
     merkeVerlauf(l, this.sp, ereignisse);
     let anhalten = '';
     for (const e of ereignisse) {
       if (e.spiel !== this.sp) {
-        if (e.art === 'tor') this.konferenz(e, m);
+        if (e.art === 'tor' && !this.finale) this.konferenz(e, m); // im Finale: wende()
         continue;
       }
       const meins = e.seite === this.ich;
@@ -237,15 +246,35 @@ export class Spiel extends Phaser.Scene {
       else if (e.art === 'wechsel') this.schreibe(this.satz('wechsel', e.seite, e), FARBE.leise, 'wechsel');
       else this.schreibe(this.satz(e.art, e.seite, e), FARBE.normal, e.art);
     }
+    if (this.finale) this.wende(ereignisse.filter(e => e.art === 'tor'), m);
     if (!l.plus && !ereignisse.some(e => e.spiel === this.sp) && m % 6 === 4) { this.schreibe(this.satz('ruhe', this.r.ganz(0, 1)), FARBE.leise); this.gesang(); }
-    this.stadion.auf(stimmung({ tore: this.sp.tore, minute: m, pokal: this.pokal, derby: this.derby }));
+    this.stadion.auf(stimmung({ tore: this.sp.tore, minute: m, pokal: this.pokal, derby: this.derby || !!this.finale }));
     if (m >= 87 && Math.abs(this.sp.tore[0] - this.sp.tore[1]) <= 1 && TEMPO[this.tempo] < 16) ton(this, 'herzschlag', 0.5);
     if (m % 5 === 0) this.sichern();
     this.zeichneAlles();
     if (istHalbzeit(l)) { ton(this, 'halbzeitpfiff', 0.8); this.stadion.menge('applaus', 0.4); this.stadion.auf(0.25); this.schreibe(this.satz('halbzeit', this.ich), FARBE.grau, 'pfiff'); this.sichern(); this.zeigeHalbzeit(); }
-    else if (spielAus(l, this.sp)) this.abpfiff();
+    else if (this.schluss()) this.abpfiff();
+    else if (this.finale && !zittert && spielAus(l, this.sp)) this.zittern();
     else if (verlaengerungSteht(l)) { this.schreibe(`Nach 90 Minuten steht es ${this.sp.tore[0]} : ${this.sp.tore[1]}. Verlängerung!`, FARBE.gelb); this.sichern(); this.zeigeVerlaengerung(); }
     else if (anhalten) { this.sichern(); this.zeigeWechsel(anhalten); }
+  }
+
+  // ---------- Saisonfinale ----------
+  // Tore auf allen Plätzen: Ändert sich dadurch, was am Ende herauskommt, sagt es der Ticker, und die Ränge hören mit.
+  wende(tore, m) {
+    const drin = finaleStand(this.stand, this.finale).drin, fremd = tore.filter(e => e.spiel !== this.sp), selbst = tore.length > fremd.length, kippt = drin !== this.drin && tore.length > 0;
+    const ausloeser = kippt && !selbst ? fremd.at(-1) : null;
+    for (const e of fremd) if (e !== ausloeser) this.konferenz(e, m);
+    if (!kippt) return;
+    this.drin = drin;
+    const s = ausloeser?.spiel, ortTor = s ? ort(ausloeser.seite === 0 ? s.heim : s.gast) : '';
+    this.schreibe(finaleSatz(this.stand, this.finale, (drin ? 'rein' : 'raus') + (selbst ? 'Selbst' : 'Fremd'), this.r, { drin, ort: ortTor }), drin ? FARBE.gut : FARBE.schlecht, 'konferenz');
+    if (!selbst) this.time.delayedCall(250, () => this.stadion.menge(drin ? 'jubel' : 'stoehnen', this.ich === 0 ? 0.7 : 0.35, 0));
+  }
+  // Eigenes Spiel aus, andere laufen noch: Alle warten auf die letzten Ergebnisse
+  zittern() {
+    this.zittert = true; ton(this, 'abpfiff', 0.85); this.stadion.auf(0.6, 3000);
+    this.schreibe(finaleSatz(this.stand, this.finale, 'zittern', this.r), FARBE.gelb, 'uhr'); this.zeichneAlles();
   }
 
   // ---------- Klang ----------
@@ -301,6 +330,7 @@ export class Spiel extends Phaser.Scene {
     this.schreibe(this.satz('abpfiff', 0), FARBE.gelb, 'pfiff');
     this.endLauf = this.stand.lauf;
     if (this.pokal) { this.pokalEnde(); return; }
+    if (this.finale) this.schreibe(finaleSatz(this.stand, this.finale, 'ende', this.r, { drin: finaleStand(this.stand, this.finale).drin }), finaleStand(this.stand, this.finale).drin ? FARBE.gut : FARBE.schlecht, 'pfiff');
     this.ergebnis = beendeSpieltag(this.stand); // Tabelle, Geld, Karten, Bericht – sofort gespeichert
     const moment = momentNachSpiel(this.stand, this.vorher, this.sp.tore_liste.filter(t => t.seite === this.ich).at(-1)?.name);
     this.sichern();

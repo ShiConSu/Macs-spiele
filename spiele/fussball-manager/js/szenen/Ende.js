@@ -1,19 +1,21 @@
 import { BREITE, HOEHE } from '../daten.js';
 import { text, fett, zahl, hauptknopf, umschalter, tafel, ton, wappen, passend, hintergrund, hd, KNOPF_H, T, F } from '../ui.js';
 import { zeichneLigatabelle } from './ligen.js';
+import { zeichneSonderausgabe } from './sonderausgabe.js';
+import { sonderArt } from '../kern/saisonfinale.js';
 import { LIGEN } from '../daten/inhalte.js';
 import { vereinsDaten, platz, naechsteSaison, euro, stufeVon, abschlussSatz, tabelleSortiert } from '../kern/liga.js';
 import { zielSzene } from '../ui/fest.js';
 import { speichern } from '../kern/speicher.js';
 import { meldeBereit } from '../test.js';
 
-// Saisonabschluss: Tabelle oder Rückblick (Torjäger, eigene Besten, Finanzen, Chronik), dann weiter in die nächste Saison.
+// Saisonabschluss: Sonderausgabe der Zeitung (Spieler und Tor der Saison, Abschiede), Tabelle oder Rückblick (Torjäger, eigene Besten, Finanzen, Chronik), dann weiter in die nächste Saison.
 export class Ende extends Phaser.Scene {
   constructor() { super('Ende'); }
   create({ stand, nr }) {
     hd(this);
     if (zielSzene(stand, '')) { this.scene.start(zielSzene(stand, ''), { stand, nr }); return; } // erst feiern
-    this.stand = stand; this.nr = nr; this.ansicht = 'tabelle';
+    this.stand = stand; this.nr = nr; this.ansicht = 'zeitung'; this.ausgabe = undefined;
     const b = BREITE, h = HOEHE, p = platz(stand), a = stand.abschluss ?? { platz: p, praemie: 0, ziel: stand.ziel };
     hintergrund(this);
     // Links: Ergebnis der Saison. Rechts: Tabelle oder Rückblick.
@@ -26,20 +28,21 @@ export class Ende extends Phaser.Scene {
     fett(this, m, 506, p <= a.ziel ? `Ziel Platz ${a.ziel} geschafft` : `Ziel Platz ${a.ziel} verfehlt`, 28, p <= a.ziel ? T.gut : T.gelb).setOrigin(0.5);
     text(this, m, 546, `Prämie ${euro(a.praemie)}`, 28, T.text2).setOrigin(0.5);
     tafel(this, 480, 24, 776, h - 48);
-    this.seite = this.add.container(0, 0);
-    if (p === 1) { ton(this, 'meister', 0.9); this.cameras.main.flash(300, 242, 194, 48); }
+    this.seite = this.add.container(0, 0); this.rein = o => { this.seite.add(o); return o; };
+    if (p === 1) { ton(this, 'meister', 0.9); this.cameras.main.flash(300, 242, 194, 48); } else if (['abstieg', 'knapp'].includes(sonderArt(stand))) ton(this, 'niederlage', 0.6); else ton(this, 'papier', 0.6);
     hauptknopf(this, m, 644, 392, 56, `Saison ${stand.saison + 1} starten`, () => {
       naechsteSaison(this.stand); speichern(this.stand, this.nr);
       this.scene.start('Buero', { stand: this.stand, nr: this.nr, bereich: 'Post' });
     });
-    this.zeige('tabelle');
+    this.zeige('zeitung');
     meldeBereit(this);
   }
 
   zeige(ansicht) {
     this.ansicht = ansicht; this.seite.removeAll(true);
     const rein = (...o) => this.seite.add(o.flat()), stand = this.stand, x = 504, r = 1232, b = r - x;
-    rein(umschalter(this, x, 44, b, KNOPF_H, [['tabelle', 'Tabelle'], ['rueckblick', 'Rückblick']], ansicht, id => this.zeige(id)));
+    rein(umschalter(this, x, 36, b, KNOPF_H, [['zeitung', 'Sonderausgabe'], ['tabelle', 'Tabelle'], ['rueckblick', 'Rückblick']], ansicht, id => this.zeige(id)));
+    if (ansicht === 'zeitung') { zeichneSonderausgabe(this, 480, 36 + KNOPF_H + 12, 776, HOEHE - 24 - 48 - KNOPF_H); return; }
     if (ansicht === 'tabelle') {
       const n = tabelleSortiert(stand).length; // ganze Tabelle auf einer Seite
       rein(zeichneLigatabelle(this, stand, stufeVon(stand), 480, 112, 776, [['Sp', 470, z => z.s + z.u + z.n], ['S', 516, z => z.s], ['U', 562, z => z.u], ['N', 608, z => z.n], ['Tore', 704, z => `${z.tf}:${z.tg}`], ['Pkt', 752, z => z.pkt]], { zh: Math.min(30, Math.floor(548 / n)), namen: 340 }));
