@@ -4,7 +4,7 @@ import { text, fett, zahl, passend, knopf, hauptknopf, tafel, abdunkeln, ton, sp
 import { BREITE, HOEHE } from '../daten.js';
 import { vereinsDaten } from '../kern/liga.js';
 import { ELFER } from '../daten/elfmeter.js';
-import { spalte, wirSchiessen, dran, runde, freie, entscheidend, ruhe, wackeln, fadenkreuz, flugziel, lage, reichweite, gegnerziel, schiesse, springe, gewonnen } from '../kern/elfmeter.js';
+import { spalte, wirSchiessen, dran, runde, freie, entscheidend, ruhe, wackeln, fadenkreuz, gruen, flugziel, lage, reichweite, gegnerziel, schiesse, springe, gewonnen } from '../kern/elfmeter.js';
 import { elfermann, elferkopf } from '../ui/elfermann.js';
 
 const TOR = { x: 256, y: 144, b: 768, h: 288 }, PUNKT = { x: 640, y: 634 }, LINIE = TOR.y + TOR.h, HAAR = [0x3a2418, 0x1b1512, 0xb5803a, 0x6b3a1e, 0x8d8d8d];
@@ -109,13 +109,13 @@ function spiele(sz, p, fertig) {
     if (zeigt) { const m = PIXEL(zeigt.hand), z = PIXEL(zeigt.ziel); kreuz.fillStyle(0xffffff, 0.1).fillCircle(m.x, m.y, zeigt.reich).lineStyle(2, 0xffffff, 0.6).strokeCircle(m.x, m.y, zeigt.reich); kreis(z.x, z.y, 17, zeigt.drin ? F.gelb : F.akzent, 3); return; }
     if (phase === 'film' || phase === 'ende') return;
     if (wirSchiessen(p)) {
-      const k = kraft(), z = PIXEL(fest ?? fadenkreuz(p, schuetze(), zeiger, uhr)), [von, bis] = ELFER.gut, farbe = !k ? (fest ? F.akzent : 0xffffff) : k < von ? F.gelb : k <= bis ? F.akzent : F.schlecht, m = PIXEL(zeiger), bogen = (rad, a, b, dicke, f, al = 1) => { kreuz.lineStyle(dicke, f, al).beginPath(); kreuz.arc(z.x, z.y, rad, -Math.PI / 2 + a * 2 * Math.PI, -Math.PI / 2 + b * 2 * Math.PI); kreuz.strokePath(); };
+      const k = kraft(), z = PIXEL(fest ?? fadenkreuz(p, schuetze(), zeiger, uhr)), [von, bis] = gruen(p, schuetze()), farbe = !k ? (fest ? F.akzent : 0xffffff) : k < von ? F.gelb : k <= bis ? F.akzent : F.schlecht, m = PIXEL(zeiger), bogen = (rad, a, b, dicke, f, al = 1) => { kreuz.lineStyle(dicke, f, al).beginPath(); kreuz.arc(z.x, z.y, rad, -Math.PI / 2 + a * 2 * Math.PI, -Math.PI / 2 + b * 2 * Math.PI); kreuz.strokePath(); };
       if (!fest) kreuz.fillStyle(0xffffff, 0.1).fillCircle(m.x, m.y, wackeln(p, schuetze())); // so weit wandert es
-      if (k > bis) { const o = PIXEL(flugziel(fest, k)); kreuz.lineStyle(4, F.schlecht, 0.9).lineBetween(z.x, z.y, z.x, Math.max(96, o.y)).fillStyle(F.schlecht, 1).fillCircle(z.x, Math.max(96, o.y), 9); } // zu viel Kraft: Er steigt
+      if (k > bis) { const o = PIXEL(flugziel(p, schuetze(), fest, k)); kreuz.lineStyle(4, F.schlecht, 0.9).lineBetween(z.x, z.y, z.x, Math.max(96, o.y)).fillStyle(F.schlecht, 1).fillCircle(z.x, Math.max(96, o.y), 9); } // zu viel Kraft: Er steigt
       kreis(z.x, z.y, 14, farbe, 3); for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) kreuz.lineStyle(7, F.grund, 0.7).lineBetween(z.x + a * 8, z.y + b * 8, z.x + a * 24, z.y + b * 24).lineStyle(3, farbe, 1).lineBetween(z.x + a * 8, z.y + b * 8, z.x + a * 24, z.y + b * 24);
       if (phase === 'laden') { bogen(38, 0, 0.999, 13, F.grund, 0.75); bogen(38, von, bis, 13, F.akzent, 0.4); bogen(38, 0, Math.max(0.01, k * 0.999), 8, farbe); }
       // Dieselbe Kraft groß neben dem Schützen
-      if (!fest) return; const x = 760, y = 560, b = 240; kreuz.fillStyle(F.grund, 0.85).fillRoundedRect(x - 6, y - 6, b + 12, 32, 8).fillStyle(F.akzent, 0.35).fillRect(x + b * von, y, b * (bis - von), 20).fillStyle(F.schlecht, 0.35).fillRect(x + b * bis, y, b * (1 - bis), 20).fillStyle(farbe, 1).fillRect(x, y, b * k, 20);
+      const x = 760, y = 560, b = 240; kreuz.fillStyle(F.grund, 0.85).fillRoundedRect(x - 6, y - 6, b + 12, 32, 8).fillStyle(F.akzent, 0.35).fillRect(x + b * von, y, b * (bis - von), 20).fillStyle(F.schlecht, 0.35).fillRect(x + b * bis, y, b * (1 - bis), 20).fillStyle(farbe, 1).fillRect(x, y, b * k, 20);
     } else {
       const m = PIXEL(zeiger), w = reichweite(p); kreuz.fillStyle(F.akzent, 0.16).fillCircle(m.x, m.y, w).lineStyle(2, F.akzent, 0.5).strokeCircle(m.x, m.y, w);
       for (const s of [-1, 1]) kreuz.fillStyle(F.grund, 1).fillRoundedRect(m.x + s * 17 - 15, m.y - 18, 30, 36, 10).fillStyle(0xffffff, 1).fillRoundedRect(m.x + s * 17 - 12, m.y - 15, 24, 30, 8);
@@ -176,7 +176,7 @@ function spiele(sz, p, fertig) {
       ['Dein Schuss', 'Erst klicken, wenn das Fadenkreuz richtig steht. Dann gedrückt halten für die Kraft und loslassen. Zu weich, und der Torwart kommt weiter. Zu fest, und der Ball steigt.'],
       ['Ihr Torwart', 'Er verrät sich mit dem Körper oder mit den Augen. Eins davon stimmt meistens, das andere ist Theater. Rechts steht, was er bisher getan hat. Schießt du oft in die Mitte, bleibt er öfter stehen.'],
       ['Ihr Schütze', 'Der Zettel zeigt seine letzten Elfmeter und was sein Blick bedeutet. Handschuhe setzen, gedrückt halten, loslassen, wenn der Ring am Ball ist. Was im Kreis ankommt, ist gehalten. Zu früh: Er nimmt die andere Ecke.'],
-      ['Nerven', 'Der Kreis ums Ziel zeigt, wie weit es wandert. Kann ein Schuss alles entscheiden, wird er größer. Ruhepole und Anführer bleiben cool, Nervenbündel nicht. Jeder schießt nur einmal, bis alle dran waren.']];
+      ['Schützen', 'Bei sicheren Schützen wandert das Ziel weniger, und der grüne Bereich ist breiter. Kann ein Schuss alles entscheiden, wird beides schwerer, für Nervenbündel am meisten. Jeder schießt nur einmal, bis alle dran waren.']];
     c.add([abdunkeln(sz, null, 0.7), tafel(sz, x, y, b, h).setInteractive(), zahl(sz, x + 32, y + 40, 'Regeln', 36).setOrigin(0, 0.5)]); punkte.forEach(([k, t], i) => c.add([fett(sz, x + 32, y + 72 + i * 82, k, 28, T.gelb), text(sz, x + 190, y + 72 + i * 82, t, 28, T.text, { wordWrap: { width: b - 222 }, lineSpacing: 2 })]));
     c.add(hauptknopf(sz, BREITE / 2, y + h - 40, 300, 48, 'Alles klar', () => c.destroy())); f.add(c);
   }
