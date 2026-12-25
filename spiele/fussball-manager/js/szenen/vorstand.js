@@ -5,6 +5,8 @@ import { KARRIERE, VORSTAND } from '../daten.js';
 import { vereinsDaten, stufeVon, platz, euro } from '../kern/liga.js';
 import { zielGeld, vorstandGeld, startKasse } from '../kern/geld.js';
 import { karriere, pleiteGrenze, wechsleVerein, angebotAblehnen } from '../kern/karriere.js';
+import { trainer, anrede } from '../kern/trainer.js';
+import { trainerBild } from '../ui/trainerbild.js';
 import { leuteBild, vorstandsBild, spruch } from './leute.js';
 import { vorstandsLaune, ZIEL_ARTEN, zielArt, zielWaehlbar, zielFuer, waehleZiel, wunschText, wunschKurz, antragChance, antragMoeglich, antragBetrag, antragGestellt, antragStellen } from '../kern/vorstand.js';
 
@@ -41,7 +43,7 @@ export function zeichneVorstand(sz) {
     sz.rein(text(sz, x, Y + 452, `${z.name}. Geschafft: +${z.erreicht} Vertrauen` + (z.praemie ? ` und ${euro(zielGeld(st, art, 'praemie'))}` : '') + `.\nVerfehlt: −${z.verfehlt} Vertrauen je Platz.`, 28, T.text2, { wordWrap: { width: b }, lineSpacing: 6 }));
   }
   // Rechts: Angebote (wenn es welche gibt), sonst Wunsch und Anträge; darunter Ruf und Laufbahn
-  const ruf = y => wert(X2 + 24, y, 'Dein Ruf als Trainer', k.ruf, T.text, `Ab ${KARRIERE.rufFuerAngebot} fragen stärkere Vereine deiner Liga an.`);
+  const ruf = y => wert(X2 + 24, y, anrede(s, 'Dein Ruf als Trainer'), k.ruf, T.text, `Ab ${KARRIERE.rufFuerAngebot} fragen stärkere Vereine deiner Liga an.`);
   if (k.entlassen || k.angebote.length) { angebote(sz, k); linie(X2 + 24, Y + 430); return ruf(Y + 462); }
   const x2 = X2 + 24, w = k.wunsch;
   sz.rein(fett(sz, x2, Y + 30, w ? `Wunsch: ${wunschKurz(w)}` : 'Kein Wunsch des Vorstands', 36).setOrigin(0, 0.5));
@@ -60,7 +62,10 @@ export function zeichneVorstand(sz) {
   });
   sz.rein(text(sz, x2, Y + 340, `Einmal je Saison. Ein Nein kostet ${VORSTAND.antragNein} Vertrauen.`, 24, T.leise).setOrigin(0, 0.5));
   linie(x2, Y + 372); ruf(Y + 404); linie(x2, Y + 484);
-  laufbahn(sz, k, Y + 514, 1);
+  const t = trainer(s);
+  if (!t) return laufbahn(sz, k, Y + 514, 1);
+  sz.rein(trainerBild(sz, t.id, x2, Y + 498, 63, 84), passend(fett(sz, x2 + 80, Y + 526, t.name, 28).setOrigin(0, 0.5), b - 250), text(sz, x2 + 80, Y + 556, `${t.art}, hier seit ${k.stationen.at(-1).von}`, 28, T.text2).setOrigin(0, 0.5));
+  sz.rein(knopf(sz, x2 + b - 70, Y + 526, 140, KNOPF_H, 'Steckbrief', () => sz.zeigeTrainer(), { farbe: K.flaeche }));
 }
 
 function angebote(sz, k) {

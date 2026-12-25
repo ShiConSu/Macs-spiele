@@ -1,5 +1,6 @@
 // Prestige: der gute Name des Vereins, 0 bis 100. Bewegt sich nur zum Saisonwechsel.
 // Jede Liga hat ein übliches Prestige, alle Wirkungen hängen vom Abstand dazu ab. Ohne Zufall, ohne Phaser.
+import { trainerWert } from './trainer.js';
 import { PRESTIGE, PRESTIGE_STUFEN } from '../daten.js';
 import { vereinsDaten, eigenerVerein, stufeVon, ligaIds, platz, schreibePost } from './liga.js';
 import { ligaDaten } from './geld.js';
@@ -73,10 +74,10 @@ export function prestigeErgaenzen(stand) { const v = stand.verein; if (v && v.pr
 
 // ---------- Wirkungen ----------
 // So viel stärker als der eigene Schnitt darf ein Spieler sein, damit er zusagt
-export const staerkeGrenze = stand => PRESTIGE.transferGrenze + abstand(stand) / PRESTIGE.transferJePunkt;
+export const staerkeGrenze = stand => PRESTIGE.transferGrenze + trainerWert(stand, 'zusage', 0) + abstand(stand) / PRESTIGE.transferJePunkt;
 // Prestige, ab dem ein Spieler mit diesem Vorsprung zusagt. null: in dieser Liga nicht zu schaffen
 export function noetigesPrestige(stand, vorsprung) {
-  const u = uebliches(stufeVon(stand)), d = Math.floor((vorsprung - PRESTIGE.transferGrenze) * PRESTIGE.transferJePunkt) + 1;
+  const u = uebliches(stufeVon(stand)), d = Math.floor((vorsprung - PRESTIGE.transferGrenze - trainerWert(stand, 'zusage', 0)) * PRESTIGE.transferJePunkt) + 1;
   const w = Math.ceil((u + d) / 5) * 5; // auf Fünfer gerundet, sonst verrät die Zahl die genaue Stärke
   return w <= Math.min(100, u + HOCH) ? Math.max(w, Math.ceil(prestige(stand))) : null;
 }

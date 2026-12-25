@@ -1,6 +1,7 @@
 // Meilenstein 6: Karriere. Der Vorstand vergibt Vertrauen nach Ergebnissen, Saisonziel und Kasse.
 // Fällt es auf 0 oder ist der Verein pleite, wird der Trainer entlassen und bekommt Angebote anderer Vereine.
 // Gute Saisons bringen Ruf und Anfragen von stärkeren Vereinen der eigenen Liga: Aufsteigen muss man selbst. Ein Wechsel übernimmt Kader und Finanzen des neuen Vereins.
+import { trainerWert } from './trainer.js';
 import { LIGEN, aufsteiger } from '../daten/inhalte.js';
 import { KARRIERE, VORSTAND } from '../daten.js';
 import { derbyPruefen } from './derby.js';
@@ -32,6 +33,7 @@ export function vertrauenSpieltag(stand, ergebnis) {
   if (k.entlassen) return k;
   const lang = stand.plan.length > 14, W = lang ? KARRIERE.langeSaison : KARRIERE;
   let d = ergebnis === 'sieg' ? W.sieg : ergebnis === 'niederlage' ? -W.niederlage : 0;
+  if (ergebnis === 'niederlage' && trainerWert(stand, 'ungeduld') > 1 && stand.tabelle[stand.eigen].n % 2 === 0) d += W.niederlage * (1 - trainerWert(stand, 'ungeduld'));
   if (stand.spieltag >= 4 && (!lang || stand.spieltag % 2 === 0) && platz(stand) >= stand.ziel + 3) d -= KARRIERE.hinterZiel;
   if (stand.kasse < 0) d -= stand.kasse < pleiteGrenze(stand) / 2 ? KARRIERE.tiefMinus : KARRIERE.minus;
   vertrauen(stand, d);

@@ -1,5 +1,6 @@
 // Spiellogik ohne Grafik: Karriere, Spielplan, Aufstellung, Simulation, Kasse, Posteingang.
 // Bewusst ohne Phaser, damit der Selbsttest im Browser und Node sie direkt prüfen können.
+import { trainerWert, setzeTrainer, anrede } from './trainer.js';
 import { VEREINE, LIGA, LIGEN, aufsteiger, absteiger, FORMATIONEN, TAKTIKEN, POST, FAZIT, ABSCHLUSS, SCHLAGZEILEN } from '../daten/inhalte.js';
 import { WERTE, TRAINING } from '../daten.js';
 import { niveau, startKasse, saisonPraemie } from './geld.js';
@@ -55,7 +56,7 @@ export const leereTabelle = ids => Object.fromEntries(ids.map(id => [id, { sp: 0
 export function vorstandsZiel(stand) {
   const st = id => schnittStaerke(stand.vereine[id]), ids = ligaIds(stand);
   const rang = [...ids].sort((a, b) => st(b) - st(a)).indexOf(stand.eigen) + 1;
-  return Math.max(1, Math.min(ids.length, rang + (hoheErwartung(stand) ? 0 : 1))); // ein guter Name weckt Erwartungen
+  return Math.max(1, Math.min(ids.length, rang + (hoheErwartung(stand) ? 0 : 1) - trainerWert(stand, 'erwartung', 0))); // ein guter Name weckt Erwartungen, beim Verein wie beim Trainer
 }
 
 // ---------- Ligapyramide (Meilenstein 6) ----------
@@ -75,13 +76,14 @@ export function schnittStaerke(v) {
   return besten.reduce((a, b) => a + b, 0) / besten.length;
 }
 
-export function neuesSpiel(seed = Math.floor(Math.random() * 1e9), eigen = VEREINE.find(v => v.eigen).id) {
+export function neuesSpiel(seed = Math.floor(Math.random() * 1e9), eigen = VEREINE.find(v => v.eigen).id, wer = null) {
   const r = zufall(seed), ligen = startLigen(), stufe = vereinsDaten(eigen).stufe;
   const stand = {
     version: STAND_VERSION, modell: MODELL, seed, zufall: 0, naechsteId: 0, eigen, ligen, fern: Object.fromEntries(VEREINE.map(v => [v.id, v.staerke])),
     saison: LIGA.saisonStart, spieltag: 0, plan: spielplan(ligen[stufe]), tabelle: leereTabelle(ligen.flat()),
     vereine: {}, kasse: startKasse(stufe), buchungen: [], post: [], postNr: 0, ergebnisse: [], ziel: 0, warnungKasse: -99
   };
+  if (wer) setzeTrainer(stand, wer.typ, wer.name);
   weltFenster(stand, r); // Kader für die eigene Liga und die Nachbarligen
   stand.zufall = r.s;
   stand.ziel = vorstandsZiel(stand);
@@ -218,7 +220,7 @@ export function saisonFinanzen(stand, saison = stand.saison) {
 // ---------- Post ----------
 export function schreibePost(stand, art, werte) {
   const v = POST[art];
-  stand.post.unshift({ nr: ++stand.postNr, saison: stand.saison, spieltag: stand.spieltag, von: v.von, titel: fuelle(v.titel, werte), text: fuelle(v.text, werte), gelesen: false, ...(werte.laune ?? v.laune ? { laune: werte.laune ?? v.laune } : {}) });
+  stand.post.unshift({ nr: ++stand.postNr, saison: stand.saison, spieltag: stand.spieltag, von: v.von, titel: anrede(stand, fuelle(v.titel, werte)), text: anrede(stand, fuelle(v.text, werte)), gelesen: false, ...(werte.laune ?? v.laune ? { laune: werte.laune ?? v.laune } : {}) });
   if (stand.post.length > WERTE.postMax) stand.post.length = WERTE.postMax;
 }
 export const ungelesen = stand => stand.post.filter(p => !p.gelesen).length;

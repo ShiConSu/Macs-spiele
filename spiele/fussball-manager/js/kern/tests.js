@@ -10,6 +10,7 @@ import { eigengewaechsTests } from './tests-eigengewaechs.js';
 import { charakterTests } from './tests-charakter.js';
 import { derbyTests } from './tests-derby.js';
 import { feiernTests } from './tests-feiern.js';
+import { trainerTests } from './tests-trainer.js';
 import { prestigeTests } from './tests-prestige.js';
 import { tickerTests } from './tests-ticker.js';
 import { minispielTests } from './tests-minispiele.js';
@@ -1158,6 +1159,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   teil(24, () => prestigeTests(ok)); // Prestige des Vereins
   teil(25, () => derbyTests(ok)); // Rivale, Derby, Wette
   teil(26, () => feiernTests(ok)); // Feiern, Finale, Spielende
+  teil(27, () => trainerTests(ok)); // Der eigene Trainer: Typen und Wirkungen
   zentraleTests(ok);
   zeitungTests(ok);
   nachwuchsTests(ok);

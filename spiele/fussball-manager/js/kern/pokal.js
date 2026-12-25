@@ -2,6 +2,7 @@
 // Unentschieden nach 90 Minuten: Verlängerung, danach Elfmeterschießen.
 // Die Pokalrunde hat einen eigenen Termin unter der Woche nach den Spieltagen aus POKAL.nachSpieltag.
 // Ist der eigene Verein noch dabei, wird sie live gespielt (stand.lauf mit art 'pokal'), sonst im Hintergrund.
+import { trainerWert } from './trainer.js';
 import { stabWert, dauerMitPhysio } from './stab.js';
 import { POKAL, WERTE } from '../daten.js';
 import { zufall } from './zufall.js';
@@ -84,7 +85,7 @@ export function pokalAuslosung(stand, r) {
 // Karten gelten nur im Pokal und verfallen danach (wie im echten Verbandspokal: keine Sperre in der Liga).
 function pokalFolgen(stand, sp) {
   for (const seite of sp.seiten) {
-    const v = stand.vereine[seite.id], binde = charakter(kapitaenDerElf(v))?.kapitaen?.muede ?? 1;
+    const v = stand.vereine[seite.id], binde = (charakter(kapitaenDerElf(v))?.kapitaen?.muede ?? 1) * (seite.id === stand.eigen ? trainerWert(stand, 'muede') : 1);
     for (const [id, e] of Object.entries(seite.einsatz)) {
       const s = spielerVon(v, Number(id));
       if (s && e[1] > e[0]) nachEinsatz(s, e[1] - e[0], WERTE.pokalMuedigkeit * binde);

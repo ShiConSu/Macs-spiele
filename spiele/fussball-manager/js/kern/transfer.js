@@ -1,5 +1,6 @@
 // Transfermarkt und Verträge: Fenster, Markt, Scout, Verhandlung, Verkauf, Vertragsverlängerung, Computer-Transfers.
 // Ohne Phaser, damit Selbsttest und Node alles direkt prüfen können.
+import { trainerWert } from './trainer.js';
 import { VEREINE, KADER_AUFBAU, POSITIONEN } from '../daten/inhalte.js';
 import { besterAus, hochziehen } from './jugend.js';
 import { TRANSFER } from '../daten.js';
@@ -123,7 +124,7 @@ export function besitzer(stand, s) {
 // Ablöseforderung eines Computer-Vereins. Auf der Transferliste günstiger, Stammspieler teurer.
 export function ablose(stand, s, v = besitzer(stand, s), gelistet = stand.markt.liste.some(l => l.id === s.id)) {
   if (!v) return 0;
-  return rundeGeld(marktwert(s, niv(stand, v.id)) * (gelistet ? TRANSFER.listenFaktor : stamm(v, s) ? TRANSFER.stammFaktor : TRANSFER.ergaenzungFaktor));
+  return rundeGeld(marktwert(s, niv(stand, v.id)) * (gelistet ? TRANSFER.listenFaktor : stamm(v, s) ? TRANSFER.stammFaktor : TRANSFER.ergaenzungFaktor) * trainerWert(stand, 'abloese'));
 }
 export function unverkaeuflich(stand, s, v = besitzer(stand, s)) {
   if (!v || v.id === stand.eigen) return '';
@@ -158,6 +159,7 @@ export function gehaltsWunsch(stand, s, neu, laufzeit = wunschLaufzeit(s)) {
   if (s.alter >= 31) w *= 0.9;
   w *= gehaltsTreue(stand, s); // wer aus der eigenen Jugend kommt, bleibt gern
   w *= gehaltsFaktor(stand); // zu einem Verein mit gutem Namen kommt man auch für etwas weniger
+  w *= trainerWert(stand, 'gehalt');
   if (laufzeit !== wunschLaufzeit(s)) w *= 1.1;
   return rundeGeld(w);
 }

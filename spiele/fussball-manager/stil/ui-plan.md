@@ -57,4 +57,5 @@ Großer Bildschirm ist führend (seit 22.12.2026), das Handy bleibt bedienbar, a
 - 2026-12-24 · Kapitän: helle Binde mit C ersetzt in Listen das Trikot-Symbol, gewählt wird neben Formation und Ausrichtung · wer die Binde trägt, steht immer in der Elf
 - 2026-12-24 · Rivale mit roter Flamme in Tabelle und Spielplan, Derby in Gelb in der Zentrale, Vergleich beider Vereine direkt im Derbybrief · alles für die Antwort steht dort, wo man antwortet
 - 2026-12-24 · Feiern: Konfetti liegt hinter Tafeln mit Text, Wimpel in Vereinsfarben sind das Zeichen für „steht fest“ · Jubel darf nie das Lesen stören
+- 2026-12-25 · Trainerwahl: zehn Porträts links, ein Steckbrief rechts, statt zehn Karten voller Text · man vergleicht erst Gesichter, dann Zahlen; der Name ist ein echtes Eingabefeld über der Leinwand, damit am Handy die Tastatur aufgeht
 - 2026-12-24 · Vollendete Karriere öffnet die Urkunde statt der Zentrale · das Spiel hat ein sichtbares Ende

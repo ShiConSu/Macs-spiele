@@ -1,6 +1,7 @@
 // Meilenstein 5: Training und Entwicklung des eigenen Kaders.
 // Computer-Vereine entwickeln sich weiter einmal im Jahr (entwickle in spieler.js). Der eigene Verein
 // lernt stattdessen Woche für Woche im Training: Schwerpunkt, Intensität, Einsatzzeit und Co-Trainer zählen.
+import { trainerWert } from './trainer.js';
 import { niveau, lagerPreis } from './geld.js';
 import { POSITIONEN, WERTNAMEN } from '../daten/inhalte.js';
 import { TRAINING } from '../daten.js';
@@ -79,7 +80,7 @@ export function trainingsWoche(stand, r, minuten = null, { einheiten = 1, ohneRi
     if (t.schwerpunkt === 'erholung') s.frische = Math.min(100, s.frische + TRAINING.erholungFrische * einheiten);
     s.frische = Math.max(0, Math.min(100, s.frische + int.frische * einheiten - (eigen ? E.frische * einheiten : 0)));
     const einsatz = minuten === null ? 1 : gespielt ? TRAINING.einsatzBonus : TRAINING.bankFaktor;
-    const basis = jahresPlus(s) / stand.plan.length * int.fortschritt * co * binde * (s.alter <= STAB.jungprofiAlter ? jung : 1) * (s === twJung ? twPlus : 1) * einsatz * einheiten;
+    const basis = jahresPlus(s) / stand.plan.length * int.fortschritt * co * binde * trainerWert(stand, 'lernen') * (s.alter >= 24 ? trainerWert(stand, 'alte') : 1) * (s.alter <= STAB.jungprofiAlter ? jung : 1) * (s === twJung ? twPlus : 1) * einsatz * einheiten;
     let plus = 0;
     if (basis > 0) for (const k of Object.keys(POSITIONEN[s.pos].gewichte)) {
       const f = eigen ? (k === eigen.wert ? E.fokus : E.rest) : fokus(t.schwerpunkt, s, k);
