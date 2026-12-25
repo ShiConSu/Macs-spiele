@@ -13,6 +13,7 @@ import { LADETEILE, BLITZE, BALL, FLUTLICHTER, TRIBUENEN } from '../daten/ladebi
 import { TONLISTE, istStumm } from '../ui/klang.js';
 import { KOEPFE } from '../daten/nachwuchs.js';
 import { ZEITUNGSBILDER } from '../daten/zeitungsbild.js';
+import { FEST_BILDER } from '../ui/fest.js';
 import { talentName } from '../ui/talentkopf.js';
 import { erzeugeHintergrund, hintergrund, hd, schriftzug, F } from '../ui.js';
 
@@ -95,6 +96,7 @@ export class Laden extends Phaser.Scene {
     for (const n of LEUTE_BILDER) this.load.image('vorstand_' + n, `assets/bilder/vorstand/${n}.webp`);
     for (let i = 0; i < KOEPFE; i++) this.load.image(talentName(i), `assets/bilder/talente/talent_${i}.webp`);
     for (const n of ZEITUNGSBILDER) this.load.image('zeitung_' + n, `assets/bilder/zeitung/${n}.webp`);
+    for (const n of FEST_BILDER) this.load.image('feier_' + n, `assets/bilder/feiern/${n}.webp`);
     for (const n of ['papier', 'falten']) this.load.image('zeitung_' + n, `assets/bilder/zeitung/${n}.webp`);
     this.load.atlas('zeitungsteile', 'assets/bilder/zeitung/teile.webp', 'assets/bilder/zeitung/teile.json');
     for (const n of ARENA_BILDER) this.load.image(arenaBild(n), `assets/bilder/arena2/${n}.webp`);

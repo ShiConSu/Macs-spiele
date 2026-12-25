@@ -6,15 +6,15 @@ import { vereinsDaten, tabelleSortiert, stufeVon, ligaIds, euro } from '../kern/
 import { imPokal, rundenName, pokalTage, pokalName } from '../kern/pokal.js';
 import { pokalPraemie } from '../kern/geld.js';
 import { rivale } from '../kern/derby.js';
-import { zeichneRekorde, zeichneErfolge } from './ruhmeshalle.js';
+import { zeichneRekorde, zeichneErfolge, zeichneFotos } from './ruhmeshalle.js';
 
 const { x: X, y: Y, b: B, h: H } = INHALT, HB = (B - 16) / 2, X2 = X + HB + 16;
-export const TABELLEN_ANSICHTEN = [['liga', 'Meine Liga'], ['plan', 'Spielplan'], ['andere', 'Andere Ligen'], ['pokal', 'Pokal'], ['rekorde', 'Rekorde'], ['erfolge', 'Erfolge']];
+export const TABELLEN_ANSICHTEN = [['liga', 'Meine Liga'], ['plan', 'Spielplan'], ['andere', 'Andere Ligen'], ['pokal', 'Pokal'], ['rekorde', 'Rekorde'], ['erfolge', 'Erfolge'], ['fotos', 'Fotos']];
 // Kurzer Name: der Ort, z. B. „Kieselbach“
 export const ort = id => vereinsDaten(id).name.split(' ').at(-1);
 
 export function zeichneTabelle(sz) {
-  ({ plan: spielplanAnsicht, andere, pokal, rekorde: zeichneRekorde, erfolge: zeichneErfolge }[sz.tabellenAnsicht] ?? liga)(sz);
+  ({ plan: spielplanAnsicht, andere, pokal, rekorde: zeichneRekorde, erfolge: zeichneErfolge, fotos: zeichneFotos }[sz.tabellenAnsicht] ?? liga)(sz);
 }
 
 // Name mit Flamme dahinter, wenn es der Erzrivale ist. Liefert alle Teile.

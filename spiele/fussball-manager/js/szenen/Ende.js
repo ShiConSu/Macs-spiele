@@ -3,6 +3,7 @@ import { text, fett, zahl, hauptknopf, umschalter, tafel, ton, wappen, passend, 
 import { zeichneLigatabelle } from './ligen.js';
 import { LIGEN } from '../daten/inhalte.js';
 import { vereinsDaten, platz, naechsteSaison, euro, stufeVon, abschlussSatz, tabelleSortiert } from '../kern/liga.js';
+import { zielSzene } from '../ui/fest.js';
 import { speichern } from '../kern/speicher.js';
 import { meldeBereit } from '../test.js';
 
@@ -11,6 +12,7 @@ export class Ende extends Phaser.Scene {
   constructor() { super('Ende'); }
   create({ stand, nr }) {
     hd(this);
+    if (zielSzene(stand, '')) { this.scene.start(zielSzene(stand, ''), { stand, nr }); return; } // erst feiern
     this.stand = stand; this.nr = nr; this.ansicht = 'tabelle';
     const b = BREITE, h = HOEHE, p = platz(stand), a = stand.abschluss ?? { platz: p, praemie: 0, ziel: stand.ziel };
     hintergrund(this);

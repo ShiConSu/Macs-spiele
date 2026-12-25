@@ -393,6 +393,7 @@ export const EREIGNISSE = [
       { name: 'Feier mit der Mannschaft', wirkung: { fans: 3, frische: -3, moral: 1.02 }, folge: '{spieler} hält eine kurze Rede. Die Mannschaft hebt ihn auf die Schultern.', schlagzeile: 'Bronzekanone für {spieler}' },
       { name: 'Ehrung in der Halbzeit', wirkung: { fans: 2 }, folge: 'Das Stadion applaudiert, {spieler} winkt verlegen.' }
     ] },
+  // Meisterfeier und Pokalparty: seit den eigenen Feiern (daten/feiern.js) nur noch für ältere Spielstände, die den Brief schon bestellt haben
   { id: 'meisterfeier', titel: 'Meisterfeier', sonder: true,
     text: 'Die Meisterschaft ist gewonnen! Die Stadt bietet einen Empfang auf dem Rathausbalkon an, die Fans wollen einen Autokorso.',
     standard: 0, wahl: [
