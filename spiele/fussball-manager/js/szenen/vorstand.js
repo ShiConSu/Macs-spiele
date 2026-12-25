@@ -6,7 +6,7 @@ import { vereinsDaten, stufeVon, platz, euro } from '../kern/liga.js';
 import { zielGeld, vorstandGeld, startKasse } from '../kern/geld.js';
 import { karriere, pleiteGrenze, wechsleVerein, angebotAblehnen } from '../kern/karriere.js';
 import { trainer, anrede } from '../kern/trainer.js';
-import { trainerBild } from '../ui/trainerbild.js';
+import { trainerBueste } from '../ui/trainerbild.js';
 import { leuteBild, vorstandsBild, spruch } from './leute.js';
 import { vorstandsLaune, ZIEL_ARTEN, zielArt, zielWaehlbar, zielFuer, waehleZiel, wunschText, wunschKurz, antragChance, antragMoeglich, antragBetrag, antragGestellt, antragStellen } from '../kern/vorstand.js';
 
@@ -64,7 +64,7 @@ export function zeichneVorstand(sz) {
   linie(x2, Y + 372); ruf(Y + 404); linie(x2, Y + 484);
   const t = trainer(s);
   if (!t) return laufbahn(sz, k, Y + 514, 1);
-  sz.rein(trainerBild(sz, t.id, x2, Y + 498, 63, 84), passend(fett(sz, x2 + 80, Y + 526, t.name, 28).setOrigin(0, 0.5), b - 250), text(sz, x2 + 80, Y + 556, `${t.art}, hier seit ${k.stationen.at(-1).von}`, 28, T.text2).setOrigin(0, 0.5));
+  sz.rein(trainerBueste(sz, t.id, x2 + 52, Y + H, 104, 112), passend(fett(sz, x2 + 118, Y + 526, t.name, 28).setOrigin(0, 0.5), b - 280), text(sz, x2 + 118, Y + 556, `${t.art}, hier seit ${k.stationen.at(-1).von}`, 28, T.text2).setOrigin(0, 0.5));
   sz.rein(knopf(sz, x2 + b - 70, Y + 526, 140, KNOPF_H, 'Steckbrief', () => sz.zeigeTrainer(), { farbe: K.flaeche }));
 }
 

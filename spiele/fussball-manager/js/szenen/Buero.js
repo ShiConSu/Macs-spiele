@@ -1,5 +1,5 @@
 import { zeichneTrainerfenster } from './trainerfenster.js';
-import { trainerBild } from '../ui/trainerbild.js';
+import { trainerMedaillon } from '../ui/trainerbild.js';
 import { lagerPreis } from '../kern/geld.js';
 import { BREITE, HOEHE } from '../daten.js';
 import {
@@ -109,7 +109,7 @@ export class Buero extends Phaser.Scene {
     if (stand.trainer) { // eigenes Porträt, Antippen öffnet den Steckbrief
       this.trainerFeld = this.add.rectangle(bx, 0, 40, 56, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true });
       this.trainerFeld.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => { ton(this, 'klick', 0.5); this.zeigeTrainer(); });
-      trainerBild(this, stand.trainer.typ, bx + 2, 5, 34, 46); bx += 44;
+      trainerMedaillon(this, stand.trainer.typ, bx + 19, 28, 42); bx += 46;
     }
     this.bereiche = HAUPT.map(([name]) => { const c = bereichsKnopf(this, bx, 28, name, () => this.haupt(name)); bx += c.breite; return c; });
     this.inhalt = this.add.container(0, 0);

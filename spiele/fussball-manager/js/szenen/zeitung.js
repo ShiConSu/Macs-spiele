@@ -11,7 +11,7 @@ import { krisenOrt } from '../ui/lehrfilm.js';
 import { ZEITUNG } from '../daten/medien.js';
 import { MELDUNGSBILD, STIMMENBILD, BILDZEILE, KABINENZEILE, DATUMSZEILE, KLEINANZEIGEN } from '../daten/zeitungsbild.js';
 import { talentName } from '../ui/talentkopf.js';
-import { trainerTextur } from '../ui/trainerbild.js';
+import { buestenTextur } from '../ui/trainerbild.js';
 import { ausgaben, artikel } from '../kern/zeitung.js';
 import { kabinenStufe } from '../kern/spieltag.js';
 import { stadionBild } from '../kern/verein.js';
@@ -53,11 +53,17 @@ function foto(sz, x, y, b, h, art, nr) {
   return stadion ? `Das Stadion: ${stadionName(st) ?? vd.name}` : szene ? BILDZEILE[art] : KABINENZEILE[art] ?? 'Lange Gesichter in der Kabine';
 }
 // Geht es um den eigenen Trainer? Dann erscheint sein Porträt.
-const ueberTrainer = (sz, m) => !!sz.stand.trainer && /^((Der|Die|Nasser?) )?Trainer(in)?\b(?! (von|des) )/.test(m.titel) && sz.textures.exists(trainerTextur(sz.stand.trainer.typ));
+const ueberTrainer = (sz, m) => !!sz.stand.trainer && /^((Der|Die|Nasser?) )?Trainer(in)?\b(?! (von|des) )/.test(m.titel) && sz.textures.exists(buestenTextur(sz.stand.trainer.typ));
+// Büste vor heller Pressewand, der ganze Kopf ist zu sehen
+function pressefoto(sz, c, w, h, name) {
+  const q = sz.textures.get(name).getSourceImage(), m = h * 1.2 / q.height, v = c.createLinearGradient(0, 0, w, h);
+  v.addColorStop(0, '#dfe6da'); v.addColorStop(1, '#9fb39c'); c.fillStyle = v; c.fillRect(0, 0, w, h);
+  c.imageSmoothingQuality = 'high'; c.drawImage(q, (w - q.width * m) / 2, h * 0.05, q.width * m, q.height * m);
+}
 // Welches Bild gehört zu einer Meldung? Porträt, Ergebnisbild eines Mini-Games oder kleines Motiv; sonst null
 function meldungsbild(sz, m) {
   if (m.kopf !== undefined) return talentName(m.kopf);
-  if (ueberTrainer(sz, m)) return trainerTextur(sz.stand.trainer.typ);
+  if (ueberTrainer(sz, m)) return buestenTextur(sz.stand.trainer.typ);
   const krise = `ergebnis_${m.thema}_${krisenOrt(stufeVon(sz.stand))}`, teil = MELDUNGSBILD[m.thema?.split('_')[0]];
   if (m.thema && sz.textures.exists(krise)) return krise;
   return teil && sz.textures.exists('zeitungsteile') ? ['zeitungsteile', teil] : null;
@@ -143,7 +149,7 @@ function zeichneSeite(sz) {
   meldungen.forEach((m, i) => {
     const quelle = meldungsbild(sz, m), club = m.club && vereinsDaten(m.club), bb = quelle ? 96 : club ? 56 : 0;
     const t = titelSatz(sz, rx + (bb ? bb + 12 : 0), y - 3, m.titel, 18, { wordWrap: { width: rb - (bb ? bb + 12 : 0) }, lineSpacing: -3 }), h = Math.max(t.height, quelle ? 72 : club ? 56 : 0);
-    if (quelle) { druck(sz, 'zeitungsmeldung' + i, rx, y, 96, 72, String(quelle), (c, w, hh) => { c.fillStyle = '#d9e3cf'; c.fillRect(0, 0, w, hh); ausschnitt(sz, c, w, hh, quelle, 0, 0.3); }); g.lineStyle(1, 0x1d1a14, 0.8).strokeRect(rx, y, 96, 72); }
+    if (quelle) { druck(sz, 'zeitungsmeldung' + i, rx, y, 96, 72, String(quelle), (c, w, hh) => { c.fillStyle = '#d9e3cf'; c.fillRect(0, 0, w, hh); if (ueberTrainer(sz, m)) return pressefoto(sz, c, w, hh, quelle); ausschnitt(sz, c, w, hh, quelle, 0, 0.3); }); g.lineStyle(1, 0x1d1a14, 0.8).strokeRect(rx, y, 96, 72); }
     else if (club) sz.rein(wappen(sz, rx + 27, y + 27, club, 48));
     y += h + 8; strich(rx, y, rx + rb, y); y += 9;
   });

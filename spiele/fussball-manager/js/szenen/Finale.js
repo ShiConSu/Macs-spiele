@@ -10,7 +10,7 @@ import { zeichneRekorde, zeichneErfolge, zeichneFotos } from './ruhmeshalle.js';
 import { FINALE } from '../daten/feiern.js';
 import { LIGEN } from '../daten/inhalte.js';
 import { feiern, feierOffen, feierWerte, filmSzenen, helden, urkunde } from '../kern/feiern.js';
-import { trainerBild } from '../ui/trainerbild.js';
+import { trainerMedaillon } from '../ui/trainerbild.js';
 import { trainer, anrede } from '../kern/trainer.js';
 import { karriere } from '../kern/karriere.js';
 import { stufeVon, vereinsDaten } from '../kern/liga.js';
@@ -136,7 +136,7 @@ export class Finale extends Phaser.Scene {
     satz(m, 134, `Karriere vollendet: Meister der 1. Liga ${u.saison}`, 24, ROT, 'Schlagzeile, Georgia, serif');
     this.rein(wappen(this, 160, 128, vd, 96), this.add.image(1120, 130, 'feier_grillplatte').setDisplaySize(103, 120));
     const t = trainer(this.stand);
-    if (t) this.rein(this.add.rectangle(222, 76, 84, 110, 0xb98a2f).setOrigin(0), ...trainerBild(this, t.id, 225, 79, 78, 104));
+    if (t) this.rein(...trainerMedaillon(this, t.id, 282, 128, 92, { alt: true }));
     if (t) satz(m, 210, `${anrede(this.stand, 'Trainer')} ${t.name}`, 24, TINTE, undefined, { fontStyle: 'bold' });
     passend(satz(m, t ? 174 : 184, vd.name, 40, TINTE, 'Schlagzeile, Georgia, serif'), 800);
     satz(m, t ? 238 : 222, `Von der ${LIGEN[u.start].kurz} nach ganz oben in ${u.saisons === 1 ? 'einer Saison' : `${u.saisons} Saisons`}. Der Verein ist jetzt eine ${u.stufe}.`, 20, BRAUN);
