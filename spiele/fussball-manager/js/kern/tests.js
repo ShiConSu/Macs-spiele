@@ -11,6 +11,7 @@ import { charakterTests } from './tests-charakter.js';
 import { derbyTests } from './tests-derby.js';
 import { fortsetzungTests } from './tests-fortsetzung.js';
 import { postTests } from './tests-post.js';
+import { elfmeterTests } from './tests-elfmeter.js';
 import { feiernTests } from './tests-feiern.js';
 import { saisonfinaleTests } from './tests-saisonfinale.js';
 import { trainerTests } from './tests-trainer.js';
@@ -1167,6 +1168,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   teil(28, () => postTests(ok)); // Wochenberichte statt vieler Einzelbriefe
   teil(29, () => trainerTests(ok)); // Der eigene Trainer: Typen und Wirkungen
   teil(30, () => saisonfinaleTests(ok)); // Saisonfinale, Saisonabschluss
+  teil(31, () => elfmeterTests(ok)); // Elfmeterschießen zum Selberspielen
   zentraleTests(ok);
   zeitungTests(ok);
   nachwuchsTests(ok);

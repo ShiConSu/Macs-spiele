@@ -9,6 +9,8 @@ import { zeichneFeld } from '../ui/feld.js';
 import { TAKTIKEN, PRESSING, HAERTE, POSITIONEN, FORMATIONEN } from '../daten/inhalte.js';
 import { HALBZEIT } from '../daten/halbzeit.js';
 import { zeigeHalbzeit } from './halbzeit.js';
+import { bieteElferAn } from './elfmeter.js';
+import { elferAufbauen } from '../kern/pokal.js';
 import { WERTE, BREITE, HOEHE } from '../daten.js';
 import { vereinsDaten, stufeVon, saisonVorbei } from '../kern/liga.js';
 import { istDerby } from '../kern/derby.js';
@@ -330,7 +332,7 @@ export class Spiel extends Phaser.Scene {
   abpfiff() {
     if (this.fertig) return;
     this.fertig = true;
-    this.schreibe(this.satz('abpfiff', 0), FARBE.gelb, 'pfiff');
+    this.schreibe(this.pokal && this.sp.tore[0] === this.sp.tore[1] ? `Nach 120 Minuten steht es ${this.sp.tore[0]} : ${this.sp.tore[1]}. Jetzt zählen nur noch elf Meter.` : this.satz('abpfiff', 0), FARBE.gelb, 'pfiff');
     this.endLauf = this.stand.lauf;
     if (this.pokal) { this.pokalEnde(); return; }
     if (this.finale) this.schreibe(finaleSatz(this.stand, this.finale, 'ende', this.r, { drin: finaleStand(this.stand, this.finale).drin }), finaleStand(this.stand, this.finale).drin ? FARBE.gut : FARBE.schlecht, 'pfiff');
@@ -386,8 +388,11 @@ export class Spiel extends Phaser.Scene {
     this.zeichneAlles();
   }
   // Pokal: Auswertung, dann gegebenenfalls Elfmeterschießen Schuss für Schuss im Ticker.
-  pokalEnde() {
-    this.ergebnis = beendePokal(this.stand); // weiter oder raus, Prämie, Brief – sofort gespeichert
+  // Beim eigenen Elfmeterschießen kommt vorher die Frage, ob man selbst schießen will (elfer: null = noch nicht gefragt).
+  pokalEnde(elfer = null) {
+    const p = elfer ? null : elferAufbauen(this.stand);
+    if (p) { bieteElferAn(this, p, e => this.pokalEnde(e ?? {})); return; }
+    this.ergebnis = beendePokal(this.stand, elfer?.folge ? elfer : null); // weiter oder raus, Prämie, Brief – sofort gespeichert
     this.sichern();
     this.schlusspfiff(0);
     [this.pauseKnopf, this.tempoKnopf, this.tonKnopf, this.wechselKnopf, this.taktikKnopf].forEach(k => k.setVisible(false));
@@ -395,7 +400,7 @@ export class Spiel extends Phaser.Scene {
     const e = this.ergebnis, weiter = !!e?.gewonnen, sieger = weiter && this.stand.pokal.sieger === this.stand.eigen;
     const elf = e?.meins?.elf ? `, ${e.meins.elf[this.ich]}:${e.meins.elf[1 - this.ich]} i. E.` : '';
     const schluss = () => { this.endText = (sieger ? 'Pokalsieg' : weiter ? 'Weiter' : 'Ausgeschieden') + (elf || '!'); ton(this, weiter ? 'sieg' : 'niederlage', 0.8); if (weiter) this.stadion.menge('jubel', 0.8, 0); this.zeigeTrainer(weiter ? 1 : -1); this.zeigeWeiter(); };
-    if (!e?.folge) { this.zeichneAlles(); schluss(); return; }
+    if (!e?.folge || elfer?.folge) { this.zeichneAlles(); if (elf) this.schreibe(`Elfmeterschießen ${e.meins.elf[0]} : ${e.meins.elf[1]}. ${weiter ? 'Weiter!' : 'Aus!'}`, weiter ? FARBE.gut : FARBE.schlecht); schluss(); return; }
     this.endText = 'Elfmeterschießen'; this.zeichneAlles();
     this.schreibe('Elfmeterschießen!', FARBE.gelb);
     const stand = [0, 0];

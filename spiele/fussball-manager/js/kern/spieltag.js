@@ -501,14 +501,14 @@ export function andereLigen(stand, r) {
 export function spieltagSpielen(stand) { starteSpieltag(stand); const e = beendeSpieltag(stand); if (pokalFaellig(stand)) pokalRunde(stand); return e; }
 
 // Pokalabend beenden: Restminuten (auch der Verlängerung) spielen, Elfmeterschießen, Auswertung, Post.
-export function beendePokal(stand) {
+export function beendePokal(stand, elfer = null) {
   const lauf = stand.lauf;
   if (!istPokal(lauf)) return null;
   for (let i = 0; i < 300 && !laufVorbei(stand); i++) naechsteMinute(stand);
   const r = zufall(lauf.zufall);
   // Wer bis zum Ende auf dem Platz stand, hat bis zum Abpfiff seiner Partie gespielt
   for (const sp of lauf.spiele) for (const se of sp.seiten) for (const e of Object.values(se.einsatz)) e[1] = Math.min(e[1], sp.nv ? 120 : 90);
-  const e = pokalLiveAuswerten(stand, lauf, r);
+  const e = pokalLiveAuswerten(stand, lauf, r, elfer);
   const ms = lauf.spiele.find(x => x.heim === stand.eigen || x.gast === stand.eigen), m = e.meins;
   if (ms && m) { const sieger = m.th !== m.tg ? (m.th > m.tg ? m.heim : m.gast) : (m.elf?.[0] > m.elf?.[1] ? m.heim : m.gast); planNachSpiel(stand, ms.seiten[ms.heim === stand.eigen ? 0 : 1], sieger === stand.eigen); }
   if (ms) merkeSaisontor(stand, ms, 0);
