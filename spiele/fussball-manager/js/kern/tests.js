@@ -13,6 +13,7 @@ import { fortsetzungTests } from './tests-fortsetzung.js';
 import { postTests } from './tests-post.js';
 import { elfmeterTests } from './tests-elfmeter.js';
 import { feiernTests } from './tests-feiern.js';
+import { trainerTests } from './tests-trainer.js';
 import { prestigeTests } from './tests-prestige.js';
 import { tickerTests } from './tests-ticker.js';
 import { minispielTests } from './tests-minispiele.js';
@@ -1163,7 +1164,8 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   teil(26, () => feiernTests(ok)); // Feiern, Finale, Spielende
   teil(27, () => fortsetzungTests(ok)); // Briefe mit Fortsetzung
   teil(28, () => postTests(ok)); // Wochenberichte statt vieler Einzelbriefe
-  teil(29, () => elfmeterTests(ok)); // Elfmeterschießen zum Selberspielen
+  teil(29, () => trainerTests(ok)); // Der eigene Trainer: Typen und Wirkungen
+  teil(30, () => elfmeterTests(ok)); // Elfmeterschießen zum Selberspielen
   zentraleTests(ok);
   zeitungTests(ok);
   nachwuchsTests(ok);

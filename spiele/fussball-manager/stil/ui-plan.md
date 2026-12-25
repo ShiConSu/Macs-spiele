@@ -59,4 +59,6 @@ Großer Bildschirm ist führend (seit 22.12.2026), das Handy bleibt bedienbar, a
 - 2026-12-25 · Fortsetzungsbriefe zeigen oben einen gelb markierten Kasten „Was bisher geschah“ mit Spieltag, Brief und eigener Antwort; Antworten mit Folgen tragen „Nachspiel möglich“ · man muss sich nichts merken und weiß vorher, dass die Wahl zählt
 - 2026-12-25 · Post und Wochenberichte getrennt; ein Bericht meldet sich nur als neu, wenn jemand ausfällt, Ausfälle stehen darin gelb und zuerst, dazu ein Eintrag unter „Zu erledigen“ · Briefe mit Entscheidung gingen zwischen Routinemeldungen unter
 - 2026-12-24 · Feiern: Konfetti liegt hinter Tafeln mit Text, Wimpel in Vereinsfarben sind das Zeichen für „steht fest“ · Jubel darf nie das Lesen stören
+- 2026-12-25 · Trainerwahl: zehn Porträts links, ein Steckbrief rechts, statt zehn Karten voller Text · man vergleicht erst Gesichter, dann Zahlen; der Name ist ein echtes Eingabefeld über der Leinwand, damit am Handy die Tastatur aufgeht
+- 2026-12-25 · Trainerfiguren stehen freigestellt in der Szene (Kabine, Fotos, Spielstand, Vorstand) statt als Passfoto im Rahmen; Kopfleiste und Urkunde zeigen ein Medaillon, die Auswahl randlose Sammelkarten · die Figur soll zur Welt gehören, nicht aufgeklebt wirken (js/ui/trainerbild.js)
 - 2026-12-24 · Vollendete Karriere öffnet die Urkunde statt der Zentrale · das Spiel hat ein sichtbares Ende

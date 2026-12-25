@@ -2,6 +2,7 @@
 // Spieltag und nach dem Pokalsieg folgt eine Feier mit kleiner Entscheidung. Wer die 1. Liga gewinnt, hat die Karriere vollendet.
 // stand.feiern = { saison, fest: '' | 'aufstieg' | 'meister', offen: '' | 'pokal' | 'aufstieg' | 'meister' | 'titel', auf: auch aufgestiegen?, tor, moral }
 // stand.album = Fotos der Feiern: [{ art, saison, verein, liga, held, tor, wahl }]. stand.vollendet = { saison }: hier endet das Spiel.
+import { trainer, saubererName } from './trainer.js';
 import { MOMENT, VORHER, FEIERN, HEBEN, EHRENTITEL, EHREN } from '../daten/feiern.js';
 import { LIGEN, LIGA, VEREINE, aufsteiger, absteiger } from '../daten/inhalte.js';
 import { EHREN_SCHLUESSEL, PRESTIGE_STUFEN } from '../daten.js';
@@ -123,7 +124,7 @@ export const filmSzenen = stand => (stand.chronik ?? []).map((c, i, l) => ({
 }));
 
 // ---------- Ehrentafel: gemerkt außerhalb der Spielstände, übersteht das Löschen ----------
-const eintragOk = e => e && ganz(e.seed, 0, 2 ** 32) && VEREINE.some(v => v.id === e.verein) && ganz(e.saison, 2000, 2200) && ganz(e.saisons, 1, 200) && ganz(e.start, 0, OBEN) && Array.isArray(e.titel) && e.titel.length <= EHRENTITEL.length && e.titel.every(t => EHRENTITEL.some(x => x.id === t));
+const eintragOk = e => e && ganz(e.seed, 0, 2 ** 32) && VEREINE.some(v => v.id === e.verein) && ganz(e.saison, 2000, 2200) && ganz(e.saisons, 1, 200) && ganz(e.start, 0, OBEN) && Array.isArray(e.titel) && e.titel.length <= EHRENTITEL.length && e.titel.every(t => EHRENTITEL.some(x => x.id === t)) && (e.trainer === undefined || (typeof e.trainer === 'string' && e.trainer === saubererName(e.trainer)));
 export function ehrentafel(speicher) {
   try { const l = JSON.parse((speicher ?? globalThis.localStorage).getItem(EHREN_SCHLUESSEL) ?? '[]'); return Array.isArray(l) ? l.filter(eintragOk).slice(0, EHRENTAFEL_MAX) : []; } catch { return []; }
 }
@@ -132,7 +133,7 @@ export function merkeEhrentafel(stand, speicher) {
   const alt = ehrentafel(speicher), u = urkunde(stand);
   if (alt.some(e => e.seed === stand.seed && e.saison === stand.saison)) return;
   // Wer weiter unten angefangen hat, steht oben. Dann zählen die Saisons.
-  const neu = [...alt, { seed: stand.seed, verein: u.verein, saison: u.saison, saisons: u.saisons, start: u.start, titel: u.ids }].sort((a, b) => a.start - b.start || a.saisons - b.saisons).slice(0, EHRENTAFEL_MAX);
+  const neu = [...alt, { seed: stand.seed, verein: u.verein, saison: u.saison, saisons: u.saisons, start: u.start, titel: u.ids, trainer: trainer(stand)?.name }].sort((a, b) => a.start - b.start || a.saisons - b.saisons).slice(0, EHRENTAFEL_MAX);
   try { (speicher ?? globalThis.localStorage).setItem(EHREN_SCHLUESSEL, JSON.stringify(neu)); } catch { /* dann gibt es nur die Urkunde im Spielstand */ }
 }
 

@@ -40,7 +40,7 @@ export function elfmeterTests(ok) {
   ok('Elfmeter: wenn alle dran waren, geht es von vorn los', alle);
   const d = mach(4), s = d.wir.schuetzen[0], schuss = (x, y) => schiesse(kopie(d), 0, { x, y }, 0.7).art;
   ok('Elfmeter: Pfosten, Latte und daneben genau dort, wo das Fadenkreuz stand', schuss(1, 0.4) === 'pfosten' && schuss(-1, 0.4) === 'pfosten' && schuss(0.5, 1) === 'latte' && schuss(1.1, 0.4) === 'daneben' && schuss(0.5, 1.1) === 'daneben' && ['tor', 'gehalten'].includes(schuss(0.9, 0.2)));
-  ok('Elfmeter: fest und weit in der Ecke ist schwerer zu halten, in der falschen Ecke hält er nie', haltequote(d, ecke, 0.8, 1) < haltequote(d, ecke, 0.3, 1) && haltequote(d, { x: 0.93, y: 0.9 }, 0.7, 1) < haltequote(d, { x: 0.55, y: 0.35 }, 0.7, 1) && haltequote(d, ecke, 0.7, -1) === 0);
+  ok('Elfmeter: fest und weit in der Ecke ist schwerer zu halten, in der falschen Ecke hält er nie', haltequote(d, ecke, 0.8, 1, s) < haltequote(d, ecke, 0.3, 1, s) && haltequote(d, { x: 0.93, y: 0.9 }, 0.7, 1, s) < haltequote(d, { x: 0.55, y: 0.35 }, 0.7, 1, s) && haltequote(d, ecke, 0.7, -1, s) === 0);
   const stark = { ...s, sicher: 0.9 }, schwach = { ...s, sicher: 0.2 }, weg = (w, k) => Math.max(...Array.from({ length: 200 }, (_, i) => { const z = fadenkreuz(d, w, mitte, k, i / 17); return Math.hypot((z.x - mitte.x) * ELFER.tor[0], (z.y - mitte.y - ELFER.steigt * Math.max(0, k - ELFER.gut[1])) * ELFER.tor[1]); }));
   ok('Elfmeter: der Sichere zittert weniger, zu viel Kraft wackelt und steigt, das Fadenkreuz bleibt in seinem Kreis', wackeln(d, stark) < wackeln(d, schwach) && wackeln(d, s, 1) > 2 * wackeln(d, s, 0.8) && fadenkreuz(d, s, mitte, 1, 0).y > mitte.y + 0.2 && weg(schwach, 0.5) <= 1.42 * wackeln(d, schwach, 0.5));
   const e = kopie(d); e.folge = Array.from({ length: 10 }, (_, i) => [i % 2, true]); e.tore = [5, 5]; schiesse(e, 0, ecke, 0.7); const nerven = { ...s, sicher: 0.5, druck: 2.2 }, ruhig = { ...s, sicher: 0.5, druck: 0 };
@@ -52,7 +52,7 @@ export function elfmeterTests(ok) {
   ok('Elfmeter: das ehrliche Zeichen stimmt meist, das andere ist Theater', Math.abs(echt[1] / echt[0] - ELFER.zeichen) < 0.04 && Math.abs(falsch[1] / falsch[0] - 0.5) < 0.04, [echt[1] / echt[0], falsch[1] / falsch[0]]);
   const quote = (wer, N, mehr) => { let n = 0; for (let k = 1; k <= N; k++) n += gewonnen(spiele(mach(k, mehr), wer, zufall(k * 13))); return n / N; }, dumm = quote(blind, 1000), mittel = quote(fahrig, 1000), klug = quote(denkt, 1000);
   ok('Elfmeter: wahllos verliert man meist, mit Übung gewinnt man deutlich öfter, aber nie sicher', dumm < 0.35 && mittel > dumm + 0.15 && klug > mittel + 0.05 && klug > 0.6 && klug < 0.85, [dumm, mittel, klug]);
-  ok('Elfmeter: bessere Schützen gewinnen öfter', quote(fahrig, 600, 3) > mittel + 0.03);
+  const besser = quote(fahrig, 1000, 4); ok('Elfmeter: bessere Schützen gewinnen öfter', besser > mittel + 0.04, [besser, mittel]);
   // Einbau: Pokalabend bis zum Elfmeterschießen, dann selbst gespielt oder ausgewürfelt
   let stand = null;
   for (let k = 1; k < 60 && !stand; k++) { const S = neuesSpiel(k, VEREINE.filter(v => v.stufe === 0)[k % 12].id); while (!pokalFaellig(S) && !saisonVorbei(S)) { starteSpieltag(S); beendeSpieltag(S); } if (!imPokal(S)) continue; startePokal(S); if (elferAufbauen(S)) break; while (!laufVorbei(S)) naechsteMinute(S); if (elferAufbauen(S)) stand = S; }

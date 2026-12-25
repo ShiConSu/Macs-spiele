@@ -1,3 +1,5 @@
+import { zeichneTrainerfenster } from './trainerfenster.js';
+import { trainerMedaillon } from '../ui/trainerbild.js';
 import { lagerPreis } from '../kern/geld.js';
 import { BREITE, HOEHE } from '../daten.js';
 import {
@@ -104,6 +106,11 @@ export class Buero extends Phaser.Scene {
     this.add.rectangle(0, 56, b, 1, 0xffffff, 0.06).setOrigin(0);
     wappen(this, 36, 28, vereinsDaten(stand.eigen), 40);
     let bx = 68;
+    if (stand.trainer) { // eigenes Porträt, Antippen öffnet den Steckbrief
+      this.trainerFeld = this.add.rectangle(bx, 0, 40, 56, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true });
+      this.trainerFeld.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, () => { ton(this, 'klick', 0.5); this.zeigeTrainer(); });
+      trainerMedaillon(this, stand.trainer.typ, bx + 19, 28, 42); bx += 46;
+    }
     this.bereiche = HAUPT.map(([name]) => { const c = bereichsKnopf(this, bx, 28, name, () => this.haupt(name)); bx += c.breite; return c; });
     this.inhalt = this.add.container(0, 0);
     this.kopf = this.add.container(0, 0);
@@ -190,6 +197,7 @@ export class Buero extends Phaser.Scene {
       this.wisch = null;
       if (f.art === 'verhandlung') zeichneVerhandlung(this);
       else if (f.art === 'profil') zeichneProfil(this);
+      else if (f.art === 'trainer') zeichneTrainerfenster(this);
       else if (f.art === 'akte') zeichneAkte(this);
       else if (f.art === 'sponsor') zeichneSponsorfenster(this);
       else if (f.art === 'auswahl') this.rein(auswahlBlatt(this, f.titel, f.optionen, f.aktiv, id => { this.fenster = null; f.wahl(id); }, () => { this.fenster = null; this.neu(); }));
@@ -199,6 +207,7 @@ export class Buero extends Phaser.Scene {
     this.zeigeMeldung();
   }
   neu() { this.zeige(this.bereich); }
+  zeigeTrainer() { this.fenster = { art: 'trainer' }; this.neu(); }
   rein(...objekte) { this.inhalt.add(objekte.flat(3)); return objekte[0]; }
   sichern() { speichern(this.stand, this.nr); }
   waehleAus(titel, optionen, aktiv, wahl) { this.fenster = { art: 'auswahl', titel, optionen, aktiv, wahl }; this.neu(); }

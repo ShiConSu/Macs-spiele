@@ -3,6 +3,7 @@
 import { text, fett, zeile, passend, ton, T, F } from '../ui.js';
 import { spielsymbol } from '../ui/symbole.js';
 import { HALBZEIT } from '../daten/halbzeit.js';
+import { trainerBueste, sprechblase } from '../ui/trainerbild.js';
 import { REDE } from '../daten/ansprachen.js';
 import { BREITE, HOEHE } from '../daten.js';
 import { ersteHaelfte, kabine, sageSatz, bericht, setzeMittel, kniffKarten, spieleKniff } from '../kern/halbzeit.js';
@@ -32,6 +33,11 @@ function ansprache(sz, f, x, b, fertig) {
   if (bild && sz.textures.exists(bild)) {
     const q = sz.textures.get(bild).getSourceImage(), sicht = 166, mass = b / q.width, oben = Math.round(q.height * 0.21);
     f.add(sz.add.image(x, 122 - oben * mass, bild).setOrigin(0).setScale(mass).setCrop(0, oben, q.width, sicht / mass));
+  }
+  if (st.trainer) { // Der eigene Trainer spricht: sein letzter Satz als Sprechblase
+    const mitte = x + b - 74, t = fett(sz, x + 24, 0, a.gesagt || '„Alle mal herhören!“', 24, T.akzentText, { wordWrap: { width: b - 206 } }), h = t.height + 18;
+    t.setY(278 - h + 9);
+    f.add([...trainerBueste(sz, st.trainer.typ, mitte, 288, 148), sprechblase(sz, x + 10, 278, Math.min(b - 178, t.width + 28), h), t]);
   }
   f.add(text(sz, x, 298, a.zitat, 28, T.text, { wordWrap: { width: b } }));
   // Barometer

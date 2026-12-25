@@ -1,3 +1,5 @@
+import { TRAINER_BILDER } from '../daten/trainer.js';
+import { trainerTextur, buestenTextur } from '../ui/trainerbild.js';
 import { LEUTE_BILDER } from './leute.js';
 import { EREIGNISSE } from '../daten/medien.js';
 import { AUSGAENGE } from '../kern/medien.js';
@@ -95,6 +97,7 @@ export class Laden extends Phaser.Scene {
     }
     for (const n of LEUTE_BILDER) this.load.image('vorstand_' + n, `assets/bilder/vorstand/${n}.webp`);
     for (let i = 0; i < KOEPFE; i++) this.load.image(talentName(i), `assets/bilder/talente/talent_${i}.webp`);
+    for (const id of TRAINER_BILDER) { this.load.image(trainerTextur(id), `assets/bilder/trainer/${id}.webp`); this.load.image(buestenTextur(id), `assets/bilder/trainer/${id}_frei.webp`); }
     for (const n of ZEITUNGSBILDER) this.load.image('zeitung_' + n, `assets/bilder/zeitung/${n}.webp`);
     for (const n of FEST_BILDER) this.load.image('feier_' + n, `assets/bilder/feiern/${n}.webp`);
     for (const n of ['papier', 'falten']) this.load.image('zeitung_' + n, `assets/bilder/zeitung/${n}.webp`);

@@ -1,6 +1,7 @@
 // Spieltag 2.0: alle Partien eines Spieltags laufen Minute für Minute gleichzeitig (Konferenz).
 // Der Trainer kann wechseln, die Taktik ändern und in der Halbzeit eingreifen (halbzeit.js).
 // Der laufende Spieltag steht in stand.lauf und wird mitgespeichert, damit Neuladen nichts zurückdreht.
+import { trainerWert, anrede } from './trainer.js';
 import { FORMATIONEN, TAKTIKEN, PRESSING, HAERTE, FAZIT, LIGEN } from '../daten/inhalte.js';
 import { WERTE, VEREIN, TRAINING, POKAL } from '../daten.js';
 import { neuerPlan, planWirkung, torGewichte, torFolge, planNachSpiel } from './halbzeit.js';
@@ -143,7 +144,7 @@ export function wertJetzt(sp, i, s, pos) {
   return wertAuf(s, pos, seite.kond[s.id] ?? s.frische) * lageFaktor(s, lageVon(sp, i), !!seite.einsatz[s.id] && vonBeginnAn(seite, s.id));
 }
 function seitenWerte(stand, sp, i, minute = 0) {
-  const seite = sp.seiten[i], v = stand.vereine[seite.id], lage = lageVon(sp, i), kap = kapitaenFaktor(kapitaenVon(v, aufPlatz(v, seite)), lage);
+  const seite = sp.seiten[i], v = stand.vereine[seite.id], lage = lageVon(sp, i), kap = kapitaenFaktor(kapitaenVon(v, aufPlatz(v, seite)), lage) * (seite.id === stand.eigen ? trainerWert(stand, 'elf') : 1);
   const w = werteAus(v, FORMATIONEN[seite.formation], seite.auf, s => seite.kond[s.id] ?? s.frische, s => lageFaktor(s, lage, vonBeginnAn(seite, s.id)));
   const t = taktik(seite.taktik), sw = spielweise(seite), p = planWirkung(seite, minute);
   return { angriff: w.angriff * t.angriff * sw.angriff * p.angriff * seite.moral * kap, abwehr: w.abwehr * t.abwehr * sw.abwehr * p.abwehr * seite.moral * kap };
@@ -308,7 +309,7 @@ function spielMinute(stand, sp, m, r, plus = 0) {
     }
   }
   // Fouls und Karten
-  const f0 = spielweise(sp.seiten[0]).foul, f1 = spielweise(sp.seiten[1]).foul;
+  const [f0, f1] = sp.seiten.map(se => spielweise(se).foul * (se.id === stand.eigen ? trainerWert(stand, 'fouls') : 1));
   if (r.zahl() < WERTE.foulJeMinute * mf * (sp.hitze ?? 1) * (f0 + f1) / 2) {
     const i = f0 === f1 ? r.ganz(0, 1) : r.zahl() < f0 / (f0 + f1) ? 0 : 1, seite = sp.seiten[i], k = zufallsSpieler(stand, seite, r, { ST: 1, MF: 1.5, AB: 2, TW: 0.1 }, kartenFaktoren(aufPlatz(stand.vereine[seite.id], seite)));
     if (k?.s) {
@@ -404,13 +405,13 @@ export function beendeSpieltag(stand) {
   for (const v of Object.values(stand.vereine)) for (const s of v.kader) { s.verletzt = Math.max(0, (s.verletzt || 0) - 1); s.sperre = Math.max(0, (s.sperre || 0) - 1); }
   const kartenText = [];
   for (const sp of alle) for (const seite of sp.seiten) {
-    const v = stand.vereine[seite.id], meins = seite.id === stand.eigen, binde = charakter(kapitaenDerElf(v))?.kapitaen?.muede ?? 1;
+    const v = stand.vereine[seite.id], meins = seite.id === stand.eigen, binde = (charakter(kapitaenDerElf(v))?.kapitaen?.muede ?? 1) * (meins ? trainerWert(stand, 'muede') : 1);
     for (const s of v.kader) {
       const e = seite.einsatz[s.id];
-      const coHilfe = meins ? stabWert(stand, 'erholung') : 0, gespielt = e && e[1] > e[0];
+      const coHilfe = meins ? stabWert(stand, 'erholung') : 0, trainerHilfe = meins ? trainerWert(stand, 'erholung', 0) : 0, gespielt = e && e[1] > e[0];
       if (e) nachEinsatz(s, e[1] - e[0], binde); // Spiel kostet Frische nach Minuten und Belastbarkeit, danach erholen sich alle
       if (meins) merkeNutzen(stand, 'co', (100 - s.frische) * coHilfe);
-      erholen(s, WERTE.erholung + coHilfe, gespielt ? (meins ? stabWert(stand, 'lockern') : 0) : WERTE.bankErholung);
+      erholen(s, WERTE.erholung + coHilfe + trainerHilfe, gespielt ? (meins ? stabWert(stand, 'lockern') : 0) : WERTE.bankErholung);
     }
     for (const id of seite.gelb) {
       const s = spielerVon(v, id); s.gelb = (s.gelb || 0) + 1;
@@ -448,7 +449,7 @@ export function beendeSpieltag(stand) {
   const ich = sp.tore[i], du = sp.tore[1 - i];
   schreibePost(stand, 'bericht', {
     spieltag: stand.spieltag, heim: vereinsDaten(sp.heim).name, gast: vereinsDaten(sp.gast).name, heimKurz: vereinsDaten(sp.heim).kurz, gastKurz: vereinsDaten(sp.gast).kurz, th: sp.tore[0], tg: sp.tore[1],
-    fazit: FAZIT[ich > du ? 'sieg' : ich === du ? 'remis' : 'niederlage'], torschuetzen: sp.tore_liste.map(t => `${t.name} (${vereinsDaten(t.seite ? sp.gast : sp.heim).kurz}, ${torMinute(t)}.)`).join(', ') || 'keine',
+    fazit: anrede(stand, FAZIT[ich > du ? 'sieg' : ich === du ? 'remis' : 'niederlage']), torschuetzen: sp.tore_liste.map(t => `${t.name} (${vereinsDaten(t.seite ? sp.gast : sp.heim).kurz}, ${torMinute(t)}.)`).join(', ') || 'keine',
     zuschauer: zuschauer ? zuschauer.toLocaleString('de-DE') : 'auswärts', karten: kartenText.length ? kartenText.join('. ') + '. ' : '',
     einnahmen: euro(einnahmen), gehaelter: euro(lohn), platz: platz(stand)
   });

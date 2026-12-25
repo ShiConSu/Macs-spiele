@@ -1,5 +1,6 @@
 // Geld, Marketing und Stadion des eigenen Vereins: Eintritt, Fans, Fanartikel, Sponsoren, Ausbau, Personal, Zinsen.
 // Ohne Phaser, damit Selbsttest und Node alles direkt prüfen können. Computer-Vereine haben (noch) keine eigene Wirtschaft.
+import { trainerWert } from './trainer.js';
 import { STADION, PERSONAL, AKTIONEN } from '../daten/inhalte.js';
 import { VEREIN } from '../daten.js';
 import { zufall } from './zufall.js';
@@ -251,6 +252,7 @@ export function spieltagFinanzen(stand, naechstes, ergebnis, r) {
   const zuTeuer = v.preise.steh > l.steh * VEREIN.fansPreisZuHoch || v.preise.sitz > l.sitz * VEREIN.fansPreisZuHoch;
   const billig = v.preise.steh < l.steh * VEREIN.fansPreisNiedrig && v.preise.sitz < l.sitz * VEREIN.fansPreisNiedrig;
   let df = ergebnis === 'sieg' ? VEREIN.fansSieg : ergebnis === 'niederlage' ? -VEREIN.fansNiederlage : 0;
+  df *= trainerWert(stand, df > 0 ? 'fansPlus' : 'fansMinus');
   if (naechstes.zuhause) df += zuTeuer ? -1.5 : billig ? 0.5 : 0;
   df += derbyFans(stand, naechstes.gegner, ergebnis);
   df += VEREIN.heimFans[v.stadion.heim] + stabWert(stand, 'fans');
@@ -345,7 +347,8 @@ export function naechsteStufe(stand, id) {
   if (v.stadion[id] >= a.max || gesperrt(stand, id)) return null;
   const plus = art ? platzSchritt(st, id) : id === 'umzug' ? platzSchritt(st, 'steh') : 0;
   if (art && allePlaetze(stand, id) + plus > VEREIN.platzGrenze) return null;
-  return { stufe: v.stadion[id] + 1, kosten: id === 'umzug' ? rundeGeld(bauKosten(st, id) * VEREIN.umzugFaktor[v.stadion.umzug] + bauKosten(st, 'steh')) : !art && v.stadion[id] ? rundeGeld(bauKosten(st, id) * VEREIN.stufenKosten[id][v.stadion[id]]) : bauKosten(st, id), bau: a.bau, plus };
+  const voll = id === 'umzug' ? rundeGeld(bauKosten(st, id) * VEREIN.umzugFaktor[v.stadion.umzug] + bauKosten(st, 'steh')) : !art && v.stadion[id] ? rundeGeld(bauKosten(st, id) * VEREIN.stufenKosten[id][v.stadion[id]]) : bauKosten(st, id);
+  return { stufe: v.stadion[id] + 1, kosten: rundeGeld(voll * trainerWert(stand, 'bauen')), bau: a.bau, plus };
 }
 // Warum ein Ausbau gerade nicht geht, obwohl er noch nicht fertig ist. Leerer Text = geht.
 export function gesperrt(stand, id) {
