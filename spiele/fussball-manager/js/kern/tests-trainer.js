@@ -1,8 +1,8 @@
 // Regeltests für den eigenen Trainer: Typen, Wirkungen, Name, Anrede, Speichern.
-import { TRAINERTYPEN, NAME_MAX, TRAINER_BILDER } from '../daten/trainer.js';
+import { TRAINERTYPEN, NAME_MAX, TRAINER_BILDER, TRAINERRUFE } from '../daten/trainer.js';
 import { SYMBOLPFADE } from '../daten/symbole.js';
 import { REDE } from '../daten/ansprachen.js';
-import { trainer, trainerWert, setzeTrainer, pruefeTrainer, saubererName, redeMoral, anrede } from './trainer.js';
+import { trainer, trainerWert, setzeTrainer, pruefeTrainer, saubererName, redeMoral, anrede, trainerLaune, trainerRuf } from './trainer.js';
 import { neuesSpiel, stufeVon, eigenerVerein, vorstandsZiel, schreibePost } from './liga.js';
 import { spieltagSpielen } from './spieltag.js';
 import { staerkeGrenze, noetigesPrestige } from './prestige.js';
@@ -21,6 +21,10 @@ export function trainerTests(ok) {
   const ids = TRAINERTYPEN.map(t => t.id), basis = neuesSpiel(77), mit = typ => { const s = kopie(basis); setzeTrainer(s, typ); return s; };
   ok('Trainer: zehn verschiedene Typen, vier Frauen, jeder mit Stärke, Schwäche und eigenem Symbol', ids.length === 10 && new Set(ids).size === 10 && TRAINERTYPEN.filter(t => t.frau).length === 4 && new Set(TRAINERTYPEN.map(t => t.symbol)).size === 10
     && TRAINERTYPEN.every(t => t.plus && t.minus && SYMBOLPFADE[t.symbol] && t.name.length <= NAME_MAX && Object.keys(t.werte).length === 2) && TRAINER_BILDER.every(b => ids.includes(b)));
+  const rufe = Object.values(TRAINERRUFE).flatMap(r => [r.jubel, r.remis, r.aerger]);
+  ok('Trainer: jeder Typ hat eigene, kurze Sätze für Jubel, Unentschieden und Ärger', ids.every(id => TRAINERRUFE[id]) && rufe.length === 30 && rufe.every(l => l.length >= 2 && l.every(t => t.length <= 60 && /[.!?“]$/.test(t))) && new Set(rufe.flat()).size === rufe.flat().length);
+  ok('Trainer: Gesicht und Satz passen zum Ergebnis', trainerLaune(2) === 'jubel' && trainerLaune(-1) === 'aerger' && trainerLaune(0) === '' && TRAINERRUFE.kumpel.jubel.includes(trainerRuf(mit('kumpel'), 1)) && TRAINERRUFE.kumpel.aerger.includes(trainerRuf(mit('kumpel'), -3)) && TRAINERRUFE.kumpel.remis.includes(trainerRuf(mit('kumpel'), 0)));
+  ok('Trainer (Gegenprobe): ohne Trainer kein Satz', trainerRuf(basis, 1) === '');
   // Die Zahlen in den Sätzen gehören zu den Werten
   const zahlen = t => [...`${t.plus} ${t.minus}`.matchAll(/(\d+(?:,\d+)?)( %)?/g)].map(m => Number(m[1].replace(',', '.')) / (m[2] ? 100 : 1));
   ok('Trainer: Prozente im Text stimmen mit den Regeln überein', TRAINERTYPEN.every(t => { const z = zahlen(t); return Object.entries(t.werte).every(([k, w]) => ['erwartung', 'ungeduld', 'erholung', 'alte'].includes(k) || (['fansMinus', 'rede'].includes(k) && w === 0.5) ? true : z.some(x => Math.abs(x - (k === 'zusage' ? w : Math.abs(w - 1))) < 1e-9)); }));

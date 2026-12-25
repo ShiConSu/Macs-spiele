@@ -1,11 +1,16 @@
 // Der eigene Trainer (stand.trainer = { typ, name }). Ältere Spielstände haben keinen, dann wirkt nichts, bis er beim nächsten Laden gewählt ist.
 // Bleibt über Vereinswechsel hinweg derselbe. Ohne Phaser.
-import { TRAINERTYPEN, NAME_MAX } from '../daten/trainer.js';
+import { TRAINERTYPEN, TRAINERRUFE, NAME_MAX } from '../daten/trainer.js';
 
 export const trainerTyp = id => TRAINERTYPEN.find(t => t.id === id) ?? null;
 export const trainer = stand => { const t = trainerTyp(stand.trainer?.typ); return t && { ...t, name: stand.trainer.name || t.name }; };
 // Wirkung des Trainers, sonst der neutrale Wert (1 für Faktoren, 0 für Zuschläge)
 export const trainerWert = (stand, was, neutral = 1) => trainerTyp(stand.trainer?.typ)?.werte[was] ?? neutral;
+
+// Gesicht zum Ergebnis: d > 0 Jubel, d < 0 Ärger, sonst das normale Bild
+export const trainerLaune = d => (d > 0 ? 'jubel' : d < 0 ? 'aerger' : '');
+// Sein Satz nach dem Abpfiff, je Spieltag ein anderer
+export const trainerRuf = (stand, d) => { const l = TRAINERRUFE[stand.trainer?.typ]?.[trainerLaune(d) || 'remis']; return l ? l[(stand.saison * 7 + stand.spieltag) % l.length] : ''; };
 
 // Nur Buchstaben, Leerzeichen, Punkt, Bindestrich und Apostroph
 export const saubererName = roh => String(roh ?? '').normalize('NFC').replace(/[^\p{L}\p{M} .'’-]/gu, '').replace(/\s+/g, ' ').trimStart().slice(0, NAME_MAX);

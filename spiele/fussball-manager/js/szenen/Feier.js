@@ -4,6 +4,7 @@ import { Stadion } from '../ui/klang.js';
 import { festbild, festfarben, konfetti, pokalHeben, wimpelkette } from '../ui/fest.js';
 import { feiern, feierInhalt, feierWaehlen, feierWerte, helden } from '../kern/feiern.js';
 import { wirkungText } from '../kern/medien.js';
+import { trainerBueste } from '../ui/trainerbild.js';
 import { stufeVon, vereinsDaten } from '../kern/liga.js';
 import { pokalName } from '../kern/pokal.js';
 import { speichern } from '../kern/speicher.js';
@@ -38,7 +39,7 @@ export class Feier extends Phaser.Scene {
     this.leere(); this.schritt = 'fest';
     const s = this.stand, i = this.inhalt, h = helden(s), farben = festfarben(s), rein = this.rein, x = 24, b = 736;
     ton(this, 'gesang_1', 0.35); this.stadion.auf(0.45);
-    rein(tafel(this, x, 24, b, HOEHE - 48)); rein(festbild(this, 'kantersieg', this.stufe, { x: x + b / 2, y: 24 + 199, b: b - 24, h: 374 })); rein(wimpelkette(this, x + 12, 34, b - 24, farben));
+    rein(tafel(this, x, 24, b, HOEHE - 48)); rein(festbild(this, 'kantersieg', this.stufe, { x: x + b / 2, y: 24 + 199, b: b - 24, h: 374 })); if (s.trainer) trainerBueste(this, s.trainer.typ, x + b - 122, 410, 190, Infinity, 'jubel').forEach(rein); rein(wimpelkette(this, x + 12, 34, b - 24, farben));
     rein(wappen(this, x + 60, 466, vereinsDaten(s.eigen), 72)); rein(zahl(this, x + 112, 450, i.titel, 36).setOrigin(0, 0.5));
     rein(passend(text(this, x + 112, 482, this.art === 'aufstieg' || feiern(s).auf ? `Aufstieg in die ${feierWerte(s).liga}` : feierWerte(s).verein, 28, T.gelb).setOrigin(0, 0.5), b - 130));
     const eigen = h.eigen.slice(0, 3).join(', '), zeilen = [['Bester Torschütze', h.torschuetze ? `${h.torschuetze.name}, ${h.torschuetze.tore} Tore` : 'alle ein bisschen'], ['Kapitän', h.kapitaen], ['Das entscheidende Tor', feiern(s).tor], ['Aus der eigenen Jugend', eigen]].filter(([, w]) => w);
