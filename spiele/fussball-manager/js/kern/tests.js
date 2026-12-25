@@ -8,10 +8,10 @@ import { zeitungTests } from './tests-zeitung.js';
 import { nachwuchsTests } from './tests-nachwuchs.js';
 import { eigengewaechsTests } from './tests-eigengewaechs.js';
 import { charakterTests } from './tests-charakter.js';
-import { spielzugTests } from './tests-spielzug.js';
 import { derbyTests } from './tests-derby.js';
 import { fortsetzungTests } from './tests-fortsetzung.js';
 import { postTests } from './tests-post.js';
+import { elfmeterTests } from './tests-elfmeter.js';
 import { feiernTests } from './tests-feiern.js';
 import { prestigeTests } from './tests-prestige.js';
 import { tickerTests } from './tests-ticker.js';
@@ -1163,7 +1163,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   teil(26, () => feiernTests(ok)); // Feiern, Finale, Spielende
   teil(27, () => fortsetzungTests(ok)); // Briefe mit Fortsetzung
   teil(28, () => postTests(ok)); // Wochenberichte statt vieler Einzelbriefe
-  teil(29, () => spielzugTests(ok)); // Minispiel „Der letzte Pass“
+  teil(29, () => elfmeterTests(ok)); // Elfmeterschießen zum Selberspielen
   zentraleTests(ok);
   zeitungTests(ok);
   nachwuchsTests(ok);

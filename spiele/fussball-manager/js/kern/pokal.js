@@ -5,12 +5,14 @@
 import { stabWert, dauerMitPhysio } from './stab.js';
 import { POKAL, WERTE } from '../daten.js';
 import { zufall } from './zufall.js';
-import { testSpiel, verlaengerung } from './spieltag.js';
+import { testSpiel, verlaengerung, spielerAufPlatz, meinSpiel, istPokal } from './spieltag.js';
+import { neuesElfer } from './elfmeter.js';
 import { charakter, kapitaenDerElf } from './charakter.js';
 import { vereinsDaten, eigenerVerein, stufeVon, buche, schreibePost, euro, ersetzeAusfaelle, besteElf, pruefeAufstellung, spielerVon, ligaIds, nachEinsatz } from './liga.js';
 import { FAZIT, LIGEN } from '../daten/inhalte.js';
 import { pokalPraemie } from './geld.js';
 import { rekordePokal } from './rekorde.js';
+import { ELFER } from '../daten/elfmeter.js';
 
 export function neuerPokal(stand) {
   const alt = stand.ligen.length < LIGEN.length; // Spielstand mit drei kleinen Ligen: 16 Vereine, die Landesliga kommt später dazu
@@ -61,6 +63,18 @@ export function elfmeterSchiessen(r, quote = [POKAL.elfmeter, POKAL.elfmeter]) {
 }
 
 const elferQuote = (stand, heim, gast) => [gast, heim].map(imTor => POKAL.elfmeter - (imTor === stand.eigen ? stabWert(stand, 'elfmeter') : 0));
+
+// Steht nach der Verlängerung im eigenen Pokalspiel ein Elfmeterschießen an? Dann kommen hier alle dran, die noch auf dem Platz stehen (kern/elfmeter.js).
+export function elferAufbauen(stand) {
+  const sp = istPokal(stand.lauf) ? meinSpiel(stand) : null;
+  if (!sp?.nv || sp.tore[0] !== sp.tore[1]) return null;
+  const ich = sp.heim === stand.eigen ? 0 : 1;
+  const [wir, sie] = [ich, 1 - ich].map(i => {
+    const da = spielerAufPlatz(stand, sp.seiten[i]).filter(k => k.s), tw = da.find(k => k.pos === 'TW')?.s ?? da[0].s;
+    return { torwart: { name: tw.name, wert: tw.werte.tor }, schuetzen: da.filter(k => k.s !== tw).map(({ s }) => ({ id: s.id, name: s.name, wert: s.werte.tec * 0.6 + s.werte.kra * 0.4, typ: charakter(s)?.id, art: charakter(s)?.name, muede: (sp.seiten[i].kond[s.id] ?? s.frische) < ELFER.muede })) };
+  });
+  return neuesElfer((stand.lauf.zufall ^ 0xe1fe) >>> 0, ich, wir, sie, stabWert(stand, 'elfmeter'));
+}
 
 // Auslosung der nächsten Runde: Paarungen mit Heimrecht für den klassentieferen Verein.
 export function pokalAuslosung(stand, r) {
@@ -133,12 +147,13 @@ export function pokalRunde(stand, r = zufall((stand.zufall ^ 0x90ca1) >>> 0)) {
 }
 
 // Live-Pokal: Auswertung, wenn alle Partien der Runde (inkl. Verlängerung) abgepfiffen sind. Elfmeterschießen hier.
-export function pokalLiveAuswerten(stand, lauf, r) {
+// elfer: selbst gespieltes Elfmeterschießen { tore, folge } für die eigene Partie, sonst wird gewürfelt.
+export function pokalLiveAuswerten(stand, lauf, r, elfer = null) {
   const spiele = [], folgen = {};
   for (const sp of lauf.spiele) {
     const [th, tg] = sp.tore;
     let elf = null;
-    if (th === tg) { const e = elfmeterSchiessen(r, elferQuote(stand, sp.heim, sp.gast)); elf = e.tore; folgen[`${sp.heim}-${sp.gast}`] = e.folge; }
+    if (th === tg) { const e = elfer && (sp.heim === stand.eigen || sp.gast === stand.eigen) ? elfer : elfmeterSchiessen(r, elferQuote(stand, sp.heim, sp.gast)); elf = [...e.tore]; folgen[`${sp.heim}-${sp.gast}`] = e.folge; }
     spiele.push({ heim: sp.heim, gast: sp.gast, th, tg, elf, nv: !!sp.nv });
   }
   const e = pokalAuswerten(stand, spiele, lauf.spiele);

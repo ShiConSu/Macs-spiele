@@ -19,8 +19,6 @@ import { eigenSpieltag } from './eigengewaechs.js';
 import { charakter, lageFaktor, kapitaenVon, kapitaenFaktor, kapitaenDerElf, kartenFaktoren } from './charakter.js';
 import { medien, vorDemSpiel, nachDemSpiel, neueMedienFragen } from './medien.js';
 import { rekordeSpieltag } from './rekorde.js';
-import { neuerZug } from './spielzug.js';
-import { SPIELZUEGE, ZUG, MOMENTE, MOMENT, STAERKEN } from '../daten/spielzuege.js';
 import { istDerby, derbyFouls, nachDerby } from './derby.js';
 import { ferneLigen } from './welt.js';
 import { feierBestellen } from './feiern.js';
@@ -282,72 +280,7 @@ function typ(sp, i, s) {
   const lage = lageVon(sp, i); lage.vorsprung--;
   return c.tore || lageFaktor(s, lage, vonBeginnAn(sp.seiten[i], s.id)) > 1 ? { typ: c.id } : {};
 }
-// Was aus einer Großchance wird: ausgewürfelt oder (vorgabe) im Minispiel „Der letzte Pass“ ausgespielt.
-function chance(stand, sp, i, m, plus, r, s, vorgabe = null) {
-  const seite = sp.seiten[i], hz = seite.hz, name = s?.name ?? 'jemand', e = { minute: m, spiel: sp, seite: i, spieler: name, ...(vorgabe ? { zug: vorgabe } : {}) };
-  const tor = vorgabe ? vorgabe.art === 'tor' : r.zahl() < WERTE.chanceZuTor * (charakter(s)?.tore ?? 1);
-  if (vorgabe && !['tor', 'parade', 'daneben'].includes(vorgabe.art)) return { ...e, art: 'zugVorbei' }; // kein Abschluss
-  sp.stat[i].schuesse++;
-  if (tor) {
-    sp.tore[i]++; sp.stat[i].aufsTor++; sp.tore_liste.push({ minute: m, ...(plus ? { plus } : {}), seite: i, name, id: s?.id ?? 0 });
-    const fokus = !!hz && m > 45 && hz.fokus === s?.id, joker = !!hz?.jokerAktiv && hz.joker === s?.id;
-    const socken = torFolge(sp.seiten, i, m, fokus); // Fokus-Spieler trifft oder Glückssocken wirken: Moral ändert sich
-    return { ...e, art: 'tor', ...(fokus ? { fokus } : {}), ...(joker ? { joker } : {}), ...(socken ? { socken } : {}), ...typ(sp, i, s) };
-  }
-  if (vorgabe ? vorgabe.art === 'parade' : r.zahl() < 0.35) { sp.stat[i].aufsTor++; return { ...e, art: 'parade', ...(vorgabe ? { schuetze: name } : {}), spieler: torwartName(stand, sp.seiten[1 - i]) }; }
-  if (!vorgabe && r.zahl() < 0.3) { sp.stat[i].ecken++; return { ...e, art: 'ecke' }; }
-  return { ...e, art: 'chance' };
-}
-
-// ---------- Szene zum Selberspielen ----------
-// sp.szene = { minute, plus, seite, id, seed, grund, neu? }: Eine eigene Großchance wartet darauf, ausgespielt zu werden. lauf.szenen zählt mit.
-// Warum lohnt es sich gerade jetzt, dass der Trainer eingreift? Liefert { grund, neu? } oder null (dann bleibt es eine normale Chance).
-export function momentVon(stand, sp, i, m) {
-  const g = sp.seiten[1 - i], d = sp.tore[i] - sp.tore[1 - i], seit = x => m - x, letztes = sp.tore_liste.at(-1), ende = sp.nv ? 105 : MOMENT.schluss;
-  if (sp.karten?.some(k => k.seite === 1 - i && k.art !== 'gelb' && seit(k.minute) <= MOMENT.rot)) return { grund: 'rot' };
-  const neu = spielerAufPlatz(stand, g).find(k => k.s && ['AB', 'MF'].includes(k.pos) && g.einsatz[k.s.id]?.[0] > 45 && seit(g.einsatz[k.s.id][0]) <= MOMENT.wechsel);
-  if (neu) return { grund: 'wechsel', neu: neu.s.id };
-  if (letztes?.seite === 1 - i && d < 0 && d >= -2 && seit(letztes.minute) <= MOMENT.antwort) return { grund: 'antwort' };
-  if (m >= ende && d === 1) return { grund: 'deckel' };
-  if (m >= ende && (d === 0 || d === -1)) return { grund: 'schluss' };
-  return m > 45 && m <= MOMENT.anpfiff ? { grund: 'anpfiff' } : null;
-}
-function wirdSzene(stand, sp, i, s, m, r) {
-  const l = stand.lauf;
-  if (!s || sp.szene || sp.seiten[i].id !== stand.eigen || (l.szenen ?? 0) >= ZUG.jeSpiel || spielerAufPlatz(stand, sp.seiten[i]).filter(k => k.s && k.pos !== 'TW').length < 4) return null;
-  const grund = momentVon(stand, sp, i, m); return grund && r.zahl() < ZUG.chance ? grund : null;
-}
-// Stellt die Szene auf: welcher Spielzug, wer mitspielt und wie gut die Leute im Vergleich zur gegnerischen Abwehr sind.
-export function szeneAufbauen(stand) {
-  const sp = meinSpiel(stand), z = sp?.szene; if (!z) return null;
-  const r = zufall(z.seed), i = z.seite, moment = MOMENTE.find(x => x.id === z.grund), kann = SPIELZUEGE.filter(x => moment.zuege.includes(x.id)), zug = r.wahl(kann.filter(x => x.id !== stand.letzterZug));
-  const feld = q => spielerAufPlatz(stand, sp.seiten[q]).filter(k => k.s && k.pos !== 'TW'), rest = feld(i), gegner = feld(1 - i).sort((a, b) => (b.s.id === z.neu) - (a.s.id === z.neu) || (b.pos === 'AB') - (a.pos === 'AB')).slice(0, 5), neu = gegner[0]?.s.id === z.neu;
-  const schnitt = f => gegner.reduce((a, k) => a + f(k), 0) / Math.max(1, gegner.length), mass = (x, mal = 1) => Math.max(0.8, Math.min(1.25, 1 + ZUG.einfluss * mal * x));
-  const g = { wert: schnitt(k => wertJetzt(sp, 1 - i, k.s, k.pos)), tmp: schnitt(k => k.s.werte.tmp), kopf: schnitt(k => (k.s.werte.ueb + k.s.werte.tec) / 2) };
-  const hol = pos => { const da = rest.filter(k => k.pos === pos), k = r.wahl(da.length ? da : rest); rest.splice(rest.indexOf(k), 1); return k; };
-  const chef = rest.find(k => k.s.id === z.id), leute = zug.wir.map(() => null);
-  if (chef) { const frei = zug.wir.findIndex(q => q.pos === chef.pos); leute[frei < 0 ? 1 : frei] = chef; rest.splice(rest.indexOf(chef), 1); }
-  zug.wir.forEach((q, n) => { leute[n] ??= hol(q.pos); });
-  const p = neuerZug(z.seed, leute.map(k => {
-    const kond = sp.seiten[i].kond[k.s.id] ?? k.s.frische;
-    return { spieler: k.s.id, name: k.s.name, staerke: STAERKEN.reduce((a, x) => (k.s.werte[x.wert] > k.s.werte[a.wert] ? x : a)).id, tempo: mass(k.s.werte.tmp - g.tmp, 0.5) * (0.92 + 0.08 * kond / 100), pass: mass((k.s.werte.ueb + k.s.werte.tec) / 2 - g.kopf), schuss: mass(wertJetzt(sp, i, k.s, k.pos) - g.wert) * (charakter(k.s)?.tore ?? 1) };
-  }), { namen: gegner.map(k => k.s.name), ...(neu ? { schlaefer: 0 } : {}), ...(z.grund === 'rot' ? { weniger: 1 } : {}) }, zug.id);
-  const dauer = (sp.nv ? 120 : 90) - z.minute, werte = { neu: neu ? gegner[0].s.name : 'Der Neue', rest: dauer < 1 ? 'wenige Augenblicke' : dauer === 1 ? 'eine Minute' : `${dauer} Minuten`, fehlt: sp.tore[i] < sp.tore[1 - i] ? 'zum Ausgleich' : 'zum Sieg' };
-  return Object.assign(p, { moment: moment.titel, grund: moment.text.replace(/\{(neu|rest|fehlt)\}/g, (_, k) => werte[k]), kapitaen: kapitaenVon(stand.vereine[stand.eigen], aufPlatz(stand.vereine[stand.eigen], sp.seiten[i]))?.name ?? '', neu: neu ? 0 : -1 });
-}
-export function szeneBeginnen(stand) { const z = meinSpiel(stand)?.szene; if (z) z.begonnen = true; return !!z; }
-// Beendet die Szene. ergebnis: { art, schuetze, vorlage (Spieler-Nummern), gegner, zug }; ohne ergebnis würfelt der Co-Trainer wie bei jeder anderen Chance.
-export function loeseSzene(stand, ergebnis = null) {
-  const l = stand.lauf, sp = meinSpiel(stand), z = sp?.szene; if (!z) return [];
-  const v = stand.vereine[sp.seiten[z.seite].id], r = zufall(l.zufall), wer = id => spielerVon(v, id);
-  delete sp.szene;
-  if (ergebnis) stand.letzterZug = ergebnis.zug;
-  const s = wer(ergebnis?.schuetze) ?? wer(z.id), e = chance(stand, sp, z.seite, z.minute, z.plus, r, s, ergebnis && { art: ergebnis.art, grund: ergebnis.art, vorlage: wer(ergebnis.vorlage)?.name ?? '', gegner: ergebnis.gegner ?? '' });
-  l.zufall = r.s;
-  return [e];
-}
-
-function spielMinute(stand, sp, m, r, plus = 0, szenen = false) {
+function spielMinute(stand, sp, m, r, plus = 0) {
   const ereignisse = [], w = sp.seiten.map((_, i) => seitenWerte(stand, sp, i, m)), mf = MINUTEN_FAKTOR;
   if (!plus) for (const i of [0, 1]) { kiTaktik(stand, sp, i, m, ereignisse); ki(stand, sp, i, m, r, ereignisse); }
   // Ballbesitz
@@ -360,10 +293,18 @@ function spielMinute(stand, sp, m, r, plus = 0, szenen = false) {
     const xg = WERTE.toreSchnitt * Math.pow(a.angriff / Math.max(0.1, d.abwehr), 2) * (i === 0 ? heim : 2 - heim) * tw;
     if (hilfe > 0) merkeNutzen(stand, 'tw', xg / tw * hilfe / 90 * mf);
     if (r.zahl() < xg / WERTE.chanceZuTor / 90 * mf) {
-      const k = zufallsSpieler(stand, sp.seiten[i], r, undefined, torGewichte(sp.seiten[i].hz, m));
-      const moment = szenen && wirdSzene(stand, sp, i, k?.s, m, r);
-      if (moment) { sp.szene = { minute: m, plus, seite: i, id: k.s.id, seed: r.ganz(1, 2 ** 31), ...moment }; stand.lauf.szenen = (stand.lauf.szenen ?? 0) + 1; continue; }
-      ereignisse.push(chance(stand, sp, i, m, plus, r, k?.s));
+      const hz = sp.seiten[i].hz, k = zufallsSpieler(stand, sp.seiten[i], r, undefined, torGewichte(hz, m)), name = k?.s?.name ?? 'jemand';
+      const tor = r.zahl() < WERTE.chanceZuTor * (charakter(k?.s)?.tore ?? 1);
+      sp.stat[i].schuesse++;
+      if (tor) {
+        sp.tore[i]++; sp.stat[i].aufsTor++; sp.tore_liste.push({ minute: m, ...(plus ? { plus } : {}), seite: i, name, id: k?.s?.id ?? 0 });
+        const fokus = !!hz && m > 45 && hz.fokus === k?.s?.id, joker = !!hz?.jokerAktiv && hz.joker === k?.s?.id;
+        const socken = torFolge(sp.seiten, i, m, fokus); // Fokus-Spieler trifft oder Glückssocken wirken: Moral ändert sich
+        ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'tor', spieler: name, ...(fokus ? { fokus } : {}), ...(joker ? { joker } : {}), ...(socken ? { socken } : {}), ...typ(sp, i, k?.s) });
+      }
+      else if (r.zahl() < 0.35) { sp.stat[i].aufsTor++; ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'parade', spieler: torwartName(stand, sp.seiten[1 - i]) }); }
+      else if (r.zahl() < 0.3) { sp.stat[i].ecken++; ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'ecke', spieler: name }); }
+      else ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'chance', spieler: name });
     }
   }
   // Fouls und Karten
@@ -395,12 +336,11 @@ function spielMinute(stand, sp, m, r, plus = 0, szenen = false) {
 
 // Spielt die nächste Minute in allen Partien. Liefert die Ereignisse dieser Minute.
 // Nach der 45. und 90. Minute wird die Nachspielzeit angezeigt und danach Minute für Minute gespielt (45+1, 45+2 …).
-// szenen: Aus eigenen Großchancen darf eine Szene zum Selberspielen werden (nur im laufenden Bildschirm, nie in der Simulation).
-export function naechsteMinute(stand, { szenen = false } = {}) {
+export function naechsteMinute(stand) {
   const lauf = stand.lauf;
   if (!lauf || laufVorbei(stand)) return [];
   ordne(lauf);
-  const alle = meinSpiel(stand)?.szene ? loeseSzene(stand) : [], r = zufall(lauf.zufall), h = lauf.minute >= 90 ? 1 : 0; // eine liegen gebliebene Szene spielt der Co-Trainer aus
+  const r = zufall(lauf.zufall), alle = [], h = lauf.minute >= 90 ? 1 : 0;
   if (verlaengerungSteht(lauf)) { // Anpfiff zur Verlängerung für alle unentschiedenen Partien
     lauf.verl = 1;
     for (const sp of lauf.spiele) if (remis(sp)) { sp.nv = true; bisZurVerlaengerung(sp); alle.push({ minute: 90, spiel: sp, seite: 0, art: 'verlaengerung' }); }
@@ -409,7 +349,7 @@ export function naechsteMinute(stand, { szenen = false } = {}) {
   else if (lauf.minute === 90 && lauf.verl !== 1 && lauf.nach[1] >= 0 && lauf.plus < lauf.nach[1]) lauf.plus++;
   else { lauf.minute++; lauf.plus = 0; }
   const m = lauf.minute;
-  for (const sp of lauf.spiele) if (spielLaeuft(lauf, sp)) alle.push(...spielMinute(stand, sp, m, r, lauf.plus, szenen));
+  for (const sp of lauf.spiele) if (spielLaeuft(lauf, sp)) alle.push(...spielMinute(stand, sp, m, r, lauf.plus));
   if ((m === 45 || m === 90) && lauf.plus === 0) {
     const hh = m === 90 ? 1 : 0;
     for (const sp of lauf.spiele) { sp.nach[hh] = nachspielzeit(sp, hh, r); alle.push({ minute: m, spiel: sp, seite: 0, art: 'nachspielzeit', nach: sp.nach[hh] }); }
@@ -454,7 +394,6 @@ export function tabelleLive(stand) {
 export function beendeSpieltag(stand) {
   const lauf = stand.lauf;
   if (!lauf) return null;
-  loeseSzene(stand);
   for (let i = 0; i < 200 && !laufVorbei(stand); i++) naechsteMinute(stand);
   stand.sammel = []; // Alltägliches sammeln, siehe wochenbericht
   if (scoutHilft(stand)) merkeNutzen(stand, 'scout', 1);
@@ -559,15 +498,14 @@ export function andereLigen(stand, r) {
 export function spieltagSpielen(stand) { starteSpieltag(stand); const e = beendeSpieltag(stand); if (pokalFaellig(stand)) pokalRunde(stand); return e; }
 
 // Pokalabend beenden: Restminuten (auch der Verlängerung) spielen, Elfmeterschießen, Auswertung, Post.
-export function beendePokal(stand) {
+export function beendePokal(stand, elfer = null) {
   const lauf = stand.lauf;
   if (!istPokal(lauf)) return null;
-  loeseSzene(stand);
   for (let i = 0; i < 300 && !laufVorbei(stand); i++) naechsteMinute(stand);
   const r = zufall(lauf.zufall);
   // Wer bis zum Ende auf dem Platz stand, hat bis zum Abpfiff seiner Partie gespielt
   for (const sp of lauf.spiele) for (const se of sp.seiten) for (const e of Object.values(se.einsatz)) e[1] = Math.min(e[1], sp.nv ? 120 : 90);
-  const e = pokalLiveAuswerten(stand, lauf, r);
+  const e = pokalLiveAuswerten(stand, lauf, r, elfer);
   const ms = lauf.spiele.find(x => x.heim === stand.eigen || x.gast === stand.eigen), m = e.meins;
   if (ms && m) { const sieger = m.th !== m.tg ? (m.th > m.tg ? m.heim : m.gast) : (m.elf?.[0] > m.elf?.[1] ? m.heim : m.gast); planNachSpiel(stand, ms.seiten[ms.heim === stand.eigen ? 0 : 1], sieger === stand.eigen); }
   stand.zufall = (stand.zufall ^ r.s) >>> 0;
