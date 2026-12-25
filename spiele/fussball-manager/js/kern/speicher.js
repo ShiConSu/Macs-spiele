@@ -294,11 +294,12 @@ function pruefeMedien(m, vids) {
   const folge = id => EREIGNISSE.some(x => x.id === id && x.fortsetzung), fadenOk = f => f && folge(f.brief) && ganz(f.rest, -MEDIEN.geschichteWarten, 60) && ganz(f.spieler, 0, 1e6) && textOk(f.wer, 82) && textOk(f.rueck, 200) && (f.wenn === undefined ? f.sonst === undefined : ['sieg', 'gerettet'].includes(f.wenn) && folge(f.sonst));
   const faeden = Array.isArray(m.faeden) && m.faeden.length <= MEDIEN.geschichtenMax && m.faeden.every(fadenOk) ? m.faeden.map(f => ({ brief: f.brief, ...(f.wenn ? { wenn: f.wenn, sonst: f.sonst } : {}), rest: f.rest, spieler: f.spieler, wer: f.wer, rueck: f.rueck })) : undefined;
   const erzaehlt = m.erzaehlt && typeof m.erzaehlt === 'object' ? Object.fromEntries(Object.entries(m.erzaehlt).filter(([id, s]) => folge(id) && ganz(s, 2000, 2200))) : undefined;
+  const zuletzt = m.zuletzt && typeof m.zuletzt === 'object' ? Object.fromEntries(Object.entries(m.zuletzt).filter(([id, s]) => EREIGNISSE.some(x => x.id === id) && ganz(s, 2000, 2200))) : undefined;
   const warte = Array.isArray(m.warte) && m.warte.length <= 20 && m.warte.every(sonder) ? [...m.warte] : [];
   return {
     ereignis: e && { nr: e.nr, id: e.id, spieler: e.spieler, ...(e.wer === undefined ? {} : { wer: e.wer }) }, // die alte Pressefrage mit drei Antworten (bis Dezember 2026) fällt weg
     moral: m.moral, gesehen: [...m.gesehen], zeitung: m.zeitung.map(z => ({ saison: z.saison, spieltag: z.spieltag, titel: z.titel, ...(z.kopf === undefined ? {} : { kopf: z.kopf, wer: z.wer }), ...(z.thema === undefined ? {} : { thema: z.thema }), ...(z.club === undefined ? {} : { club: z.club }) })),
-    presseZuletzt, presseFrage, warte, ...(faeden ? { faeden } : {}), ...(erzaehlt ? { erzaehlt } : {}), ...(m.fuehrer !== undefined ? { fuehrer: m.fuehrer } : {})
+    presseZuletzt, presseFrage, warte, ...(zuletzt ? { zuletzt } : {}), ...(faeden ? { faeden } : {}), ...(erzaehlt ? { erzaehlt } : {}), ...(m.fuehrer !== undefined ? { fuehrer: m.fuehrer } : {})
   };
 }
 

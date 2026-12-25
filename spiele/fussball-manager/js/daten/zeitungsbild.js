@@ -9,7 +9,7 @@ export const MELDUNGSBILD = {
   lied: 'feier', promis: 'feier', hochzeit: 'feier', herbstfest: 'feier', meisterfeier: 'feier', pokalparty: 'feier', abschied: 'feier',
   farbe: 'pinsel', stadionname: 'pinsel', maehroboter: 'maeher', kanone: 'torjaeger', torjaeger: 'torjaeger',
   buergermeister: 'handschlag', krisengipfel: 'handschlag', homestory: 'zwerg', heiler: 'salbe',
-  abwerbung: 'jugend', auswahl: 'jugend', wunderkind: 'jugend', heimweh: 'hund', mofa: 'maeher', video: 'kamera',
+  abwerbung: 'jugend', auswahl: 'jugend', wunderkind: 'jugend', heimweh: 'hund', mofa: 'maeher', video: 'kamera', position: 'jugend', frisur: 'jugend', marathon: 'jugend',
   // Fortsetzungen
   maulwurf: 'maeher', maulwurffamilie: 'kamera', welpen: 'hund', hundzurueck: 'hund', kochbuch: 'kamera', achtjaehriger: 'handschlag', schulbrief: 'jugend', langeslied: 'feier', nachwuchsbaby: 'feier',
   waldilebt: 'hund', kaltduschen: 'torjaeger', pilgerfans: 'jugend', polonaise: 'feier', wurstzahler: 'feier', roboterflucht: 'maeher', acker: 'maeher', legendeweg: 'feier', fotosieg: 'handschlag', blitzer: 'kamera', postkarte: 'trikot',
