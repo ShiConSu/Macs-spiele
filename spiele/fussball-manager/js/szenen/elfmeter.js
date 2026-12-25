@@ -1,10 +1,10 @@
 // Elfmeterschießen im Pokal zum Selberspielen: Angebot, Blick vom Punkt aufs Tor, Ergebnis zurück ins Spiel. Regeln in kern/elfmeter.js. sz ist die Szene Spiel.
-// Gleiche Bedienung für beide Seiten: zielen, gedrückt halten, loslassen. Beim eigenen Schuss lädt das Halten die Kraft, beim Gegner läuft der Schütze an und Loslassen ist der Sprung. Vor dem Drücken steht die Zeit.
+// Eigener Schuss in zwei Schritten: Ein Klick legt das Ziel fest, dann lädt gedrückt halten die Kraft und Loslassen schießt. Beim Gegner läuft der Schütze an, solange man drückt, und Loslassen ist der Sprung. Vor dem Drücken steht die Zeit.
 import { text, fett, zahl, passend, knopf, hauptknopf, tafel, abdunkeln, ton, spielsymbol, T, F, K } from '../ui.js';
 import { BREITE, HOEHE } from '../daten.js';
 import { vereinsDaten } from '../kern/liga.js';
 import { ELFER } from '../daten/elfmeter.js';
-import { spalte, wirSchiessen, dran, runde, freie, entscheidend, ruhe, wackeln, fadenkreuz, reichweite, gegnerziel, schiesse, springe, gewonnen } from '../kern/elfmeter.js';
+import { spalte, wirSchiessen, dran, runde, freie, entscheidend, ruhe, wackeln, fadenkreuz, flugziel, lage, reichweite, gegnerziel, schiesse, springe, gewonnen } from '../kern/elfmeter.js';
 import { elfermann, elferkopf } from '../ui/elfermann.js';
 
 const TOR = { x: 256, y: 144, b: 768, h: 288 }, PUNKT = { x: 640, y: 634 }, LINIE = TOR.y + TOR.h, HAAR = [0x3a2418, 0x1b1512, 0xb5803a, 0x6b3a1e, 0x8d8d8d];
@@ -15,7 +15,7 @@ export function bieteElferAn(sz, p, fertig) {
   f.add([zahl(sz, x + 32, y + 42, 'Elfmeterschießen!', 36, T.akzent).setOrigin(0, 0.5), text(sz, x + b - 32, y + 42, `${sz.sp.tore[0]} : ${sz.sp.tore[1]} nach Verlängerung`, 28, T.text2).setOrigin(1, 0.5),
     text(sz, x + 32, y + 84, 'Alle schauen zu dir. Wer schießt, wohin und wie fest? Und wohin soll dein Torwart springen?', 28, T.text, { wordWrap: { width: b - 64 }, lineSpacing: 4 }),
     fett(sz, x + 32, y + 154, 'Schau genau hin: Torwart und Schützen verraten sich.', 28, T.gelb),
-    text(sz, x + 32, y + 194, 'Zielen, gedrückt halten, loslassen. Bis du drückst, steht die Zeit.', 28, T.text2),
+    text(sz, x + 32, y + 194, 'Erst das Ziel, dann die Kraft. Bis du klickst, steht die Zeit.', 28, T.text2),
     hauptknopf(sz, x + 32 + 155, y + 284, 310, 48, 'Ich übernehme', () => { sz.schliesseFenster(); spiele(sz, p, fertig); }), knopf(sz, x + b - 32 - 155, y + 284, 310, 48, 'Co-Trainer macht das', () => zu(null), { farbe: K.flaeche }),
     text(sz, x + b / 2, y + 336, 'Der Co-Trainer lässt schießen wie bisher, Schuss für Schuss im Ticker.', 24, T.leise).setOrigin(0.5)]);
   ton(sz, 'herzschlag', 0.5);
@@ -47,8 +47,8 @@ function spiele(sz, p, fertig) {
   const kreuz = sz.add.graphics(), kopf = sz.add.container(0, 0), seiten = sz.add.container(0, 0), ball = spielsymbol(sz, 0, 0, 'ball', 40), mass = ball.scale;
   const ansage = fett(sz, BREITE / 2, 112, '', 28, T.gelb, { stroke: T.grund, strokeThickness: 6 }).setOrigin(0.5), flaeche = sz.add.rectangle(244, 90, 792, 570, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true }), hilfe = fett(sz, 24, 612, '', 28, T.text, { stroke: T.grund, strokeThickness: 6, lineSpacing: 2, wordWrap: { width: 400 } });
   f.add([...keeper, ball, ...schuetzen, kreuz, kopf, ansage, hilfe, flaeche, seiten]);
-  // Phasen: 'wahl' (Zeit steht), 'laden' (gedrückt), 'film' (Ball fliegt), 'ende'
-  let phase = 'wahl', wahl = -1, zeiger = { x: 0, y: 0.45 }, uhr = 0, seit = 0, schritte = 0, geflogen = false;
+  // Phasen: 'wahl' (Zeit steht), 'fest' (Ziel steht, Kraft fehlt noch), 'laden' (gedrückt), 'film' (Ball fliegt), 'ende'
+  let phase = 'wahl', wahl = -1, zeiger = { x: 0, y: 0.45 }, uhr = 0, seit = 0, schritte = 0, geflogen = false, fest = null, zeigt = null;
   const spaeter = (ms, tu) => sz.time.delayedCall(ms, () => { if (f.active) tu(); });
   f.add(knopf(sz, BREITE - 16 - 65, 688, 130, 40, 'Regeln', () => regeln(), { farbe: K.flaeche }));
 
@@ -89,50 +89,62 @@ function spiele(sz, p, fertig) {
   }
   // Zeichnet alles, was man vor dem Schuss wissen und anklicken kann
   function male() {
-    seiten.removeAll(true); const wir = wirSchiessen(p); if (phase !== 'wahl') { hilfe.setText(''); if (phase === 'film') ansage.setText(''); return; }
+    seiten.removeAll(true); const wir = wirSchiessen(p); if (phase !== 'wahl') { hilfe.setText(phase === 'fest' ? 'Das Ziel steht. Jetzt gedrückt halten und im grünen Bereich loslassen!' : ''); if (phase === 'fest') ansage.setText(`Wie fest soll ${p.wir.schuetzen[wahl].name} schießen?`); if (phase === 'film') ansage.setText(''); return; }
     if (wir) { maleWahl(); maleVerlauf(); schuetzen[0].haltung(entscheidend(p) && p.wir.schuetzen[wahl].druck > 1.2 ? 'zittert' : 'steht'); } else maleZettel();
     const druck = entscheidend(p) ? ' Dieser Schuss kann alles entscheiden!' : ''; ansage.setText(wir ? `Runde ${runde(p)}: Wohin soll ${p.wir.schuetzen[wahl].name} schießen?${druck}` : `Runde ${runde(p)}: ${p.sie.schuetzen[p.jetzt.i].name} schießt. Wohin springt ${p.wir.torwart}?${druck}`);
-    hilfe.setText(wir ? 'Zielen, gedrückt halten für die Kraft, loslassen: Schuss!' : 'Handschuhe setzen und gedrückt halten: Er läuft an. Loslassen, wenn der Ring am Ball ist!');
+    hilfe.setText(wir ? 'Klick, wenn das Fadenkreuz richtig steht. Danach kommt die Kraft.' : 'Handschuhe setzen und gedrückt halten: Er läuft an. Loslassen, wenn der Ring am Ball ist!');
   }
   // Aufstellung vor dem Schuss: Torwart auf der Linie, Schütze hinter dem Ball
   function neu() {
-    phase = 'wahl'; geflogen = false; const wir = wirSchiessen(p), j = p.jetzt; keeper.forEach((k, i) => k.setVisible((i === 1) === wir).setPosition(BREITE / 2, LINIE + 2).setScale(1.08)); schuetzen.forEach((s, i) => s.setVisible((i === 0) === wir).setPosition(PUNKT.x - 86, 702).setScale(1.25));
+    phase = 'wahl'; geflogen = false; fest = zeigt = null; const wir = wirSchiessen(p), j = p.jetzt; keeper.forEach((k, i) => k.setVisible((i === 1) === wir).setPosition(BREITE / 2, LINIE + 2).setScale(1.08).setRotation(0)); schuetzen.forEach((s, i) => s.setVisible((i === 0) === wir).setPosition(PUNKT.x - 86, 702).setScale(1.25));
     if (wir) keeper[1].haltung('neigt', j.koerper, j.augen); else { keeper[0].haltung('bereit'); schuetzen[1].haltung('schaut', j.augen); }
-    sz.tweens.killTweensOf(ball); ball.setPosition(PUNKT.x, PUNKT.y - 14).setScale(mass).setAngle(0); maleKopf(); male();
+    sz.tweens.killTweensOf(ball); f.moveAbove(ball, keeper[1]); ball.setPosition(PUNKT.x, PUNKT.y - 14).setScale(mass).setAngle(0); maleKopf(); male();
   }
   const kraft = () => (phase === 'laden' ? Math.min(1, (uhr - seit) / ELFER.ladezeit) : 0), schuetze = () => p.wir.schuetzen[wahl];
   const kreis = (x, y, rad, farbe, dicke, a = 1) => kreuz.lineStyle(dicke + 4, F.grund, a * 0.7).strokeCircle(x, y, rad).lineStyle(dicke, farbe, a).strokeCircle(x, y, rad);
   // Fadenkreuz mit Kraftring, Handschuhe mit Reichweite und der Ring um den Ball, jedes Bild neu
   function maleKreuz() {
-    kreuz.clear(); if (phase !== 'wahl' && phase !== 'laden') return;
+    kreuz.clear();
+    // Auflösung: So weit reichten die Handschuhe, dort kam der Ball an
+    if (zeigt) { const m = PIXEL(zeigt.hand), z = PIXEL(zeigt.ziel); kreuz.fillStyle(0xffffff, 0.1).fillCircle(m.x, m.y, zeigt.reich).lineStyle(2, 0xffffff, 0.6).strokeCircle(m.x, m.y, zeigt.reich); kreis(z.x, z.y, 17, zeigt.drin ? F.gelb : F.akzent, 3); return; }
+    if (phase === 'film' || phase === 'ende') return;
     if (wirSchiessen(p)) {
-      const k = kraft(), z = PIXEL(fadenkreuz(p, schuetze(), zeiger, k, uhr)), [von, bis] = ELFER.gut, farbe = !k ? 0xffffff : k < von ? F.gelb : k <= bis ? F.akzent : F.schlecht, m = PIXEL(zeiger), bogen = (rad, a, b, dicke, f, al = 1) => { kreuz.lineStyle(dicke, f, al).beginPath(); kreuz.arc(z.x, z.y, rad, -Math.PI / 2 + a * 2 * Math.PI, -Math.PI / 2 + b * 2 * Math.PI); kreuz.strokePath(); };
-      kreuz.fillStyle(0xffffff, 0.1).fillCircle(m.x, m.y, wackeln(p, schuetze(), k)); // so weit zittert er
+      const k = kraft(), z = PIXEL(fest ?? fadenkreuz(p, schuetze(), zeiger, uhr)), [von, bis] = ELFER.gut, farbe = !k ? (fest ? F.akzent : 0xffffff) : k < von ? F.gelb : k <= bis ? F.akzent : F.schlecht, m = PIXEL(zeiger), bogen = (rad, a, b, dicke, f, al = 1) => { kreuz.lineStyle(dicke, f, al).beginPath(); kreuz.arc(z.x, z.y, rad, -Math.PI / 2 + a * 2 * Math.PI, -Math.PI / 2 + b * 2 * Math.PI); kreuz.strokePath(); };
+      if (!fest) kreuz.fillStyle(0xffffff, 0.1).fillCircle(m.x, m.y, wackeln(p, schuetze())); // so weit wandert es
+      if (k > bis) { const o = PIXEL(flugziel(fest, k)); kreuz.lineStyle(4, F.schlecht, 0.9).lineBetween(z.x, z.y, z.x, Math.max(96, o.y)).fillStyle(F.schlecht, 1).fillCircle(z.x, Math.max(96, o.y), 9); } // zu viel Kraft: Er steigt
       kreis(z.x, z.y, 14, farbe, 3); for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) kreuz.lineStyle(7, F.grund, 0.7).lineBetween(z.x + a * 8, z.y + b * 8, z.x + a * 24, z.y + b * 24).lineStyle(3, farbe, 1).lineBetween(z.x + a * 8, z.y + b * 8, z.x + a * 24, z.y + b * 24);
       if (phase === 'laden') { bogen(38, 0, 0.999, 13, F.grund, 0.75); bogen(38, von, bis, 13, F.akzent, 0.4); bogen(38, 0, Math.max(0.01, k * 0.999), 8, farbe); }
       // Dieselbe Kraft groß neben dem Schützen
-      const x = 760, y = 560, b = 240; kreuz.fillStyle(F.grund, 0.85).fillRoundedRect(x - 6, y - 6, b + 12, 32, 8).fillStyle(F.akzent, 0.35).fillRect(x + b * von, y, b * (bis - von), 20).fillStyle(F.schlecht, 0.35).fillRect(x + b * bis, y, b * (1 - bis), 20).fillStyle(farbe, 1).fillRect(x, y, b * k, 20);
+      if (!fest) return; const x = 760, y = 560, b = 240; kreuz.fillStyle(F.grund, 0.85).fillRoundedRect(x - 6, y - 6, b + 12, 32, 8).fillStyle(F.akzent, 0.35).fillRect(x + b * von, y, b * (bis - von), 20).fillStyle(F.schlecht, 0.35).fillRect(x + b * bis, y, b * (1 - bis), 20).fillStyle(farbe, 1).fillRect(x, y, b * k, 20);
     } else {
-      const m = PIXEL(zeiger), w = reichweite(p, 0); kreuz.fillStyle(F.akzent, 0.16).fillCircle(m.x, m.y, w * 0.55).lineStyle(2, F.akzent, 0.5).strokeCircle(m.x, m.y, w * 0.55);
+      const m = PIXEL(zeiger), w = reichweite(p); kreuz.fillStyle(F.akzent, 0.16).fillCircle(m.x, m.y, w).lineStyle(2, F.akzent, 0.5).strokeCircle(m.x, m.y, w);
       for (const s of [-1, 1]) kreuz.fillStyle(F.grund, 1).fillRoundedRect(m.x + s * 17 - 15, m.y - 18, 30, 36, 10).fillStyle(0xffffff, 1).fillRoundedRect(m.x + s * 17 - 12, m.y - 15, 24, 30, 8);
       if (phase === 'laden' && !geflogen) { const rest = p.jetzt.anlauf - (uhr - seit), nah = Math.abs(rest) < ELFER.genau; kreis(PUNKT.x, PUNKT.y - 14, 22 + Math.max(0, rest) * 110, nah ? F.akzent : F.gelb, 5); }
     }
   }
-  // Stellt einen Torwart so hin, dass seine Handschuhe an diesem Punkt sind
-  function hechte(k, punkt, seite, dauer = 300) {
-    const z = PIXEL(punkt), hoch = punkt.y > 0.5; if (!seite) { k.haltung(hoch ? 'streckt' : 'bereit'); sz.tweens.add({ targets: k, x: z.x, duration: dauer }); return; }
-    k.haltung(hoch ? 'hoch' : 'flach', seite); sz.tweens.add({ targets: k, x: z.x - seite * (hoch ? 157 : 195), y: hoch ? klemme(z.y + 237, LINIE - 60, LINIE + 2) : klemme(z.y + 50, LINIE - 95, LINIE + 2), duration: dauer, ease: 'Quad.easeOut' });
+  // Stellt einen Torwart so hin, dass Handschuhe und Körper genau dort sind, wo die Regeln (lage) sie haben. griff: fängt er den Ball, gehen die Handschuhe ganz an den Ball
+  function hechte(k, e, dauer = 300) {
+    const l = lage(e.womit === 'hand' ? e.ziel : e.hand, e.sprung), m = e.sprung; let ziel;
+    if (!m) { k.haltung(l.hoch ? 'streckt' : 'greift', 1, 0, l.hy / 1.08); ziel = { x: BREITE / 2 + l.hx, y: LINIE + 2 - l.fy, rotation: 0 }; } else {
+      k.haltung('flach', m); const w = m * (0.0545 - Math.asin((l.hy - l.fy) / ELFER.figur.lang)), gx = m * 201, gy = -47.5; // Handschuhe in der Haltung „flach“, vom Fußpunkt aus
+      ziel = { x: BREITE / 2 + l.hx - (gx * Math.cos(w) - gy * Math.sin(w)), y: LINIE - l.hy - (gx * Math.sin(w) + gy * Math.cos(w)), rotation: w };
+    }
+    sz.tweens.add({ targets: k, ...ziel, duration: dauer, ease: 'Quad.easeOut' });
   }
   const fliege = (ziel, ms, fertigMit) => { const z = PIXEL(ziel); sz.tweens.killTweensOf(ball); sz.tweens.add({ targets: ball, x: z.x, y: z.y, scale: mass * 0.6, angle: ball.angle + 540, duration: ms, onComplete: () => { if (f.active) fertigMit?.(); } }); };
-  function druecke() { if (phase !== 'wahl') return; phase = 'laden'; seit = uhr; schritte = 0; ton(sz, 'klick', 0.35); male(); }
+  function druecke() {
+    if (phase === 'wahl' && wirSchiessen(p)) { fest = fadenkreuz(p, schuetze(), zeiger, uhr); phase = 'fest'; ton(sz, 'klick', 0.5); male(); return; } // erster Klick: Ziel steht
+    if (phase !== 'wahl' && phase !== 'fest') return; phase = 'laden'; seit = uhr; schritte = 0; ton(sz, 'klick', 0.35); male();
+  }
   function lasseLos() {
     if (phase !== 'laden') return; const wir = wirSchiessen(p), s = schuetzen[wir ? 0 : 1], k = keeper[wir ? 1 : 0];
+    if (wir && kraft() < 0.12) { phase = 'fest'; s.setPosition(PUNKT.x - 86, 702).setScale(1.25).haltung('steht'); male(); return; } // nur angetippt: noch kein Schuss
     if (wir) {
-      const staerke = kraft(), z = fadenkreuz(p, schuetze(), zeiger, staerke, uhr), e = schiesse(p, wahl, z, staerke); if (!e) { neu(); return; }
-      phase = 'film'; male(); sz.tweens.add({ targets: s, x: PUNKT.x - 34, y: 672, scale: 1.1, duration: 130, onComplete: () => { if (!f.active) return; s.haltung('schiesst'); ton(sz, 'schuss', 0.4 + 0.6 * staerke); hechte(k, { x: e.art === 'gehalten' ? e.ziel.x : e.hand.x * 0.85, y: e.ziel.y }, e.sprung); fliege(e.ziel, 520 - 260 * staerke, () => ergebnis(e, wir, s, k, `Schusskraft ${Math.round(staerke * 100)} %.`)); } }); return;
+      const staerke = kraft(), e = schiesse(p, wahl, fest, staerke); if (!e) { neu(); return; }
+      phase = 'film'; male(); sz.tweens.add({ targets: s, x: PUNKT.x - 34, y: 672, scale: 1.1, duration: 130, onComplete: () => { if (!f.active) return; s.haltung('schiesst'); ton(sz, 'schuss', 0.4 + 0.6 * staerke); const ms = 520 - 260 * staerke; hechte(k, e, ms * 0.95); fliege(e.ziel, ms, () => ergebnis(e, wir, s, k, `Schusskraft ${Math.round(staerke * 100)} %.`)); } }); return;
     }
     const zeit = uhr - seit - p.jetzt.anlauf, e = springe(p, zeiger, zeit); if (!e) { neu(); return; }
-    phase = 'film'; male(); hechte(k, e.art === 'gehalten' ? e.ziel : zeiger, spalte(zeiger.x), zeit < 0 ? 300 : 220); const wort = zeit < -ELFER.frueh ? 'Zu früh gesprungen!' : zeit > ELFER.genau + 0.08 ? 'Zu spät gesprungen.' : Math.abs(zeit) <= ELFER.genau ? 'Perfekt abgesprungen!' : '', schluss = () => ergebnis(e, wir, s, k, wort);
+    phase = 'film'; male(); hechte(k, e, zeit < 0 ? 300 : 200); const wort = zeit < -ELFER.frueh ? 'Zu früh gesprungen!' : zeit > ELFER.genau + 0.08 ? 'Zu spät gesprungen.' : Math.abs(zeit) <= ELFER.genau ? 'Perfekt abgesprungen!' : '', schluss = () => ergebnis(e, wir, s, k, wort);
     if (geflogen) fliege(e.ziel, 200, schluss); else { const rest = Math.max(0, -zeit) * 1000; sz.tweens.add({ targets: s, x: PUNKT.x - 34, y: 672, scale: 1.1, duration: Math.max(60, rest), onComplete: () => { if (!f.active) return; s.haltung('schiesst'); ton(sz, 'schuss', 0.9); fliege(e.ziel, 340, schluss); } }); }
   }
   // Jedes Bild: Fadenkreuz, Anlauf, Schuss des Gegners, falls noch keiner gesprungen ist
@@ -148,23 +160,23 @@ function spiele(sz, p, fertig) {
   };
   function ergebnis(e, wir, s, k, zusatz = '') {
     const gut = e.drin === wir, heim = (e.seite === 0) === e.drin; const alu = e.art === 'pfosten' || e.art === 'latte'; ton(sz, e.drin ? 'netz' : alu ? 'pfosten' : 'schuss', e.drin || alu ? 0.8 : 0.35); sz.stadion.menge(heim ? 'jubel' : 'stoehnen', 0.7, 0); if (e.art === 'gehalten' || e.art === 'fuss' || alu) sz.tweens.add({ targets: ball, x: ball.x + (spalte(e.ziel.x) || 1) * (alu ? -110 : 90), y: LINIE + 50, scale: mass * 0.75, duration: 420, ease: 'Quad.easeOut' }); else if (e.drin) sz.tweens.add({ targets: ball, y: LINIE - 14, duration: 380, ease: 'Bounce.easeOut' });
-    ansage.setText(`${e.text} ${zusatz}`.trim()); maleKopf(); const w = zahl(sz, BREITE / 2 - (e.sprung || spalte(e.ziel.x) || 1) * 200, 250, { tor: 'TOR!', gehalten: 'Gehalten!', fuss: 'Mit dem Fuß!', pfosten: 'Pfosten!', latte: 'Latte!', daneben: 'Daneben!' }[e.art], 84, gut ? T.akzent : T.schlecht, { stroke: T.grund, strokeThickness: 12 }).setOrigin(0.5).setScale(0.5);
+    if (e.drin) f.moveBelow(ball, keeper[0]); zeigt = e; ansage.setText(`${e.text} ${zusatz}`.trim()); maleKopf(); const w = zahl(sz, BREITE / 2 - (e.sprung || spalte(e.ziel.x) || 1) * 200, 250, { tor: 'TOR!', gehalten: 'Gehalten!', fuss: 'Mit dem Fuß!', pfosten: 'Pfosten!', latte: 'Latte!', daneben: 'Daneben!' }[e.art], 84, gut ? T.akzent : T.schlecht, { stroke: T.grund, strokeThickness: 12 }).setOrigin(0.5).setScale(0.5);
     f.add(w); sz.tweens.add({ targets: w, scale: 1.2, duration: 220, ease: 'Back.easeOut' });
-    spaeter(420, () => { s.haltung(e.drin ? 'jubelt' : 'kniet'); if (!e.drin) k.haltung('jubelt'); else if (k.name !== 'bereit') k.haltung('sitzt'); });
+    spaeter(420, () => s.haltung(e.drin ? 'jubelt' : 'kniet')); spaeter(1500, () => { if (zeigt !== e) return; zeigt = null; k.setRotation(0).setPosition(klemme(k.x, TOR.x + 60, TOR.x + TOR.b - 60), LINIE + 2).haltung(e.drin ? 'sitzt' : 'jubelt'); });
     // Weiter mit einem Klick, sonst nach kurzer Zeit von selbst
-    let weg = false; const weiter = () => { if (weg || !f.active) return; weg = true; w.destroy(); decke.destroy(); if (p.ende) schluss(); else neu(); }, decke = sz.add.rectangle(0, 0, BREITE, HOEHE, 0, 0.001).setOrigin(0).setInteractive(); f.add(decke); spaeter(500, () => decke.on('pointerup', weiter)); spaeter(p.ende ? 1500 : 2200, weiter);
+    let weg = false; const weiter = () => { if (weg || !f.active) return; weg = true; w.destroy(); decke.destroy(); if (p.ende) schluss(); else neu(); }, decke = sz.add.rectangle(0, 0, BREITE, HOEHE, 0, 0.001).setOrigin(0).setInteractive(); f.add(decke); spaeter(500, () => decke.on('pointerup', weiter)); spaeter(p.ende ? 2000 : 2500, weiter);
   }
   function schluss() {
-    phase = 'ende'; ansage.setText(''); const sieg = gewonnen(p), [a, b] = p.tore; keeper[0].setVisible(true).setPosition(BREITE / 2 + 280, LINIE + 30).haltung(sieg ? 'jubelt' : 'sitzt'); keeper[1].setVisible(false); schuetzen[1].setVisible(false); schuetzen[0].setVisible(true).setPosition(BREITE / 2 - 220, 700).haltung(sieg ? 'jubelt' : 'kniet'); ball.setPosition(PUNKT.x, PUNKT.y);
+    phase = 'ende'; ansage.setText(''); const sieg = gewonnen(p), [a, b] = p.tore; zeigt = null; keeper[0].setVisible(true).setRotation(0).setPosition(BREITE / 2 + 280, LINIE + 30).haltung(sieg ? 'jubelt' : 'sitzt'); keeper[1].setVisible(false); schuetzen[1].setVisible(false); schuetzen[0].setVisible(true).setPosition(BREITE / 2 - 220, 700).haltung(sieg ? 'jubelt' : 'kniet'); ball.setPosition(PUNKT.x, PUNKT.y);
     const w = zahl(sz, BREITE / 2, 210, sieg ? 'Weiter!' : 'Aus!', 84, sieg ? T.akzent : T.schlecht, { stroke: T.grund, strokeThickness: 12 }).setOrigin(0.5).setScale(0.5); sz.tweens.add({ targets: w, scale: 1.7, duration: 300, ease: 'Back.easeOut' }); if (sieg) sz.cameras.main.shake(250, 0.005);
     f.add([w, fett(sz, BREITE / 2, 296, `${a} : ${b} im Elfmeterschießen. ${sieg ? 'Die Kabine tobt.' : 'Elf Meter können sehr lang sein.'}`, 28, T.text, { stroke: T.grund, strokeThickness: 8 }).setOrigin(0.5), hauptknopf(sz, BREITE / 2, 350, 300, 48, 'Weiter', () => { sz.schliesseFenster(); fertig({ tore: p.tore, folge: p.folge }); })]);
   }
   function regeln() {
     const b = 860, h = 470, x = (BREITE - b) / 2, y = 125, c = sz.add.container(0, 0), punkte = [
-      ['Dein Schuss', 'Schützen wählen, gedrückt halten, loslassen, wenn das Fadenkreuz passt. Über dem grünen Bereich steigt der Ball. Nur weit außen ist er sicher: Zu nah an der Mitte kommt der Torwart selbst aus der falschen Ecke noch hin.'],
+      ['Dein Schuss', 'Erst klicken, wenn das Fadenkreuz richtig steht. Dann gedrückt halten für die Kraft und loslassen. Zu weich, und der Torwart kommt weiter. Zu fest, und der Ball steigt.'],
       ['Ihr Torwart', 'Er verrät sich mit dem Körper oder mit den Augen. Eins davon stimmt meistens, das andere ist Theater. Rechts steht, was er bisher getan hat. Schießt du oft in die Mitte, bleibt er öfter stehen.'],
-      ['Ihr Schütze', 'Der Zettel zeigt seine letzten Elfmeter und was sein Blick bedeutet. Setz die Handschuhe, halte gedrückt und lass los, wenn der Ring am Ball ist. Springst du zu früh, schiebt er ihn in die andere Ecke.'],
-      ['Nerven', 'Der Kreis ums Ziel zeigt, wie stark der Schütze zittert. Kann ein Schuss alles entscheiden, wird er größer. Ruhepole und Anführer bleiben cool, Nervenbündel nicht. Jeder schießt nur einmal, bis alle dran waren.']];
+      ['Ihr Schütze', 'Der Zettel zeigt seine letzten Elfmeter und was sein Blick bedeutet. Handschuhe setzen, gedrückt halten, loslassen, wenn der Ring am Ball ist. Was im Kreis ankommt, ist gehalten. Zu früh: Er nimmt die andere Ecke.'],
+      ['Nerven', 'Der Kreis ums Ziel zeigt, wie weit es wandert. Kann ein Schuss alles entscheiden, wird er größer. Ruhepole und Anführer bleiben cool, Nervenbündel nicht. Jeder schießt nur einmal, bis alle dran waren.']];
     c.add([abdunkeln(sz, null, 0.7), tafel(sz, x, y, b, h).setInteractive(), zahl(sz, x + 32, y + 40, 'Regeln', 36).setOrigin(0, 0.5)]); punkte.forEach(([k, t], i) => c.add([fett(sz, x + 32, y + 72 + i * 82, k, 28, T.gelb), text(sz, x + 190, y + 72 + i * 82, t, 28, T.text, { wordWrap: { width: b - 222 }, lineSpacing: 2 })]));
     c.add(hauptknopf(sz, BREITE / 2, y + h - 40, 300, 48, 'Alles klar', () => c.destroy())); f.add(c);
   }
@@ -173,5 +185,5 @@ function spiele(sz, p, fertig) {
   const los = () => lasseLos();
   flaeche.on('pointermove', setze); flaeche.on('pointerdown', z => { setze(z); druecke(); }); sz.input.on('pointerup', los); sz.input.on('pointerupoutside', los); sz.events.on(Phaser.Scenes.Events.UPDATE, takt);
   f.once('destroy', () => { sz.input.off('pointerup', los); sz.input.off('pointerupoutside', los); sz.events.off(Phaser.Scenes.Events.UPDATE, takt); });
-  sz.elfer = { p, phase: () => phase, kraft, rest: () => p.jetzt.anlauf - (uhr - seit) }; neu();
+  sz.elfer = { p, fest: () => fest, keeper, phase: () => phase, kraft, rest: () => p.jetzt.anlauf - (uhr - seit) }; neu();
 }

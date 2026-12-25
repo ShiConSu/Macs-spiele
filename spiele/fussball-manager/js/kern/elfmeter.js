@@ -6,7 +6,6 @@ import { zufall } from './zufall.js';
 const klemme = (x, a, b) => Math.max(a, Math.min(b, x));
 export const SPALTEN = [-1, 0, 1];
 export const spalte = x => (Math.abs(x) < ELFER.mitte ? 0 : Math.sign(x));
-const weite = (a, b) => Math.hypot((a.x - b.x) * ELFER.tor[0], (a.y - b.y) * ELFER.tor[1]); // Abstand in Pixeln
 
 // wir und sie: { torwart: { name, wert }, schuetzen: [{ id, name, wert, typ, art (Name des Charakters), muede }] }, ich: 0 daheim, 1 auswärts, hilfe: Torwarttrainer
 export function neuesElfer(seed, ich, wir, sie, hilfe = 0) {
@@ -52,24 +51,34 @@ function vorbereiten(p) {
 }
 // Wie ruhig ein Schütze gerade ist, 0 bis 1. Der entscheidende Schuss kostet Nerven.
 export const ruhe = (p, s) => klemme(s.sicher - (entscheidend(p) ? ELFER.druck * (s.druck ?? 1) : 0), 0.05, 0.95);
-// Fadenkreuz: So weit schlägt es aus (Pixel), abhängig vom Schützen und von zu viel Kraft
-export const wackeln = (p, s, kraft = 0) => (ELFER.wackeln[0] + ELFER.wackeln[1] * (1 - ruhe(p, s))) * (1 + ELFER.wild * Math.max(0, kraft - ELFER.gut[1]));
+// Fadenkreuz: So weit schlägt es aus (Pixel)
+export const wackeln = (p, s) => ELFER.wackeln[0] + ELFER.wackeln[1] * (1 - ruhe(p, s));
 // Wo das Fadenkreuz zur Zeit t (Sekunden) steht. Drei Schwingungen, die sich nie gleich wiederholen: Man kann ihnen folgen, aber man muss den Moment abpassen. ziel ist der Punkt unter dem Zeiger.
-export function fadenkreuz(p, s, ziel, kraft, t) {
-  const w = wackeln(p, s, kraft);
-  return { x: ziel.x + w * (0.6 * Math.sin(t * 5.4) + 0.25 * Math.sin(t * 9.7) + 0.15 * Math.sin(t * 2.1)) / ELFER.tor[0], y: ziel.y + w * (0.6 * Math.cos(t * 4.5) + 0.25 * Math.sin(t * 8.3) + 0.15 * Math.sin(t * 1.7)) / ELFER.tor[1] + ELFER.steigt * Math.max(0, kraft - ELFER.gut[1]) };
+export function fadenkreuz(p, s, ziel, t) {
+  const w = wackeln(p, s);
+  return { x: ziel.x + w * (0.6 * Math.sin(t * 5.4) + 0.25 * Math.sin(t * 9.7) + 0.15 * Math.sin(t * 2.1)) / ELFER.tor[0], y: ziel.y + w * (0.6 * Math.cos(t * 4.5) + 0.25 * Math.sin(t * 8.3) + 0.15 * Math.sin(t * 1.7)) / ELFER.tor[1] };
 }
-// Wie oft der gegnerische Torwart einen Ball aufs Tor hält, wenn er nach sprung geht (-1, 0, 1)
-export function haltequote(p, ziel, kraft, sprung, s) {
-  const wo = spalte(ziel.x), g = ELFER.griff; if (wo !== sprung) return wo ? klemme((ELFER.zentral[0] - Math.abs(ziel.x)) * ELFER.zentral[1], 0, 0.6) : ELFER.fuss;
-  const [mx, my, bx, by] = sprung ? g.seite : g.mitte;
-  return klemme(g.sicher + p.sie.halten - g.ferne * Math.hypot((ziel.x - sprung * mx) / bx, (ziel.y - my) / by) - g.kraft * (kraft - 0.35) - g.sauber * (ruhe(p, s) - 0.5), 0.03, 0.97);
+// Wohin der Ball bei dieser Kraft fliegt: genau aufs Ziel, mit zu viel Kraft darüber
+export const flugziel = (ziel, kraft) => ({ x: ziel.x, y: ziel.y + ELFER.steigt * Math.max(0, kraft - ELFER.gut[1]) });
+// Wo ein Torwart liegt oder steht, wenn seine Handschuhe bei hand sind. Pixel, x ab Tormitte, y ab Rasen. Danach wird gezeichnet und gehalten, damit beides dasselbe ist.
+export function lage(hand, seite = spalte(hand.x)) {
+  const hx = hand.x * ELFER.tor[0], hy = Math.max(14, hand.y * ELFER.tor[1]), L = ELFER.figur.lang;
+  if (!seite) { const hoch = hy > 180, y = hoch ? Math.max(0, hy - 250) : 0; return { seite, hoch, hx, hy, fx: hx, fy: y, kx: hx, ky: y + (hy < 81 ? 140 : 180) }; }
+  const fy = Math.max(10, hy - 150); return { seite, hoch: false, hx, hy, fx: hx - seite * Math.sqrt(L * L - (hy - fy) ** 2), fy, kx: hx, ky: hy };
 }
+// Berührt der Torwart den Ball? 'hand', 'koerper', 'fuss' oder ''
+export function beruehrt(hand, ziel, reich) {
+  const l = lage(hand), x = ziel.x * ELFER.tor[0], y = ziel.y * ELFER.tor[1]; if (Math.hypot(x - l.hx, y - l.hy) <= reich) return 'hand';
+  const dx = l.kx - l.fx, dy = l.ky - l.fy, t = klemme(((x - l.fx) * dx + (y - l.fy) * dy) / (dx * dx + dy * dy), 0, 1), nah = Math.hypot(x - l.fx - t * dx, y - l.fy - t * dy) <= ELFER.figur.dick + ELFER.figur.ball;
+  return !nah ? '' : t < 0.4 ? 'fuss' : 'koerper';
+}
+// Reichweite ihrer Handschuhe bei unserem Schuss
+export const reichweiteSie = (p, s, kraft) => ELFER.sie.hand * (1 + p.sie.halten + Math.min(0.5, ELFER.sie.weich * Math.max(0, ELFER.gut[0] - kraft)) - ELFER.sie.fest * Math.max(0, kraft - ELFER.gut[0]) - ELFER.sie.sauber * (ruhe(p, s) - 0.5));
 const rahmen = z => (Math.max(Math.abs(z.x) - 1, z.y - 1) > ELFER.rand ? 'daneben' : z.y > 1 - ELFER.rand ? 'latte' : Math.abs(z.x) > 1 - ELFER.rand ? 'pfosten' : '');
-function werte(p, r, s, ziel, hand, chance, keeper) {
-  const am = rahmen(ziel), gehalten = !am && r.zahl() < chance, seite = dran(p), drin = !am && !gehalten, sprung = spalte(hand.x);
-  const was = drin ? 'tor' : am || (sprung === spalte(ziel.x) || seite !== p.ich ? 'gehalten' : 'fuss');
-  const e = { seite, drin, art: was, ziel, hand, sprung, schuetze: s.name, keeper, text: r.wahl(ELFERTEXTE[was]).replace('{schuetze}', s.name).replace('{keeper}', keeper).replace('{ecke}', ECKEN[spalte(ziel.x)]) };
+function werte(p, r, s, ziel, hand, reich, keeper) {
+  const am = rahmen(ziel), womit = am ? '' : beruehrt(hand, ziel, reich), seite = dran(p), drin = !am && !womit, sprung = spalte(hand.x);
+  const was = drin ? 'tor' : am || (womit === 'fuss' ? 'fuss' : 'gehalten');
+  const e = { seite, drin, art: was, womit, ziel, hand, reich, sprung, schuetze: s.name, keeper, text: r.wahl(ELFERTEXTE[was]).replace('{schuetze}', s.name).replace('{keeper}', keeper).replace('{ecke}', ECKEN[spalte(ziel.x)]) };
   if (drin) p.tore[seite]++;
   p.folge.push([seite, drin]); s.weg = true; p.s = r.s;
   p.ende = vorbei(p.tore, p.folge.length) || (p.folge.length >= 70 && p.folge.length % 2 === 0);
@@ -82,11 +91,15 @@ const punktOk = z => Number.isFinite(z?.x) && Number.isFinite(z?.y);
 export function schiesse(p, i, ziel, kraft) {
   const s = p.wir.schuetzen[i];
   if (p.ende || !wirSchiessen(p) || !s || s.weg || !punktOk(ziel) || !Number.isFinite(kraft)) return null;
-  const j = p.jetzt, z = { x: klemme(ziel.x, -1.6, 1.6), y: klemme(ziel.y, 0.05, 1.6) }, k = klemme(kraft, 0, 1); p.verlauf.push({ koerper: j.koerper, augen: j.augen, sprung: j.plan }); if (!spalte(z.x)) p.mitte++;
-  return werte(p, zufall(p.s), s, z, { x: j.plan * 0.7, y: z.y }, haltequote(p, z, k, j.plan, s), p.sie.torwart);
+  const j = p.jetzt, k = klemme(kraft, 0, 1), z = flugziel({ x: klemme(ziel.x, -1.4, 1.4), y: klemme(ziel.y, 0.05, 1.4) }, k), r = zufall(p.s), [mitte, streut] = ELFER.sie.seite; z.y = Math.min(z.y, 1.6);
+  const hand = { x: j.plan * klemme(r.normal(mitte, streut), 0.45, 0.88), y: klemme(z.y + r.normal(0, ELFER.sie.hoehe), 0.08, 0.92) }, kullert = klemme((0.45 - k) / 0.3, 0, 1); hand.x += (klemme(z.x, -0.9, 0.9) - hand.x) * kullert; // einen Kullerball holt er sich aus jeder Ecke
+  p.verlauf.push({ koerper: j.koerper, augen: j.augen, sprung: j.plan }); if (!spalte(z.x)) p.mitte++;
+  return werte(p, r, s, z, hand, reichweiteSie(p, s, k), p.sie.torwart);
 }
-// Reichweite unserer Handschuhe. zeit: Sekunden zwischen Schuss und Absprung, negativ = zu früh
-export const reichweite = (p, zeit) => ELFER.hand * (1 + p.wir.halten) * (1 - 0.7 * klemme((Math.abs(zeit) - ELFER.genau) / ELFER.spaet, 0, 1));
+// Reichweite unserer Handschuhe
+export const reichweite = p => ELFER.hand * (1 + p.wir.halten);
+// Wo die Handschuhe wirklich sind, wenn der Ball ankommt. zeit: Sekunden zwischen Schuss und Absprung, negativ = zu früh. Wer zu spät springt, bleibt auf halbem Weg hängen.
+export function ankunft(h, zeit) { const a = 1 - 0.7 * klemme((zeit - ELFER.genau) / ELFER.spaet, 0, 1); return { x: h.x * a, y: 0.33 + (h.y - 0.33) * a }; }
 // Wohin der Gegner wirklich schießt: Wer zu früh springt, dem schiebt er den Ball in die andere Ecke.
 export function gegnerziel(p, hand, zeit) {
   const z = p.jetzt.ziel; return zeit < -ELFER.frueh && spalte(hand.x) && spalte(z.x) === spalte(hand.x) ? { x: -z.x, y: z.y } : z;
@@ -96,6 +109,6 @@ export function springe(p, hand, zeit = 0) {
   if (p.ende || wirSchiessen(p) || !punktOk(hand) || !Number.isFinite(zeit)) return null;
   const j = p.jetzt, s = p.sie.schuetzen[j.i], r = zufall(p.s), h = { x: klemme(hand.x, -1, 1), y: klemme(hand.y, 0, 1) }, ziel = { ...gegnerziel(p, h, zeit) };
   if (r.zahl() < ELFER.fehl * (1.9 - 1.8 * ruhe(p, s))) { if (r.zahl() < 0.5) ziel.y = 1.02 + 0.25 * r.zahl(); else ziel.x = (Math.sign(ziel.x) || 1) * (1 + 0.25 * r.zahl()); }
-  return werte(p, r, s, ziel, h, klemme((1 - weite(h, ziel) / reichweite(p, zeit)) * 2.1 - 0.25 * (ruhe(p, s) - 0.5), 0, 0.95), p.wir.torwart);
+  return werte(p, r, s, ziel, ankunft(h, zeit), reichweite(p), p.wir.torwart);
 }
 export const gewonnen = p => p.ende && p.tore[p.ich] > p.tore[1 - p.ich];

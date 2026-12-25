@@ -21,13 +21,15 @@ export const SCHUETZE = {
   jubelt: { k: [0, -190], s: [0, -154], h: [0, -96], al: [[-44, -176], [-54, -228]], ar: [[44, -176], [54, -228]], bl: [[-24, -60], [-20, -16]], br: [[24, -60], [20, -16]] },
   kniet: { k: [0, -112], s: [0, -82], h: [0, -30], al: [[-48, -100], [-14, -124]], ar: [[48, -100], [14, -124]], bl: [[-22, -6], [-30, 0]], br: [[22, -6], [30, 0]] }
 };
+// Bleibt stehen und bringt die Handschuhe auf diese Höhe, tiefe Bälle in der Hocke
+const greift = hoehe => { const tief = hoehe < 75, s = tief ? -104 : -138, e = (s - hoehe) / 2; return { k: [0, s - 34], s: [0, s], h: [0, tief ? -52 : -80], al: [[-42, e], [-13, -hoehe]], ar: [[42, e], [13, -hoehe]], bl: [[-34, -40], [-36, 0]], br: [[34, -40], [36, 0]] }; };
 const TINTE = 0x10151f, HAUT = 0xe8b48c;
 const strecke = (g, punkte, dicke, farbe) => { g.lineStyle(dicke, farbe, 1); for (let i = 1; i < punkte.length; i++) g.lineBetween(...punkte[i - 1], ...punkte[i]); g.fillStyle(farbe, 1); for (const q of punkte) g.fillCircle(...q, dicke / 2); };
 // art: 'torwart' oder 'schuetze'. Liefert einen Behälter mit haltung(name, seite, augen): seite -1 spiegelt, augen -1/0/1 aus Sicht des Betrachters.
 export function elfermann(sz, art, trikot, haar = 0x4a2f1d) {
   const c = sz.add.container(0, 0), g = sz.add.graphics(); c.add(g); const vorn = art === 'torwart';
-  c.haltung = (name, seite = 1, augen = 0) => {
-    const p = (vorn ? TORWART : SCHUETZE)[name], m = seite < 0 ? -1 : 1, q = v => [v[0] * m, v[1]], hose = vorn ? 0x20242e : 0xf4f4f4;
+  c.haltung = (name, seite = 1, augen = 0, griff = 0) => {
+    const p = name === 'greift' ? greift(griff) : (vorn ? TORWART : SCHUETZE)[name], m = seite < 0 ? -1 : 1, q = v => [v[0] * m, v[1]], hose = vorn ? 0x20242e : 0xf4f4f4;
     const arme = ['al', 'ar'].map(k => [[p.s[0] + (k === 'al' ? -20 : 20) * (name === 'flach' ? 0.2 : 1), p.s[1] + 4], ...p[k]].map(q)), beine = ['bl', 'br'].map(k => [[p.h[0] + (k === 'bl' ? -9 : 9), p.h[1]], ...p[k]].map(q));
     const [k, s, h] = [p.k, p.s, p.h].map(q); g.clear();
     const lagen = rand => { const d = rand ? 7 : 0, f = x => (rand ? TINTE : x);

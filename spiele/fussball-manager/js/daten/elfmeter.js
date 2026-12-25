@@ -3,14 +3,14 @@
 export const ELFER = {
   tor: [384, 288],                          // halbe Breite und Höhe des Tors in Spielpixeln, damit Abstände stimmen
   mitte: 0.33, rand: 0.025,                 // bis hier zählt ein Schuss als Mitte; so nah am Rahmen trifft er Pfosten oder Latte
-  // Eigener Schuss: halten lädt die Kraft in ladezeit Sekunden, gut ist [von, bis], darüber steigt der Ball und das Fadenkreuz wackelt stärker
-  ladezeit: 1, gut: [0.6, 0.85], steigt: 1.6, wild: 14,
-  wackeln: [56, 110],                       // Ausschlag in Pixeln: beim sichersten Schützen, dazu beim unsichersten
-  griff: { seite: [0.56, 0.34, 0.52, 0.66], mitte: [0, 0.42, 0.36, 0.75], sicher: 1.5, ferne: 0.55, kraft: 0.8, sauber: 0.5 }, // Torwart: Mittelpunkt x, y und Reichweite x, y; je weiter weg und je fester, desto schwerer
-  zentral: [0.7, 2],                      // Schuss neben die Mitte, Torwart woanders: Näher an der Mitte als der erste Wert kommt er noch hin, je näher, desto öfter
-  fuss: 0.06,                               // Schuss in die Mitte, der Torwart springt weg: Er hält noch mit dem Fuß
-  // Schuss des Gegners: Reichweite der Handschuhe in Pixeln, Anlauf in Sekunden, genau bis zu so vielen Sekunden, danach lässt die Reichweite nach; wer zu früh springt, wird ausgeguckt
-  hand: 136, anlauf: [1, 1.35], genau: 0.07, spaet: 0.28, frueh: 0.18, fehl: 0.09,
+  // Eigener Schuss: Erst legt ein Klick das Ziel fest, dann lädt Halten die Kraft in ladezeit Sekunden. Gut ist [von, bis], darüber steigt der Ball
+  ladezeit: 0.8, gut: [0.65, 0.85], steigt: 6,
+  wackeln: [66, 110],                       // Ausschlag in Pixeln: beim sichersten Schützen, dazu beim unsichersten
+  // Gehalten ist genau, was Handschuhe oder Körper berühren. Alle Längen in Pixeln
+  figur: { lang: 257, dick: 34, ball: 10 }, // Länge des fliegenden Torwarts, halbe Dicke des Körpers, Zugabe für den Ball
+  sie: { hand: 135, seite: [0.68, 0.09], hoehe: 0.17, weich: 2.5, fest: 0.7, sauber: 0.6 }, // ihr Torwart: Reichweite der Handschuhe, wohin er greift (Mitte, Streuung) und wie er sich in der Höhe verschätzt; bei weichen Schüssen kommt er weiter, bei festen und sauberen kürzer
+  // Schuss des Gegners: Reichweite unserer Handschuhe, Anlauf in Sekunden, bis genau zu spät ist noch pünktlich, danach kommt er nicht mehr ganz hin; wer zu früh springt, wird ausgeguckt
+  hand: 82, anlauf: [1, 1.35], genau: 0.07, spaet: 0.28, frueh: 0.18, fehl: 0.09,
   bleibt: 0.16, gemerkt: 0.22,             // Torwart bleibt stehen; so viel öfter nach jedem Schuss in die Mitte
   zeichen: 0.78, notiz: 0.75,                // so oft stimmt das ehrliche Zeichen des Torwarts, so oft die Notiz über den Schützen
   druck: 0.2,                               // so viel Sicherheit kostet ein Schuss, der alles entscheiden kann
