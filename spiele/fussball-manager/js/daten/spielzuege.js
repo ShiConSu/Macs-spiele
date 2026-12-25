@@ -35,8 +35,20 @@ export const ZUG = {
   streuung: 0.55, annahme: 2.4,             // Ungenauigkeit weiter Pässe, so weit reicht der Fuß des Empfängers
   schuss: { max: 2.9, weite: 9, block: 0.66, eng: 0.8, kopf: 0.85, twLuecke: 0.16, min: 0.03, oben: 0.88 },
   einfluss: 0.03,                          // je Stärkepunkt über dem Gegner so viel besser (Tempo die Hälfte)
-  chance: 0.3, jeSpiel: 2                  // so oft wird aus einer eigenen Großchance eine Szene, höchstens so viele je Spiel
+  chance: 1, jeSpiel: 2                    // so oft wird in einem besonderen Moment aus einer eigenen Großchance eine Szene, höchstens so viele je Spiel
 };
+
+// Warum gerade jetzt? Eine Szene gibt es nur in diesen Momenten, der erste passende zählt. zuege: was das Team dafür einstudiert hat.
+// Wann ein Moment gilt, steht in momentVon (js/kern/spieltag.js). {neu} ist der eben eingewechselte Gegner, {rest} die Zeit bis zum Abpfiff, {fehlt} heißt „zum Sieg“ oder „zum Ausgleich“.
+export const MOMENTE = [
+  { id: 'rot', titel: 'Überzahl!', zuege: ['seitenwechsel', 'doppelpass', 'flanke'], text: 'Platzverweis beim Gegner. Hinten fehlt ein Mann, und noch hat keiner seinen Platz übernommen.' },
+  { id: 'wechsel', titel: 'Der Neue schwimmt', zuege: ['flanke', 'steil', 'doppelpass', 'seitenwechsel'], text: '{neu} ist gerade erst eingewechselt und sucht noch seinen Gegenspieler. Neben ihm ist Platz!' },
+  { id: 'antwort', titel: 'Sofort zurückschlagen', zuege: ['steil', 'konter', 'doppelpass'], text: 'Eben haben sie getroffen und sind mit dem Kopf noch beim Jubeln. Jetzt ist die beste Zeit für die Antwort.' },
+  { id: 'deckel', titel: 'Mach den Deckel drauf', zuege: ['konter', 'steil'], text: 'Noch {rest}, ihr führt mit einem Tor. Der Gegner wirft alles nach vorn, hinten ist offen.' },
+  { id: 'schluss', titel: 'Jetzt oder nie', zuege: ['flanke', 'rueckpass', 'seitenwechsel'], text: 'Noch {rest}, {fehlt} fehlt ein Tor. Viele Angriffe kommen nicht mehr.' },
+  { id: 'anpfiff', titel: 'Sie schlafen noch', zuege: ['steil', 'seitenwechsel', 'doppelpass'], text: 'Die zweite Halbzeit läuft erst ein paar Minuten, und der Gegner ist gedanklich noch in der Kabine.' }
+];
+export const MOMENT = { rot: 12, wechsel: 6, antwort: 6, schluss: 75, anpfiff: 53 }; // Minuten: so lange gilt der Moment, ab wann die Schlussphase beginnt
 
 // Sätze für den Ticker, je nachdem, wie die Szene ausgeht. {spieler} schießt, {vorlage} gab den letzten Pass, {gegner} ist der Mann am Ball beim Gegner.
 export const ZUGTEXTE = {

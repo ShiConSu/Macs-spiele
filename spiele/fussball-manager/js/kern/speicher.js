@@ -31,7 +31,7 @@ import { KOEPFE } from '../daten/nachwuchs.js';
 import { leereJugend, neuerJahrgang, koepfeErgaenzen } from './jugend.js';
 import { zufall } from './zufall.js';
 import { pruefeGesagt } from './ticker.js';
-import { SPIELZUEGE, ZUG } from '../daten/spielzuege.js';
+import { SPIELZUEGE, ZUG, MOMENTE } from '../daten/spielzuege.js';
 import { pruefeDerby, derbyPruefen } from './derby.js';
 import { neueRekorde, pruefeRekorde, pruefeAkte } from './rekorde.js';
 import { WUNSCH_ARTEN } from './vorstand.js';
@@ -71,7 +71,7 @@ export function importText(text) {
 
 // ---------- Prüfung ----------
 // Laufender Spieltag: Struktur und Wertebereiche prüfen. Ist er kaputt, wird er verworfen (Spieltag beginnt neu).
-const szeneOk = ({ szene: z, heim, gast }, s, ende) => !!z && ganz(z.minute, 1, ende) && ganz(z.plus, 0, 10) && ganz(z.seite, 0, 1) && [heim, gast][z.seite] === s.eigen && ganz(z.seed, 1, 2 ** 31)
+const szeneOk = ({ szene: z, heim, gast }, s, ende) => !!z && ganz(z.minute, 1, ende) && ganz(z.plus, 0, 10) && ganz(z.seite, 0, 1) && [heim, gast][z.seite] === s.eigen && ganz(z.seed, 1, 2 ** 31) && MOMENTE.some(m => m.id === z.grund) && (z.neu === undefined || ganz(z.neu, 1, 1e6))
   && s.vereine[s.eigen].kader.some(x => x.id === z.id) && (z.begonnen === undefined || z.begonnen === true);
 function pruefeLauf(l, s) {
   try {

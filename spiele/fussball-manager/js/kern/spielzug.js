@@ -7,17 +7,18 @@ import { zufall } from './zufall.js';
 const klemme = (x, a, b) => Math.max(a, Math.min(b, x)), weit = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const TORMITTE = { x: ZUG.laenge, y: ZUG.breite / 2 };
 
-// leute: vier eigene Spieler in der Reihenfolge des Spielzugs { id, name, tempo, pass, schuss } mit Faktoren um 1; gegner: { tempo, namen }
+// leute: vier eigene Spieler in der Reihenfolge des Spielzugs { id, name, tempo, pass, schuss } mit Faktoren um 1; gegner: { tempo, namen, schlaefer (Nummer, wer nicht aufpasst), weniger (so viele fehlen) }
 export function neuerZug(seed, leute, gegner = {}, id = '') {
   const r = zufall((seed ^ 0x9a55) >>> 0), wahl = r.wahl(SPIELZUEGE), zug = SPIELZUEGE.find(z => z.id === id) ?? wahl, spiegel = r.zahl() < 0.5;
   const y = v => (spiegel ? ZUG.breite - v : v), wackel = n => (r.zahl() * 2 - 1) * n;
   const wir = zug.wir.map((q, i) => ({ id: i, name: 'Spieler', tempo: 1, pass: 1, schuss: 1, ...leute[i], x: q.x + wackel(1.5), y: y(q.y) + wackel(1.2), vx: 0, vy: 0,
     lauf: (q.lauf ?? []).map(([a, b]) => ({ x: a + wackel(1.5), y: klemme(y(b) + wackel(1.5), 1.5, ZUG.breite - 1.5) })), punkt: 0 }));
-  const sie = zug.sie.map(([a, b], i) => ({ x: a + wackel(1.5), y: y(b) + wackel(1.5), vx: 0, vy: 0, mann: 1 + i % 3, name: gegner.namen?.[i] ?? 'Ein Verteidiger', tempo: (gegner.tempo ?? 1) * (1 + wackel(0.06)) }));
+  const fehlt = gegner.weniger ? r.ganz(0, zug.sie.length - 1) : -1;
+  const sie = zug.sie.filter((_, i) => i !== fehlt).map(([a, b], i) => ({ x: a + wackel(1.5), y: y(b) + wackel(1.5), vx: 0, vy: 0, mann: 1 + i % 3, name: gegner.namen?.[i] ?? 'Ein Verteidiger', tempo: (gegner.tempo ?? 1) * (1 + wackel(0.06)) }));
   // Jeder deckt den, der ihm am nächsten steht; ist einer übrig, sichert er die Mitte (mann 0)
   const frei = [1, 2, 3];
   for (const d of [...sie].sort((a, b) => b.x - a.x)) { const m = frei.sort((a, b) => weit(d, wir[a]) - weit(d, wir[b])).shift(); d.mann = m ?? 0; }
-  sie[r.ganz(0, sie.length - 1)].tempo *= ZUG.schlaefer; // einer passt nicht auf: diese Lücke gilt es zu sehen
+  const traege = r.ganz(0, sie.length - 1); sie[gegner.schlaefer ?? traege].tempo *= ZUG.schlaefer; // einer passt nicht auf: diese Lücke gilt es zu sehen
   const ball = { x: wir[0].x + 0.8, y: wir[0].y };
   return { zug: zug.id, name: zug.name, ruf: zug.ruf, s: r.s, t: 0, phase: 'bereit', wir, sie, tw: { x: ZUG.laenge - 2, y: TORMITTE.y, vx: 0, vy: 0 }, ball, hat: 0, von: -1, flug: null, plan: null, paesse: 0, seitPass: 9, kopf: false, meldungen: [], ende: null };
 }

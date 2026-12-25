@@ -1,8 +1,8 @@
 // Selbsttest für das Minispiel „Der letzte Pass“. Wird von tests.js mit ausgeführt.
-import { SPIELZUEGE, ZUG, ZUGTEXTE } from '../daten/spielzuege.js';
+import { SPIELZUEGE, ZUG, ZUGTEXTE, MOMENTE } from '../daten/spielzuege.js';
 import { neuerZug, schritt, passe, schiesse, torchance, passweg, kannPassen, amBall, abseitslinie } from './spielzug.js';
 import { neuesSpiel, eigenerVerein } from './liga.js';
-import { starteSpieltag, naechsteMinute, beendeSpieltag, meinSpiel, szeneAufbauen, szeneBeginnen, loeseSzene, laufVorbei, spieltagSpielen } from './spieltag.js';
+import { starteSpieltag, naechsteMinute, beendeSpieltag, meinSpiel, szeneAufbauen, szeneBeginnen, loeseSzene, laufVorbei, spieltagSpielen, momentVon } from './spieltag.js';
 import { exportText, importText } from './speicher.js';
 import { zufall } from './zufall.js';
 
@@ -63,6 +63,15 @@ export function spielzugTests(ok) {
   ok('Letzter Pass: Ballverlust zählt nicht als Schuss', ev[0].art === 'zugVorbei' && meinSpiel(V).stat[i].schuesse === sp.stat[i].schuesse && meinSpiel(V).tore.join() === sp.tore.join());
   const C = kopie(s), ec = loeseSzene(C); ok('Letzter Pass: der Co-Trainer würfelt wie bei jeder anderen Chance', ec.length === 1 && !ec[0].zug && !meinSpiel(C).szene && meinSpiel(C).stat[i].schuesse === sp.stat[i].schuesse + 1);
   ok('Letzter Pass: ohne offene Szene passiert nichts doppelt', loeseSzene(C).length === 0);
+  // Warum gerade jetzt?
+  ok('Letzter Pass: jeder Moment hat einen Grund und mindestens zwei passende Spielzüge', MOMENTE.length === 6 && MOMENTE.every(m => m.text && m.titel && m.zuege.length >= 2 && m.zuege.every(z => SPIELZUEGE.some(x => x.id === z))));
+  ok('Letzter Pass: die Szene nennt ihren Grund ohne offene Platzhalter und spielt einen passenden Spielzug', q.grund.length > 20 && !/[{}]/.test(q.grund) && q.kapitaen && MOMENTE.find(m => m.id === sp.szene.grund).zuege.includes(q.zug), q.grund);
+  const M = neuesSpiel(77); starteSpieltag(M); const ms = meinSpiel(M), wo = ms.heim === M.eigen ? 0 : 1, lage = (tore, m, mehr = {}) => { Object.assign(ms, { tore: wo ? [tore[1], tore[0]] : tore, tore_liste: [], karten: [] }, mehr); return momentVon(M, ms, wo, m)?.grund ?? ''; };
+  ok('Letzter Pass: normale Spielminuten haben keinen Moment', lage([0, 0], 20) === '' && lage([1, 0], 60) === '' && lage([3, 0], 85) === '' && lage([0, 3], 85) === '');
+  ok('Letzter Pass: Schlussphase, Führung, Wiederanpfiff, Gegentor und Platzverweis werden erkannt', lage([0, 0], 80) === 'schluss' && lage([0, 1], 80) === 'schluss' && lage([1, 0], 80) === 'deckel' && lage([0, 0], 48) === 'anpfiff'
+    && lage([0, 1], 30, { tore_liste: [{ minute: 27, seite: 1 - wo }] }) === 'antwort' && lage([0, 0], 30, { karten: [{ minute: 25, seite: 1 - wo, art: 'rot' }] }) === 'rot' && lage([0, 0], 30, { karten: [{ minute: 25, seite: wo, art: 'rot' }] }) === '');
+  const RO = kopie(s); meinSpiel(RO).szene.grund = 'rot'; const ro = szeneAufbauen(RO); ok('Letzter Pass: in Überzahl steht ein Verteidiger weniger auf dem Platz', ro.sie.length === SPIELZUEGE.find(z => z.id === ro.zug).sie.length - 1);
+  const NE = kopie(s), geg = meinSpiel(NE).seiten[1 - i], frisch = geg.auf[3]; Object.assign(meinSpiel(NE).szene, { grund: 'wechsel', neu: frisch }); const ne = szeneAufbauen(NE); ok('Letzter Pass: der eben Eingewechselte steht auf dem Platz, wird genannt und passt nicht auf', ne.neu === 0 && ne.grund.startsWith(ne.sie[0].name) && ne.sie[0].tempo < 0.6);
   // Speichern
   const S = kopie(s); szeneBeginnen(S); const g = importText(exportText(S)), k = kopie(s); meinSpiel(k).szene.id = 999999; const kaputt = importText(exportText(k));
   ok('Letzter Pass: offene Szene übersteht Speichern und Laden, auch mittendrin', g.ok && meinSpiel(g.stand)?.szene?.begonnen === true && JSON.stringify(szeneAufbauen(g.stand)) === JSON.stringify(q), g.grund);
@@ -71,6 +80,6 @@ export function spielzugTests(ok) {
   const E = kopie(s); beendeSpieltag(E); ok('Letzter Pass: Spieltag lässt sich auch mit offener Szene beenden', !E.lauf);
   // Häufigkeit und Simulation
   let szenen = 0, hoechstens = 0, spiele = 0; for (let n = 0; n < 40; n++) { const x = neuesSpiel(900 + n); starteSpieltag(x); while (!laufVorbei(x)) naechsteMinute(x, { szenen: true }); spiele++; szenen += x.lauf.szenen ?? 0; hoechstens = Math.max(hoechstens, x.lauf.szenen ?? 0); }
-  ok('Letzter Pass: im Schnitt etwa eine Szene je Spiel, nie mehr als zwei', szenen / spiele > 0.6 && szenen / spiele < 1.5 && hoechstens <= 2, szenen / spiele);
+  ok('Letzter Pass: im Schnitt knapp eine Szene je Spiel, nie mehr als zwei', szenen / spiele > 0.4 && szenen / spiele < 1.3 && hoechstens <= 2, szenen / spiele);
   const N = neuesSpiel(502); starteSpieltag(N); let je = false; while (!laufVorbei(N)) { naechsteMinute(N); je ||= !!meinSpiel(N).szene; } spieltagSpielen(N); ok('Letzter Pass: ohne Bildschirm entstehen keine Szenen', !je);
 }
