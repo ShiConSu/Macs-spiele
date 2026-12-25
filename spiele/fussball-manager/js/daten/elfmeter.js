@@ -7,7 +7,7 @@ export const ELFER = {
   ladezeit: 0.8, gut: { um: 0.76, eng: 0.06, ab: 0.32, je: 0.65, weit: 0.28 }, steigt: 8,
   wackeln: [66, 110],                       // Ausschlag in Pixeln: beim sichersten Schützen, dazu beim unsichersten
   // Gehalten ist genau, was Handschuhe oder Körper berühren. Alle Längen in Pixeln
-  figur: { lang: 257, dick: 34, ball: 10 }, // Länge des fliegenden Torwarts, halbe Dicke des Körpers, Zugabe für den Ball
+  figur: { lang: 257, dick: 34, stand: 14, ball: 10 }, // Länge des fliegenden Torwarts, halbe Dicke des Körpers, breitbeinig im Stehen, Zugabe für den Ball
   sie: { hand: 135, seite: [0.68, 0.09], hoehe: 0.17, weich: 2.5, fest: 0.7, sauber: 0.6 }, // ihr Torwart: Reichweite der Handschuhe, wohin er greift (Mitte, Streuung) und wie er sich in der Höhe verschätzt; bei weichen Schüssen kommt er weiter, bei festen und sauberen kürzer
   // Schuss des Gegners: Reichweite unserer Handschuhe, Anlauf in Sekunden, bis genau zu spät ist noch pünktlich, danach kommt er nicht mehr ganz hin; wer zu früh springt, wird ausgeguckt
   hand: 82, anlauf: [1, 1.35], genau: 0.07, spaet: 0.28, frueh: 0.18, fehl: 0.09,

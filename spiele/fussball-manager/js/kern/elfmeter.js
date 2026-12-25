@@ -71,7 +71,7 @@ export function lage(hand, seite = spalte(hand.x)) {
 // Berührt der Torwart den Ball? 'hand', 'koerper', 'fuss' oder ''
 export function beruehrt(hand, ziel, reich) {
   const l = lage(hand), x = ziel.x * ELFER.tor[0], y = ziel.y * ELFER.tor[1]; if (Math.hypot(x - l.hx, y - l.hy) <= reich) return 'hand';
-  const dx = l.kx - l.fx, dy = l.ky - l.fy, t = klemme(((x - l.fx) * dx + (y - l.fy) * dy) / (dx * dx + dy * dy), 0, 1), nah = Math.hypot(x - l.fx - t * dx, y - l.fy - t * dy) <= ELFER.figur.dick + ELFER.figur.ball;
+  const dx = l.kx - l.fx, dy = l.ky - l.fy, t = klemme(((x - l.fx) * dx + (y - l.fy) * dy) / (dx * dx + dy * dy), 0, 1), nah = Math.hypot(x - l.fx - t * dx, y - l.fy - t * dy) <= ELFER.figur.dick + ELFER.figur.ball + (!l.seite && y - l.fy < 100 ? ELFER.figur.stand : 0); // im Stehen sind die Beine breiter als der Körper
   return !nah ? '' : t < 0.4 ? 'fuss' : 'koerper';
 }
 // Reichweite ihrer Handschuhe bei unserem Schuss
