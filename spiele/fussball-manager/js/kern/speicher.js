@@ -57,7 +57,7 @@ export function loeschen(nr, speicher) { try { speicherOk(speicher).removeItem(s
 export function platzInfo(nr, speicher) {
   const s = laden(nr, speicher);
   if (!s) return null;
-  return { verein: vereinsDaten(s.eigen).name, saison: s.saison, spieltag: s.spieltag, spieltage: s.plan.length, platz: s.spieltag ? platz(s) : null, laeuft: s.lauf ? s.lauf.minute : null, erspielt: erspielteLiga(s), vollendet: !!s.vollendet, trainer: trainer(s) };
+  return { id: s.eigen, verein: vereinsDaten(s.eigen).name, saison: s.saison, spieltag: s.spieltag, spieltage: s.plan.length, platz: s.spieltag ? platz(s) : null, laeuft: s.lauf ? s.lauf.minute : null, erspielt: erspielteLiga(s), vollendet: !!s.vollendet, trainer: trainer(s) };
 }
 export const alleplaetze = speicher => Array.from({ length: SPEICHERPLAETZE }, (_, i) => platzInfo(i + 1, speicher));
 
