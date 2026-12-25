@@ -25,7 +25,7 @@ const spiele = (p, wer, r) => { while (!p.ende) { const z = wer(p, r); if (!(wir
 export function elfmeterTests(ok) {
   ok('Elfmeter: jeder Charakter hat Haltung und Sprüche, Texte mit bekannten Platzhaltern', CHARAKTERE.every(c => TYPEN[c.id]) && Object.values(TYPEN).every(t => t.bild >= 0 && t.bild < 8 && t.sprueche.length > 1) && Object.values(NOTIZEN).every(l => l.length > 1) && Object.values(ELFERTEXTE).flat().every(t => !/\{(?!schuetze\}|keeper\}|ecke\})/.test(t)));
   const f = []; let reihen = 0;
-  for (let k = 1; k <= 400; k++) {
+  for (let k = 1; k <= 1000; k++) {
     const p = spiele(mach(k), blind, zufall(k)), [a, b] = p.tore, n = p.folge.length, z = q => p.folge.filter(e => e[0] === q && e[1]).length;
     if (p.folge.some((e, i) => e[0] !== i % 2)) f.push(`${k}: Reihenfolge`); if (a === b || (n < 70 && (z(0) !== a || z(1) !== b))) f.push(`${k}: Tore`);
     if (n > 10) { reihen++; if (n % 2 || Math.abs(a - b) !== 1) f.push(`${k}: Verlängerung`); } else { const offen = [5 - Math.ceil(n / 2), 5 - Math.floor(n / 2)]; if (!(a + offen[0] < b || b + offen[1] < a)) f.push(`${k}: zu früh Schluss`); }

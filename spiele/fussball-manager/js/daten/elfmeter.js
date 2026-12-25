@@ -10,7 +10,7 @@ export const ELFER = {
   tor: [384, 297],                          // halbe Breite und Höhe des Tors in Spielpixeln, damit Abstände stimmen
   mitte: 0.33, rand: 0.025,                 // bis hier zählt ein Schuss als Mitte; so nah am Rahmen trifft er Pfosten oder Latte
   // Eigener Schuss: Erst legt ein Klick das Ziel fest, dann lädt Halten die Kraft in ladezeit Sekunden. Der grüne Bereich liegt um gut.um und wächst mit der Sicherheit des Schützen von gut.eng (ab Sicherheit gut.ab) um gut.je bis höchstens gut.weit. Darüber steigt der Ball
-  ladezeit: 0.8, gut: { um: 0.76, eng: 0.06, ab: 0.32, je: 0.65, weit: 0.28 }, steigt: 8,
+  ladezeit: 0.65, gut: { um: 0.76, eng: 0.045, ab: 0.32, je: 0.42, weit: 0.18 }, steigt: 8,
   wackeln: [66, 110],                       // Ausschlag in Pixeln: beim sichersten Schützen, dazu beim unsichersten
   // Gehalten ist genau, was Handschuhe oder Körper berühren. Alle Längen in Pixeln
   ball: 12,                                 // halber Ball
