@@ -29,7 +29,7 @@ import { trainerBueste, sprechblase } from '../ui/trainerbild.js';
 import { trainerLaune, trainerRuf } from '../kern/trainer.js';
 import { ruhig } from '../ui/lehrfilm.js';
 import { liveTabelle } from './livetabelle.js';
-import { festbild, festfarben, konfetti, schatten, wimpelkette, zielSzene } from '../ui/fest.js';
+import { feierszene, festbild, festfarben, konfetti, schatten, wimpelkette, zielSzene } from '../ui/fest.js';
 import { speichern } from '../kern/speicher.js';
 import { regelTests } from '../kern/tests.js';
 import { zufall } from '../kern/zufall.js';
@@ -358,7 +358,7 @@ export class Spiel extends Phaser.Scene {
     if (!this.scene.isActive()) return;
     const c = this.sturm = this.add.container(0, 0).setDepth(20), farben = festfarben(this.stand), m = BREITE / 2, gross = art !== 'klasse';
     const titel = zahl(this, m, 498, ruf, 84, T.gelb, { stroke: T.grund, strokeThickness: 10 }).setOrigin(0.5).setScale(0.4);
-    c.add([this.add.rectangle(0, 0, BREITE, HOEHE, F.nacht).setOrigin(0).setInteractive(), festbild(this, gross ? 'kantersieg' : 'sieg', this.stufe, { zoom: true }), schatten(this, 330, 390), titel,
+    c.add([this.add.rectangle(0, 0, BREITE, HOEHE, F.nacht).setOrigin(0).setInteractive(), gross ? festbild(this, 'kantersieg', this.stufe, { zoom: true }) : feierszene(this, 'klasse', this.stufe, { y: 230, h: 460, hoch: 0.9, zoom: true }), schatten(this, 330, 390), titel,
       fett(this, m, 570, wann, 36).setOrigin(0.5), passend(text(this, m, 606, satz, 28, T.text2).setOrigin(0.5), 1200)]);
     if (schuetze && gross) c.add(text(this, m, 636, `Das entscheidende Tor: ${schuetze}`, 28, T.gelb).setOrigin(0.5));
     c.add(hauptknopf(this, m, 684, 300, 48, 'Weiter', () => { this.sturm = null; c.destroy(); }));
