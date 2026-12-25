@@ -62,4 +62,5 @@ Großer Bildschirm ist führend (seit 22.12.2026), das Handy bleibt bedienbar, a
 - 2026-12-25 · Trainerwahl: zehn Porträts links, ein Steckbrief rechts, statt zehn Karten voller Text · man vergleicht erst Gesichter, dann Zahlen; der Name ist ein echtes Eingabefeld über der Leinwand, damit am Handy die Tastatur aufgeht
 - 2026-12-25 · Trainerfiguren stehen freigestellt in der Szene (Kabine, Fotos, Spielstand, Vorstand) statt als Passfoto im Rahmen; Kopfleiste und Urkunde zeigen ein Medaillon, die Auswahl randlose Sammelkarten · die Figur soll zur Welt gehören, nicht aufgeklebt wirken (js/ui/trainerbild.js)
 - 2026-12-25 · Nach dem Abpfiff steht der Trainer unten im Tickerfeld, jubelt oder leidet und sagt einen Satz · das Ergebnis bekommt ein Gesicht, ohne dass ein Fenster aufgeht; der Ticker zeigt dafür weniger ältere Zeilen
+- 2026-12-25 · Spielstandkarte: Vereinsname oben über die ganze Breite, darunter Wappen, Stand der Dinge und Trainer nebeneinander · Verein und Trainer sind auf einen Blick zu erkennen
 - 2026-12-24 · Vollendete Karriere öffnet die Urkunde statt der Zentrale · das Spiel hat ein sichtbares Ende
