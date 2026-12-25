@@ -67,8 +67,10 @@ export function aufgaben(stand) {
   const enden = v.kader.filter(s => s.vertrag.bis <= stand.saison).length;
   if (enden && !saisonVorbei(stand)) achtung('vertrag', enden, enden > 1 ? 'Verträge laufen aus' : 'Vertrag läuft aus', `Ende der Saison ${stand.saison}`, 'Ansehen', ['Kader', 'vertrag']);
   if (k.wunsch) l.push({ id: 'wunsch', art: 'info', zeichen: '+', titel: `Vorstand: ${wunschKurz(k.wunsch)}`, text: `Prämie ${euro(vorstandGeld(stufeVon(stand), 'wunschGeld'))}`, knopf: 'Lesen', ziel: ['Verein', 'vorstand'] });
-  const neu = stand.post.filter(x => !x.gelesen).length;
-  if (neu) l.push({ id: 'post', art: 'info', zeichen: String(neu), titel: neu > 1 ? 'Neue Briefe' : 'Neuer Brief', text: stand.post.find(x => !x.gelesen).titel, knopf: 'Lesen', ziel: ['Post', 'briefe'] });
+  const b = stand.post.find(x => x.bericht && !x.gelesen && x.teile?.[0]?.art === 'ausfall');
+  if (b && !saisonVorbei(stand)) l.push({ id: 'ausfall', art: 'info', zeichen: '+', titel: 'Ausfälle ersetzt', text: b.teile[0].text.replace(/^Nicht dabei: |\. Ich habe.*$/g, ''), knopf: 'Lesen', ziel: ['Post', 'berichte', b.nr] });
+  const neue = stand.post.filter(x => !x.gelesen && !x.bericht && x.nr !== m.ereignis?.nr), neu = neue.length; // die offene Frage steht schon oben
+  if (neu) l.push({ id: 'post', art: 'info', zeichen: String(neu), titel: neu > 1 ? 'Neue Briefe' : 'Neuer Brief', text: neue[0].titel, knopf: 'Lesen', ziel: ['Post', 'briefe'] });
   return l;
 }
 

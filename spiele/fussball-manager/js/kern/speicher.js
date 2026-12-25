@@ -360,6 +360,10 @@ export function pruefeStand(s) {
     for (const p of s.post) if (p.film !== undefined && !filmOk(p.film)) delete p.film; // Ergebnis eines Mini-Games, nur Anzeige
     for (const p of s.post) if (p.laune !== undefined && !['gut', 'mittel', 'schlecht'].includes(p.laune)) delete p.laune; // Gesicht des Vorstands, nur Anzeige
     for (const p of s.post) if (p.rueck !== undefined && !textOk(p.rueck, 200)) delete p.rueck; // Rückblick einer Fortsetzung, nur Anzeige
+    for (const p of s.post) { // Wochenberichte: Teile prüfen, bei älteren Spielständen Spielberichte und Trainingsmeldungen erkennen
+      if (p.teile !== undefined && !(Array.isArray(p.teile) && p.teile.length <= 12 && p.teile.every(t => t && ['ausfall', 'training', 'verein'].includes(t.art) && textOk(t.titel, 200) && textOk(t.text, 1000)))) delete p.teile;
+      if (p.bericht !== undefined) { if (p.bericht !== true) delete p.bericht; } else if (p.von === 'Co-Trainer' && /^(\d+\. Spieltag|Training|Pokal): |^Ausfälle für den /.test(p.titel)) { p.bericht = true; p.gelesen = true; }
+    }
     for (const p of s.post) if (p.kopf !== undefined && !ganz(p.kopf, 0, KOEPFE - 1)) delete p.kopf; // Porträt eines Talents, nur Anzeige
     if (!Array.isArray(s.buchungen) || s.buchungen.length > BUCHUNGEN_MAX || !s.buchungen.every(b => b && textOk(b.art, 20) && zahl(b.betrag, -1e10, 1e10) && ganz(b.saison, 2000, 2200))) return null;
     if (!Array.isArray(s.ergebnisse) || s.ergebnisse.length !== s.spieltag) return null;

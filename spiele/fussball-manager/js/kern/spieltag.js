@@ -24,7 +24,7 @@ import { ferneLigen } from './welt.js';
 import { feierBestellen } from './feiern.js';
 import {
   vereinsDaten, eigenerVerein, spielerVon, besteElf, pruefeAufstellung, ersetzeAusfaelle, werteAus, verfuegbar, wertAuf,
-  leereTabelle, eintragen, tabelleSortiert, platz, saisonVorbei, naechstesSpiel, wochenGehaelter, buche, schreibePost, saisonAbschluss, euro,
+  leereTabelle, eintragen, tabelleSortiert, platz, saisonVorbei, naechstesSpiel, wochenGehaelter, buche, schreibePost, saisonAbschluss, euro, wochenbericht,
   stufeVon, spielplan, nachEinsatz, erholen
 } from './liga.js';
 
@@ -395,6 +395,7 @@ export function beendeSpieltag(stand) {
   const lauf = stand.lauf;
   if (!lauf) return null;
   for (let i = 0; i < 200 && !laufVorbei(stand); i++) naechsteMinute(stand);
+  stand.sammel = []; // Alltägliches sammeln, siehe wochenbericht
   if (scoutHilft(stand)) merkeNutzen(stand, 'scout', 1);
   const r = zufall(lauf.zufall), naechstes = naechstesSpiel(stand), eigen = eigenerVerein(stand);
   const alle = [...lauf.spiele, ...andereLigen(stand, r)]; // die Nachbarligen spielen im Hintergrund
@@ -478,6 +479,7 @@ export function beendeSpieltag(stand) {
     if (ausfaelle.length) schreibePost(stand, 'ausfall', { spieltag: stand.spieltag + 1, namen: ausfaelle.join(', ') });
     neueMedienFragen(stand, r);
   }
+  wochenbericht(stand);
   return { heim: sp.heim, gast: sp.gast, th: sp.tore[0], tg: sp.tore[1], zuschauer, stat: sp.stat };
 }
 
