@@ -49,7 +49,7 @@ export class Titel extends Phaser.Scene {
         g.add([passend(zahl(this, x + 24, y + 72, p.verein, 36).setOrigin(0, 0.5), b - 48), wappen(this, x + 57, y + 152, vereinsDaten(p.id), 76)]);
         [`Saison ${p.saison}`, ...lage].forEach((z, k) => g.add(passend(text(this, x + 104, y + 120 + k * 32, z, 28, p.vollendet && k ? T.gelb : T.text2).setOrigin(0, 0.5), b - (p.trainer ? 236 : 128))));
         if (p.trainer) g.add(trainerBueste(this, p.trainer.id, x + b - 86, y + 224, 124, 130, p.vollendet ? 'jubel' : ''));
-        if (p.vollendet) g.add(this.add.image(x + b - (p.trainer ? 178 : 64), y + (p.trainer ? 184 : 150), 'feier_grillplatte').setDisplaySize(p.trainer ? 60 : 98, p.trainer ? 70 : 114));
+        if (p.vollendet) g.add(this.add.image(x + b - (p.trainer ? 178 : 64), y + (p.trainer ? 184 : 150), 'feier_schale').setDisplaySize(p.trainer ? 64 : 112, p.trainer ? 64 : 112));
         const wirklich = this.loeschWunsch === nr;
         g.add(knopf(this, m, y + 248, b - 48, 48, wirklich ? 'Wirklich löschen?' : 'Löschen', () => this.loesche(nr), { farbe: wirklich ? K.gefahr : K.flaeche }));
       } else {

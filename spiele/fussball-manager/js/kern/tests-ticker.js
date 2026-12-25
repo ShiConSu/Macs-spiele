@@ -1,7 +1,7 @@
 // Tests für Tickertexte, Wappen und Tonliste
 import { TICKER } from '../daten/ticker.js';
 import { VEREINE } from '../daten/vereine.js';
-import { MOTIV_VON, MOTIVE } from '../daten/wappen.js';
+import { MOTIV_VON, ZEICHEN_VON, MOTIVE } from '../daten/wappen.js';
 import { waehleSatz, fuelleSatz, lagen, torLagen, buehne, pruefeGesagt } from './ticker.js';
 import { zufall } from './zufall.js';
 import { neuesSpiel } from './liga.js';
@@ -49,7 +49,7 @@ export function tickerTests(ok) {
 
   // Wappen
   const bp = VEREINE.map(v => JSON.stringify(bauplan(v)));
-  ok('Wappen: jeder Verein hat ein Motiv, das es gibt', VEREINE.every(v => MOTIVE[MOTIV_VON[v.id]]) && Object.keys(MOTIV_VON).length === VEREINE.length);
+  ok('Wappen: jeder Verein hat ein Motiv, das es gibt', VEREINE.every(v => MOTIVE[ZEICHEN_VON[MOTIV_VON[v.id]]]) && Object.keys(ZEICHEN_VON).length === 64 && Object.keys(ZEICHEN_VON).every(m => Object.values(MOTIV_VON).includes(m)) && Object.keys(MOTIV_VON).length === VEREINE.length);
   ok('Wappen: alle Vereine sehen verschieden aus', new Set(bp).size === VEREINE.length);
   const hell = h => { const [x, y, z] = [h >> 16, (h >> 8) & 255, h & 255].map(c => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * x + 0.7152 * y + 0.0722 * z; };
   ok('Wappen: das Motiv hebt sich vom Grund ab', VEREINE.every(v => { const p = bauplan(v), [x, y] = [hell(p.figur), hell(p.grund)].sort((c, d) => d - c); return (x + 0.05) / (y + 0.05) >= 4; }));

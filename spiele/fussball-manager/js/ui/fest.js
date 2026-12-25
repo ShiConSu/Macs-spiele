@@ -8,7 +8,7 @@ import { vereinsDaten } from '../kern/liga.js';
 import { jubelBei, pokalGehoben, feierOffen, vollendet } from '../kern/feiern.js';
 import { LIGEN } from '../daten/inhalte.js';
 
-export const FEST_BILDER = ['meisterpokal', 'pokal', 'grillplatte'];
+export const FEST_BILDER = ['meisterpokal', 'pokal', 'schale'];
 export const festfarben = stand => { const v = vereinsDaten(stand.eigen); return [v.farbe1, v.farbe2, F.gelb]; };
 // Wohin nach dem Laden oder nach dem Spiel? Eine offene Feier geht vor, eine vollendete Karriere zeigt immer das Finale.
 export const zielSzene = (stand, sonst) => (vollendet(stand) ? 'Finale' : feierOffen(stand) ? 'Feier' : sonst);
@@ -73,7 +73,7 @@ export function polaroid(s, x, y, b, h, foto) {
 // Bedienung: Taste irgendwo auf dem Bild oder Leertaste. s.stadion regelt die Lautstärke der Ränge.
 export function pokalHeben(s, { stand, bild, titel, unter, rein, fertig }) {
   const x = BREITE / 2, unten = 486, oben = 392, my = 150, mh = 400, mx = 1010, farben = festfarben(stand);
-  const strahl = rein(strahlen(s, x, unten, F.gelb)).setAlpha(0.25), pokal = rein(s.add.image(x, unten, 'feier_' + bild)).setDisplaySize(326, 380), mass = pokal.scale;
+  const strahl = rein(strahlen(s, x, unten, F.gelb)).setAlpha(0.25), pokal = rein(s.add.image(x, unten, 'feier_' + bild)), mass = 380 / pokal.height; pokal.setScale(mass);
   rein(zahl(s, x, 60, titel, 84, T.gelb, { shadow: { offsetY: 4, color: '#000000', blur: 16, fill: true } }).setOrigin(0.5)); rein(text(s, x, 108, unter, 28, T.text2).setOrigin(0.5));
   const hinweis = rein(fett(s, x, 690, 'Gedrückt halten und auf dem Höhepunkt loslassen', 28, T.text).setOrigin(0.5));
   // Jubelanzeige: oben das goldene Feld, dort klingt es am lautesten
