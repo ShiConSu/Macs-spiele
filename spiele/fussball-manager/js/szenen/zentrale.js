@@ -12,6 +12,8 @@ import { vereinsDaten, eigenerVerein, tabelleSortiert, platz, naechstesSpiel, sa
 import { pokalFaellig, imPokal, rundenName } from '../kern/pokal.js';
 import { rivalenName } from './ligen.js';
 import { derbySteht, derbys, bilanz } from '../kern/derby.js';
+import { festJetzt } from '../kern/feiern.js';
+import { festfarben, wimpelkette } from '../ui/fest.js';
 import { aufgaben, formVon, mannschaftsteile, rotiere } from '../kern/zentrale.js';
 
 const { x: X, y: Y, h: H } = INHALT, LB = 640;
@@ -48,6 +50,8 @@ function held(sz) {
   const derby = !pokal && !vorbei && derbySteht(st);
   const titel = pokal ? `Pokal, ${rundenName(st.pokal.runde)}` : vorbei ? `Saison ${st.saison} ist beendet` : `${derby ? (n.zuhause ? 'Derby zu Hause' : 'Derby auswärts') : n.zuhause ? 'Heimspiel' : 'Auswärtsspiel'}, ${st.spieltag + 1}. Spieltag von ${st.plan.length}`;
   sz.rein(fett(sz, mx, Y + 30, titel, 36, derby ? T.gelb : T.text2).setOrigin(0.5));
+  const fest = !vorbei && festJetzt(st);
+  if (fest) sz.rein(wimpelkette(sz, X + 6, Y + 2, LB - 12, festfarben(st), 0.5), fett(sz, mx, Y + 58, fest === 'meister' ? 'Wir sind Meister!' : 'Der Aufstieg ist sicher!', 28, T.gelb).setOrigin(0.5));
   if (vorbei) {
     const p = platz(st);
     sz.rein(wappen(sz, mx, Y + 150, vereinsDaten(st.eigen), 110), zahl(sz, mx, Y + 256, p === 1 ? 'Meister!' : `Platz ${p}`, 84).setOrigin(0.5));

@@ -4,6 +4,7 @@
 import { LIGEN, aufsteiger } from '../daten/inhalte.js';
 import { KARRIERE, VORSTAND } from '../daten.js';
 import { derbyPruefen } from './derby.js';
+import { oberste } from './feiern.js';
 import { zufall } from './zufall.js';
 import { pleiteBei, startKasse, zielGeld } from './geld.js';
 import { weltFenster } from './welt.js';
@@ -34,6 +35,7 @@ export function vertrauenSpieltag(stand, ergebnis) {
   if (stand.spieltag >= 4 && (!lang || stand.spieltag % 2 === 0) && platz(stand) >= stand.ziel + 3) d -= KARRIERE.hinterZiel;
   if (stand.kasse < 0) d -= stand.kasse < pleiteGrenze(stand) / 2 ? KARRIERE.tiefMinus : KARRIERE.minus;
   vertrauen(stand, d);
+  if (saisonVorbei(stand) && oberste(stand) && platz(stand) === 1) return k; // Der Meister der 1. Liga wird nicht am letzten Spieltag entlassen
   if (stand.kasse < pleiteGrenze(stand)) return entlassen(stand, `Der Verein ist pleite (Kasse ${euro(stand.kasse)}).`);
   if (k.vertrauen <= 0) return entlassen(stand, 'Die Ergebnisse stimmen nicht, das Vertrauen ist aufgebraucht.');
   if (k.vertrauen < KARRIERE.warnung && !k.gewarnt) { k.gewarnt = true; schreibePost(stand, 'vorstandWarnung', { vertrauen: k.vertrauen }); }
@@ -85,7 +87,7 @@ function waehle(r, liste, n) {
 
 export function entlassen(stand, grund) {
   const k = karriere(stand), st = stufeVon(stand), r = zufall((stand.seed ^ (stand.saison * 31 + stand.spieltag) ^ 0xf1e0) >>> 0);
-  k.entlassen = true; k.grund = grund; k.vertrauen = 0;
+  k.entlassen = true; k.entlassungen = (k.entlassungen ?? 0) + 1; k.grund = grund; k.vertrauen = 0;
   k.ruf = begrenze(k.ruf - 15, 0, 100);
   // Angebote: gleiche Liga oder eine tiefer, eher schwächere Vereine
   // Nach dem letzten Spieltag ohne die Aufsteiger, sonst gäbe es eine Liga geschenkt
@@ -113,7 +115,7 @@ export function wechsleVerein(stand, id) {
   if (stand.lauf) return { ok: false, grund: 'Der Spieltag läuft noch' };
   const alt = stand.eigen, vorbei = saisonVorbei(stand);
   const letzte = k.stationen[k.stationen.length - 1]; if (letzte) letzte.bis = stand.saison;
-  stand.eigen = id;
+  stand.eigen = id; delete stand.feiern;
   k.stationen.push({ verein: id, von: stand.saison, bis: 0 });
   if (k.stationen.length > 20) k.stationen.shift();
   k.entlassen = false; k.grund = ''; k.angebote = []; k.vertrauen = KARRIERE.vertrauenNeu; k.gewarnt = false; k.zielwahl = null; k.wunsch = null; k.antraege = null;

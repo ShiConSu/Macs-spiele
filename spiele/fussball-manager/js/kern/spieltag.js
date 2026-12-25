@@ -21,6 +21,7 @@ import { medien, vorDemSpiel, nachDemSpiel, neueMedienFragen } from './medien.js
 import { rekordeSpieltag } from './rekorde.js';
 import { istDerby, derbyFouls, nachDerby } from './derby.js';
 import { ferneLigen } from './welt.js';
+import { feierBestellen } from './feiern.js';
 import {
   vereinsDaten, eigenerVerein, spielerVon, besteElf, pruefeAufstellung, ersetzeAusfaelle, werteAus, verfuegbar, wertAuf,
   leereTabelle, eintragen, tabelleSortiert, platz, saisonVorbei, naechstesSpiel, wochenGehaelter, buche, schreibePost, saisonAbschluss, euro,
@@ -507,6 +508,7 @@ export function beendePokal(stand) {
   if (ms && m) { const sieger = m.th !== m.tg ? (m.th > m.tg ? m.heim : m.gast) : (m.elf?.[0] > m.elf?.[1] ? m.heim : m.gast); planNachSpiel(stand, ms.seiten[ms.heim === stand.eigen ? 0 : 1], sieger === stand.eigen); }
   stand.zufall = (stand.zufall ^ r.s) >>> 0;
   delete stand.lauf;
+  if (e.gewonnen && stand.pokal.sieger === stand.eigen) feierBestellen(stand, 'pokal');
   return e;
 }
 
