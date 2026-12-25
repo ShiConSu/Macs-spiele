@@ -1,5 +1,6 @@
 // Vereinswappen, gezeichnet auf eine Leinwand und je Verein und Größe gemerkt. Schildform, Muster und Motiv machen jeden Verein erkennbar.
-import { MOTIV_VON, MOTIVE } from '../daten/wappen.js';
+import { MOTIV_VON, ZEICHEN_VON, MOTIVE } from '../daten/wappen.js';
+import { malFeld, WAPPEN_BOGEN } from './bogen.js';
 import { SCHAERFE, SCHRIFT_ZAHL } from './thema.js';
 
 // Alle Maße in einem Feld von 100 Einheiten Höhe, Mitte = 0/0.
@@ -42,7 +43,20 @@ function muster(c, art) {
   c.closePath(); c.fill();
 }
 
-function zeichne(c, v, px, schrift) {
+// Einfaches Zeichen im Medaillon: für kleine Wappen und solange die Bilder noch laden
+function medaillon(c, p, px, klein, metall, verlauf) {
+  const r = klein ? 29 : 25.5, my = px / SCHAERFE >= 80 ? -9 : -2;
+  c.save(); c.translate(0, my);
+  c.beginPath(); c.arc(0, 0, r, 0, 7); c.save(); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = px * 0.04; c.fillStyle = '#0a1220'; c.fill(); c.restore();
+  const g = c.createRadialGradient(-8, -10, 2, 0, 0, r); g.addColorStop(0, rgb(misch(p.grund, 0xffffff, 0.2))); g.addColorStop(1, rgb(misch(p.grund, 0x000000, 0.18)));
+  c.fillStyle = g; c.fill(); c.lineWidth = klein ? 3 : 2.6; c.strokeStyle = verlauf(-r, r, ...metall); c.stroke();
+  const s = r * 1.42 / 256 * (klein ? 1.08 : 1); c.scale(s, s); c.translate(-128, -128);
+  if (!klein) { c.save(); c.translate(0, 7); c.fillStyle = 'rgba(0,0,0,.45)'; c.fill(new Path2D(MOTIVE[ZEICHEN_VON[p.motiv]])); c.restore(); }
+  c.fillStyle = rgb(teile(p.figur)); c.fill(new Path2D(MOTIVE[ZEICHEN_VON[p.motiv]]));
+  c.restore();
+}
+
+function zeichne(c, v, px, schrift, bogen) {
   const p = v ? bauplan(v) : null, umriss = new Path2D(FORMEN[p?.form ?? 0]), klein = px / SCHAERFE < 48;
   const verlauf = (y0, y1, ...farben) => { const g = c.createLinearGradient(-20, y0, 20, y1); farben.forEach((f, i) => g.addColorStop(i / (farben.length - 1), f)); return g; };
   c.lineJoin = 'round';
@@ -60,16 +74,12 @@ function zeichne(c, v, px, schrift) {
   c.lineWidth = klein ? 8 : 7; c.strokeStyle = '#0a1220'; c.stroke(umriss);
   c.lineWidth = klein ? 4.5 : 4; c.strokeStyle = verlauf(-50, 50, ...metall); c.stroke(umriss);
   if (!p) { c.fillStyle = '#c9d6ea'; c.font = `800 56px ${schrift}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', 0, 0); return; }
-  // Medaillon mit dem Motiv
-  const band = px / SCHAERFE >= 80, r = klein ? 29 : 25.5, my = band ? -9 : -2;
-  c.save(); c.translate(0, my);
-  c.beginPath(); c.arc(0, 0, r, 0, 7); c.save(); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = px * 0.04; c.fillStyle = '#0a1220'; c.fill(); c.restore();
-  const g = c.createRadialGradient(-8, -10, 2, 0, 0, r); g.addColorStop(0, rgb(misch(p.grund, 0xffffff, 0.2))); g.addColorStop(1, rgb(misch(p.grund, 0x000000, 0.18)));
-  c.fillStyle = g; c.fill(); c.lineWidth = klein ? 3 : 2.6; c.strokeStyle = verlauf(-r, r, ...metall); c.stroke();
-  const s = r * 1.42 / 256 * (klein ? 1.08 : 1); c.scale(s, s); c.translate(-128, -128);
-  if (!klein) { c.save(); c.translate(0, 7); c.fillStyle = 'rgba(0,0,0,.45)'; c.fill(new Path2D(MOTIVE[p.motiv])); c.restore(); }
-  c.fillStyle = rgb(teile(p.figur)); c.fill(new Path2D(MOTIVE[p.motiv]));
-  c.restore();
+  const band = px / SCHAERFE >= 80;
+  if (bogen) { // gemaltes Motiv mit hellem Rand, direkt auf den Vereinsfarben
+    const g = band ? 62 : 68;
+    c.save(); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = px * 0.04; c.shadowOffsetY = px * 0.02;
+    malFeld(c, bogen, Object.keys(ZEICHEN_VON).indexOf(p.motiv), 0, band ? -11 : -3, g); c.restore();
+  } else medaillon(c, p, px, klein, metall, verlauf);
   if (!band) return;
   // Spruchband mit dem Kürzel
   const y = 27, d = 8.5;
@@ -80,10 +90,10 @@ function zeichne(c, v, px, schrift) {
 
 // Wappen in der Höhe g (Spielpixel) um x/y. v = null zeichnet ein leeres Schild.
 export function wappen(s, x, y, v, g = 64) {
-  const px = Math.round(g * SCHAERFE), feld = Math.ceil(px * 1.24), key = `wappen-${v?.id ?? 'leer'}-${px}`;
+  const px = Math.round(g * SCHAERFE), feld = Math.ceil(px * 1.24), bogen = v && g >= 36 && s.textures.exists(WAPPEN_BOGEN) ? s.textures.get(WAPPEN_BOGEN).getSourceImage() : null, key = `wappen-${v?.id ?? 'leer'}-${px}${bogen ? '-bild' : ''}`;
   if (!s.textures.exists(key)) {
     const t = s.textures.createCanvas(key, feld, feld), c = t.context;
-    c.setTransform(px / 104, 0, 0, px / 104, feld / 2, feld / 2); zeichne(c, v, px, SCHRIFT_ZAHL); t.refresh();
+    c.setTransform(px / 104, 0, 0, px / 104, feld / 2, feld / 2); zeichne(c, v, px, SCHRIFT_ZAHL, bogen); t.refresh();
   }
   return s.add.container(x, y, [s.add.image(0, 0, key).setDisplaySize(feld / SCHAERFE, feld / SCHAERFE)]);
 }

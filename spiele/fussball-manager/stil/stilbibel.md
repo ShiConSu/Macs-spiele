@@ -20,7 +20,7 @@ Gefühl in einem Satz: Abendspiel unter Flutlicht – ruhige Konzentration im Tr
 - Orte: Zentrale (Spielkarte unter Flutlicht), Vereinsbereiche (Karten auf Stadionblau), Spieltag (Anzeigetafel mit Verlaufsleiste, Ticker links, Zahlen rechts), Saisonende
 - Positionen stehen als Kürzel (TW, AB, MF, ST) in ruhigem Grau, ohne eigene Farbe
 - Frische: Ring um den Spieler auf dem Feld, Balken in Listen (grün, gelb, rot)
-- Vereinswappen werden aus den Vereinsfarben gezeichnet: sechs Schildformen, zehn Muster, Gold- oder Silberrand, Medaillon mit einem Motiv zum Ortsnamen, ab 80 px ein Band mit dem Kürzel. Kein Verein gleicht einem anderen
+- Vereinswappen werden aus den Vereinsfarben gezeichnet: sechs Schildformen, zehn Muster, Gold- oder Silberrand, ein gemaltes Motiv zum Ortsnamen mit hellem Rand (unter 36 px ein einfaches Zeichen im Medaillon), ab 80 px ein Band mit dem Kürzel. Kein Verein gleicht einem anderen
 - Zeitung ist bewusst anders: farbige Titelseite auf hellem Papier, Kopf in Fraktur (UnifrakturCook), Schlagzeilen in Playfair Display, Text in Source Serif, Grün #1f5a3a und Rot #a8321f als Druckfarben, gemalte Bilder in Farbe. Kleine Bilder stehen neben den Meldungen
 - Stadionbilder kommen alle aus js/ui/arena.js: räumlich gezeichnet, Ausbau, Zuschauer und Vereinsfarben wie im Spielstand. Mit Flutlicht Nacht und Lichtkegel, ohne Flutlicht Abendrot
 
@@ -85,3 +85,4 @@ Gefühl: Ein fröhlicher Lehrfilm erklärt völlig gelassen, was gerade schiefge
 - 2026-12-24 · Porträts der Talente als Comic-Bilder (KI, Gemini), vier je Eigenheit, graues Trikot vor dunkelblauem Verlauf · das Gesicht zeigt die Eigenheit auf einen Blick (Stirnband, Schirmmütze, Brille, Gähnen, Lachen, Stoppuhr, Schnitzelsemmel, Handy)
 - 2026-12-24 · Mini-Game „Sichtungstag“: gemalte Körper in zwei Staturen und zwei Hautfarben, darauf die 32 Porträtköpfe, die Hautfarbe wird je Kopf gemischt; Eltern in zwei Comic-Feldern oben. Figuren und Bälle in Mini-Games werden immer gemalt, nie per Code gezeichnet · gezeichnete Körper passten nicht zu den Köpfen
 - 2026-12-24 · Zeitung in Farbe statt grauem Druckraster, mit eigenen Schriften, Wappen in der Tabelle, Stimme vom Spielfeldrand und Kleinanzeigen · das alte Blatt wirkte leer und die gemalten Bilder gingen im Raster unter
+- 2026-12-25 · Wappenmotive, Sponsorenzeichen und Pokale gemalt; der Meister der 1. Liga bekommt eine edle Meisterschale statt der Goldenen Grillplatte · passt zu den übrigen Bildern, der größte Titel braucht Würde

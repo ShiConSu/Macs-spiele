@@ -74,7 +74,7 @@ export class Finale extends Phaser.Scene {
   // 2. Der große Pokal
   pokal() {
     this.rein(festbild(this, 'kantersieg', this.stufe), this.add.rectangle(0, 0, BREITE, HOEHE, F.nacht, 0.68).setOrigin(0));
-    this.heben = pokalHeben(this, { stand: this.stand, bild: 'grillplatte', titel: FINALE.pokalName, unter: 'Für den Meister der 1. Liga', rein: o => this.rein(o), fertig: () => this.schritt === 'pokal' && this.spaeter(1500, () => this.weiter()) });
+    this.heben = pokalHeben(this, { stand: this.stand, bild: 'schale', titel: FINALE.pokalName, unter: 'Für den Meister der 1. Liga', rein: o => this.rein(o), fertig: () => this.schritt === 'pokal' && this.spaeter(1500, () => this.weiter()) });
   }
   // 3. Offener Bus: die Meisterelf
   bus() {
@@ -134,7 +134,7 @@ export class Finale extends Phaser.Scene {
     this.rein(this.add.image(m, 324, 'zeitung_papier').setDisplaySize(1200, 632), this.add.rectangle(m, 324, 1140, 572, 0xffffff, 0).setStrokeStyle(3, 0xb98a2f), this.add.rectangle(m, 324, 1126, 558, 0xffffff, 0).setStrokeStyle(1, 0xb98a2f));
     satz(m, 84, 'Urkunde', 58, TINTE, 'Zeitungskopf, Georgia, serif');
     satz(m, 134, `Karriere vollendet: Meister der 1. Liga ${u.saison}`, 24, ROT, 'Schlagzeile, Georgia, serif');
-    this.rein(wappen(this, 160, 128, vd, 96), this.add.image(1120, 130, 'feier_grillplatte').setDisplaySize(103, 120));
+    this.rein(wappen(this, 160, 128, vd, 96), this.add.image(1120, 130, 'feier_schale').setDisplaySize(120, 120));
     const t = trainer(this.stand);
     if (t) this.rein(...trainerMedaillon(this, t.id, 282, 128, 92, { alt: true }));
     if (t) satz(m, 210, `${anrede(this.stand, 'Trainer')} ${t.name}`, 24, TINTE, undefined, { fontStyle: 'bold' });

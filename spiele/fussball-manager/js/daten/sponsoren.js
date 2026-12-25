@@ -27,7 +27,7 @@ export const ANTWORTEN = {
 // Zwielichtige Firmen je Ligagröße (Ort, Region, Land): zahlen mehr, kosten aber Fans. Der Assistent unterschreibt dort nie.
 export const ZWIELICHT = [['Inkasso', 'Pfandhaus', 'Schnellkredit'], ['Inkasso', 'Schnellkredit', 'Briefkastenfirma'], ['Schnellkredit', 'Briefkastenfirma', 'Inselholding']];
 
-// Branche: [Wunsch, Farbe, Zeichen]
+// Branche: [Wunsch, Farbe, einfaches Zeichen für Banden und Trikot]. Die Reihenfolge entspricht dem gemalten Bogen assets/bilder/symbole/sponsoren.webp.
 export const FIRMEN = {
   Bäckerei: ['fans', '#d98324', 'bread'],
   Autohaus: ['oben', '#2f7de1', 'car'],
