@@ -25,4 +25,4 @@ export const TRAINERTYPEN = [
 ];
 export const NAME_MAX = 22;
 // Gemalte Porträts, die es schon gibt (assets/bilder/trainer/ID.webp). Fehlt eines, steht dort das Symbol.
-export const TRAINER_BILDER = [];
+export const TRAINER_BILDER = TRAINERTYPEN.map(t => t.id);

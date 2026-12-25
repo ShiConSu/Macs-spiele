@@ -1,5 +1,6 @@
 // Bausteine zum Feiern: Konfetti, Lichtstrahlen, Festbild, Wimpelkette, Polaroidfoto und „Pokal heben“.
 // Genutzt vom Platzsturm im Spiel, von der Feier, vom Finale, der Zentrale und der Ruhmeshalle.
+import { trainerBild } from './trainerbild.js';
 import { text, fett, zahl, ton, passend, T, F } from '../ui.js';
 import { BREITE, HOEHE } from '../daten.js';
 import { krisenOrt, ruhig } from './lehrfilm.js';
@@ -62,6 +63,7 @@ const ANLASS = { meister: 'Meister', aufstieg: 'Aufstieg', doppel: 'Meister und 
 export function polaroid(s, x, y, b, h, foto) {
   const rand = 8, bh = h - 60, o = [s.add.rectangle(x, y, b, h, 0xf4efe2).setOrigin(0).setRounded(4)];
   o.push(festbild(s, foto.art === 'klasse' || foto.art === 'pokal' ? 'sieg' : 'kantersieg', foto.liga, { x: x + b / 2, y: y + rand + bh / 2, b: b - 2 * rand, h: bh }));
+  if (s.stand?.trainer) o.push(s.add.rectangle(x + b - rand - 70, y + rand + 6, 64, 84, 0xf4efe2).setOrigin(0).setRounded(4), ...trainerBild(s, s.stand.trainer.typ, x + b - rand - 67, y + rand + 9, 58, 78));
   o.push(passend(fett(s, x + rand + 4, y + h - 38, ANLASS[foto.art], 28, '#211c1d').setOrigin(0, 0.5), b - 90), fett(s, x + b - rand - 4, y + h - 38, String(foto.saison), 24, '#5c4f43').setOrigin(1, 0.5));
   o.push(passend(text(s, x + rand + 4, y + h - 16, `${LIGEN[foto.liga].kurz}, ${foto.held}`, 24, '#5c4f43').setOrigin(0, 0.5), b - 24));
   return o;

@@ -11,6 +11,7 @@ import { krisenOrt } from '../ui/lehrfilm.js';
 import { ZEITUNG } from '../daten/medien.js';
 import { MELDUNGSBILD, STIMMENBILD, BILDZEILE, KABINENZEILE, DATUMSZEILE, KLEINANZEIGEN } from '../daten/zeitungsbild.js';
 import { talentName } from '../ui/talentkopf.js';
+import { trainerTextur } from '../ui/trainerbild.js';
 import { ausgaben, artikel } from '../kern/zeitung.js';
 import { kabinenStufe } from '../kern/spieltag.js';
 import { stadionBild } from '../kern/verein.js';
@@ -51,9 +52,12 @@ function foto(sz, x, y, b, h, art, nr) {
   });
   return stadion ? `Das Stadion: ${stadionName(st) ?? vd.name}` : szene ? BILDZEILE[art] : KABINENZEILE[art] ?? 'Lange Gesichter in der Kabine';
 }
+// Geht es um den eigenen Trainer? Dann erscheint sein Porträt.
+const ueberTrainer = (sz, m) => !!sz.stand.trainer && /^((Der|Die|Nasser?) )?Trainer(in)?\b(?! (von|des) )/.test(m.titel) && sz.textures.exists(trainerTextur(sz.stand.trainer.typ));
 // Welches Bild gehört zu einer Meldung? Porträt, Ergebnisbild eines Mini-Games oder kleines Motiv; sonst null
 function meldungsbild(sz, m) {
   if (m.kopf !== undefined) return talentName(m.kopf);
+  if (ueberTrainer(sz, m)) return trainerTextur(sz.stand.trainer.typ);
   const krise = `ergebnis_${m.thema}_${krisenOrt(stufeVon(sz.stand))}`, teil = MELDUNGSBILD[m.thema?.split('_')[0]];
   if (m.thema && sz.textures.exists(krise)) return krise;
   return teil && sz.textures.exists('zeitungsteile') ? ['zeitungsteile', teil] : null;
@@ -133,8 +137,9 @@ function zeichneSeite(sz) {
   // Rechte Spalte: Meldungen mit Bild, Tabelle, Kleinanzeige, Anzeige des Sponsors
   strich(rx - 22, Y + 108, rx - 22, unten);
   let y = Y + 108;
-  // Meldungen mit Porträt zuerst: Das Bild eines Eigengewächses soll immer zu sehen sein
-  const meldungen = a.meldungen.slice(1).sort((p, q) => (q.kopf !== undefined) - (p.kopf !== undefined)).slice(0, 2);
+  // Meldungen mit Porträt zuerst: Das Bild eines Eigengewächses oder des Trainers soll immer zu sehen sein
+  const wer = m => m.kopf !== undefined || ueberTrainer(sz, m);
+  const meldungen = a.meldungen.slice(1).sort((p, q) => wer(q) - wer(p)).slice(0, 2);
   meldungen.forEach((m, i) => {
     const quelle = meldungsbild(sz, m), club = m.club && vereinsDaten(m.club), bb = quelle ? 96 : club ? 56 : 0;
     const t = titelSatz(sz, rx + (bb ? bb + 12 : 0), y - 3, m.titel, 18, { wordWrap: { width: rb - (bb ? bb + 12 : 0) }, lineSpacing: -3 }), h = Math.max(t.height, quelle ? 72 : club ? 56 : 0);

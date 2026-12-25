@@ -74,7 +74,7 @@ export function kabine(stand) {
   if (hz.hand.length !== arten.length) for (const art of arten) hz.hand.push(neuerSatz(stand, hz, art, 0));
   const name = spielerVon(eigenerVerein(stand), hz.redner)?.name ?? 'Der Kapitän', fuelle = t => t.replaceAll('{name}', name), rest = REDE.saetze - hz.gesagt.length, letzter = hz.gesagt.at(-1);
   return {
-    temp: hz.temp, stufe: stufeBei(hz.temp), rest, tempo: REDE.zeiger.tempo + REDE.zeiger.schneller * hz.gesagt.length, moral: hz.rede, zitat: letzter ? fuelle(satzVon(letzter)[1]) : anrede(stand, kabinenZitat(stand)), tipp: l.tipp,
+    temp: hz.temp, stufe: stufeBei(hz.temp), rest, tempo: REDE.zeiger.tempo + REDE.zeiger.schneller * hz.gesagt.length, moral: hz.rede, zitat: letzter ? fuelle(satzVon(letzter)[1]) : anrede(stand, kabinenZitat(stand)), gesagt: letzter ? fuelle(satzVon(letzter)[0]) : '', tipp: l.tipp,
     saetze: hz.hand.map((id, i) => ({ id, art: arten[i], wirkt: REDE.arten[arten[i]].name, spanne: spanne(laune, arten[i]), text: fuelle(satzVon(id)[0]) }))
   };
 }
