@@ -4,7 +4,7 @@ import { BREITE, HOEHE } from '../daten.js';
 import { text, zahl, ton } from '../ui.js';
 import { FT, FF, TAKT, ruhig, ladeKulisse, filmtitel, papier, sprechblase, altfilm, startkarte, abspann, filmfenster, filmanzeige, trefferwort } from '../ui/lehrfilm.js';
 import { lautstaerke } from '../ui/klang.js';
-import { SCHWALBE, neueSchule, schritt, druecke, lasse, plan, laufDauer, flugDauer, anteil, ergebnis, bilanz } from '../kern/schwalbe.js';
+import { SCHWALBE, neueSchule, schritt, druecke, lasse, plan, laufDauer, laufWeg, flugDauer, anteil, ergebnis, bilanz } from '../kern/schwalbe.js';
 
 export const SCHWALBE_TOENE = ['schwalbe_plumps', 'schwalbe_flug', ...[1, 2, 3].flatMap(i => [`schwalbe_schrei${i}_a`, `schwalbe_schrei${i}_b`])];
 const SCHREIE = ['AAAAAHHH!', 'AAAUUUAAA!', 'AAAAARGH!'];
@@ -15,6 +15,12 @@ const AUFGABE = { lauf: ['Abheben!', 'Klick im grünen Feld'], flug: ['Haltung!'
 const TREFFER = [[10, 'Perfekt!', FF.mint], [7, 'Gut!', FF.senf], [4, 'Knapp!', FF.creme], [0, '', FF.rot]];
 const URTEIL = { elfer: ['Elfmeter!', FF.mint], weiter: ['Weiterspielen!', FF.papier], karte: ['Gelbe Karte!', FF.senf] };
 
+// Startkarte je Variante: Titel und die Regel, auf die es diesmal ankommt
+const LAGEN = {
+  regen: { titel: 'Hinfallen bei Regen!', regel: ['Am Bein abheben, aber Vorsicht', 'Klick im grünen Feld. Nass wird sie immer schneller.'], platz: 0, ruf: 'Platsch!' },
+  kopfweh: { titel: 'Die Jury hat Kopfweh!', regel: ['Leise leiden!', 'Nur kurz halten. Zu laut gibt sofort Gelb.'], platz: 2, ruf: 'Psst!' }
+};
+
 export class Schwalbe extends Phaser.Scene {
   constructor() { super('Schwalbe'); }
   init(d) { this.daten = d ?? {}; }
@@ -23,7 +29,7 @@ export class Schwalbe extends Phaser.Scene {
   create() {
     if (this.ladefehler) { this.daten.zurueck(); return; } // Bilder fehlen (kein Netz): zurück zur Post, nichts ist entschieden
     filmfenster(this);
-    this.p = neueSchule(this.daten.seed ?? 1); this.uhr = 0; this.laeuft = false; this.karte = null; this.ausgang = ''; this.absprung = null; this.tafel = null; this.elfer = 0; this.serie = 0;
+    this.p = neueSchule(this.daten.seed ?? 1, this.daten.variante); this.lage = LAGEN[this.daten.variante]; this.uhr = 0; this.laeuft = false; this.karte = null; this.ausgang = ''; this.absprung = null; this.tafel = null; this.elfer = 0; this.serie = 0;
     this.welt = this.add.container(0, 0);
     this.welt.add(this.add.image(-6, -4, `schwalbe_${this.ort}_hintergrund`).setOrigin(0).setDisplaySize(BREITE + 12, HOEHE + 8));
     this.jury = JURY.map((x, i) => this.teil(`jury${i}_streng`, x, 386).setOrigin(0.5, 1)); this.teil('jurytisch', 826, 360);
@@ -34,7 +40,7 @@ export class Schwalbe extends Phaser.Scene {
     this.ring = this.add.graphics(); this.lautstaerke = this.add.graphics(); this.welt.add([this.ring, this.lautstaerke]);
     this.jetzt = this.add.container(0, 0, [papier(this, 0, 0, 250, 92, { schief: 6, farbe: FF.rot }), filmtitel(this, 0, 0, 'JETZT!', 58).setColor(FT.creme ?? '#f3e7c6').setOrigin(0.5)]).setVisible(false); this.welt.add(this.jetzt); // Startsignal für den Schrei
     this.noten = JURY.map((x, i) => { const c = this.add.container(x - 6, 214).setVisible(false), g = papier(this, 0, 0, 92, 84, { schief: 4, farbe: FF.creme }), t = zahl(this, 0, 2, '', 36, FT.tinte).setFontSize(62).setOrigin(0.5); c.add([g, t]).setAngle([-4, 2, 5][i]); c.zahl = t; this.welt.add(c); return c; });
-    this.blase = sprechblase(this); this.blaseJ = sprechblase(this); this.welt.add([this.blase.c, this.blaseJ.c]);
+    this.regen = this.add.graphics(); this.welt.add(this.regen); this.blase = sprechblase(this); this.blaseJ = sprechblase(this); this.welt.add([this.blase.c, this.blaseJ.c]);
     this.anzeige = filmanzeige(this, 'Sprung', 'Elfmeter', 'Glaubwürdig');
     this.film = altfilm(this, this.welt, 0.55);
     const an = () => { if (this.laeuft) druecke(this.p); }, aus = () => { if (this.laeuft) lasse(this.p); };
@@ -43,9 +49,11 @@ export class Schwalbe extends Phaser.Scene {
     // Drei Schreie im Wechsel, je Teil a (beim Halten) und b (beim Loslassen); eigene Töne, damit man sie anhalten kann
     this.schreie = SCHREIE.map((_, i) => (this.cache.audio.exists(`schwalbe_schrei${i + 1}_a`) ? this.sound.add(`schwalbe_schrei${i + 1}_a`) : null)); this.schrei = null;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.schreie.forEach(x => x?.destroy()); this.input.setDefaultCursor('default'); });
-    this.start = startkarte(this, { titel: this.ort === 'bundesliga' ? 'Fallen mit Stil!' : 'Die Schwalbenschule!', knopf: 'Hinfallen!', los: () => this.los(), regeln: [
-      ['Am Bein abheben', 'Im grünen Feld klicken oder Leertaste drücken.'], ['Schöne Haltung zeigen', 'In der Luft klicken, wenn der Ring genau passt.'], ['Schreien, aber nicht übertreiben!', 'Sobald sie liegt: gedrückt halten, im Grünen loslassen.']] });
-    this.blase.zeige('Das lernt jeder!', 99); this.zeichne();
+    const regeln = [
+      ['Am Bein abheben', 'Im grünen Feld klicken oder Leertaste drücken.'], ['Schöne Haltung zeigen', 'In der Luft klicken, wenn der Ring genau passt.'], ['Schreien, aber nicht übertreiben!', 'Sobald sie liegt: gedrückt halten, im Grünen loslassen.']];
+    if (this.lage) regeln[this.lage.platz] = this.lage.regel;
+    this.start = startkarte(this, { titel: this.lage?.titel ?? (this.ort === 'bundesliga' ? 'Fallen mit Stil!' : 'Die Schwalbenschule!'), knopf: 'Hinfallen!', los: () => this.los(), regeln });
+    this.blase.zeige(this.lage?.ruf ?? 'Das lernt jeder!', 99); this.zeichne();
   }
   teil(name, x, y) { const o = this.add.image(x, y, this.bogen, name).setOrigin(0).setScale(1 / FEIN); this.welt.add(o); return o; }
 
@@ -111,25 +119,32 @@ export class Schwalbe extends Phaser.Scene {
     this.time.delayedCall(900, () => { this.karte = abspann(this, art, TITEL[art]); });
   }
 
+  // Regen: schräge Striche und Pfützen, die auf dem Rasen Ringe werfen
+  zeichneRegen(t) {
+    const g = this.regen.clear();
+    for (let i = 0; i < 70; i++) { const y = (i * 97 + t * (900 + i % 5 * 90)) % 800 - 60, x = (i * 191) % 1340 - y * 0.18 + 60; g.lineStyle(3, i % 3 ? FF.papier : FF.petrol, 0.55).lineBetween(x, y, x - 7, y + 38); }
+    for (let i = 0; i < 7; i++) { const u = (t * 1.4 + i * 0.37) % 1; g.lineStyle(3, FF.papier, 0.8 * (1 - u)).strokeEllipse(90 + (i * 181) % 1120, 640 + (i * 29) % 60, 20 + 70 * u, 5 + 16 * u); }
+  }
   zeichne() {
-    const p = this.p, S = SCHWALBE, still = ruhig(), bild = Math.floor(this.uhr * TAKT), h = this.held; this.film(this.uhr);
+    const p = this.p, S = p.w, still = ruhig(), bild = Math.floor(this.uhr * TAKT), h = this.held; this.film(this.uhr);
     let x = 1110, y = WARTET, boden = WARTET + FUSS, winkel = 0, frame = '';
     if (this.laeuft) {
       const start = this.absprung ?? WEG.von;
-      if (p.phase === 'lauf') { boden = STEHT + FUSS; const u = p.t / laufDauer(p); x = WEG.von + (WEG.bis - WEG.von) * u; y = STEHT - (still ? 0 : Math.abs(Math.sin(this.uhr * 14)) * 9); frame = 'held_lauf' + bild % 2; }
+      if (p.phase === 'lauf') { boden = STEHT + FUSS; const u = laufWeg(p); x = WEG.von + (WEG.bis - WEG.von) * u; y = STEHT - (still ? 0 : Math.abs(Math.sin(this.uhr * 14)) * 9); frame = 'held_lauf' + bild % 2; }
       else if (p.phase === 'flug') { const u = p.t / flugDauer(p), schoen = p.gedrueckt !== null && p.noten[1] >= 5; x = start + (MATTE - start) * u; boden = STEHT + FUSS - 34 * u; y = STEHT + (LIEGT - STEHT) * u - 4 * 235 * u * (1 - u); frame = schoen ? 'held_flug' : 'held_fall'; winkel = schoen ? 6 + u * 40 : -20 + u * 40 + (still ? 0 : (bild % 2) * 8 - 4); }
       else { x = MATTE; y = LIEGT; boden = STEHT + FUSS - 34; frame = p.schreit ? 'held_schreit' : 'held_liegt'; if (p.schreit && !still) { x += (bild % 2) * 6 - 3; winkel = (bild % 2) * 4 - 2; } }
       h.setFrame(frame);
     } else if (this.ausgang === 'held' && !still) y -= Math.abs(Math.sin(this.uhr * 7)) * 40;
     h.setPosition(x, y).setAngle(winkel); this.schatten.setPosition(x, boden).setScale(p.phase === 'flug' && this.laeuft ? 0.6 : 1, 1);
     this.sterne.setVisible(this.laeuft && p.phase === 'wertung' && !still).setFlipX(bild % 2 === 1).setPosition(MATTE - 76, LIEGT - 84);
+    if (S.kurve > 1) this.zeichneRegen(still ? 0 : this.uhr);
     // Grünes Feld am Boden, nur im Anlauf
-    this.feld.clear(); if (this.laeuft && p.phase === 'lauf') { const v = (WEG.bis - WEG.von) / laufDauer(p), m = WEG.von + (WEG.bis - WEG.von) * S.ziel, b = v * 0.15; this.feld.fillStyle(FF.petrol, 0.85).fillEllipse(m, 664, b * 2, 30).lineStyle(4, FF.tinte, 1).strokeEllipse(m, 664, b * 2, 30).fillStyle(FF.creme, 1).fillTriangle(m - 13, 688, m + 13, 688, m, 672); }
+    this.feld.clear(); if (this.laeuft && p.phase === 'lauf') { const v = (WEG.bis - WEG.von) / laufDauer(p) * S.kurve * S.ziel ** (1 - 1 / S.kurve), m = WEG.von + (WEG.bis - WEG.von) * S.ziel, b = v * 0.15; this.feld.fillStyle(FF.petrol, 0.85).fillEllipse(m, 664, b * 2, 30).lineStyle(4, FF.tinte, 1).strokeEllipse(m, 664, b * 2, 30).fillStyle(FF.creme, 1).fillTriangle(m - 13, 688, m + 13, 688, m, 672); }
     // Ring im Flug: der helle steht, der rote zieht sich zusammen
     this.ring.clear(); if (this.laeuft && p.phase === 'flug' && p.gedrueckt === null) { const rest = flugDauer(p) * plan(p).pose - p.t, r = Math.max(24, RING * (1 + rest / 0.62)), passt = Math.abs(rest) < 0.12; this.ring.lineStyle(15, FF.tinte, 1).strokeCircle(x, y, RING).lineStyle(9, passt ? FF.mint : FF.creme, 1).strokeCircle(x, y, RING).lineStyle(12, FF.tinte, 1).strokeCircle(x, y, r).lineStyle(6, FF.rot, 1).strokeCircle(x, y, r); }
     const wartet = this.laeuft && p.phase === 'schrei' && p.gedrueckt === null; this.jetzt.setVisible(wartet).setPosition(MATTE + 10, LIEGT - 160).setScale(still ? 1 : 1 + 0.1 * Math.abs(Math.sin(this.uhr * 9)));
     // Lautstärke beim Schrei
-    const g = this.lautstaerke.clear(); if (this.laeuft && p.phase === 'schrei') { const b = 470, bx = TAFEL.x - b / 2, by = 214, z = plan(p).zone; g.fillStyle(FF.tinte, 1).fillRoundedRect(bx - 6, by - 6, b + 16, 66, 8).fillStyle(FF.papier, 1).fillRect(bx, by, b, 48).fillStyle(FF.petrol, 1).fillRect(bx + (z - S.breite) * b, by, S.breite * 2 * b, 48).fillStyle(FF.rot, 1).fillRect(bx + b * 0.97, by, b * 0.03, 48).fillStyle(FF.senf, 1).fillRect(bx, by + 13, p.laut * b, 22).fillStyle(FF.tinte, 1).fillRect(bx + p.laut * b - 4, by - 4, 8, 56); }
+    const g = this.lautstaerke.clear(); if (this.laeuft && p.phase === 'schrei') { const b = 470, bx = TAFEL.x - b / 2, by = 214, z = plan(p).zone; g.fillStyle(FF.tinte, 1).fillRoundedRect(bx - 6, by - 6, b + 16, 66, 8).fillStyle(FF.papier, 1).fillRect(bx, by, b, 48).fillStyle(FF.petrol, 1).fillRect(bx + (z - S.breite) * b, by, S.breite * 2 * b, 48).fillStyle(FF.rot, 1).fillRect(bx + b * Math.min(0.97, S.grenze), by, b * Math.max(0.03, 1 - S.grenze), 48).fillStyle(FF.senf, 1).fillRect(bx, by + 13, p.laut * b, 22).fillStyle(FF.tinte, 1).fillRect(bx + p.laut * b - 4, by - 4, 8, 56); }
     for (const [bl, bx, by] of [[this.blase, h.x, this.laeuft && p.phase !== 'lauf' ? h.y - 150 : this.laeuft ? 372 : 408], [this.blaseJ, 1036, 126]]) { if (this.uhr > bl.bis) bl.c.setVisible(false); bl.c.setPosition(Math.max((bl === this.blase && this.laeuft && p.phase !== 'lauf' ? 560 : 34) + bl.b / 2, Math.min(bx, 1246 - bl.b / 2)), Math.max(60, by)); }
     const nr = Math.min(p.nr + 1, S.spruenge), g2 = anteil(p); this.anzeige.links.setze(p.zeugnis.length / S.spruenge, FF.petrol, `${nr} von ${S.spruenge}`); this.anzeige.rechts.setze(g2, g2 >= S.stufen.held ? FF.petrol : g2 >= S.stufen.glimpflich ? FF.senf : FF.rot, p.zeugnis.length ? Math.round(g2 * 100) + ' %' : '–'); this.anzeige.zeit(String(this.elfer));
   }

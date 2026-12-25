@@ -424,9 +424,14 @@ export const EREIGNISSE = [
       { name: 'Stehplätze zum halben Preis', wirkung: { geschenk: { id: 'steh', anteil: 0.5 } }, folge: 'Der Vertrag ist unterschrieben. Bald gibt es mehr Stehplätze.' },
       { name: 'Danke, später', wirkung: { vertrauen: 1 }, folge: 'Der Unternehmer lässt seine Karte da. Der Vorstand lobt die Sparsamkeit.' }
     ] },
-  // Krisen mit Mini-Game: jede kommt einmal je Saison (Termin in kern/medien.js)
+  // Krisen mit Mini-Game: zwei der drei kommen je Saison (Termin in kern/medien.js), jedes Mal in der nächsten Variante.
+  // varianten: eigener Titel und Text, die Regeln dazu stehen unter derselben Kennung in kern/brand.js, kern/pruefer.js und kern/schwalbe.js. Beim ersten Mal gilt immer der normale Brief.
   { id: 'grillbrand', titel: 'Es brennt am Grillstand!', krise: true, nur: 'heim',
     text: 'Beim Vorglühen für das Heimspiel hat sich der Grill selbstständig gemacht. Die Wurst auf dem Schild schwitzt schon. Der Metzger sucht den Schlauch und findet nur Senf.',
+    varianten: [
+      { id: 'sturm', titel: 'Feuer und Sturm am Grillstand!', text: 'Am Grillstand brennt es, und dazu bläst ein kräftiger Wind von links. Jeder Funke fliegt nach rechts weiter. Dem Metzger ist gerade die Mütze davongeflogen, samt Haarteil.' },
+      { id: 'haxe', titel: 'Haxenfest: Das Fett brennt!', text: 'Heute gibt es Haxe, und von der tropft das Fett in Strömen. Alle paar Sekunden steht der Grill in Flammen. Der Metzger hat den Deckel poliert und ist dann in Deckung gegangen.' }
+    ],
     standard: 1, wahl: [
       { name: 'Selbst löschen', wirkung: {}, folge: 'Sie greifen persönlich zum Schlauch.', spiel: { szene: 'Brand', wert: 'gerettet', zahlen: [['Heil geblieben', 1], ['Angekokelt', 0], ['Verkohlt', -1], ['Deckel aufs Fett gesetzt', 1], ['Wasser ins Fett gespritzt', -1]],
         held: { wirkung: { fans: 4, vertrauen: 2, umsatz: 500 }, folge: 'Der Stand ist gerettet. Der Metzger spendet vor Freude einen Umschlag, und die Fans singen Ihren Namen.', schlagzeile: 'Trainer löscht Grillstand: Die Wurst ist gerettet' },
@@ -437,6 +442,10 @@ export const EREIGNISSE = [
     ] },
   { id: 'steuerpruefer', titel: 'Der Steuerprüfer ist da', krise: true,
     text: 'Im Büro sitzt ein sehr spitzer Herr vom Finanzamt und möchte „nur mal kurz“ alle Belege sehen. Auf dem Stapel liegen leider auch die peinlichen.',
+    varianten: [
+      { id: 'nervoes', titel: 'Der Steuerprüfer ist nervös', text: 'Ein Prüfer am ersten Arbeitstag! Er schaut alle paar Sekunden hoch, oft nur, weil sein eigener Stuhl knarzt. Und auf dem Stapel liegen Belege, die er besser nicht sieht.' },
+      { id: 'schlaf', titel: 'Der Steuerprüfer ist eingenickt', text: 'Der Herr vom Finanzamt schnarcht auf unseren Büchern. Die Gelegenheit für die peinlichen Belege ist günstig. Leider ist der Schredder laut und sein Schlaf leicht.' }
+    ],
     standard: 1, wahl: [
       { name: 'Belege selbst sortieren', wirkung: {}, folge: 'Sie schicken das Sparschwein an den Schredder.', spiel: { szene: 'Pruefer', wert: 'Ordnung', zahlen: [['Peinliche Belege geschreddert', 1], ['Echte Belege abgelegt', 1], ['Echte Belege geschreddert', -1], ['Peinliche Belege abgelegt', -1], ['Liegen geblieben', -1], ['Beim Schreddern ertappt', -1]],
         held: { wirkung: { vertrauen: 3, umsatz: 1200 }, folge: 'Der Prüfer lobt die Ordnung und zahlt sogar etwas zurück. Das Konfetti nimmt er mit.', schlagzeile: 'Finanzamt staunt: Bücher von {verein} blitzsauber' },
@@ -447,6 +456,10 @@ export const EREIGNISSE = [
     ] },
   { id: 'schwalbenschule', titel: 'Nachhilfe im Hinfallen', krise: true,
     text: 'Unsere Stürmer fallen im Strafraum um wie nasse Säcke, kein Schiri glaubt ihnen mehr. Eine echte Schwalbe bietet Nachhilfe an. Drei strenge Trillerpfeifen sitzen in der Jury.',
+    varianten: [
+      { id: 'regen', titel: 'Hinfallen bei Regen', text: 'Die Schwalbe gibt wieder Nachhilfe, aber der Platz steht unter Wasser. Auf dem nassen Rasen wird sie im Anlauf immer schneller. Die drei Trillerpfeifen haben Regenschirme bestellt.' },
+      { id: 'kopfweh', titel: 'Die Jury hat Kopfweh', text: 'Gestern war das Sommerfest der Schiedsrichter. Heute vertragen die drei Trillerpfeifen keinen Lärm: Wer laut schreit, sieht sofort Gelb. Gefragt ist stilles Leiden.' }
+    ],
     standard: 1, wahl: [
       { name: 'Selbst vormachen', wirkung: {}, folge: 'Sie schicken die Schwalbe auf den Rasen.', spiel: { szene: 'Schwalbe', wert: 'glaubwürdig', zahlen: [['Elfmeter bekommen', 1], ['Weiterspielen', 0], ['Gelbe Karten', -1], ['Bestnoten der Jury', 1], ['Zu laut geschrien', -1]],
         held: { wirkung: { fans: 3, vertrauen: 1, umsatz: 900 }, folge: 'Die Jury weint vor Rührung. Das Stadttheater zahlt sogar eine Gage.', schlagzeile: 'Großes Theater: {verein} fällt am schönsten' },

@@ -26,7 +26,7 @@ export function zeichneFilmrahmen(sz, x, b) {
 }
 // Erst das Ergebnis entscheidet den Brief; wer vorher zurückgeht, behält die Wahl.
 export function starteFilm(sz, id, sp) {
-  const { stand, nr } = sz, brief = medien(stand).ereignis.nr, x = INHALT.x + 460 + 16 + 16, b = INHALT.r - x - 16, { nacht } = F;
+  const { stand, nr } = sz, { nr: brief, variante } = medien(stand).ereignis, x = INHALT.x + 460 + 16 + 16, b = INHALT.r - x - 16, { nacht } = F;
   sz.sichern(); sz.filmLaeuft = brief; sz.neu();
   // Das Büro bleibt sichtbar, ist aber leicht abgedunkelt und reagiert nicht, bis der Film vorbei ist
   const dunkel = [sz.add.rectangle(0, 0, 1280, 100, nacht, 0.35).setOrigin(0), sz.add.rectangle(0, 100, INHALT.x + 468, 620, nacht, 0.35).setOrigin(0)];
@@ -38,7 +38,7 @@ export function starteFilm(sz, id, sp) {
     sz.neu();
   };
   sz.scene.launch(sp.szene, {
-    fenster: { x, y: rahmen(b).y, b }, ort: ort(sz), seed: (stand.seed ^ (stand.saison * 131 + stand.spieltag)) >>> 0,
+    fenster: { x, y: rahmen(b).y, b }, ort: ort(sz), variante, seed: (stand.seed ^ (stand.saison * 131 + stand.spieltag)) >>> 0,
     ergebnis: (art, bilanz) => { entscheide(stand, id, false, art, bilanz); speichern(stand, nr); }, // zählt sofort, auch wenn danach das Fenster zugeht
     fertig: zurueck, zurueck
   });

@@ -15,6 +15,12 @@ const HELD = 225, DUESENLAENGE = 150; // Höhe der Wurst, Abstand vom Drehpunkt 
 const WASSER = { rand: 0x2b4a66, dunkel: 0x86b4d8, hell: 0xc4e0f2, glanz: 0xffffff };
 const TITEL = { held: 'Brand gelöscht!', glimpflich: 'Halb gerettet', abgebrannt: 'Alles verkohlt' };
 
+// Startkarte je Variante: Titel und die Regel, auf die es diesmal ankommt
+const LAGEN = {
+  sturm: { titel: 'Feuer und Sturm!', regel: ['Der Wind kommt von links', 'Feuer springt nach rechts. Lösche links zuerst.'], platz: 1, ruf: 'Haltet die Hüte fest!' },
+  haxe: { titel: 'Haxenfest!', regel: ['Fettbrand alle paar Sekunden', 'Kein Wasser! Grill anklicken für den Deckel.'], platz: 2, ruf: 'Wer will noch Kruste?' }
+};
+
 export class Brand extends Phaser.Scene {
   constructor() { super('Brand'); }
   init(d) { this.daten = d ?? {}; }
@@ -23,7 +29,7 @@ export class Brand extends Phaser.Scene {
   create() {
     if (this.ladefehler) { this.daten.zurueck(); return; } // Bilder fehlen (kein Netz): zurück zur Post, nichts ist entschieden
     filmfenster(this);
-    this.b = neuerBrand(this.daten.seed ?? 1); this.uhr = 0; this.laeuft = false; this.spritzt = false; this.jubel = false; this.karte = null; this.stich = 0; this.nassBis = 0; this.zeiger = { x: 640, y: 400 }; this.ziel = { x: 640, y: 400 };
+    this.b = neuerBrand(this.daten.seed ?? 1, this.daten.variante); this.lage = LAGEN[this.daten.variante]; this.uhr = 0; this.laeuft = false; this.spritzt = false; this.jubel = false; this.karte = null; this.stich = 0; this.nassBis = 0; this.zeiger = { x: 640, y: 400 }; this.ziel = { x: 640, y: 400 };
     this.wolken = []; this.tropfen = []; this.deckelZeit = 0;
     this.welt = this.add.container(0, 0);
     this.welt.add(this.add.image(-6, -4, `brand_${this.ort}_hintergrund`).setOrigin(0).setDisplaySize(BREITE + 12, HOEHE + 8));
@@ -35,7 +41,7 @@ export class Brand extends Phaser.Scene {
     this.duese = this.teil('duese', DUESE.x, DUESE.y).setOrigin(0.5, 0.54);
     this.platsch = this.teil('platsch', 0, 0).setOrigin(0.5).setVisible(false);
     this.spritzer = [...Array(40)].map(() => this.teil('tropfen', 0, 0).setOrigin(0.5).setVisible(false));
-    this.blase = sprechblase(this); this.welt.add([this.held, this.wasser, this.platsch, ...this.spritzer, this.duese, this.blase.c]); this.baueAnzeige();
+    this.wind = this.add.graphics(); this.blase = sprechblase(this); this.welt.add([this.wind, this.held, this.wasser, this.platsch, ...this.spritzer, this.duese, this.blase.c]); this.baueAnzeige();
     this.film = altfilm(this, this.welt, 0.45);
     this.input.on('pointerdown', p => this.druecken(p)); this.input.on('pointermove', p => this.merke(p));
     this.input.on('pointerup', () => { this.spritzt = false; }); this.input.on('gameout', () => { this.spritzt = false; });
@@ -55,9 +61,11 @@ export class Brand extends Phaser.Scene {
 
   // ---------- Start und Ende ----------
   zeigeStart() {
-    this.start = startkarte(this, { titel: this.ort === 'bundesliga' ? 'Es brennt in Luxus!' : 'Es brennt!', knopf: 'Wasser marsch!', los: () => this.los(), regeln: [
-      ['Maus gedrückt halten', 'Der Schlauch spritzt dorthin, wo du zielst.'], ['Tank im Blick behalten', 'Loslassen füllt nach. Ist er ganz leer, dauert es länger.'], ['Fettbrand am Grill: kein Wasser!', 'Grill anklicken, dann kommt der Deckel drauf.']] });
-    this.sage('Heiter bleiben!', 99);
+    const regeln = [
+      ['Maus gedrückt halten', 'Der Schlauch spritzt dorthin, wo du zielst.'], ['Tank im Blick behalten', 'Loslassen füllt nach. Ist er ganz leer, dauert es länger.'], ['Fettbrand am Grill: kein Wasser!', 'Grill anklicken, dann kommt der Deckel drauf.']];
+    if (this.lage) regeln[this.lage.platz] = this.lage.regel;
+    this.start = startkarte(this, { titel: this.lage?.titel ?? (this.ort === 'bundesliga' ? 'Es brennt in Luxus!' : 'Es brennt!'), knopf: 'Wasser marsch!', los: () => this.los(), regeln });
+    this.sage(this.lage?.ruf ?? 'Heiter bleiben!', 99);
   }
   los() {
     this.start.destroy(); this.laeuft = true; this.spritzt = false; ton(this, 'papier', 0.3);
@@ -104,7 +112,7 @@ export class Brand extends Phaser.Scene {
     if (art === 'feuer' && id === 'grill') { ton(this, 'brand_stich', 0.35); this.sage('Fettbrand! Deckel drauf!', 2.6); }
     if (art === 'feuer' && id === 'schild') this.sage('Oh. Mein großer Bruder.');
   }
-  wolke(x, y, farbe, leben) { if (this.wolken.length < 46) this.wolken.push({ x, y, farbe, leben, voll: leben, r: 12 + Math.random() * 14, vx: (Math.random() - 0.5) * 30, vy: -50 - Math.random() * 50 }); }
+  wolke(x, y, farbe, leben) { if (this.wolken.length < 46) this.wolken.push({ x, y, farbe, leben, voll: leben, r: 12 + Math.random() * 14, vx: (Math.random() - 0.5) * 30 + (this.b.w.wind ? 210 : 0), vy: (-50 - Math.random() * 50) * (this.b.w.wind ? 0.5 : 1) }); }
 
   // ---------- Zeichnen ----------
   zeichne(dt) {
@@ -124,6 +132,7 @@ export class Brand extends Phaser.Scene {
     for (const w of this.wolken) { w.leben -= dt; w.x += w.vx * dt; w.y += w.vy * dt; w.r += 16 * dt; w.a = Math.max(0, w.leben / w.voll); }
     this.wolken = this.wolken.filter(w => w.leben > 0);
     this.rauch.forEach((o, i) => { const w = this.wolken[i]; o.setVisible(!!w); if (w) o.setPosition(w.x, w.y).setScale(w.r / 48 / FEIN * 1.3).setTint(w.farbe).setAlpha(Math.min(0.72, w.a * 1.6)).setRotation(Math.round(w.vx * 0.2) * 0.1); });
+    if (this.b.w.wind) this.zeichneWind();
     this.zeichneWasser(dt); this.zeichneHeld(dt, bild);
     const g = gerettet(this.b), rest = Math.max(0, Math.ceil(BRAND.dauer - this.b.t));
     this.anzeige.links.setze(g, g >= BRAND.stufen.held ? FF.petrol : g >= BRAND.stufen.glimpflich ? FF.senf : FF.rot, Math.round(g * 100) + ' %');
@@ -131,7 +140,16 @@ export class Brand extends Phaser.Scene {
   }
   // Flammen mit Gesicht: vier gezeichnete Bilder im Wechsel, unter Wasser schauen sie erschrocken
   feuer(id, x, y, glut, bild, nass) {
-    const s = 0.42 + 0.62 * glut; this.flammen[id].setFrame((nass ? 'nass' : 'feuer') + (ruhig() ? 0 : Math.floor(bild) % 4)).setPosition(x + (nass ? (Math.floor(bild) % 2) * 6 - 3 : 0), y).setScale(s / FEIN, s / FEIN * (nass ? 0.86 : 1));
+    const s = 0.42 + 0.62 * glut; this.flammen[id].setFrame((nass ? 'nass' : 'feuer') + (ruhig() ? 0 : Math.floor(bild) % 4)).setPosition(x + (nass ? (Math.floor(bild) % 2) * 6 - 3 : 0), y).setScale(s / FEIN, s / FEIN * (nass ? 0.86 : 1)).setAngle(this.b.w.wind ? 16 + (ruhig() ? 0 : (Math.floor(bild) % 2) * 5) : 0);
+  }
+  // Sturm: lange Striche und Blätter ziehen von links nach rechts
+  zeichneWind() {
+    const g = this.wind.clear(), t = ruhig() ? 0 : this.uhr;
+    for (let i = 0; i < 9; i++) {
+      const x = (i * 311 + t * (620 + i * 37)) % 1700 - 300, y = 90 + (i * 173) % 520, l = 130 + (i * 53) % 110;
+      g.lineStyle(7, FF.tinte, 0.35).lineBetween(x, y, x + l, y + 5).lineStyle(4, FF.creme, 0.9).lineBetween(x + 3, y, x + l - 3, y + 5);
+      if (i % 3 === 0) { const bx = x + l + 60, by = y + Math.sin(t * 9 + i) * 26; g.fillStyle(FF.tinte, 1).fillEllipse(bx, by, 30, 17).fillStyle(FF.senf, 1).fillEllipse(bx, by, 24, 11); }
+    }
   }
   zeichneWasser(dt) {
     const g = this.wasser.clear(), dx = this.ziel.x - DUESE.x, dy = this.ziel.y - DUESE.y, w = this.fliesst || !this.laeuft ? Math.atan2(dx, -dy) * 0.8 : Math.atan2(this.zeiger.x - DUESE.x, DUESE.y - this.zeiger.y) * 0.8;

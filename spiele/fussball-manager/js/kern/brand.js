@@ -14,7 +14,12 @@ export const BRAND = {
   verbrauch: 0.21, nachfuellen: 0.34, // Tank je Sekunde
   neu: [3, 6, 9, 12, 15, 18, 21, 24],       // Funkenflug zu diesen Sekunden
   fett: [6, 17],                 // dann fängt der Grill Feuer
-  stufen: { held: 0.85, glimpflich: 0.5 }
+  stufen: { held: 0.85, glimpflich: 0.5 },
+  // Varianten: andere Lage, andere beste Reihenfolge. sturm: Feuer springt nur nach rechts, dafür weit und schnell, und Funken kommen paarweise. haxe: Der Grill flammt ständig auf.
+  varianten: {
+    sturm: { wind: true, wachsen: 0.2, springen: 1.1, reichweite: 420, neu: [4, 4.1, 10, 10.1, 16, 16.1, 22, 22.1], fett: [13] },
+    haxe: { neu: [5, 11, 17], fett: [2.5, 7.5, 12.5, 17.5, 22.5], fettwachsen: 0.14, fettsprung: 0.4 }
+  }
 };
 // Orte im Bild (1280 × 720)
 export const ORTE = [
@@ -26,8 +31,8 @@ export const ORTE = [
 ];
 const abstand = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-export function neuerBrand(seed = 1) {
-  const b = { t: 0, tank: 1, leer: false, r: zufall(seed), punkte: ORTE.map(o => ({ ...o, glut: 0, hitze: 0, schaden: 0 })), stichflammen: 0, deckel: 0, fertig: false, neu: 0, fett: 0, meldungen: [] };
+export function neuerBrand(seed = 1, variante = '') {
+  const b = { w: { ...BRAND, ...BRAND.varianten[variante] }, t: 0, tank: 1, leer: false, r: zufall(seed), punkte: ORTE.map(o => ({ ...o, glut: 0, hitze: 0, schaden: 0 })), stichflammen: 0, deckel: 0, fertig: false, neu: 0, fett: 0, meldungen: [] };
   zuende(b, 'frontR', 0.35); zuende(b, 'klappeL', 0.25);
   return b;
 }
@@ -44,7 +49,7 @@ export function deckelDrauf(b) {
 // Ein kleiner Zeitschritt. ziel = { x, y } oder null, wenn nicht gespritzt wird. Liefert, ob Wasser fließt.
 export function schritt(b, dt, ziel) {
   if (b.fertig) return false;
-  b.t += dt;
+  const { w } = b; b.t += dt;
   // Tank: leer gespritzt → erst wieder ab einem Viertel
   if (b.tank <= 0) b.leer = true; else if (b.tank >= 0.25) b.leer = false;
   const nass = !!ziel && !b.leer;
@@ -63,14 +68,17 @@ export function schritt(b, dt, ziel) {
       if (vorher > 0 && p.glut === 0) b.meldungen.push({ art: 'aus', id: p.id });
     }
     if (p.glut > 0) {
-      p.glut = Math.min(1, p.glut + BRAND.wachsen * dt);
+      p.glut = Math.min(1, p.glut + (p.fett && w.fettwachsen || w.wachsen) * dt);
       p.schaden = Math.min(1, p.schaden + p.glut * BRAND.schaden * dt * (1 + p.glut));
-      if (p.glut > 0.55) for (const n of b.punkte) if (n !== p && !n.fett && n.glut <= 0 && abstand(n, p) < BRAND.reichweite) { n.hitze += p.glut * BRAND.springen * dt; if (n.hitze >= 1) zuende(b, n.id); }
+      if (p.glut > 0.55) for (const n of b.punkte) if (n !== p && !n.fett && n.glut <= 0 && abstand(n, p) < w.reichweite && (!w.wind || n.x > p.x)) { n.hitze += p.glut * (p.fett && w.fettsprung || w.springen) * dt; if (n.hitze >= 1) zuende(b, n.id); }
     }
   }
-  if (b.neu < BRAND.neu.length && b.t >= BRAND.neu[b.neu]) { b.neu++; const frei = b.punkte.filter(p => !p.fett && p.glut <= 0); if (frei.length) zuende(b, b.r.wahl(frei).id, 0.22); }
-  if (b.fett < BRAND.fett.length && b.t >= BRAND.fett[b.fett]) { b.fett++; zuende(b, 'grill', 0.3); }
-  if (b.t >= BRAND.dauer || (b.neu >= BRAND.neu.length && b.fett >= BRAND.fett.length && b.punkte.every(p => p.glut <= 0))) b.fertig = true;
+  if (b.neu < w.neu.length && b.t >= w.neu[b.neu]) { // Funkenflug, bei Sturm kommt er von links
+    b.neu++; const frei = b.punkte.filter(p => !p.fett && p.glut <= 0).sort((x, y) => (w.wind ? x.x - y.x : 0)).slice(0, w.wind ? 3 : undefined);
+    if (frei.length) zuende(b, b.r.wahl(frei).id, 0.22);
+  }
+  if (b.fett < w.fett.length && b.t >= w.fett[b.fett]) { b.fett++; zuende(b, 'grill', 0.3); }
+  if (b.t >= BRAND.dauer || (b.neu >= w.neu.length && b.fett >= w.fett.length && b.punkte.every(p => p.glut <= 0))) b.fertig = true;
   return nass;
 }
 // Gerettet: 1 = alles heil. Schaden zählt doppelt, weil ein halb verkohlter Stand keiner mehr ist.

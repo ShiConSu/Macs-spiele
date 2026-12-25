@@ -284,7 +284,7 @@ const filmOk = f => {
 function pruefeMedien(m, vids) {
   if (!m || !zahl(m.moral, 0.8, 1.25)) return null;
   const e = m.ereignis;
-  if (!(e === null || (e && ganz(e.nr, 1, 1e9) && EREIGNISSE.some(x => x.id === e.id) && ganz(e.spieler, 0, 1e6) && (e.wer === undefined || textOk(e.wer, 82))))) return null;
+  if (!(e === null || (e && ganz(e.nr, 1, 1e9) && EREIGNISSE.some(x => x.id === e.id) && ganz(e.spieler, 0, 1e6) && (e.wer === undefined || textOk(e.wer, 82)) && (e.variante === undefined || EREIGNISSE.find(x => x.id === e.id).varianten?.some(v => v.id === e.variante))))) return null;
   if (!Array.isArray(m.gesehen) || m.gesehen.length > EREIGNISSE.length || !m.gesehen.every(id => EREIGNISSE.some(x => x.id === id))) return null;
   if (!Array.isArray(m.zeitung) || m.zeitung.length > MEDIEN.zeitungMax || !m.zeitung.every(z => z && ganz(z.saison, 2000, 2200) && ganz(z.spieltag, 0, SPIELTAGE_MAX) && textOk(z.titel, 200) && (z.kopf === undefined || (ganz(z.kopf, 0, KOEPFE - 1) && textOk(z.wer, 82))) && (z.thema === undefined || (typeof z.thema === 'string' && /^[a-z_]{1,40}$/i.test(z.thema))) && (z.club === undefined || !!vereinsDaten(z.club)))) return null;
   if (!(m.fuehrer === undefined || vids.includes(m.fuehrer))) return null;
@@ -295,11 +295,12 @@ function pruefeMedien(m, vids) {
   const faeden = Array.isArray(m.faeden) && m.faeden.length <= MEDIEN.geschichtenMax && m.faeden.every(fadenOk) ? m.faeden.map(f => ({ brief: f.brief, ...(f.wenn ? { wenn: f.wenn, sonst: f.sonst } : {}), rest: f.rest, spieler: f.spieler, wer: f.wer, rueck: f.rueck })) : undefined;
   const erzaehlt = m.erzaehlt && typeof m.erzaehlt === 'object' ? Object.fromEntries(Object.entries(m.erzaehlt).filter(([id, s]) => folge(id) && ganz(s, 2000, 2200))) : undefined;
   const zuletzt = m.zuletzt && typeof m.zuletzt === 'object' ? Object.fromEntries(Object.entries(m.zuletzt).filter(([id, s]) => EREIGNISSE.some(x => x.id === id) && ganz(s, 2000, 2200))) : undefined;
+  const krisenNr = m.krisenNr && typeof m.krisenNr === 'object' ? Object.fromEntries(Object.entries(m.krisenNr).filter(([id, n]) => ganz(n, 0, EREIGNISSE.find(x => x.id === id)?.varianten?.length ?? -1))) : undefined;
   const warte = Array.isArray(m.warte) && m.warte.length <= 20 && m.warte.every(sonder) ? [...m.warte] : [];
   return {
-    ereignis: e && { nr: e.nr, id: e.id, spieler: e.spieler, ...(e.wer === undefined ? {} : { wer: e.wer }) }, // die alte Pressefrage mit drei Antworten (bis Dezember 2026) fällt weg
+    ereignis: e && { nr: e.nr, id: e.id, spieler: e.spieler, ...(e.wer === undefined ? {} : { wer: e.wer }), ...(e.variante === undefined ? {} : { variante: e.variante }) }, // die alte Pressefrage mit drei Antworten (bis Dezember 2026) fällt weg
     moral: m.moral, gesehen: [...m.gesehen], zeitung: m.zeitung.map(z => ({ saison: z.saison, spieltag: z.spieltag, titel: z.titel, ...(z.kopf === undefined ? {} : { kopf: z.kopf, wer: z.wer }), ...(z.thema === undefined ? {} : { thema: z.thema }), ...(z.club === undefined ? {} : { club: z.club }) })),
-    presseZuletzt, presseFrage, warte, ...(zuletzt ? { zuletzt } : {}), ...(faeden ? { faeden } : {}), ...(erzaehlt ? { erzaehlt } : {}), ...(m.fuehrer !== undefined ? { fuehrer: m.fuehrer } : {})
+    presseZuletzt, presseFrage, warte, ...(zuletzt ? { zuletzt } : {}), ...(krisenNr ? { krisenNr } : {}), ...(faeden ? { faeden } : {}), ...(erzaehlt ? { erzaehlt } : {}), ...(m.fuehrer !== undefined ? { fuehrer: m.fuehrer } : {})
   };
 }
 

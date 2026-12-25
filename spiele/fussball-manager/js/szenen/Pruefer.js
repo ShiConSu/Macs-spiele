@@ -12,6 +12,12 @@ const GRIFF = [-34, 53, 100]; // Kurbelwinkel: Faust oben, Faust unten, hängt
 const TITEL = { held: 'Alles in Ordnung!', glimpflich: 'Halbwegs ordentlich', abgebrannt: 'Alles aufgeflogen' };
 const inBox = (p, x0, y0, x1, y1) => p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1;
 
+// Startkarte je Variante: Titel und die dritte Regel, auf die es diesmal ankommt
+const LAGEN = {
+  nervoes: { titel: 'Der nervöse Prüfer!', regel: ['Er schaut ständig hoch!', 'Kurz drücken. Halbe Belege warten im Schredder.'] },
+  schlaf: { titel: 'Psst, er schläft!', regel: ['Nicht zu lange am Stück!', 'Lärm weckt ihn. Bei „Z… hm?“ sofort loslassen.'] }
+};
+
 export class Pruefer extends Phaser.Scene {
   constructor() { super('Pruefer'); }
   init(d) { this.daten = d ?? {}; }
@@ -20,7 +26,7 @@ export class Pruefer extends Phaser.Scene {
   create() {
     if (this.ladefehler) { this.daten.zurueck(); return; } // Bilder fehlen (kein Netz): zurück zur Post, nichts ist entschieden
     filmfenster(this);
-    this.p = neuePruefung(this.daten.seed ?? 1, this.ort); this.uhr = 0; this.laeuft = false; this.haelt = false; this.jubel = false; this.karte = null; this.wut = 0; this.gezeigt = -1; this.schnipsel = 0; this.streifen = [];
+    this.p = neuePruefung(this.daten.seed ?? 1, this.ort, this.daten.variante); this.uhr = 0; this.laeuft = false; this.haelt = false; this.jubel = false; this.karte = null; this.wut = 0; this.gezeigt = -1; this.schnipsel = 0; this.streifen = [];
     this.welt = this.add.container(0, 0);
     this.welt.add(this.add.image(-6, -4, `pruefer_${this.ort}_hintergrund`).setOrigin(0).setDisplaySize(BREITE + 12, HOEHE + 8));
     this.pruefer = this.teil('pruefer_liest', 330, 442).setOrigin(0.5, 1);
@@ -40,8 +46,9 @@ export class Pruefer extends Phaser.Scene {
     this.input.keyboard?.on('keydown-SPACE', () => { if (this.laeuft) this.haelt = true; }); this.input.keyboard?.on('keyup-SPACE', () => { this.haelt = false; }); this.input.keyboard?.on('keydown-LEFT', e => { if (this.laeuft && !e.repeat) this.lege(); });
     this.motor = this.cache.audio.exists('pruefer_schredder') ? this.sound.add('pruefer_schredder', { loop: true, volume: 0 }) : null;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.motor?.stop(); this.motor?.destroy(); this.input.setDefaultCursor('default'); });
-    this.start = startkarte(this, { titel: this.ort === 'bundesliga' ? 'Hoher Steuerbesuch!' : 'Der Steuerprüfer!', knopf: 'Ich habe nichts!', los: () => this.los(), regeln: [
-      ['Peinliches in den Schredder', 'Auf dem Schredder gedrückt halten (oder Leertaste).'], ['Echte Belege in den Ordner', 'Ordner anklicken (oder Pfeil nach links). Das geht immer.'], ['Er schaut? Loslassen!', 'Erst sagt er „Hm?“, dann schaut er. Lärm lockt ihn an.']] });
+    const lage = LAGEN[this.daten.variante];
+    this.start = startkarte(this, { titel: lage?.titel ?? (this.ort === 'bundesliga' ? 'Hoher Steuerbesuch!' : 'Der Steuerprüfer!'), knopf: 'Ich habe nichts!', los: () => this.los(), regeln: [
+      ['Peinliches in den Schredder', 'Auf dem Schredder gedrückt halten (oder Leertaste).'], ['Echte Belege in den Ordner', 'Ordner anklicken (oder Pfeil nach links). Das geht immer.'], lage?.regel ?? ['Er schaut? Loslassen!', 'Erst sagt er „Hm?“, dann schaut er. Lärm lockt ihn an.']] });
     this.blase.zeige('Psst!', 99); this.zeichne(0, false);
   }
   teil(name, x, y) { const o = this.add.image(x, y, this.bogen, name).setOrigin(0).setScale(1 / FEIN); this.welt.add(o); return o; }
@@ -65,6 +72,11 @@ export class Pruefer extends Phaser.Scene {
     if (this.laeuft) {
       an = schritt(this.p, dt, this.haelt); for (const m of this.p.meldungen.splice(0)) this.melde(m);
       if (this.gezeigt !== this.p.nr) this.neuerZettel();
+      if (this.p.w.wecken && this.p.blick === 'liest' && !this.p.fertig) {
+        const laut = this.p.laerm < 0.35 ? 'Zzzzzz' : this.p.laerm < 0.68 ? 'Zzz …' : 'Z… hm?';
+        if (laut !== this.schnarcht || !this.blaseP.c.visible) this.blaseP.zeige(laut, 0); // nur bei neuem Text aufklappen
+        this.schnarcht = laut; this.blaseP.bis = this.uhr + 0.2;
+      }
       if (this.p.fertig) this.ende();
     }
     this.motor?.setVolume(an && !istStumm() ? 0.5 * lautstaerke('effekte') : 0);
@@ -91,7 +103,7 @@ export class Pruefer extends Phaser.Scene {
 
   zeichne(dt, an) {
     const p = this.p, bild = Math.floor(this.uhr * TAKT), still = ruhig(), schaut = this.laeuft && p.blick === 'schaut'; this.film(this.uhr);
-    this.pruefer.setFrame(this.wut > this.uhr || this.ausgang === 'abgebrannt' && !this.laeuft && this.p.fertig ? 'pruefer_ertappt' : p.fertig ? 'pruefer_zufrieden' : schaut ? 'pruefer_schaut' : this.laeuft && p.blick === 'stutzt' ? 'pruefer_stutzt' : 'pruefer_liest').setAngle(!still && this.laeuft && p.blick === 'liest' ? [0, 0.7, 0, -0.7][(bild >> 1) % 4] : 0);
+    this.pruefer.setFrame(this.wut > this.uhr || this.ausgang === 'abgebrannt' && !this.laeuft && this.p.fertig ? 'pruefer_ertappt' : p.fertig ? 'pruefer_zufrieden' : schaut ? 'pruefer_schaut' : this.laeuft && p.blick === 'stutzt' ? 'pruefer_stutzt' : 'pruefer_liest').setAngle(!still && this.laeuft && p.blick === 'liest' ? (p.w.wecken ? [2, 3, 4, 3][(bild >> 2) % 4] : [0, 0.7, 0, -0.7][(bild >> 1) % 4]) : 0);
     this.blick.clear(); if (schaut) this.blick.fillStyle(this.wut > this.uhr ? FF.rot : FF.creme, 0.2).fillPoints([{ x: 404, y: 266 }, { x: BREITE, y: 110 }, { x: BREITE, y: 690 }, { x: 404, y: 280 }], true);
     // Zettel: Anflug vom Stapel, dann Stück für Stück in den Schlitz
     if (this.zettel.visible) { this.anflug = Math.max(0, (this.anflug ?? 0) - dt / 0.16); const a = this.anflug * this.anflug, r = an && !still ? (bild % 2) * 4 - 2 : 0; this.zettel.setPosition(ZETTEL.x + a * 475 + r, ZETTEL.y + a * 330 + p.rein * ZETTEL.tief).setScale(1 - a * 0.7); if (p.rein > 0) this.zettel.setAngle(0); }
@@ -107,6 +119,6 @@ export class Pruefer extends Phaser.Scene {
     const g = this.fall.clear(); for (const s of this.streifen) { s.y += dt * 210; s.x += s.d * dt; g.lineStyle(8, FF.tinte, 1).lineBetween(s.x, s.y - 20, s.x + s.d * 0.12, s.y).lineStyle(4, s.f, 1).lineBetween(s.x, s.y - 19, s.x + s.d * 0.12, s.y - 1); } this.streifen = this.streifen.filter(s => s.y < 692);
     for (const [bl, x, y] of [[this.blase, Math.min(this.held.x, 1246 - this.blase.b / 2), 368], [this.blaseP, Math.max(34 + this.blaseP.b / 2, 330), 62]]) { if (this.uhr > bl.bis) bl.c.setVisible(false); bl.c.setPosition(x, y); }
     this.anzeige.links.setze(p.nr / p.belege.length, FF.petrol, `${p.nr} von ${p.belege.length}`); this.anzeige.rechts.setze(p.verdacht, p.verdacht > 0.6 ? FF.rot : FF.senf, Math.round(p.verdacht * 100) + ' %');
-    const rest = Math.max(0, Math.ceil(PRUEFER.dauer - p.t)) + ' s'; this.anzeige.zeit(rest);
+    const rest = Math.max(0, Math.ceil(p.w.dauer - p.t)) + ' s'; this.anzeige.zeit(rest);
   }
 }

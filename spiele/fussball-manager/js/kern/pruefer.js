@@ -10,7 +10,12 @@ export const PRUEFER = {
   laerm: 0.6,                         // so viel schneller wird er beim Schreddern ungeduldig
   gnade: 0.16,                        // Reaktionszeit nach Beginn des Blicks
   ertappt: 0.34, falschAbgelegt: 0.25, brav: 0.08, // Verdacht: beim Schreddern erwischt, peinlicher Beleg im Ordner, Ablegen unter seinen Augen
-  stufen: { held: 0.85, glimpflich: 0.5 }
+  stufen: { held: 0.85, glimpflich: 0.5 },
+  // Varianten. nervoes: schaut oft, kurz und häufig umsonst. schlaf: Er schläft, bis der Lärm ihn weckt (wecken: Sekunden Schreddern am Stück, ruhe: Sekunden bis es wieder still ist).
+  varianten: {
+    nervoes: { liest: [0.7, 1.5], stutzt: [0.45, 0.65], schaut: [0.6, 1.2], finte: 0.4, ertappt: 0.3 },
+    schlaf: { dauer: 30, wecken: 1.5, ruhe: 1.6, stutzt: [0.45, 0.6], schaut: [1.6, 2.4], finte: 0 }
+  }
 };
 export const BELEGE = {
   kreisliga: {
@@ -28,11 +33,11 @@ export const BELEGE = {
 };
 
 const mische = (r, l) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(r.zahl() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; };
-export function neuePruefung(seed = 1, ort = 'kreisliga') {
+export function neuePruefung(seed = 1, ort = 'kreisliga', variante = '') {
   const r = zufall(seed), t = BELEGE[ort], nimm = (l, n, peinlich) => mische(r, l).slice(0, n).map(([was, preis]) => ({ was, preis, peinlich }));
   let belege = mische(r, [...nimm(t.peinlich, PRUEFER.peinlich, true), ...nimm(t.echt, PRUEFER.anzahl - PRUEFER.peinlich, false)]);
   const i = belege.findIndex(b => b.peinlich); [belege[0], belege[i]] = [belege[i], belege[0]]; // der erste ist immer einer für den Schredder
-  return { t: 0, r, belege, nr: 0, rein: 0, verdacht: 0, richtig: 0, falsch: 0, ertappt: 0, gut: { schredder: 0, ordner: 0 }, schlecht: { schredder: 0, ordner: 0 }, blick: 'liest', rest: 2.6, seit: 0, sperre: false, fertig: false, meldungen: [] };
+  return { w: { ...PRUEFER, ...PRUEFER.varianten[variante] }, laerm: 0, t: 0, r, belege, nr: 0, rein: 0, verdacht: 0, richtig: 0, falsch: 0, ertappt: 0, gut: { schredder: 0, ordner: 0 }, schlecht: { schredder: 0, ordner: 0 }, blick: 'liest', rest: 2.6, seit: 0, sperre: false, fertig: false, meldungen: [] };
 }
 const spanne = (p, [a, b]) => a + (b - a) * p.r.zahl();
 export const beleg = p => p.belege[p.nr] ?? null;
@@ -51,18 +56,21 @@ export function schritt(p, dt, drueckt) {
   if (p.fertig) return false;
   p.t += dt; if (!drueckt) p.sperre = false;
   const laeuft = drueckt && !p.sperre && !!beleg(p);
-  p.seit += dt; p.rest -= dt * (p.blick === 'liest' && laeuft ? 1 + PRUEFER.laerm : 1);
+  p.seit += dt;
+  if (p.w.wecken && p.blick === 'liest') { p.laerm = Math.max(0, p.laerm + (laeuft ? dt / p.w.wecken : -dt / p.w.ruhe)); p.rest = p.laerm >= 1 ? 0 : 1; }
+  else p.rest -= dt * (p.blick === 'liest' && laeuft ? 1 + PRUEFER.laerm : 1);
   if (p.rest <= 0) {
     const vor = p.blick; p.seit = 0;
-    p.blick = vor === 'liest' ? 'stutzt' : vor === 'stutzt' && p.r.zahl() >= PRUEFER.finte ? 'schaut' : 'liest';
-    p.rest = spanne(p, PRUEFER[p.blick]); p.meldungen.push({ art: p.blick, finte: vor === 'stutzt' && p.blick === 'liest' });
+    p.blick = vor === 'liest' ? 'stutzt' : vor === 'stutzt' && p.r.zahl() >= p.w.finte ? 'schaut' : 'liest';
+    if (p.blick === 'liest') p.laerm = 0;
+    p.rest = spanne(p, p.w[p.blick]); p.meldungen.push({ art: p.blick, finte: vor === 'stutzt' && p.blick === 'liest' });
   }
   if (laeuft) {
-    if (p.blick === 'schaut' && p.seit > PRUEFER.gnade) { p.sperre = true; p.ertappt++; verdacht(p, PRUEFER.ertappt); p.meldungen.push({ art: 'ertappt' }); return false; }
+    if (p.blick === 'schaut' && p.seit > PRUEFER.gnade) { p.sperre = true; p.ertappt++; verdacht(p, p.w.ertappt); p.meldungen.push({ art: 'ertappt' }); return false; }
     p.rein += dt / PRUEFER.schreddern;
     if (p.rein >= 1) { const b = beleg(p); p.meldungen.push({ art: b.peinlich ? 'geschreddert' : 'verschreddert', b }); weiter(p, b.peinlich, 'schredder'); p.sperre = true; }
   }
-  if (p.t >= PRUEFER.dauer) p.fertig = true;
+  if (p.t >= p.w.dauer) p.fertig = true;
   return laeuft;
 }
 // Ordnung: Anteil richtig versorgter Belege, Verdacht zieht ab

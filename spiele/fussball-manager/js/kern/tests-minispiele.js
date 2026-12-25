@@ -3,13 +3,13 @@ import { BRAND, neuerBrand, schritt as brandSchritt, deckelDrauf, gerettet, erge
 import { neuesSpiel, saisonVorbei, euro } from './liga.js';
 import { spieltagSpielen } from './spieltag.js';
 import { medien, neuesEreignis, entscheide, vorDemSpiel, krisenTermine, geldWert, geldVon, wirkeAus, AUSGAENGE } from './medien.js';
-import { speichern, laden } from './speicher.js';
+import { speichern, laden, exportText, importText } from './speicher.js';
 import { karriere } from './karriere.js';
 import { zufall } from './zufall.js';
 import { EREIGNISSE } from '../daten/medien.js';
 import { PRUEFER, BELEGE, neuePruefung, schritt, ablegen, beleg, ordnung, ergebnis, bilanz } from './pruefer.js';
 
-import { SCHWALBE, neueSchule, schritt as sprung, druecke, lasse, plan, laufDauer, flugDauer, anteil as glaubwuerdig, ergebnis as schulErgebnis, bilanz as schulBilanz } from './schwalbe.js';
+import { SCHWALBE, neueSchule, schritt as sprung, druecke, lasse, plan, laufDauer, laufWeg, absprungZeit, flugDauer, anteil as glaubwuerdig, ergebnis as schulErgebnis, bilanz as schulBilanz } from './schwalbe.js';
 import { SICHTEN, neueSichtung, schritt as sichtSchritt, waehle as sichtWaehle, ballhoehe, anteil as sichtAnteil, ergebnis as sichtErgebnis, STOERUNG, neueStoerungen, verdeckt } from './sichten.js';
 import { sichtung, freieKoepfe, neuerJahrgang, jugend } from './jugend.js';
 import { staerke } from './spieler.js';
@@ -22,29 +22,31 @@ import { vorstandsLaune } from './vorstand.js';
 import { buchhalterLage } from './verein.js';
 
 const DT = 1 / 60;
-function brandSpieler(seed, reakt, deckel) {
-  const b = neuerBrand(seed); let ziel = null, warte = reakt, d = 0;
+// links: 1 löscht immer das linke Feuer zuerst (richtig bei Sturm), −1 das rechte, 0 das größte
+function brandSpieler(seed, reakt, deckel, variante = '', links = 0) {
+  const b = neuerBrand(seed, variante); let ziel = null, warte = reakt, d = 0;
   while (!b.fertig) {
     warte -= DT; const g = b.punkte.find(p => p.fett); if (deckel && g.glut > 0 && (d += DT) > reakt * 1.6) { deckelDrauf(b); d = 0; }
-    if ((!ziel || ziel.glut <= 0) && warte <= 0) { ziel = b.punkte.filter(p => p.glut > 0 && (!p.fett || !deckel)).sort((a, c) => c.glut - a.glut)[0] ?? null; warte = reakt; }
+    if ((!ziel || ziel.glut <= 0) && warte <= 0) { ziel = b.punkte.filter(p => p.glut > 0 && (!p.fett || !deckel)).sort((a, c) => (links ? links * (a.x - c.x) : c.glut - a.glut))[0] ?? null; warte = reakt; }
     brandSchritt(b, DT, reakt < 90 && ziel?.glut > 0 && !b.leer ? ziel : null);
   }
   return b;
 }
-function pruefSpieler(seed, { lesen, reakt, immer = false, alles = false }) {
-  const p = neuePruefung(seed, ['kreisliga', 'profi', 'bundesliga'][seed % 3]), gesehen = []; let nr = -1, warte = 0, halt = false;
+// leise: lässt los, sobald der Schläfer unruhig wird, und wartet, bis er wieder schnarcht
+function pruefSpieler(seed, { lesen, reakt, immer = false, alles = false, variante = '', leise = false }) {
+  const p = neuePruefung(seed, ['kreisliga', 'profi', 'bundesliga'][seed % 3], variante), gesehen = []; let nr = -1, warte = 0, halt = false, pause = false;
   while (!p.fertig) {
     gesehen.push(p.blick); if (p.nr !== nr) { nr = p.nr; warte = lesen; halt = false; } warte -= DT;
-    if (warte <= 0) { if (!alles && !beleg(p).peinlich && p.rein === 0) { ablegen(p); continue; } halt = !p.sperre && (immer || gesehen[Math.max(0, gesehen.length - 1 - Math.round(reakt * 60))] === 'liest'); }
+    if (warte <= 0) { if (!alles && !beleg(p).peinlich && p.rein === 0) { ablegen(p); continue; } halt = !p.sperre && (immer || gesehen[Math.max(0, gesehen.length - 1 - Math.round(reakt * 60))] === 'liest'); if (leise && (pause = p.laerm > 0.68 || pause && p.laerm > 0.3)) halt = false; }
     schritt(p, DT, halt);
   }
   return p;
 }
 // Testspieler: trifft jeden Zeitpunkt auf ± fehler Sekunden, schreien: 'gut', 'ewig' oder 'nie'
-function schulSpieler(seed, fehler, schreien = 'gut') {
-  const p = neueSchule(seed), r = zufall(seed), w = () => (r.zahl() * 2 - 1) * fehler; let phase = '', ziel = 0, auf = 0;
+function schulSpieler(seed, fehler, schreien = 'gut', variante = '') {
+  const p = neueSchule(seed, variante), r = zufall(seed), w = () => (r.zahl() * 2 - 1) * fehler; let phase = '', ziel = 0, auf = 0;
   while (!p.fertig) {
-    sprung(p, DT); if (p.nr + p.phase !== phase) { phase = p.nr + p.phase; const e = w(); auf = plan(p).zone + w(); ziel = p.phase === 'lauf' ? laufDauer(p) * SCHWALBE.ziel + e : p.phase === 'flug' ? flugDauer(p) * plan(p).pose + e : 0.3; }
+    sprung(p, DT); if (p.nr + p.phase !== phase) { phase = p.nr + p.phase; const e = w(); auf = plan(p).zone + w(); ziel = p.phase === 'lauf' ? absprungZeit(p) + e : p.phase === 'flug' ? flugDauer(p) * plan(p).pose + e : 0.3; }
     if (p.gedrueckt === null && p.phase !== 'wertung' && p.t >= ziel && !(p.phase === 'schrei' && schreien === 'nie')) druecke(p);
     if (p.schreit && schreien === 'gut' && p.laut >= auf) lasse(p);
   }
@@ -122,8 +124,28 @@ export function minispielTests(ok) {
   ok('Vorstand und Buchhalter: Gesicht passt zu Vertrauen und Kasse', (() => { const X = neuesSpiel(2010), k = karriere(X), l = [80, 60, 40].map(v => { k.vertrauen = v; return vorstandsLaune(X); }), start = buchhalterLage(X).laune; X.verein.verlauf = [1, 2].map(t => ({ saison: X.saison, spieltag: t, saldo: 1e6 })); const plus = buchhalterLage(X).laune; X.kasse = -1; return l.join() === 'gut,mittel,schlecht' && start === 'mittel' && plus === 'gut' && buchhalterLage(X).laune === 'schlecht'; })());
   ok('Vorstand: sein Gesicht steht im Brief und übersteht das Speichern', (() => { const X = neuesSpiel(2011), pl = {}, la = { setItem: (k, v) => { pl[k] = v; }, getItem: k => pl[k] ?? null }; schreibePost(X, 'antragNein', { text: 'Nein.' }); speichern(X, 1, la); return X.post[0].laune === 'schlecht' && laden(1, la).post[0].laune === 'schlecht'; })());
 
+  // Varianten: jede ist mit der richtigen Idee gut zu schaffen, mit der alten Gewohnheit schwerer
+  const brandHeld = (v, links, reakt = 0.6) => anteil(60, s => brandErgebnis(brandSpieler(s, reakt, true, v, links)) === 'held');
+  const rettung = links => anteil(30, s => gerettet(brandSpieler(s, 1, true, 'sturm', links)) >= BRAND.stufen.glimpflich); // gemütlicher Spieler
+  ok('Variante Sturm: gut zu schaffen, wer langsam ist, muss links zuerst löschen', brandHeld('sturm', 0) >= 0.6 && rettung(1) >= 0.8 && rettung(-1) <= 0.2, [brandHeld('sturm', 0), rettung(1), rettung(-1)]);
+  ok('Variante Sturm: Feuer springt nie nach links', (() => { const b = neuerBrand(3, 'sturm'); for (const p of b.punkte) p.glut = p.id === 'frontR' ? 1 : 0; b.neu = b.fett = 99; for (let i = 0; i < 240; i++) brandSchritt(b, DT, null); const l = b.punkte.filter(p => p.glut > 0); return l.length > 1 && l.every(p => p.x >= 880); })());
+  ok('Variante Haxenfest: mit Deckel gut zu schaffen, ohne Deckel nie', brandHeld('haxe', 0) >= 0.6 && anteil(30, s => brandErgebnis(brandSpieler(s, 0.6, false, 'haxe')) === 'held') === 0 && brandSpieler(1, 0.6, true, 'haxe').deckel >= 4, brandHeld('haxe', 0));
+  const pruefHeld = o => anteil(60, s => ergebnis(pruefSpieler(s, o)) === 'held');
+  ok('Variante nervöser Prüfer: wer rechtzeitig loslässt, besteht meistens, stures Schreddern fliegt auf', pruefHeld({ lesen: 0.8, reakt: 0.3, variante: 'nervoes' }) >= 0.6 && pruefHeld({ lesen: 0.6, reakt: 0, immer: true, variante: 'nervoes' }) <= 0.05, pruefHeld({ lesen: 0.8, reakt: 0.3, variante: 'nervoes' }));
+  ok('Variante schlafender Prüfer: leise bleiben lohnt sich, er wacht dann nie auf', pruefHeld({ lesen: 0.8, reakt: 0.3, variante: 'schlaf', leise: true }) >= 0.7 && anteil(20, s => pruefSpieler(s, { lesen: 0.8, reakt: 0.3, variante: 'schlaf', leise: true }).ertappt === 0) === 1 && pruefHeld({ lesen: 0.3, reakt: 0, immer: true, variante: 'schlaf' }) <= 0.1, [pruefHeld({ lesen: 0.8, reakt: 0.3, variante: 'schlaf', leise: true }), pruefHeld({ lesen: 0.3, reakt: 0, immer: true, variante: 'schlaf' })]);
+  const schulHeld = (v, f) => anteil(60, s => schulErgebnis(schulSpieler(s, f, 'gut', v)) === 'held');
+  ok('Variante Regen: der Anlauf wird schneller, wer ordentlich trifft, besteht meistens', schulHeld('regen', 0.08) >= 0.7 && (() => { const p = neueSchule(1, 'regen'); p.t = laufDauer(p) / 2; const halb = laufWeg(p); p.t = absprungZeit(p); return halb < 0.4 && Math.abs(laufWeg(p) - SCHWALBE.ziel) < 1e-9; })(), schulHeld('regen', 0.08));
+  ok('Variante Kopfweh: leise bestehen die meisten, wer wie sonst schreit, sieht Gelb', schulHeld('kopfweh', 0.08) >= 0.65 && (() => { const p = schulSpieler(2, 0.05, 'ewig', 'kopfweh'); return schulBilanz(p).zahlen[2] === SCHWALBE.spruenge && p.gesamt < 40; })(), schulHeld('kopfweh', 0.08));
+
   // Krisen im Hauptspiel: Brief, Termin, Ausgang
-  const krisen = EREIGNISSE.filter(e => e.krise);
+  const krisen = EREIGNISSE.filter(e => e.krise), REGELN = { grillbrand: BRAND, steuerpruefer: PRUEFER, schwalbenschule: SCHWALBE };
+  ok('Krise: zu jeder Variante gibt es Regeln und umgekehrt, Texte ohne Gedankenstriche und kurz genug', krisen.every(k => k.varianten.map(v => v.id).join() === Object.keys(REGELN[k.id].varianten).join() && k.varianten.every(v => v.titel.length <= 40 && v.text.length <= 230 && !/[–—{}]/.test(v.titel + v.text))));
+  ok('Krise: erst der normale Brief, dann reihum jede Variante, auch nach dem Laden; alte Spielstände beginnen mit der ersten Variante', (() => {
+    const zieh = (X, id) => { medien(X).ereignis = null; medien(X).gesehen = []; const o = neuesEreignis(X, zufall(1), id); return o.variante ?? 'normal'; };
+    let X = neuesSpiel(2020); const reihe = []; for (let i = 0; i < 4; i++) { reihe.push(zieh(X, 'steuerpruefer')); const passt = X.post[0].titel === (krisen[1].varianten.find(v => v.id === X.medien.ereignis.variante) ?? krisen[1]).titel; X = importText(exportText(X)).stand; if (!passt || (X.medien.ereignis.variante ?? 'normal') !== reihe[i]) return false; }
+    const alt = neuesSpiel(2021); delete medien(alt).krisenNr; medien(alt).zuletzt = { schwalbenschule: alt.saison - 1 }; const kaputt = neuesSpiel(2022); zieh(kaputt, 'steuerpruefer'); medien(kaputt).ereignis.variante = 'sturm'; const zahl = neuesSpiel(2023); medien(zahl).krisenNr = { steuerpruefer: 9, quatsch: 1, grillbrand: 2 };
+    return reihe.join() === 'normal,nervoes,schlaf,normal' && zieh(alt, 'schwalbenschule') === 'regen' && !importText(exportText(kaputt)).ok && JSON.stringify(importText(exportText(zahl)).stand.medien.krisenNr) === '{"grillbrand":2}';
+  })());
   ok('Krise: jede hat ein Mini-Game mit drei Ausgängen und mindestens zwei Antworten ohne, Standard ohne Mini-Game', krisen.length === 3 && krisen.every(e => e.wahl.filter(w => !w.spiel).length >= 2 && !e.wahl[e.standard].spiel && e.wahl.some(w => w.spiel) && e.wahl.filter(w => w.spiel).every(w => AUSGAENGE.every(a => w.spiel[a]?.folge && Object.keys(w.spiel[a].wirkung).every(k => ['umsatz', 'fans', 'vertrauen'].includes(k))))));
   const A = neuesSpiel(2001); medien(A).ereignis = null; neuesEreignis(A, zufall(1), 'steuerpruefer');
   const ohne = entscheide(A, 0), offen = !!medien(A).ereignis, v0 = karriere(A).vertrauen, k0 = A.kasse, mit = entscheide(A, 0, false, 'abgebrannt');
@@ -133,10 +155,11 @@ export function minispielTests(ok) {
   const T = neuesSpiel(2004), tage = krisenTermine(T), n = T.plan.length;
   ok('Krise: Prämien und Strafen sind in jeder Liga ähnlich viel wert, gemessen an der Startkasse', (() => { const teil = [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const X = neuesSpiel(77); if (i) [X.ligen[0], X.ligen[i]] = [X.ligen[i], X.ligen[0]]; const vor = X.kasse; wirkeAus(X, krisen[1].wahl[0].spiel.held.wirkung); return (X.kasse - vor) / startKasse(i); }); return teil.every(t => t > 0.02 && t < 0.1); })());
   ok('Briefe: Geschäfte wachsen mit den Einnahmen der Liga, Alltag mit den Preisen, der Betrag im Text passt zum Knopf', (() => { const X = neuesSpiel(78), wert = w => geldVon(X, w); [X.ligen[0], X.ligen[7]] = [X.ligen[7], X.ligen[0]]; medien(X).ereignis = null; neuesEreignis(X, zufall(1), 'promis'); const b = X.post[0], w = EREIGNISSE.find(e => e.id === 'promis').wahl[0].wirkung; return wert({ umsatz: 1000 }) > 10 * wert({ kasse: 1000 }) && w.umsatz > 0 && b.text.includes(euro(wert(w))) && EREIGNISSE.every(e => e.wahl.every(x => !(x.wirkung.kasse && x.wirkung.umsatz))); })());
-  ok('Krise: Termine sind fest, eine je Saisondrittel', JSON.stringify(tage) === JSON.stringify(krisenTermine(T)) && tage[0].tag >= 2 && tage.every((t, i) => t.tag >= Math.floor(n * i / 3) && t.tag <= n * (i + 1) / 3) && tage[2].tag < n - 2, tage);
+  ok('Krise: Termine sind fest, eine je Saisonhälfte', tage.length === 2 && JSON.stringify(tage) === JSON.stringify(krisenTermine(T)) && tage[0].tag >= 2 && tage.every((t, i) => t.tag >= Math.floor(n * i / 2) && t.tag <= n * (i + 1) / 2) && tage[1].tag < n - 2, tage);
+  ok('Krise: in drei Saisons setzt jede genau einmal aus', (() => { const l = [0, 1, 2].flatMap(j => krisenTermine({ ...T, saison: T.saison + j }).map(t => t.id)); return krisen.every(k => l.filter(id => id === k.id).length === 2); })());
   const folge = []; let doppelt = 0;
   for (const seed of [2005, 2006]) { const X = neuesSpiel(seed), da = []; while (!saisonVorbei(X)) { const e = medien(X).ereignis; if (e && krisen.some(k => k.id === e.id)) { da.push(e.id); entscheide(X, 0, false, 'glimpflich'); } spieltagSpielen(X); karriere(X).entlassen = false; } folge.push(da.length); if (new Set(da).size !== da.length) doppelt++; }
-  ok('Krise: alle kommen in einer Saison genau einmal', folge.every(x => x === 3) && !doppelt, folge);
+  ok('Krise: zwei verschiedene kommen je Saison', folge.every(x => x === 2) && !doppelt, folge);
   // Ergebnis in der Mail
   const bb = brandBilanz(brandSpieler(3, 0.6, true)), pb = bilanz(pruefSpieler(3, { lesen: 0.6, reakt: 0.2 }));
   ok('Ergebnis: Zahlen passen zu ihrer Beschriftung und zählen alles genau einmal', bb.zahlen.length === krisen[0].wahl[0].spiel.zahlen.length && pb.zahlen.length === krisen[1].wahl[0].spiel.zahlen.length && (z => z.length === krisen[2].wahl[0].spiel.zahlen.length && z[0] + z[1] + z[2] === SCHWALBE.spruenge)(schulBilanz(schulSpieler(4, 0.2)).zahlen) && bb.zahlen[0] + bb.zahlen[1] + bb.zahlen[2] === 8 && pb.zahlen.slice(0, 5).reduce((s, n) => s + n, 0) === PRUEFER.anzahl, [bb, pb]);

@@ -20,7 +20,7 @@ import { jugend, eigenheit, trainingsMonate, verkaufeTalent, talentAbloese } fro
 const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
 const fuelle = (vorlage, werte) => vorlage.replace(/\{(\w+)\}/g, (m, k) => (werte[k] ?? m));
 
-export function neueMedien() { return { ereignis: null, moral: 1, gesehen: [], zeitung: [], presseZuletzt: -99, presseFrage: '', warte: [], zuletzt: {} }; }
+export function neueMedien() { return { ereignis: null, moral: 1, gesehen: [], zeitung: [], presseZuletzt: -99, presseFrage: '', warte: [], zuletzt: {}, krisenNr: {} }; }
 export const medien = stand => (stand.medien ??= neueMedien());
 export const ereignisDaten = id => EREIGNISSE.find(e => e.id === id);
 
@@ -131,12 +131,20 @@ const lage = stand => [stand.kasse, stand.verein?.fans ?? 0, karriere(stand).ver
 export const AUSGAENGE = ['held', 'glimpflich', 'abgebrannt'];
 // Knopftext einer Wahl mit Mini-Game: bester und schlechtester Ausgang
 export const spielText = (stand, sp) => `Mini-Game. Gut: ${wirkungText(stand, sp.held.wirkung)}. Schlecht: ${wirkungText(stand, sp.abgebrannt.wirkung)}`;
-// Termine der Krisen: fester Zufall je Karriere und Saison, gleichmäßig über die Saison verteilt
+// Termine der Krisen: zwei der drei je Saison, reihum setzt eine aus. Fester Zufall je Karriere und Saison, gleichmäßig über die Saison verteilt
 export function krisenTermine(stand) {
-  const r = zufall((stand.seed ^ (stand.saison * 48271) ^ 0x3c1b) >>> 0), ids = EREIGNISSE.filter(e => e.krise).map(e => e.id), n = stand.plan.length;
+  const r = zufall((stand.seed ^ (stand.saison * 48271) ^ 0x3c1b) >>> 0), alle = EREIGNISSE.filter(e => e.krise).map(e => e.id), ids = alle.filter((_, i) => i !== (stand.seed + stand.saison) % alle.length), n = stand.plan.length;
   for (let i = ids.length - 1; i > 0; i--) { const k = Math.floor(r.zahl() * (i + 1)); [ids[i], ids[k]] = [ids[k], ids[i]]; }
   return ids.map((id, i) => ({ id, tag: Math.max(2, Math.floor(n * (i + 0.2 + r.zahl() * 0.5) / ids.length)) }));
 }
+// Welche Variante der Krise ist dran? Erst der normale Brief, danach reihum; m.krisenNr zählt mit. Ältere Spielstände kennen den normalen Brief schon.
+function naechsteVariante(stand, e) {
+  const m = medien(stand), nr = m.krisenNr?.[e.id] ?? (zuletzt(stand)[e.id] ? 1 : 0);
+  (m.krisenNr ??= {})[e.id] = (nr + 1) % (e.varianten.length + 1);
+  return e.varianten[nr - 1]?.id;
+}
+// Titel und Text der offenen Entscheidung, je nach Variante
+const fassung = (e, id) => e.varianten?.find(v => v.id === id) ?? e;
 // Termine der Briefe über Talente: über die Saison verteilt, jede Saison andere Tage
 export function talentTermine(stand) {
   const r = zufall((stand.seed ^ (stand.saison * 69621) ^ 0x7a1e) >>> 0), n = stand.plan.length, anzahl = TRAINING.briefeJeSaison;
@@ -192,11 +200,11 @@ export function neuesEreignis(stand, r, id, nurTalent = false, faden = null) {
     : kader.filter(s => !s.verletzt).sort((a, b) => staerke(b) - staerke(a)).slice(0, 6);
   const spieler = faden ? faden.spieler : kandidaten.length ? r.wahl(kandidaten).id : 0, w = werteFuer(stand, e, spieler, faden?.wer);
   if (e.presse) { w.frage = pressefrage(stand, r); m.presseZuletzt = stand.spieltag; }
-  const standard = e.wahl[e.standard];
-  const nr = post(stand, e.von ? e.von : e.presse ? r.wahl(PRESSE_MEDIEN) : e.sponsor ? w.sponsor : e.talent ? 'Jugendtrainer' : 'Manager-Assistent', anrede(stand, fuelle(e.titel, w)), `${anrede(stand, fuelle(e.text, w))} Entscheiden Sie bis zum Anpfiff, sonst gilt: ${fuelle(standard.name, w)}.`);
+  const standard = e.wahl[e.standard], variante = e.varianten && naechsteVariante(stand, e), f = fassung(e, variante);
+  const nr = post(stand, e.von ? e.von : e.presse ? r.wahl(PRESSE_MEDIEN) : e.sponsor ? w.sponsor : e.talent ? 'Jugendtrainer' : 'Manager-Assistent', anrede(stand, fuelle(f.titel, w)), `${anrede(stand, fuelle(f.text, w))} Entscheiden Sie bis zum Anpfiff, sonst gilt: ${fuelle(standard.name, w)}.`);
   if (e.talent) postVon(stand, nr).kopf = talentVon(stand, spieler).kopf; // sein Porträt steht im Brief
   if (faden) postVon(stand, nr).rueck = faden.rueck; // Erinnerung an die eigene Entscheidung von damals
-  m.ereignis = { nr, id: e.id, spieler, ...(faden ? { wer: faden.wer } : {}) };
+  m.ereignis = { nr, id: e.id, spieler, ...(faden ? { wer: faden.wer } : {}), ...(variante ? { variante } : {}) };
   zuletzt(stand)[e.id] = stand.saison;
   if (!e.fortsetzung && !m.gesehen.includes(e.id)) m.gesehen.push(e.id);
   return m.ereignis;
@@ -242,7 +250,7 @@ function spinneFaden(stand, e, wahl, ausgang, spieler, werte) {
   const m = medien(stand), k = `${e.id}/${wahl}`, g = GESCHICHTEN[`${k}/${ausgang}`] ?? GESCHICHTEN[k];
   if (!offeneGeschichte(stand, g) || (m.faeden ??= []).length >= MEDIEN.geschichtenMax) return false;
   const w = e.wahl[wahl].name;
-  m.faeden.push({ brief: g.brief, ...(g.wenn ? { wenn: g.wenn, sonst: g.sonst } : {}), rest: g.nach, spieler, wer: e.talent ? werte.talent : werte.wer, rueck: fuelle(`${stand.spieltag + 1}. Spieltag ${stand.saison}, „${e.titel}“. Ihre Antwort: ${w}`, werte).slice(0, 200) });
+  m.faeden.push({ brief: g.brief, ...(g.wenn ? { wenn: g.wenn, sonst: g.sonst } : {}), rest: g.nach, spieler, wer: e.talent ? werte.talent : werte.wer, rueck: fuelle(`${stand.spieltag + 1}. Spieltag ${stand.saison}, „${fassung(e, m.ereignis.variante).titel}“. Ihre Antwort: ${w}`, werte).slice(0, 200) });
   return true;
 }
 const LAGE = { sieg: stand => serie(stand) > 0, gerettet: stand => platz(stand) < ligaIds(stand).length - 1 };
