@@ -161,7 +161,7 @@ function spiele(sz, p, fertig) {
   }
   function regeln() {
     const b = 860, h = 470, x = (BREITE - b) / 2, y = 125, c = sz.add.container(0, 0), punkte = [
-      ['Dein Schuss', 'Schützen wählen, zielen, gedrückt halten, loslassen. Fest geschossen ist der Ball schwerer zu halten. Über dem grünen Bereich steigt er und das Ziel wackelt. Weit in die Ecke ist gut, aber da steht auch der Pfosten.'],
+      ['Dein Schuss', 'Schützen wählen, gedrückt halten, loslassen, wenn das Fadenkreuz passt. Über dem grünen Bereich steigt der Ball. Nur weit außen ist er sicher: Zu nah an der Mitte kommt der Torwart selbst aus der falschen Ecke noch hin.'],
       ['Ihr Torwart', 'Er verrät sich mit dem Körper oder mit den Augen. Eins davon stimmt meistens, das andere ist Theater. Rechts steht, was er bisher getan hat. Schießt du oft in die Mitte, bleibt er öfter stehen.'],
       ['Ihr Schütze', 'Der Zettel zeigt seine letzten Elfmeter und was sein Blick bedeutet. Setz die Handschuhe, halte gedrückt und lass los, wenn der Ring am Ball ist. Springst du zu früh, schiebt er ihn in die andere Ecke.'],
       ['Nerven', 'Der Kreis ums Ziel zeigt, wie stark der Schütze zittert. Kann ein Schuss alles entscheiden, wird er größer. Ruhepole und Anführer bleiben cool, Nervenbündel nicht. Jeder schießt nur einmal, bis alle dran waren.']];

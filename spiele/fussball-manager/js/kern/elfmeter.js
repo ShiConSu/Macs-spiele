@@ -54,14 +54,14 @@ function vorbereiten(p) {
 export const ruhe = (p, s) => klemme(s.sicher - (entscheidend(p) ? ELFER.druck * (s.druck ?? 1) : 0), 0.05, 0.95);
 // Fadenkreuz: So weit schlägt es aus (Pixel), abhängig vom Schützen und von zu viel Kraft
 export const wackeln = (p, s, kraft = 0) => (ELFER.wackeln[0] + ELFER.wackeln[1] * (1 - ruhe(p, s))) * (1 + ELFER.wild * Math.max(0, kraft - ELFER.gut[1]));
-// Wo das Fadenkreuz zur Zeit t (Sekunden) steht. Zwei ruhige Schwingungen, denen man folgen kann. ziel ist der Punkt unter dem Zeiger.
+// Wo das Fadenkreuz zur Zeit t (Sekunden) steht. Drei Schwingungen, die sich nie gleich wiederholen: Man kann ihnen folgen, aber man muss den Moment abpassen. ziel ist der Punkt unter dem Zeiger.
 export function fadenkreuz(p, s, ziel, kraft, t) {
   const w = wackeln(p, s, kraft);
-  return { x: ziel.x + w * (0.75 * Math.sin(t * 4.3) + 0.25 * Math.sin(t * 9.1)) / ELFER.tor[0], y: ziel.y + w * (0.75 * Math.cos(t * 3.4) + 0.25 * Math.sin(t * 7.7)) / ELFER.tor[1] + ELFER.steigt * Math.max(0, kraft - ELFER.gut[1]) };
+  return { x: ziel.x + w * (0.6 * Math.sin(t * 5.4) + 0.25 * Math.sin(t * 9.7) + 0.15 * Math.sin(t * 2.1)) / ELFER.tor[0], y: ziel.y + w * (0.6 * Math.cos(t * 4.5) + 0.25 * Math.sin(t * 8.3) + 0.15 * Math.sin(t * 1.7)) / ELFER.tor[1] + ELFER.steigt * Math.max(0, kraft - ELFER.gut[1]) };
 }
 // Wie oft der gegnerische Torwart einen Ball aufs Tor hält, wenn er nach sprung geht (-1, 0, 1)
 export function haltequote(p, ziel, kraft, sprung, s) {
-  const wo = spalte(ziel.x), g = ELFER.griff; if (wo !== sprung) return wo ? 0 : ELFER.fuss;
+  const wo = spalte(ziel.x), g = ELFER.griff; if (wo !== sprung) return wo ? klemme((ELFER.zentral[0] - Math.abs(ziel.x)) * ELFER.zentral[1], 0, 0.6) : ELFER.fuss;
   const [mx, my, bx, by] = sprung ? g.seite : g.mitte;
   return klemme(g.sicher + p.sie.halten - g.ferne * Math.hypot((ziel.x - sprung * mx) / bx, (ziel.y - my) / by) - g.kraft * (kraft - 0.35) - g.sauber * (ruhe(p, s) - 0.5), 0.03, 0.97);
 }

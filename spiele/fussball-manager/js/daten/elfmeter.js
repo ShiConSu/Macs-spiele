@@ -5,11 +5,12 @@ export const ELFER = {
   mitte: 0.33, rand: 0.025,                 // bis hier zählt ein Schuss als Mitte; so nah am Rahmen trifft er Pfosten oder Latte
   // Eigener Schuss: halten lädt die Kraft in ladezeit Sekunden, gut ist [von, bis], darüber steigt der Ball und das Fadenkreuz wackelt stärker
   ladezeit: 1, gut: [0.6, 0.85], steigt: 1.6, wild: 14,
-  wackeln: [8, 60],                         // Ausschlag in Pixeln: beim sichersten Schützen, dazu beim unsichersten
+  wackeln: [56, 110],                       // Ausschlag in Pixeln: beim sichersten Schützen, dazu beim unsichersten
   griff: { seite: [0.56, 0.34, 0.52, 0.66], mitte: [0, 0.42, 0.36, 0.75], sicher: 1.5, ferne: 0.55, kraft: 0.8, sauber: 0.5 }, // Torwart: Mittelpunkt x, y und Reichweite x, y; je weiter weg und je fester, desto schwerer
+  zentral: [0.7, 2],                      // Schuss neben die Mitte, Torwart woanders: Näher an der Mitte als der erste Wert kommt er noch hin, je näher, desto öfter
   fuss: 0.06,                               // Schuss in die Mitte, der Torwart springt weg: Er hält noch mit dem Fuß
   // Schuss des Gegners: Reichweite der Handschuhe in Pixeln, Anlauf in Sekunden, genau bis zu so vielen Sekunden, danach lässt die Reichweite nach; wer zu früh springt, wird ausgeguckt
-  hand: 152, anlauf: [1, 1.35], genau: 0.07, spaet: 0.28, frueh: 0.18, fehl: 0.09,
+  hand: 136, anlauf: [1, 1.35], genau: 0.07, spaet: 0.28, frueh: 0.18, fehl: 0.09,
   bleibt: 0.16, gemerkt: 0.22,             // Torwart bleibt stehen; so viel öfter nach jedem Schuss in die Mitte
   zeichen: 0.78, notiz: 0.75,                // so oft stimmt das ehrliche Zeichen des Torwarts, so oft die Notiz über den Schützen
   druck: 0.2,                               // so viel Sicherheit kostet ein Schuss, der alles entscheiden kann
