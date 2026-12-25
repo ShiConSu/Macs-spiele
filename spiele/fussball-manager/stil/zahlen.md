@@ -35,6 +35,11 @@ Stand der Recherche: 22.12.2026. Alle Vereine, Ligen und Partner im Spiel sind e
 - Eigene Schätzung aus dem Probespiel, keine Quelle. Nach einem Aufstieg kommen 65 % statt 45 % des Abstands zum Zuschauerschnitt der neuen Liga dazu, danach jede Saison 35 % statt 20 %.
 - Grund: In der Regionalliga steigen die Löhne auf etwa das Sechsfache. Ein Aufsteiger mit ausgebautem Stadion konnte sich dort nur 67 % eines üblichen Kaders leisten, jetzt 80 %, nach fünf Saisons 90 %.
 
+## Obere Ligen (Stand 25.12.2026)
+- Eigene Schätzung aus dem Probespiel, keine Quelle. Spielbetrieb je Spieltag: 3. Liga 70.000 € statt 100.000 €, 2. Liga 430.000 € statt 640.000 €. Vereine der 1. Liga 0,8 Stärkepunkte stärker.
+- Grund: 12 von 32 automatischen Karrieren ab der Oberliga endeten in der Pleite, fast alle in der 3. und 2. Liga, weil Aufsteiger mit kleinem Stadion die festen Kosten nicht verdienen. In der 1. Liga wurden 12 von 24 Aufsteigern gleich im ersten Jahr Meister.
+- Danach: 1 Pleite in 32 Karrieren, 8 von 35 Aufsteigern im ersten Jahr Meister. Kleine Stichprobe, die Richtung ist deutlich, die Werte sind grob.
+
 ## Trainerstab (Spielwerte, Stand 24.12.2026)
 
 - Eigene Festlegung, keine recherchierten Gehälter. Ein kompletter Stab aus Könnern kostet laut Testsaisons rund 35 % der Einnahmen in der Kreisliga, 31 % eine Liga höher, um 20 % in den mittleren Ligen und 14 % in der 1. Liga (ab der 3. Liga ist das Gehalt samt Assistenten gemeint).
