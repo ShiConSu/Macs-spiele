@@ -8,7 +8,7 @@ import { vereinsDaten } from '../kern/liga.js';
 import { jubelBei, pokalGehoben, feierOffen, vollendet } from '../kern/feiern.js';
 import { LIGEN } from '../daten/inhalte.js';
 
-export const FEST_BILDER = ['meisterpokal', 'pokal', 'schale'];
+export const FEST_BILDER = ['meisterpokal', 'pokal', 'schale', 'szene_dorf', 'szene_balkon', 'szene_klasse', 'szene_bus', 'szene_finale'];
 export const festfarben = stand => { const v = vereinsDaten(stand.eigen); return [v.farbe1, v.farbe2, F.gelb]; };
 // Wohin nach dem Laden oder nach dem Spiel? Eine offene Feier geht vor, eine vollendete Karriere zeigt immer das Finale.
 export const zielSzene = (stand, sonst) => (vollendet(stand) ? 'Finale' : feierOffen(stand) ? 'Feier' : sonst);
@@ -43,9 +43,14 @@ export function strahlen(s, x, y, farbe = F.gelb, radius = 900) {
 
 // Gemalte Szene (Zeitungsbild) der passenden Ligastufe
 export const festbildName = (art, stufe) => `zeitung_${art}_${krisenOrt(stufe)}`;
-export function festbild(s, art, stufe, { x = BREITE / 2, y = HOEHE / 2, b = BREITE, h = HOEHE, zoom = false } = {}) {
-  const bild = s.add.image(x, y, festbildName(art, stufe)), m = Math.max(b / bild.width, h / bild.height) * 1.12; // die gemalten Ränder laufen aus und fallen weg
-  bild.setScale(m).setCrop((bild.width - b / m) / 2, (bild.height - h / m) / 2, b / m, h / m);
+export const festbild = (s, art, stufe, o) => einpassen(s, festbildName(art, stufe), { rand: 1.12, ...o }); // die gemalten Ränder laufen aus und fallen weg
+// Gemalte Feier: unten Umzug im Dorf, oben Rathausbalkon, dazu Klassenerhalt und die Meisterschaft der 1. Liga
+export const feierszeneName = (art, stufe) => 'feier_szene_' + (art === 'klasse' || art === 'bus' ? art : art === 'titel' ? 'finale' : stufe <= 2 ? 'dorf' : 'balkon');
+export const feierszene = (s, art, stufe, o) => einpassen(s, feierszeneName(art, stufe), { rand: 1.02, ...o });
+// Bild füllt die Fläche b × h um (x, y). hoch: welcher Teil sichtbar bleibt, 0 = oben, 0.5 = Mitte, 1 = unten
+function einpassen(s, name, { x = BREITE / 2, y = HOEHE / 2, b = BREITE, h = HOEHE, rand = 1, hoch = 0.5, zoom = false } = {}) {
+  const bild = s.add.image(x, y, name), m = Math.max(b / bild.width, h / bild.height) * rand, oben = (bild.height - h / m) * hoch;
+  bild.setScale(m).setOrigin(0.5, (oben + h / m / 2) / bild.height).setCrop((bild.width - b / m) / 2, oben, b / m, h / m);
   if (zoom && !ruhig()) s.tweens.add({ targets: bild, scale: m * 1.07, duration: 14000, ease: 'Sine.easeOut' });
   return bild;
 }
@@ -62,7 +67,7 @@ const ANLASS = { meister: 'Meister', aufstieg: 'Aufstieg', doppel: 'Meister und 
 // Foto aus dem Album: x/y = links oben, b = Breite
 export function polaroid(s, x, y, b, h, foto) {
   const rand = 8, bh = h - 60, o = [s.add.rectangle(x, y, b, h, 0xf4efe2).setOrigin(0).setRounded(4)];
-  o.push(festbild(s, foto.art === 'klasse' || foto.art === 'pokal' ? 'sieg' : 'kantersieg', foto.liga, { x: x + b / 2, y: y + rand + bh / 2, b: b - 2 * rand, h: bh }));
+  o.push(feierszene(s, foto.art, foto.liga, { x: x + b / 2, y: y + rand + bh / 2, b: b - 2 * rand, h: bh }));
   if (s.stand?.trainer) o.push(...trainerBueste(s, s.stand.trainer.typ, x + b - rand - 48, y + rand + bh, 96, Infinity, 'jubel')); // der Trainer drängelt sich ins Bild
   o.push(passend(fett(s, x + rand + 4, y + h - 38, ANLASS[foto.art], 28, '#211c1d').setOrigin(0, 0.5), b - 90), fett(s, x + b - rand - 4, y + h - 38, String(foto.saison), 24, '#5c4f43').setOrigin(1, 0.5));
   o.push(passend(text(s, x + rand + 4, y + h - 16, `${LIGEN[foto.liga].kurz}, ${foto.held}`, 24, '#5c4f43').setOrigin(0, 0.5), b - 24));

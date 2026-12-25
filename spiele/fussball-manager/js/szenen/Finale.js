@@ -2,7 +2,7 @@ import { BREITE, HOEHE } from '../daten.js';
 import { text, fett, zahl, knopf, hauptknopf, tafel, passend, hd, hintergrund, ton, wappen, blaettern, T, F, K } from '../ui.js';
 import { Stadion } from '../ui/klang.js';
 import { SCHAERFE } from '../ui/thema.js';
-import { festbild, festfarben, konfetti, pokalHeben, schatten, wimpelkette } from '../ui/fest.js';
+import { feierszene, festbild, festfarben, konfetti, pokalHeben, schatten, wimpelkette } from '../ui/fest.js';
 import { comicOrt } from '../ui/comicstadion.js';
 import { comicTextur } from '../ui/dorfplatz.js';
 import { arenaTextur } from '../ui/arena.js';
@@ -65,7 +65,7 @@ export class Finale extends Phaser.Scene {
     [0, 1100, 2200].forEach(t => this.spaeter(t, () => ton(this, 'herzschlag', 0.7)));
     FINALE.stille.forEach((s, i) => this.rein(this.einblenden(zahl(this, BREITE / 2, 270 + i * 76, s, 36, i === 2 ? T.gelb : T.text2).setOrigin(0.5), 300 + i * 1500)));
     this.spaeter(5000, () => {
-      this.rein(this.einblenden(festbild(this, 'kantersieg', this.stufe, { zoom: true }), 0, 250), schatten(this, 400, 320), zahl(this, BREITE / 2, 560, 'MEISTER!', 84, T.gelb).setOrigin(0.5).setScale(1.7), text(this, BREITE / 2, 624, `${feierWerte(this.stand).verein} gewinnt die 1. Liga`, 28).setOrigin(0.5));
+      this.rein(this.einblenden(feierszene(this, 'titel', this.stufe, { zoom: true }), 0, 250), schatten(this, 400, 320), zahl(this, BREITE / 2, 560, 'MEISTER!', 84, T.gelb).setOrigin(0.5).setScale(1.7), text(this, BREITE / 2, 624, `${feierWerte(this.stand).verein} gewinnt die 1. Liga`, 28).setOrigin(0.5));
       this.stadion.menge('jubel', 1, 0); this.stadion.auf(1, 200); ton(this, 'horn', 0.7); this.cameras.main.flash(300, 255, 240, 200);
       this.rein(konfetti(this, festfarben(this.stand), { stoss: 260 }), konfetti(this, festfarben(this.stand), {})); this.steuerung();
     });
@@ -80,12 +80,14 @@ export class Finale extends Phaser.Scene {
   bus() {
     const h = helden(this.stand), w = feierWerte(this.stand), farben = festfarben(this.stand);
     ton(this, 'gesang_2', 0.6); this.stadion.auf(0.6);
-    this.rein(festbild(this, 'kantersieg', this.stufe, { zoom: true }), this.add.rectangle(0, 0, BREITE, HOEHE, F.nacht, 0.5).setOrigin(0), wimpelkette(this, 0, 4, BREITE, farben), konfetti(this, farben));
-    this.rein(zahl(this, BREITE / 2, 84, FINALE.bus.replace('{ort}', w.ort), 84, T.gelb).setOrigin(0.5), text(this, BREITE / 2, 136, FINALE.busText, 28).setOrigin(0.5));
-    this.rein(this.add.rectangle(140, 180, 1000, 450, F.nacht, 0.72).setOrigin(0).setRounded(12), fett(this, BREITE / 2, 214, 'Deine Meisterelf', 36).setOrigin(0.5));
-    h.elf.forEach((n, i) => { const sp = i % 3, y = 268 + Math.floor(i / 3) * 52, eigen = h.eigen.includes(n); this.rein(this.einblenden(passend(fett(this, 310 + sp * 330, y, n, 36, eigen ? T.gelb : T.text).setOrigin(0.5), 310), 500 + i * 350, 400)); });
-    const zeilen = [h.torschuetze && `Bester Torschütze: ${h.torschuetze.name} mit ${h.torschuetze.tore} Toren`, `Kapitän: ${h.kapitaen}`, h.eigen.length && 'Gelb: aus der eigenen Jugend'].filter(Boolean);
-    zeilen.forEach((z, i) => this.rein(this.einblenden(text(this, BREITE / 2, 512 + i * 36, z, 28, T.text2).setOrigin(0.5), 4600 + i * 400)));
+    // Bus und Schale stehen links im Bild, rechts ist die Straße frei für die Meisterelf
+    const x = 868, b = 388, m = x + b / 2;
+    this.rein(feierszene(this, 'bus', this.stufe), konfetti(this, farben));
+    this.rein(this.add.rectangle(x, 16, b, 636, F.nacht, 0.84).setOrigin(0).setRounded(12), passend(zahl(this, m, 48, FINALE.bus.replace('{ort}', w.ort), 36, T.gelb).setOrigin(0.5), b - 32),
+      text(this, m, 98, FINALE.busText, 24, T.text2, { align: 'center', wordWrap: { width: 270 } }).setOrigin(0.5), fett(this, m, 154, 'Deine Meisterelf', 28).setOrigin(0.5));
+    h.elf.forEach((n, i) => this.rein(this.einblenden(passend(fett(this, m, 192 + i * 34, n, 28, h.eigen.includes(n) ? T.gelb : T.text).setOrigin(0.5), b - 32), 500 + i * 350, 400)));
+    const zeilen = [h.torschuetze && `${h.torschuetze.name}: ${h.torschuetze.tore} Tore`, `Kapitän: ${h.kapitaen}`, h.eigen.length && 'Gelb: aus der eigenen Jugend'].filter(Boolean);
+    zeilen.forEach((z, i) => this.rein(this.einblenden(passend(text(this, m, 572 + i * 30, z, 24, T.text2).setOrigin(0.5), b - 32), 4600 + i * 400)));
     this.spaeter(11000, () => this.weiter());
   }
   // 4. Karrierefilm: oben die Saison, unten der Weg durch die Ligen
@@ -100,7 +102,7 @@ export class Finale extends Phaser.Scene {
     const zeig = i => {
       const s = szenen[i], vd = vereinsDaten(s.verein), letzte = i === n - 1, weg = letzte ? 'Meister der 1. Liga!' : [s.platz === 1 ? 'Meister' : '', s.bewegung === 'auf' ? 'Aufstieg' : s.bewegung === 'ab' ? 'Abstieg' : '', s.pokal ? 'Pokalsieg' : ''].filter(Boolean).join(', ');
       karte.removeAll(true);
-      const bild = festbild(this, s.bild, s.liga, { x: 24 + 256, y: 24 + 146, b: 512, h: 292 });
+      const bild = (letzte ? feierszene : festbild)(this, letzte ? 'titel' : s.bild, s.liga, { x: 24 + 256, y: 24 + 146, b: 512, h: 292 });
       karte.add([bild, wappen(this, 612, 84, vd, 88), zahl(this, 676, 62, String(s.saison), 84, T.gelb).setOrigin(0, 0.5), passend(fett(this, 676, 112, vd.name, 36).setOrigin(0, 0.5), 560),
         text(this, 568, 176, `${LIGEN[s.liga].name}, Platz ${s.platz}, ${s.pkt} Punkte`, 28, T.text2).setOrigin(0, 0.5), fett(this, 568, 222, weg || (s.neu ? 'Neuer Verein, neues Glück' : ' '), 36, s.bewegung === 'ab' ? T.schlecht : T.gut).setOrigin(0, 0.5),
         text(this, 568, 268, i === 0 ? FINALE.film : `${i + 1}. Saison`, 28, T.leise).setOrigin(0, 0.5)]);

@@ -32,7 +32,7 @@ export const FEIERN = {
     ] },
   meister: { titel: 'Meisterfeier', text: 'Platz 1 in der {alt}! Der Pokal wandert durch die Kabine, und in {ort} fragt niemand, ob morgen Montag ist.',
     wahl: [
-      { name: 'Rathausbalkon', wirkung: { vertrauen: 4, fans: 3 }, folge: 'Der Bürgermeister hält eine viel zu lange Rede. {kapitaen} kürzt sie mit einer Dusche ab.', zeitung: 'Meisterempfang: {verein} auf dem Rathausbalkon' },
+      { name: 'Rathausbalkon', wirkung: { vertrauen: 4, fans: 3 }, folge: 'Die Bürgermeisterin hält eine viel zu lange Rede. {kapitaen} kürzt sie mit einer Dusche ab.', zeitung: 'Meisterempfang: {verein} auf dem Rathausbalkon' },
       { name: 'Autokorso mit den Fans', wirkung: { kasse: -500, fans: 6 }, folge: 'Hupen bis in die Nacht. {held} steht im Schiebedach und winkt auch den Ampeln.', zeitung: 'Meister! Autokorso legt {ort} lahm' },
       { name: 'Prämie für die Mannschaft', wirkung: { umsatz: -2000, moral: 1.05 }, folge: 'Die Mannschaft bedankt sich und startet hochmotiviert in die neue Saison.' }
     ] },
