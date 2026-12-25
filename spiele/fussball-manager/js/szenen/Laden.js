@@ -16,6 +16,7 @@ import { TONLISTE, istStumm } from '../ui/klang.js';
 import { KOEPFE } from '../daten/nachwuchs.js';
 import { ZEITUNGSBILDER } from '../daten/zeitungsbild.js';
 import { FEST_BILDER } from '../ui/fest.js';
+import { SYMBOLBOEGEN } from '../ui/bogen.js';
 import { talentName } from '../ui/talentkopf.js';
 import { erzeugeHintergrund, hintergrund, hd, schriftzug, F } from '../ui.js';
 
@@ -99,6 +100,7 @@ export class Laden extends Phaser.Scene {
     for (let i = 0; i < KOEPFE; i++) this.load.image(talentName(i), `assets/bilder/talente/talent_${i}.webp`);
     for (const id of TRAINER_BILDER) { this.load.image(trainerTextur(id), `assets/bilder/trainer/${id}.webp`); for (const l of ['', ...TRAINERLAUNEN]) this.load.image(buestenTextur(id, l), `assets/bilder/trainer/${id}_frei${l && '_' + l}.webp`); }
     for (const n of ZEITUNGSBILDER) this.load.image('zeitung_' + n, `assets/bilder/zeitung/${n}.webp`);
+    for (const [n, datei] of Object.entries(SYMBOLBOEGEN)) this.load.image(n, `assets/bilder/symbole/${datei}.webp`);
     for (const n of FEST_BILDER) this.load.image('feier_' + n, `assets/bilder/feiern/${n}.webp`);
     for (const n of ['papier', 'falten']) this.load.image('zeitung_' + n, `assets/bilder/zeitung/${n}.webp`);
     this.load.atlas('zeitungsteile', 'assets/bilder/zeitung/teile.webp', 'assets/bilder/zeitung/teile.json');

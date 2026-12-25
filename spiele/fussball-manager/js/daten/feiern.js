@@ -67,7 +67,7 @@ export const EHREN = { jugend: 3, pokal: 3, blitz: 12, standard: { name: 'Meiste
 
 export const FINALE = {
   stille: ['Der letzte Abpfiff.', 'Einen Moment lang ist es ganz still.', 'Dann weiß es jeder.'],
-  pokalName: 'Die Goldene Grillplatte',
+  pokalName: 'Die Meisterschale',
   bus: 'Offener Bus durch {ort}', busText: 'Zwei Stunden für drei Kilometer. Niemand hat es eilig.',
   film: 'So fing alles an', heimat: ['Hier begann es', 'Und das ist daraus geworden'],
   schluss: ['„Ich habe von Anfang an an Sie geglaubt. Ungefähr ab dem dritten Titel.“', '„Wir haben die Vitrine vergrößert. Zweimal.“', '„Bleiben Sie bitte. Oder nehmen Sie wenigstens den Pokal nicht mit.“']

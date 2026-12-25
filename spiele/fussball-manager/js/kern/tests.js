@@ -681,7 +681,8 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   ok('Saison: Zeitung bleibt begrenzt, nach dem letzten Spieltag keine neuen Fragen', medien(Z).zeitung.length <= MEDIEN.zeitungMax && medien(Z).zeitung.length >= 14 && !medien(Z).ereignis);
   ok('Saison: Einnahmen und Kosten der Ereignisse stehen in den Finanzen', saisonFinanzen(Z).sonstiges === Z.buchungen.filter(b => b.art === 'sonstiges' && b.saison === Z.saison).reduce((a, b) => a + b.betrag, 0));
   naechsteSaison(Z);
-  ok('Saison: neue Saison, Ereignisse dürfen wiederkommen', medien(Z).gesehen.length === 0 && medien(Z).zeitung.length > 0);
+  // Ein bestelltes Sonderereignis (z. B. Meisterfeier) kann schon da sein
+  ok('Saison: neue Saison, Ereignisse dürfen wiederkommen', medien(Z).gesehen.every(id => EREIGNISSE.find(e => e.id === id).sonder) && medien(Z).zeitung.length > 0, medien(Z).gesehen);
   // Entlassen: keine Ereignisse
   const EN = neuesSpiel(719); trainerEntlassen(EN, 'Test');
   ok('Entlassen: keine Ereignisse und keine Pressekonferenz', neuesEreignis(EN, rr) === null && neuesEreignis(EN, rr, 'phrasenschwein') === null);

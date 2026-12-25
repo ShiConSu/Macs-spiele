@@ -20,7 +20,7 @@ import { jugend, eigenheit, trainingsMonate, verkaufeTalent, talentAbloese } fro
 const begrenze = (x, a, b) => Math.max(a, Math.min(b, x));
 const fuelle = (vorlage, werte) => vorlage.replace(/\{(\w+)\}/g, (m, k) => (werte[k] ?? m));
 
-export function neueMedien() { return { ereignis: null, moral: 1, gesehen: [], zeitung: [], presseZuletzt: -99, presseFrage: '', warte: [] }; }
+export function neueMedien() { return { ereignis: null, moral: 1, gesehen: [], zeitung: [], presseZuletzt: -99, presseFrage: '', warte: [], zuletzt: {} }; }
 export const medien = stand => (stand.medien ??= neueMedien());
 export const ereignisDaten = id => EREIGNISSE.find(e => e.id === id);
 
@@ -145,6 +145,20 @@ export function talentTermine(stand) {
 // Wen kann der Brief betreffen? stark: eines der zwei besten Talente, art: nur diese Eigenheit
 const talentKandidaten = (stand, e) => [...jugend(stand).spieler].sort((a, b) => staerke(b) + b.talent - staerke(a) - a.talent)
   .slice(0, e.talent === 'stark' ? 2 : undefined).filter(s => !e.art || eigenheit(s)?.id === e.art);
+// Saison, in der jeder Brief zuletzt kam. Ältere Spielstände lesen sie aus den Schlagzeilen (Thema = Kennung, bei Mini-Games mit Ausgang).
+function zuletzt(stand) {
+  const m = medien(stand);
+  if (m.zuletzt) return m.zuletzt;
+  m.zuletzt = {};
+  for (const z of m.zeitung) { const id = z.thema?.replace(/_[a-z]+$/, ''); if (ereignisDaten(id)) m.zuletzt[id] = Math.max(z.saison, m.zuletzt[id] ?? 0); }
+  for (const id of m.gesehen) m.zuletzt[id] = stand.saison;
+  return m.zuletzt;
+}
+// Abwechslung über die ganze Karriere: erst alle Briefe, die noch nie da waren, dann die, die am längsten her sind.
+function amLaengstenHer(stand, liste) {
+  const z = zuletzt(stand), wann = e => z[e.id] ?? 0, frueh = Math.min(...liste.map(wann));
+  return liste.filter(e => wann(e) === frueh);
+}
 function moeglich(stand, e) {
   const n = naechstesSpiel(stand);
   if (medien(stand).gesehen.includes(e.id) && !e.sonder && !e.presse && !e.derby && !e.fortsetzung) return false;
@@ -169,7 +183,7 @@ export function neuesEreignis(stand, r, id, nurTalent = false, faden = null) {
   const liste = EREIGNISSE.filter(e => (id ? e.id === id : nurTalent ? !!e.talent && !e.fortsetzung : !e.fortsetzung && !e.sonder && !e.krise && !e.presse && !e.talent && !e.derby) && moeglich(stand, e));
   if (!liste.length) return null;
   // Briefe, aus denen eine neue Geschichte werden kann, kommen öfter
-  const e = r.wahl(liste.flatMap(x => Array(!id && x.wahl.some((_, i) => hatNachspiel(stand, x.id, i)) ? MEDIEN.geschichteOefter : 1).fill(x)));
+  const e = r.wahl((id ? liste : amLaengstenHer(stand, liste)).flatMap(x => Array(!id && x.wahl.some((_, i) => hatNachspiel(stand, x.id, i)) ? MEDIEN.geschichteOefter : 1).fill(x)));
   // Bei „verletzt“ geht es um einen Verletzten, sonst um einen der sechs Besten
   // Bei „kanone“ der eigene Torjäger
   const kader = eigenerVerein(stand).kader, tore = s => stand.statistik?.[s.id]?.[1] ?? 0;
@@ -183,6 +197,7 @@ export function neuesEreignis(stand, r, id, nurTalent = false, faden = null) {
   if (e.talent) postVon(stand, nr).kopf = talentVon(stand, spieler).kopf; // sein Porträt steht im Brief
   if (faden) postVon(stand, nr).rueck = faden.rueck; // Erinnerung an die eigene Entscheidung von damals
   m.ereignis = { nr, id: e.id, spieler, ...(faden ? { wer: faden.wer } : {}) };
+  zuletzt(stand)[e.id] = stand.saison;
   if (!e.fortsetzung && !m.gesehen.includes(e.id)) m.gesehen.push(e.id);
   return m.ereignis;
 }
@@ -342,7 +357,7 @@ export function torjaeger(stand) {
   }
   return best;
 }
-// Saisonwechsel und Vereinswechsel: offene Fragen verfallen, Wiederholungssperre beginnt neu.
+// Saisonwechsel und Vereinswechsel: offene Fragen verfallen, die Sperre der Saison (gesehen) beginnt neu. m.zuletzt bleibt für die ganze Karriere.
 // Bestellte Sonderereignisse bleiben über den Saisonwechsel, beim Vereinswechsel verfallen sie.
 export function medienNeueSaison(stand, vereinswechsel = false) {
   const m = medien(stand);

@@ -1,7 +1,7 @@
 import { text, fett, zahl, knopf, wappen, tafel, tippflaeche, hintergrund, umschalter, passend, ton, hd, schriftzug, fensterRahmen, T, F, K } from '../ui.js';
 import { VEREINE, LIGEN } from '../daten/inhalte.js';
 import { SPEICHERPLAETZE, ALTER_SCHLUESSEL, BREITE, HOEHE } from '../daten.js';
-import { euro } from '../kern/liga.js';
+import { euro, vereinsDaten } from '../kern/liga.js';
 import { startKasse } from '../kern/geld.js';
 import { laden, speichern, loeschen, alleplaetze, importText, MAX_DATEI } from '../kern/speicher.js';
 import { freieLiga, merkeLiga } from '../kern/freischaltung.js';
@@ -44,10 +44,12 @@ export class Titel extends Phaser.Scene {
       const nr = i + 1, x = 24 + i * (b + 16), y = 312, m = x + b / 2;
       g.add([tafel(this, x, y, b, 288), tippflaeche(this, x, y, b, p ? 196 : 288, () => (p ? this.starte(nr) : this.waehleStart(nr))), passend(text(this, x + 24, y + 34, `Spielstand ${nr}${p?.trainer ? `, ${p.trainer.name}` : ''}`, 24, T.leise).setOrigin(0, 0.5), b - 48)]);
       if (p) {
-        const lage = p.vollendet ? 'Karriere vollendet' : p.spieltag >= p.spieltage ? 'Saison beendet' : p.laeuft !== null ? `Spieltag ${p.spieltag + 1} läuft (${p.laeuft}. Minute)` : `Spieltag ${p.spieltag + 1} von ${p.spieltage}` + (p.platz ? `, Platz ${p.platz}` : '');
-        g.add([passend(zahl(this, x + 24, y + 80, p.verein, 36).setOrigin(0, 0.5), b - (p.trainer ? 176 : 48)), text(this, x + 24, y + 126, `Saison ${p.saison}`, 28, T.text2).setOrigin(0, 0.5), passend(text(this, x + 24, y + 164, lage, 28, p.vollendet ? T.gelb : T.text2).setOrigin(0, 0.5), b - (p.trainer ? 176 : 48))]);
-        if (p.trainer) g.add(trainerBueste(this, p.trainer.id, x + b - 86, y + 224, 124, Infinity, p.vollendet ? 'jubel' : ''));
-        if (p.vollendet) g.add(this.add.image(x + b - (p.trainer ? 184 : 54), y + (p.trainer ? 176 : 112), 'feier_grillplatte').setDisplaySize(p.trainer ? 74 : 86, p.trainer ? 86 : 100));
+        // Oben der Vereinsname über die ganze Breite, darunter Wappen, Stand der Dinge und rechts der Trainer
+        const lage = p.vollendet ? ['Karriere', 'vollendet'] : p.spieltag >= p.spieltage ? ['beendet'] : p.laeuft !== null ? [`Spieltag ${p.spieltag + 1} läuft`, `${p.laeuft}. Minute`] : [`Spieltag ${p.spieltag + 1} von ${p.spieltage}`, p.platz ? `Platz ${p.platz}` : ''];
+        g.add([passend(zahl(this, x + 24, y + 72, p.verein, 36).setOrigin(0, 0.5), b - 48), wappen(this, x + 57, y + 152, vereinsDaten(p.id), 76)]);
+        [`Saison ${p.saison}`, ...lage].forEach((z, k) => g.add(passend(text(this, x + 104, y + 120 + k * 32, z, 28, p.vollendet && k ? T.gelb : T.text2).setOrigin(0, 0.5), b - (p.trainer ? 236 : 128))));
+        if (p.trainer) g.add(trainerBueste(this, p.trainer.id, x + b - 86, y + 224, 124, 130, p.vollendet ? 'jubel' : ''));
+        if (p.vollendet) g.add(this.add.image(x + b - (p.trainer ? 178 : 64), y + (p.trainer ? 184 : 150), 'feier_schale').setDisplaySize(p.trainer ? 64 : 112, p.trainer ? 64 : 112));
         const wirklich = this.loeschWunsch === nr;
         g.add(knopf(this, m, y + 248, b - 48, 48, wirklich ? 'Wirklich löschen?' : 'Löschen', () => this.loesche(nr), { farbe: wirklich ? K.gefahr : K.flaeche }));
       } else {
