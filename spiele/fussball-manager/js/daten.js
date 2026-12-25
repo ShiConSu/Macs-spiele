@@ -3,6 +3,7 @@ export const BREITE = 1280;
 export const HOEHE = 720;
 export const SPEICHER_PRAEFIX = 'macs-fussball-manager-v2-platz'; // + 1, 2 oder 3
 export const SPEICHERPLAETZE = 3;
+export const EHREN_SCHLUESSEL = 'macs-fussball-manager-v2-ehrentafel'; // vollendete Karrieren, übersteht das Löschen von Spielständen
 export const FREI_SCHLUESSEL = 'macs-fussball-manager-v2-frei';   // höchste Liga, in der eine neue Karriere beginnen darf
 export const ALTER_SCHLUESSEL = 'macs-fussball-manager-v1';      // Spielstand der ersten Version (wird nicht mehr gelesen)
 export const TRANSFER = {
@@ -120,7 +121,7 @@ export const TRAINING = {
   jugendSpielMin: 3, jugendSpiele: 8, jugendLuecke: 1, jugendGegner: 0.3, jugendBank: 0.75,     // A-Jugend spielt ab 3 Talenten (Lücken füllt die B-Jugend); so viele Ergebnisse bleiben gespeichert
   talentFehler: [2, 1.5, 1, 0],          // Schätzung des Talents je Jugendtrainer-Stufe (± Sterne)
   jugendGehalt: 0.8, jugendVertrag: 3,
-  chronikMax: 30
+  chronikMax: 60
 };
 
 // Spielerentwicklung über die Jahre (Punkte je Wert und Jahr). Gilt für Computer-Vereine direkt

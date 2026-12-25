@@ -33,6 +33,7 @@ import { zufall } from './zufall.js';
 import { pruefeGesagt } from './ticker.js';
 import { pruefeDerby, derbyPruefen } from './derby.js';
 import { neueRekorde, pruefeRekorde, pruefeAkte } from './rekorde.js';
+import { pruefeFeiern, pruefeAlbum, pruefeVollendet, merkeEhrentafel } from './feiern.js';
 import { WUNSCH_ARTEN } from './vorstand.js';
 import { erspielteLiga, merkeLiga } from './freischaltung.js';
 
@@ -43,7 +44,7 @@ const schluessel = nr => SPEICHER_PRAEFIX + nr;
 const speicherOk = s => s ?? globalThis.localStorage;
 
 export function speichern(stand, nr, speicher) {
-  try { speicherOk(speicher).setItem(schluessel(nr), JSON.stringify(stand)); merkeLiga(erspielteLiga(stand), speicher); return true; } catch { return false; }
+  try { speicherOk(speicher).setItem(schluessel(nr), JSON.stringify(stand)); merkeLiga(erspielteLiga(stand), speicher); merkeEhrentafel(stand, speicher); return true; } catch { return false; }
 }
 export function laden(nr, speicher) {
   try { return pruefeStand(JSON.parse(speicherOk(speicher).getItem(schluessel(nr)))); } catch { return null; }
@@ -54,7 +55,7 @@ export function loeschen(nr, speicher) { try { speicherOk(speicher).removeItem(s
 export function platzInfo(nr, speicher) {
   const s = laden(nr, speicher);
   if (!s) return null;
-  return { verein: vereinsDaten(s.eigen).name, saison: s.saison, spieltag: s.spieltag, spieltage: s.plan.length, platz: s.spieltag ? platz(s) : null, laeuft: s.lauf ? s.lauf.minute : null, erspielt: erspielteLiga(s) };
+  return { verein: vereinsDaten(s.eigen).name, saison: s.saison, spieltag: s.spieltag, spieltage: s.plan.length, platz: s.spieltag ? platz(s) : null, laeuft: s.lauf ? s.lauf.minute : null, erspielt: erspielteLiga(s), vollendet: !!s.vollendet };
 }
 export const alleplaetze = speicher => Array.from({ length: SPEICHERPLAETZE }, (_, i) => platzInfo(i + 1, speicher));
 
@@ -269,7 +270,8 @@ function pruefeKarriere(k, vids) {
   if (!(a == null || (a && ganz(a.saison, 2000, 2200) && typeof a.stadion === 'boolean' && typeof a.zuschuss === 'boolean'))) return null;
   return {
     vertrauen: k.vertrauen, ruf: k.ruf, entlassen: k.entlassen, grund: k.grund, angebote: [...k.angebote], stationen: k.stationen.map(x => ({ verein: x.verein, von: x.von, bis: x.bis })), gewarnt: k.gewarnt, ...(k.anfragen !== undefined ? { anfragen: k.anfragen } : {}),
-    zielwahl: zw ? { saison: zw.saison, art: zw.art } : null, wunsch: w ? { art: w.art, seit: w.seit, bis: w.bis, ziel: w.ziel, zaehler: w.zaehler } : null, antraege: a ? { saison: a.saison, stadion: a.stadion, zuschuss: a.zuschuss } : null
+    zielwahl: zw ? { saison: zw.saison, art: zw.art } : null, wunsch: w ? { art: w.art, seit: w.seit, bis: w.bis, ziel: w.ziel, zaehler: w.zaehler } : null, antraege: a ? { saison: a.saison, stadion: a.stadion, zuschuss: a.zuschuss } : null,
+    ...(ganz(k.entlassungen, 1, 200) ? { entlassungen: k.entlassungen } : {}) // für den Ehrentitel auf der Urkunde
   };
 }
 
@@ -405,6 +407,8 @@ export function pruefeStand(s) {
     const derby = pruefeDerby(s.derby, vids); // Rivale (fehlt bei älteren Spielständen)
     if (derby) stand.derby = derby; else delete stand.derby;
     if (!derby || derby.eigen === stand.eigen && !ligaIds(stand).includes(derby.rival)) derbyPruefen(stand);
+    // Feiern, Fotos und das Spielende (fehlen bei älteren Spielständen)
+    for (const [k, w] of [['feiern', pruefeFeiern(s.feiern)], ['album', pruefeAlbum(s.album)], ['vollendet', pruefeVollendet(s.vollendet, stand)]]) if (w) stand[k] = w; else delete stand[k];
     if (umrechnen(stand)) schreibePost(stand, 'neueBetraege', {});
     return stand;
   } catch { return null; }

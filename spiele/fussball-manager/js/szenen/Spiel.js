@@ -23,6 +23,8 @@ import { merkeVerlauf, VERLAUF_SCHRITT } from '../kern/zentrale.js';
 import { TICKER } from '../daten/ticker.js';
 import { waehleSatz, fuelleSatz, lagen, torLagen } from '../kern/ticker.js';
 import { rundenName } from '../kern/pokal.js';
+import { sicher, momentNachSpiel, feierOffen, vollendet } from '../kern/feiern.js';
+import { festbild, festfarben, konfetti, schatten, wimpelkette, zielSzene } from '../ui/fest.js';
 import { speichern } from '../kern/speicher.js';
 import { regelTests } from '../kern/tests.js';
 import { zufall } from '../kern/zufall.js';
@@ -50,6 +52,7 @@ export class Spiel extends Phaser.Scene {
     this.r = zufall((stand.lauf.zufall ^ 0x5eed) >>> 0); this.seltenDa = false; this.karten = 0; // nur für die Textauswahl
     this.pause = false; this.tempo = 0; this.fertig = false; this.fenster = null; this.auswahlPlatz = -1; this.bankSeite = 0; this.endText = '';
     this.pokal = istPokal(stand.lauf); this.derby = !this.pokal && istDerby(stand, this.sp.heim, this.sp.gast);
+    this.vorher = this.pokal ? null : sicher(stand); // was vor dem Spiel schon feststand
     this.stufe = stufeVon(stand, this.sp.heim); this.stadion = new Stadion(this, this.stufe, this.ich === 0);
     const b = BREITE, h = HOEHE;
     hintergrund(this);
@@ -299,12 +302,14 @@ export class Spiel extends Phaser.Scene {
     this.endLauf = this.stand.lauf;
     if (this.pokal) { this.pokalEnde(); return; }
     this.ergebnis = beendeSpieltag(this.stand); // Tabelle, Geld, Karten, Bericht – sofort gespeichert
+    const moment = momentNachSpiel(this.stand, this.vorher, this.sp.tore_liste.filter(t => t.seite === this.ich).at(-1)?.name);
     this.sichern();
     const ich = this.sp.tore[this.ich], du = this.sp.tore[1 - this.ich];
     this.schlusspfiff(ich - du);
     this.endText = ich > du ? 'Sieg! 3 Punkte' : ich === du ? 'Unentschieden' : 'Niederlage';
     if (this.ergebnis?.zuschauer) this.endLauf.ticker.push({ text: `${this.ergebnis.zuschauer.toLocaleString('de-DE')} Zuschauer waren heute da.`, farbe: FARBE.leise, art: 'publikum', m: '90' });
     this.zeigeWeiter();
+    if (moment && !vollendet(this.stand)) this.time.delayedCall(1800, () => this.platzsturm(moment)); // nach dem Titel am letzten Spieltag übernimmt das Finale
   }
   // Pfiff, Reaktion der Ränge, dann ein kurzes Motiv je nach Ergebnis
   schlusspfiff(d) {
@@ -314,9 +319,23 @@ export class Spiel extends Phaser.Scene {
     if (heim > 0 || heim === -1) this.time.delayedCall(heim > 0 ? 3600 : 2600, () => this.stadion.menge('applaus', heim > 0 ? 0.7 : 0.35, 0)); // Beifall nach Sieg, nach knapper Niederlage für den Einsatz
     if (d) this.time.delayedCall(2400, () => ton(this, d > 0 ? 'sieg' : 'niederlage', 0.7));
   }
+  // Es steht fest: Die Fans stürmen den Platz. Liegt über dem Spielbericht, bis man weiterklickt.
+  platzsturm({ art, ruf, wann, satz, tor: schuetze }) {
+    if (!this.scene.isActive()) return;
+    const c = this.sturm = this.add.container(0, 0).setDepth(20), farben = festfarben(this.stand), m = BREITE / 2, gross = art !== 'klasse';
+    const titel = zahl(this, m, 498, ruf, 84, T.gelb, { stroke: T.grund, strokeThickness: 10 }).setOrigin(0.5).setScale(0.4);
+    c.add([this.add.rectangle(0, 0, BREITE, HOEHE, F.nacht).setOrigin(0).setInteractive(), festbild(this, gross ? 'kantersieg' : 'sieg', this.stufe, { zoom: true }), schatten(this, 330, 390), titel,
+      fett(this, m, 570, wann, 36).setOrigin(0.5), passend(text(this, m, 606, satz, 28, T.text2).setOrigin(0.5), 1200)]);
+    if (schuetze && gross) c.add(text(this, m, 636, `Das entscheidende Tor: ${schuetze}`, 28, T.gelb).setOrigin(0.5));
+    c.add(hauptknopf(this, m, 684, 300, 48, 'Weiter', () => { this.sturm = null; c.destroy(); }));
+    if (gross) c.add([wimpelkette(this, 0, 4, BREITE, farben), ...konfetti(this, farben, { stoss: 200 }), ...konfetti(this, farben, { dauer: 9000 })]);
+    this.tweens.add({ targets: titel, scale: 1.7, duration: 420, ease: 'Back.easeOut' });
+    this.cameras.main.flash(220, 255, 240, 200);
+    this.stadion.auf(0.9, 300); this.stadion.menge('jubel', gross ? 1 : 0.6, 0); if (gross) { ton(this, 'meister', 0.7); this.time.delayedCall(2600, () => this.sturm && this.stadion.menge('gesang_1', 0.6, 0)); }
+  }
   zeigeWeiter() {
     [this.pauseKnopf, this.tempoKnopf, this.tonKnopf, this.wechselKnopf, this.taktikKnopf].forEach(k => k.setVisible(false));
-    this.weiterKnopf.beschrifte(saisonVorbei(this.stand) ? 'Zum Saisonabschluss' : 'Zurück ins Büro').setVisible(true);
+    this.weiterKnopf.beschrifte(vollendet(this.stand) ? 'Zum Finale' : feierOffen(this.stand) ? 'Zur Feier' : !this.pokal && saisonVorbei(this.stand) ? 'Zum Saisonabschluss' : 'Zurück ins Büro').setVisible(true);
     this.takt.paused = true;
     this.zeichneAlles();
   }
@@ -343,7 +362,7 @@ export class Spiel extends Phaser.Scene {
       if (i === e.folge.length - 1) this.time.delayedCall(700, schluss);
     }));
   }
-  verlassen() { this.scene.start(!this.pokal && saisonVorbei(this.stand) ? 'Ende' : 'Buero', { stand: this.stand, nr: this.nr, bereich: 'Post' }); }
+  verlassen() { this.scene.start(zielSzene(this.stand, !this.pokal && saisonVorbei(this.stand) ? 'Ende' : 'Buero'), { stand: this.stand, nr: this.nr, bereich: 'Post' }); }
 
   // ---------- Fenster ----------
   oeffneFenster(objekte) {

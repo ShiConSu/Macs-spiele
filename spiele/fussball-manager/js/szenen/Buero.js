@@ -11,6 +11,7 @@ import { talentBild } from '../ui/talentkopf.js';
 import { eigenartSymbol, eigenartName, binde } from '../ui/eigenart.js';
 import { charakter, bindeText, kapitaenDerElf, setzeKapitaen } from '../kern/charakter.js';
 import { eigenStufe, naechsteEigenStufe, verkaufsAerger } from '../kern/eigengewaechs.js';
+import { zielSzene } from '../ui/fest.js';
 import { SCHAERFE } from '../ui/thema.js';
 import { POSITIONEN, TAKTIKEN, FORMATIONEN, WERTNAMEN } from '../daten/inhalte.js';
 import {
@@ -90,6 +91,7 @@ export class Buero extends Phaser.Scene {
     hd(this);
     this.stand = stand; this.nr = nr;
     if (stand.lauf) { this.scene.start('Spiel', { stand, nr }); return; } // laufender Spieltag geht vor
+    if (zielSzene(stand, '')) { this.scene.start(zielSzene(stand, ''), { stand, nr }); return; } // offene Feier oder vollendete Karriere
     this.auswahl = { platz: -1, spieler: 0 }; this.seite = { liste: 0, kader: 0, post: 0, zeitung: 0, markt: 0 }; this.zuletzt = {};
     this.postAnsicht = 'briefe'; this.postOffen = stand.post[0]?.nr ?? 0; this.filmLaeuft = 0; this.kaderAnsicht = 'vertrag'; this.kaderWahl = 0;
     this.menueWunsch = ''; this.meldungText = ''; this.meldung = ''; this.fenster = null; this.kasseAlt = undefined;

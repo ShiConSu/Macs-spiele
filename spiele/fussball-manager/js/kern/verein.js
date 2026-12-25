@@ -76,6 +76,11 @@ export function fremdesStadion(stand, id) {
   if (bauten.umzug > 1 && st >= 7) Object.assign(bauten, { heim: 3, shop: 3, internat: 3, parkplatz: 2 }); // die Großen der 1. Liga haben schon alles
   return bildStufen(bauten, plaetze);
 }
+// So sah es beim Verein am Anfang aus, mit dem üblichen Ausbau seiner Heimatliga (Karrierefilm)
+export function anfangsStadion(id) {
+  const vd = vereinsDaten(id), plaetze = startPlaetze(vd.zuschauer, vd.stufe);
+  return bildStufen({ ...startAusbau(vd.stufe), umzug: ortFuer(plaetze.steh + plaetze.sitz) }, plaetze);
+}
 function bildStufen(bauten, { steh, sitz }) {
   return { ...bauten, steh: stufeNach(steh, [200, 600, 2000]), tribuene: stufeNach(sitz, [100, 500]), gross: stufeNach(steh + sitz, [5000, 25000]), rang: 1 + stufeNach(steh + sitz, [10000, 18000]), arenaRang: 1 + stufeNach(steh + sitz, [35000, 50000]) };
 }
