@@ -1,15 +1,21 @@
 // Elfmeterschießen im Pokal zum Selberspielen: Zahlen und Texte. Regeln in kern/elfmeter.js.
-// Ecken: Spalte -1 links, 0 Mitte, 1 rechts (vom Schützen aus gesehen), hoch ja/nein.
+// Punkte im Tor: x von -1 (linker Pfosten) bis 1 (rechter Pfosten), y von 0 (Rasen) bis 1 (Latte), alles vom Schützen aus gesehen.
 export const ELFER = {
-  halten: { flach: 0.72, hoch: 0.3, mitteFlach: 0.92, mitteHoch: 0.6 }, // wenn der Torwart in derselben Spalte ist
-  fuss: 0.06,                                                           // Schuss in die Mitte, der Torwart springt weg: Er hält noch mit dem Fuß
-  daneben: { flach: 0.07, hoch: 0.2, mitteFlach: 0.02, mitteHoch: 0.1 }, // bei einem mittelsicheren Schützen
-  bleibt: 0.16, gemerkt: 0.22,                                          // Torwart bleibt stehen; so viel öfter nach jedem Schuss in die Mitte
-  zeichen: 0.78, notiz: 0.75,                                            // so oft stimmt das ehrliche Zeichen des Torwarts, so oft die Notiz über den Schützen
-  druck: 0.12,                                                          // so viel Sicherheit kostet ein Schuss, der alles entscheiden kann
-  sicherheit: 0.045,                                                    // je Wertpunkt über dem Schnitt beider Mannschaften
-  muede: 35,                                                            // unter dieser Kondition mag keiner mehr anlaufen
-  torwart: 0.02                                                         // Haltewert je Wertpunkt über dem Schnitt beider Torleute
+  tor: [384, 288],                          // halbe Breite und Höhe des Tors in Spielpixeln, damit Abstände stimmen
+  mitte: 0.33, rand: 0.025,                 // bis hier zählt ein Schuss als Mitte; so nah am Rahmen trifft er Pfosten oder Latte
+  // Eigener Schuss: halten lädt die Kraft in ladezeit Sekunden, gut ist [von, bis], darüber steigt der Ball und das Fadenkreuz wackelt stärker
+  ladezeit: 1, gut: [0.6, 0.85], steigt: 1.6, wild: 14,
+  wackeln: [8, 60],                         // Ausschlag in Pixeln: beim sichersten Schützen, dazu beim unsichersten
+  griff: { seite: [0.56, 0.34, 0.52, 0.66], mitte: [0, 0.42, 0.36, 0.75], sicher: 1.5, ferne: 0.55, kraft: 0.8 }, // Torwart: Mittelpunkt x, y und Reichweite x, y; je weiter weg und je fester, desto schwerer
+  fuss: 0.06,                               // Schuss in die Mitte, der Torwart springt weg: Er hält noch mit dem Fuß
+  // Schuss des Gegners: Reichweite der Handschuhe in Pixeln, Anlauf in Sekunden, genau bis zu so vielen Sekunden, danach lässt die Reichweite nach; wer zu früh springt, wird ausgeguckt
+  hand: 152, anlauf: [1, 1.35], genau: 0.07, spaet: 0.28, frueh: 0.18, fehl: 0.09,
+  bleibt: 0.16, gemerkt: 0.22,             // Torwart bleibt stehen; so viel öfter nach jedem Schuss in die Mitte
+  zeichen: 0.78, notiz: 0.75,                // so oft stimmt das ehrliche Zeichen des Torwarts, so oft die Notiz über den Schützen
+  druck: 0.2,                               // so viel Sicherheit kostet ein Schuss, der alles entscheiden kann
+  sicherheit: 0.045,                        // je Wertpunkt über dem Schnitt beider Mannschaften
+  muede: 35,                                // unter dieser Kondition mag keiner mehr anlaufen
+  torwart: 0.02                             // Haltewert je Wertpunkt über dem Schnitt beider Torleute
 };
 // Was der Charakter am Punkt ausmacht: sicher immer, druck als Faktor auf ELFER.druck. bild: Haltung in der Schützenwahl
 export const TYPEN = {
@@ -36,6 +42,8 @@ export const ELFERTEXTE = {
   tor: ['Drin! {schuetze} trifft {ecke}.', 'Tor! {schuetze} lässt {keeper} keine Chance.', 'Der sitzt! {schuetze} dreht jubelnd ab.'],
   gehalten: ['Gehalten! {keeper} hat die Ecke geahnt.', '{keeper} ist da! Kein Tor für {schuetze}.'],
   fuss: ['Mit dem Fuß! {keeper} war schon unterwegs und wehrt trotzdem ab.'],
-  daneben: ['Drüber! Der Ball von {schuetze} ist noch unterwegs.', 'Daneben! {schuetze} schaut den Rasen vorwurfsvoll an.', '{schuetze} trifft die Eckfahne. Leider zählt die nicht.']
+  pfosten: ['Pfosten! {schuetze} rauft sich die Haare.', 'An den Pfosten! Das Tor wackelt noch.'],
+  latte: ['Latte! {schuetze} kann es nicht fassen.', 'An die Latte! Da fehlten zwei Fingerbreit.'],
+  daneben: ['Vorbei! Der Ball von {schuetze} ist noch unterwegs.', 'Daneben! {schuetze} schaut den Rasen vorwurfsvoll an.', '{schuetze} trifft die Eckfahne. Leider zählt die nicht.']
 };
-export const ECKEN = { '-1': 'links', 0: 'in die Mitte', 1: 'rechts' };
+export const ECKEN = { '-1': 'links', 0: 'mitten hinein', 1: 'rechts' };

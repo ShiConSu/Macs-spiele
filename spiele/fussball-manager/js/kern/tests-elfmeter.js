@@ -7,18 +7,19 @@ import { neuesSpiel, saisonVorbei } from './liga.js';
 import { spieltagSpielen, starteSpieltag, beendeSpieltag, startePokal, naechsteMinute, laufVorbei, beendePokal, meinSpiel } from './spieltag.js';
 import { elferAufbauen, imPokal, pokalFaellig } from './pokal.js';
 import { exportText, importText } from './speicher.js';
-import { neuesElfer, wirSchiessen, dran, freie, entscheidend, daneben, schiesse, springe, gewonnen, SPALTEN } from './elfmeter.js';
+import { neuesElfer, wirSchiessen, dran, freie, entscheidend, ruhe, wackeln, fadenkreuz, haltequote, reichweite, gegnerziel, spalte, schiesse, springe, gewonnen, SPALTEN } from './elfmeter.js';
 
 const kopie = s => JSON.parse(JSON.stringify(s)), IDS = Object.keys(TYPEN).filter(k => k !== 'muede');
 const mach = (k, mehr = 0) => { const r = zufall(k * 77 + 5), team = m => ({ torwart: { name: 'Keeper', wert: 8 }, schuetzen: Array.from({ length: 10 }, (_, i) => ({ id: i + 1, name: `S${i}`, wert: r.normal(8 + m, 1.6), typ: r.wahl(IDS) })) }); return neuesElfer(k * 991, k % 2, team(mehr), team(0)); };
 // Testspieler: blind klickt irgendwohin, denkt merkt sich die Zeichen des Torwarts und liest den Spickzettel
-const blind = (p, r) => (wirSchiessen(p) ? [r.wahl(freie(p)), { s: r.ganz(-1, 1), hoch: r.zahl() < 0.5 }] : r.ganz(-1, 1));
-function denkt(p) {
+const blind = (p, r) => (wirSchiessen(p) ? [r.wahl(freie(p)), { x: r.zahl() * 2 - 1, y: r.zahl() }, r.zahl()] : [{ x: r.zahl() * 2 - 1, y: r.zahl() }, r.normal(0, 0.2)]);
+const denkt = (p, r) => geschickt(p, r, 0.07), fahrig = (p, r) => geschickt(p, r, 0.14);
+function geschickt(p, r, patzer) {
   const j = p.jetzt;
-  if (wirSchiessen(p)) { const i = freie(p).reduce((a, b) => (p.wir.schuetzen[b].sicher > p.wir.schuetzen[a].sicher ? b : a)), stimmt = z => p.verlauf.reduce((a, v) => a + (v.sprung ? (v.sprung === v[z] ? 1 : -1) : 0), 0); return [i, { s: -(stimmt('koerper') >= stimmt('augen') ? j.koerper : j.augen), hoch: false }]; }
-  const s = p.sie.schuetzen[j.i], w = SPALTEN.map((c, k) => (s.zettel[k] + 0.5) * (s.blick === 'neu' || !c ? 1 : (j.augen === c) === (s.blick === 'gucker') ? 3 : 0.6)); return w.indexOf(Math.max(...w)) - 1;
+  if (wirSchiessen(p)) { const i = freie(p).reduce((a, b) => (p.wir.schuetzen[b].sicher > p.wir.schuetzen[a].sicher ? b : a)), stimmt = z => p.verlauf.reduce((a, v) => a + (v.sprung ? (v.sprung === v[z] ? 1 : -1) : 0), 0); const ziel = { x: -0.78 * (stimmt('koerper') >= stimmt('augen') ? j.koerper : j.augen), y: 0.2 }, kraft = Math.max(0, Math.min(1, 0.74 + r.normal(0, patzer))), z = fadenkreuz(p, p.wir.schuetzen[i], ziel, kraft, r.zahl() * 20), folgt = 1 - 5 * patzer; return [i, { x: z.x + (ziel.x - z.x) * folgt, y: z.y + (ziel.y - z.y) * folgt }, kraft]; }
+  const s = p.sie.schuetzen[j.i], w = SPALTEN.map((c, k) => (s.zettel[k] + 0.5) * (s.blick === 'neu' || !c ? 1 : (j.augen === c) === (s.blick === 'gucker') ? 3 : 0.6)); return [{ x: 0.75 * (w.indexOf(Math.max(...w)) - 1), y: 0.33 }, r.normal(0, patzer)];
 }
-const spiele = (p, wer, r) => { while (!p.ende) { const z = wer(p, r); if (!(wirSchiessen(p) ? schiesse(p, ...z) : springe(p, z))) throw new Error('Zug abgelehnt'); } return p; };
+const spiele = (p, wer, r) => { while (!p.ende) { const z = wer(p, r); if (!(wirSchiessen(p) ? schiesse(p, ...z) : springe(p, ...z))) throw new Error('Zug abgelehnt'); } return p; };
 
 export function elfmeterTests(ok) {
   ok('Elfmeter: jeder Charakter hat Haltung und Sprüche, Texte mit bekannten Platzhaltern', CHARAKTERE.every(c => TYPEN[c.id]) && Object.values(TYPEN).every(t => t.bild >= 0 && t.bild < 8 && t.sprueche.length > 1) && Object.values(NOTIZEN).every(l => l.length > 1) && Object.values(ELFERTEXTE).flat().every(t => !/\{(?!schuetze\}|keeper\}|ecke\})/.test(t)));
@@ -30,22 +31,28 @@ export function elfmeterTests(ok) {
     if (gewonnen(p) !== (p.tore[p.ich] > p.tore[1 - p.ich])) f.push(`${k}: Sieger`);
   }
   ok('Elfmeter: abwechselnd, fünf je Seite, dann paarweise, Schluss genau wenn es entschieden ist', !f.length && reihen > 20, f.slice(0, 5));
-  const p = mach(2); while (!wirSchiessen(p)) springe(p, 0); const vor = JSON.stringify(p);
-  ok('Elfmeter: falsche Züge ändern nichts', springe(p, 0) === null && schiesse(p, 99, { s: 0 }) === null && schiesse(p, 0, { s: 5 }) === null && schiesse(p, 0) === null && JSON.stringify(p) === vor);
-  const q = kopie(p), e1 = schiesse(p, 0, { s: 1, hoch: false }), e2 = schiesse(q, 0, { s: 1, hoch: false });
+  const mitte = { x: 0, y: 0.4 }, ecke = { x: 0.8, y: 0.2 };
+  const p = mach(2); while (!wirSchiessen(p)) springe(p, mitte); const vor = JSON.stringify(p);
+  ok('Elfmeter: falsche Züge ändern nichts', springe(p, mitte) === null && schiesse(p, 99, mitte, 0.5) === null && schiesse(p, 0, { x: NaN, y: 0 }, 0.5) === null && schiesse(p, 0) === null && schiesse(p, 0, mitte) === null && JSON.stringify(p) === vor);
+  const q = kopie(p), e1 = schiesse(p, 0, ecke, 0.7), e2 = schiesse(q, 0, ecke, 0.7);
   ok('Elfmeter: gleicher Stand und gleiche Wahl ergeben denselben Schuss, jeder schießt nur einmal', JSON.stringify(e1) === JSON.stringify(e2) && p.wir.schuetzen[0].weg && !freie(p).includes(0));
-  const lang = mach(4); let alle = lang.ich === 0 && !!schiesse(lang, 3, { s: 1 }); for (const l of [lang.wir, lang.sie]) for (const w of l.schuetzen) w.weg = true; alle &&= !freie(lang).length && !!springe(lang, 1) && freie(lang).length === 10;
+  const lang = mach(4); let alle = lang.ich === 0 && !!schiesse(lang, 3, ecke, 0.7); for (const l of [lang.wir, lang.sie]) for (const w of l.schuetzen) w.weg = true; alle &&= !freie(lang).length && !!springe(lang, ecke) && freie(lang).length === 10;
   ok('Elfmeter: wenn alle dran waren, geht es von vorn los', alle);
-  const d = mach(7); while (!wirSchiessen(d)) springe(d, 0); const s = d.wir.schuetzen[0], stark = { ...s, sicher: 0.9 }, schwach = { ...s, sicher: 0.2 };
-  ok('Elfmeter: hoch geht öfter daneben als flach, der Sichere trifft das Tor eher', daneben(d, s, { s: 1, hoch: true }) > daneben(d, s, { s: 1, hoch: false }) && daneben(d, stark, { s: 1, hoch: true }) < daneben(d, schwach, { s: 1, hoch: true }));
-  const e = kopie(d); e.folge = Array.from({ length: 10 + d.ich }, (_, i) => [i % 2, true]); e.tore = d.ich ? [6, 5] : [5, 5]; const nerven = { ...s, sicher: 0.5, druck: 2.2 }, ruhe = { ...s, sicher: 0.5, druck: 0 };
-  ok('Elfmeter: beim entscheidenden Schuss zittert das Nervenbündel, der Ruhepol nicht', dran(e) === e.ich && (e.ich ? entscheidend(e) : true) && (!entscheidend(e) || daneben(e, nerven, { s: 1, hoch: true }) > daneben(e, ruhe, { s: 1, hoch: true })) && !entscheidend(mach(1)));
+  const d = mach(4), s = d.wir.schuetzen[0], schuss = (x, y) => schiesse(kopie(d), 0, { x, y }, 0.7).art;
+  ok('Elfmeter: Pfosten, Latte und daneben genau dort, wo das Fadenkreuz stand', schuss(1, 0.4) === 'pfosten' && schuss(-1, 0.4) === 'pfosten' && schuss(0.5, 1) === 'latte' && schuss(1.1, 0.4) === 'daneben' && schuss(0.5, 1.1) === 'daneben' && ['tor', 'gehalten'].includes(schuss(0.9, 0.2)));
+  ok('Elfmeter: fest und weit in der Ecke ist schwerer zu halten, in der falschen Ecke hält er nie', haltequote(d, ecke, 0.8, 1) < haltequote(d, ecke, 0.3, 1) && haltequote(d, { x: 0.93, y: 0.9 }, 0.7, 1) < haltequote(d, { x: 0.55, y: 0.35 }, 0.7, 1) && haltequote(d, ecke, 0.7, -1) === 0);
+  const stark = { ...s, sicher: 0.9 }, schwach = { ...s, sicher: 0.2 }, weg = (w, k) => Math.max(...Array.from({ length: 200 }, (_, i) => { const z = fadenkreuz(d, w, mitte, k, i / 17); return Math.hypot((z.x - mitte.x) * ELFER.tor[0], (z.y - mitte.y - ELFER.steigt * Math.max(0, k - ELFER.gut[1])) * ELFER.tor[1]); }));
+  ok('Elfmeter: der Sichere zittert weniger, zu viel Kraft wackelt und steigt, das Fadenkreuz bleibt in seinem Kreis', wackeln(d, stark) < wackeln(d, schwach) && wackeln(d, s, 1) > 2 * wackeln(d, s, 0.8) && fadenkreuz(d, s, mitte, 1, 0).y > mitte.y + 0.2 && weg(schwach, 0.5) <= 1.42 * wackeln(d, schwach, 0.5));
+  const e = kopie(d); e.folge = Array.from({ length: 10 }, (_, i) => [i % 2, true]); e.tore = [5, 5]; schiesse(e, 0, ecke, 0.7); const nerven = { ...s, sicher: 0.5, druck: 2.2 }, ruhig = { ...s, sicher: 0.5, druck: 0 };
+  ok('Elfmeter: beim entscheidenden Schuss zittert das Nervenbündel, der Ruhepol nicht', dran(e) === 1 && entscheidend(e) && !entscheidend(d) && ruhe(e, nerven) < 0.2 && ruhe(e, ruhig) === 0.5);
+  const g = kopie(d); schiesse(g, 0, ecke, 0.7); const seite = [1, 2, 3, 4, 5, 6, 7, 8].map(k => { const x = mach(k * 2); schiesse(x, 0, ecke, 0.7); return x; }).find(x => spalte(x.jetzt.ziel.x)), z = seite.jetzt.ziel, dort = { x: spalte(z.x) * 0.7, y: z.y };
+  ok('Elfmeter: pünktlich springen reicht am weitesten, wer zu früh springt, wird ausgeguckt', reichweite(g, 0) > reichweite(g, 0.25) && reichweite(g, 0) > reichweite(g, -0.25) && reichweite(g, 0.6) > 0 && gegnerziel(seite, dort, -0.4).x === -z.x && gegnerziel(seite, dort, 0).x === z.x);
   // Der Torwart verrät sich: ein Zeichen stimmt meistens, das andere nur zufällig
   let echt = [0, 0], falsch = [0, 0]; for (let k = 1; k <= 1500; k++) { const x = mach(k), z = x.sie.ehrlich, g = z === 'koerper' ? 'augen' : 'koerper'; spiele(x, blind, zufall(k)); for (const v of x.verlauf) if (v.sprung) { echt[0]++; echt[1] += v[z] === v.sprung; falsch[0]++; falsch[1] += v[g] === v.sprung; } }
   ok('Elfmeter: das ehrliche Zeichen stimmt meist, das andere ist Theater', Math.abs(echt[1] / echt[0] - ELFER.zeichen) < 0.04 && Math.abs(falsch[1] / falsch[0] - 0.5) < 0.04, [echt[1] / echt[0], falsch[1] / falsch[0]]);
-  const quote = (wer, N, mehr) => { let g = 0; for (let k = 1; k <= N; k++) g += gewonnen(spiele(mach(k, mehr), wer, zufall(k * 13))); return g / N; }, dumm = quote(blind, 1500), klug = quote(denkt, 1500);
-  ok('Elfmeter: wahllos ist es ein Münzwurf, Mitdenken lohnt sich deutlich, ohne sicher zu sein', dumm > 0.4 && dumm < 0.54 && klug > 0.62 && klug < 0.82, [dumm, klug]);
-  ok('Elfmeter: bessere Schützen gewinnen öfter', quote(denkt, 600, 3) > klug + 0.03);
+  const quote = (wer, N, mehr) => { let n = 0; for (let k = 1; k <= N; k++) n += gewonnen(spiele(mach(k, mehr), wer, zufall(k * 13))); return n / N; }, dumm = quote(blind, 1000), mittel = quote(fahrig, 1000), klug = quote(denkt, 1000);
+  ok('Elfmeter: wahllos verliert man meist, mit Übung gewinnt man deutlich öfter, aber nie sicher', dumm < 0.35 && mittel > dumm + 0.15 && klug > mittel + 0.05 && klug > 0.6 && klug < 0.85, [dumm, mittel, klug]);
+  ok('Elfmeter: bessere Schützen gewinnen öfter', quote(fahrig, 600, 3) > mittel + 0.03);
   // Einbau: Pokalabend bis zum Elfmeterschießen, dann selbst gespielt oder ausgewürfelt
   let stand = null;
   for (let k = 1; k < 60 && !stand; k++) { const S = neuesSpiel(k, VEREINE.filter(v => v.stufe === 0)[k % 12].id); while (!pokalFaellig(S) && !saisonVorbei(S)) { starteSpieltag(S); beendeSpieltag(S); } if (!imPokal(S)) continue; startePokal(S); if (elferAufbauen(S)) break; while (!laufVorbei(S)) naechsteMinute(S); if (elferAufbauen(S)) stand = S; }
@@ -53,7 +60,7 @@ export function elfmeterTests(ok) {
   const x = elferAufbauen(stand), auf = meinSpiel(stand).seiten[x.ich].auf.filter(Boolean);
   ok('Elfmeter: zehn Feldspieler oder weniger, alle stehen noch auf dem Platz, zweimal aufbauen ergibt dasselbe', x.wir.schuetzen.length === auf.length - 1 && x.wir.schuetzen.every(y => auf.includes(y.id) && y.spruch && y.art) && JSON.stringify(elferAufbauen(stand)) === JSON.stringify(x));
   const erneut = importText(exportText(kopie(stand))).stand; ok('Elfmeter: nach dem Neuladen steht dasselbe Elfmeterschießen an', JSON.stringify(elferAufbauen(erneut)) === JSON.stringify(x));
-  const A = kopie(stand), B = kopie(stand); spiele(x, denkt); const a = beendePokal(A, { tore: x.tore, folge: x.folge }), b = beendePokal(B);
+  const A = kopie(stand), B = kopie(stand); spiele(x, denkt, zufall(3)); const a = beendePokal(A, { tore: x.tore, folge: x.folge }), b = beendePokal(B);
   ok('Elfmeter: das selbst gespielte Ergebnis entscheidet, wer weiterkommt, ohne eigenes Spiel wird gewürfelt', a.gewonnen === gewonnen(x) && a.meins.elf.join() === x.tore.join() && imPokal(A) === gewonnen(x) && b.meins.elf[0] !== b.meins.elf[1] && !A.lauf);
   spieltagSpielen(A); ok('Elfmeter: danach läuft die Saison weiter', A.spieltag > stand.spieltag && importText(exportText(A)).ok);
 }
