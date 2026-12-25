@@ -14,6 +14,7 @@ import { rivalenName } from './ligen.js';
 import { derbySteht, derbys, bilanz } from '../kern/derby.js';
 import { medien } from '../kern/medien.js';
 import { festJetzt } from '../kern/feiern.js';
+import { finaleLage, worum } from '../kern/saisonfinale.js';
 import { festfarben, wimpelkette } from '../ui/fest.js';
 import { aufgaben, formVon, mannschaftsteile, rotiere } from '../kern/zentrale.js';
 
@@ -53,6 +54,8 @@ function held(sz) {
   sz.rein(fett(sz, mx, Y + 30, titel, 36, derby ? T.gelb : T.text2).setOrigin(0.5));
   const fest = !vorbei && festJetzt(st);
   if (fest) sz.rein(wimpelkette(sz, X + 6, Y + 2, LB - 12, festfarben(st), 0.5), fett(sz, mx, Y + 58, fest === 'meister' ? 'Wir sind Meister!' : 'Der Aufstieg ist sicher!', 28, T.gelb).setOrigin(0.5));
+  const lage = !pokal && !vorbei && !fest && finaleLage(st);
+  if (lage) sz.rein(fett(sz, mx, Y + 58, `Letzter Spieltag: Es geht um ${worum(st, lage)}!`, 28, T.gelb).setOrigin(0.5));
   if (vorbei) {
     const p = platz(st);
     sz.rein(wappen(sz, mx, Y + 150, vereinsDaten(st.eigen), 110), zahl(sz, mx, Y + 256, p === 1 ? 'Meister!' : `Platz ${p}`, 84).setOrigin(0.5));
