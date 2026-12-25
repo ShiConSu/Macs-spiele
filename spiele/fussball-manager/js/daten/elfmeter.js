@@ -6,6 +6,9 @@ export const POSEN = {
   bereit: { x: 194, y: 447 }, streckt: { x: 122, y: 488, griff: 226 },
   flach: { x: 473, y: 92, fuss: [41.5, 241.7] }, hoch: { x: 374.6, y: 64.1, fuss: [51.6, 397.5] }
 };
+// Einzelner Elfmeter im eigenen Ligaspiel: Dieser Anteil der Großchancen endet mit einem Foul im Strafraum (rund einer in drei Spielen, mit harter Gangart mehr).
+// quote: So oft trifft der Schütze, wenn der Co-Trainer übernimmt, ungefähr wie bei einem normalen Spieler. Ab Minute spaet zählt bei knappem Stand die Nervenstärke. merkt: so viele alte Elfmeter des gegnerischen Torwarts sind bekannt.
+export const STRAFSTOSS = { anteil: 0.04, quote: 0.66, spaet: 80, merkt: 5 };
 export const ELFER = {
   tor: [384, 297],                          // halbe Breite und Höhe des Tors in Spielpixeln, damit Abstände stimmen
   mitte: 0.33, rand: 0.025,                 // bis hier zählt ein Schuss als Mitte; so nah am Rahmen trifft er Pfosten oder Latte

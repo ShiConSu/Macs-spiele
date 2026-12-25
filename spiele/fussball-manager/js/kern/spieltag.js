@@ -20,6 +20,7 @@ import { eigenSpieltag } from './eigengewaechs.js';
 import { charakter, lageFaktor, kapitaenVon, kapitaenFaktor, kapitaenDerElf, kartenFaktoren } from './charakter.js';
 import { medien, vorDemSpiel, nachDemSpiel, neueMedienFragen } from './medien.js';
 import { rekordeSpieltag } from './rekorde.js';
+import { STRAFSTOSS } from '../daten/elfmeter.js';
 import { merkeSaisontor } from './saisonfinale.js';
 import { istDerby, derbyFouls, nachDerby } from './derby.js';
 import { ferneLigen } from './welt.js';
@@ -282,11 +283,34 @@ function typ(sp, i, s) {
   const lage = lageVon(sp, i); lage.vorsprung--;
   return c.tore || lageFaktor(s, lage, vonBeginnAn(sp.seiten[i], s.id)) > 1 ? { typ: c.id } : {};
 }
+// Trägt ein Tor ein und liefert das Ereignis dazu
+function treffer(sp, i, m, plus, s, name, mehr = {}) {
+  const hz = sp.seiten[i].hz, id = s?.id ?? 0;
+  sp.tore[i]++; sp.stat[i].aufsTor++; sp.tore_liste.push({ minute: m, ...(plus ? { plus } : {}), seite: i, name, id });
+  const fokus = !!hz && m > 45 && hz.fokus === s?.id, joker = !!hz?.jokerAktiv && hz.joker === s?.id;
+  const socken = torFolge(sp.seiten, i, m, fokus); // Fokus-Spieler trifft oder Glückssocken wirken: Moral ändert sich
+  return { minute: m, spiel: sp, seite: i, art: 'tor', spieler: name, ...(fokus ? { fokus } : {}), ...(joker ? { joker } : {}), ...(socken ? { socken } : {}), ...mehr };
+}
+// Elfmeter im eigenen Ligaspiel: spielMinute merkt ihn in lauf.elfer vor, danach entscheidet hier der Spieler (e aus kern/elfmeter.js) oder der Co-Trainer (ohne e).
+// Wer nichts entscheidet, bekommt ihn vor der nächsten Minute automatisch.
+export function loeseStrafstoss(stand, e = null) {
+  const q = stand.lauf?.elfer, sp = q && meinSpiel(stand); if (!sp) return [];
+  delete stand.lauf.elfer;
+  const i = q.seite, v = stand.vereine[sp.seiten[i].id], feld = spielerAufPlatz(stand, sp.seiten[i]).filter(k => k.s && k.pos !== 'TW').map(k => k.s), r = zufall(q.seed), koennen = s => s.werte.tec * 0.6 + s.werte.kra * 0.4;
+  const s = (e && e.seite === i ? spielerVon(v, e.id) : null) ?? feld.sort((a, b) => koennen(b) - koennen(a))[0], name = s?.name ?? 'jemand';
+  const drin = e ? !!e.drin : r.zahl() < STRAFSTOSS.quote - (sp.seiten[1 - i].id === stand.eigen ? stabWert(stand, 'elfmeter') : 0), mehr = { elfer: true, ...(e ? { selbst: true } : {}) };
+  sp.stat[i].schuesse++;
+  if (drin) return [treffer(sp, i, q.minute, q.plus, s, name, mehr)];
+  if (e ? e.womit : r.zahl() < 0.7) sp.stat[i].aufsTor++;
+  return [{ minute: q.minute, spiel: sp, seite: i, art: 'elferaus', spieler: name, ...mehr }];
+}
 function spielMinute(stand, sp, m, r, plus = 0) {
   const ereignisse = [], w = sp.seiten.map((_, i) => seitenWerte(stand, sp, i, m)), mf = MINUTEN_FAKTOR;
   if (!plus) for (const i of [0, 1]) { kiTaktik(stand, sp, i, m, ereignisse); ki(stand, sp, i, m, r, ereignisse); }
   // Ballbesitz
   const b0 = (w[0].angriff + w[0].abwehr) * 1.04, b1 = w[1].angriff + w[1].abwehr, anteil = b0 / Math.max(0.1, b0 + b1);
+  const lauf = stand.lauf, elferOk = !!lauf && !istPokal(lauf) && sp === meinSpiel(stand); // Elfmeter nur im eigenen Ligaspiel, dafür fallen aus dem Spiel heraus etwas weniger Tore
+  const zuTor = elferOk ? (WERTE.chanceZuTor - STRAFSTOSS.anteil * STRAFSTOSS.quote) / (1 - STRAFSTOSS.anteil) : WERTE.chanceZuTor;
   sp.stat[0].besitz += anteil; sp.stat[1].besitz += 1 - anteil;
   for (const i of [0, 1]) {
     const a = w[i], d = w[1 - i];
@@ -296,14 +320,12 @@ function spielMinute(stand, sp, m, r, plus = 0) {
     if (hilfe > 0) merkeNutzen(stand, 'tw', xg / tw * hilfe / 90 * mf);
     if (r.zahl() < xg / WERTE.chanceZuTor / 90 * mf) {
       const hz = sp.seiten[i].hz, k = zufallsSpieler(stand, sp.seiten[i], r, undefined, torGewichte(hz, m)), name = k?.s?.name ?? 'jemand';
-      const tor = r.zahl() < WERTE.chanceZuTor * (charakter(k?.s)?.tore ?? 1);
-      sp.stat[i].schuesse++;
-      if (tor) {
-        sp.tore[i]++; sp.stat[i].aufsTor++; sp.tore_liste.push({ minute: m, ...(plus ? { plus } : {}), seite: i, name, id: k?.s?.id ?? 0 });
-        const fokus = !!hz && m > 45 && hz.fokus === k?.s?.id, joker = !!hz?.jokerAktiv && hz.joker === k?.s?.id;
-        const socken = torFolge(sp.seiten, i, m, fokus); // Fokus-Spieler trifft oder Glückssocken wirken: Moral ändert sich
-        ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'tor', spieler: name, ...(fokus ? { fokus } : {}), ...(joker ? { joker } : {}), ...(socken ? { socken } : {}), ...typ(sp, i, k?.s) });
+      if (elferOk && !lauf.elfer && r.zahl() < STRAFSTOSS.anteil * spielweise(sp.seiten[1 - i]).foul) { // Foul im Strafraum
+        lauf.elfer = { seite: i, minute: m, plus, seed: r.ganz(1, 2 ** 31) }; ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'elfmeter', spieler: name }); continue;
       }
+      const tor = r.zahl() < zuTor * (charakter(k?.s)?.tore ?? 1);
+      sp.stat[i].schuesse++;
+      if (tor) { const e = treffer(sp, i, m, plus, k?.s, name); ereignisse.push({ ...e, ...typ(sp, i, k?.s) }); }
       else if (r.zahl() < 0.35) { sp.stat[i].aufsTor++; ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'parade', spieler: torwartName(stand, sp.seiten[1 - i]) }); }
       else if (r.zahl() < 0.3) { sp.stat[i].ecken++; ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'ecke', spieler: name }); }
       else ereignisse.push({ minute: m, spiel: sp, seite: i, art: 'chance', spieler: name });
@@ -342,7 +364,7 @@ export function naechsteMinute(stand) {
   const lauf = stand.lauf;
   if (!lauf || laufVorbei(stand)) return [];
   ordne(lauf);
-  const r = zufall(lauf.zufall), alle = [], h = lauf.minute >= 90 ? 1 : 0;
+  const r = zufall(lauf.zufall), alle = loeseStrafstoss(stand), h = lauf.minute >= 90 ? 1 : 0;
   if (verlaengerungSteht(lauf)) { // Anpfiff zur Verlängerung für alle unentschiedenen Partien
     lauf.verl = 1;
     for (const sp of lauf.spiele) if (remis(sp)) { sp.nv = true; bisZurVerlaengerung(sp); alle.push({ minute: 90, spiel: sp, seite: 0, art: 'verlaengerung' }); }
@@ -397,6 +419,7 @@ export function beendeSpieltag(stand) {
   const lauf = stand.lauf;
   if (!lauf) return null;
   for (let i = 0; i < 200 && !laufVorbei(stand); i++) naechsteMinute(stand);
+  loeseStrafstoss(stand); // Elfmeter in der letzten Minute
   stand.sammel = []; // Alltägliches sammeln, siehe wochenbericht
   if (scoutHilft(stand)) merkeNutzen(stand, 'scout', 1);
   const r = zufall(lauf.zufall), naechstes = naechstesSpiel(stand), eigen = eigenerVerein(stand);

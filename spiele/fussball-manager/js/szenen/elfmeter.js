@@ -1,4 +1,5 @@
 // Elfmeterschießen im Pokal zum Selberspielen: Angebot, Blick vom Punkt aufs Tor, Ergebnis zurück ins Spiel. Regeln in kern/elfmeter.js. sz ist die Szene Spiel.
+// Dieselbe Szene zeigt auch einen einzelnen Elfmeter im laufenden Ligaspiel (p.einzel): ein Schuss, danach geht das Spiel weiter.
 // Eigener Schuss in zwei Schritten: Ein Klick legt das Ziel fest, dann lädt gedrückt halten die Kraft und Loslassen schießt. Beim Gegner läuft der Schütze an, solange man drückt, und Loslassen ist der Sprung. Vor dem Drücken steht die Zeit.
 import { text, fett, zahl, passend, knopf, hauptknopf, tafel, abdunkeln, ton, T, F, K } from '../ui.js';
 import { BREITE, HOEHE } from '../daten.js';
@@ -24,6 +25,18 @@ export function bieteElferAn(sz, p, fertig) {
   ton(sz, 'herzschlag', 0.5);
 }
 
+// Elfmeter im laufenden Ligaspiel. satz: was passiert ist. geschossen(e) kommt sofort nach dem Schuss, damit das Ergebnis gleich gespeichert ist, fertig(selbst) beim Schließen.
+export function bieteStrafstossAn(sz, p, satz, geschossen, fertig) {
+  const b = 700, h = 372, x = (BREITE - b) / 2, y = 164, wir = wirSchiessen(p), f = sz.oeffneFenster([abdunkeln(sz, null, 0.7), tafel(sz, x, y, b, h).setInteractive()]);
+  const hinweis = text(sz, x + b / 2, y + 336, wir ? 'Beim Co-Trainer schießt der beste Techniker.' : 'Beim Co-Trainer entscheidet der Torwart allein.', 24, T.leise).setOrigin(0.5);
+  f.add([zahl(sz, x + 32, y + 42, wir ? 'Elfmeter für uns!' : 'Elfmeter gegen uns!', 36, wir ? T.akzent : T.schlecht).setOrigin(0, 0.5), text(sz, x + b - 32, y + 42, `${sz.sp.tore[0]} : ${sz.sp.tore[1]}, ${sz.stand.lauf.elfer.minute}. Minute`, 28, T.text2).setOrigin(1, 0.5),
+    text(sz, x + 32, y + 84, satz, 28, T.text, { wordWrap: { width: b - 64 }, lineSpacing: 4 }),
+    fett(sz, x + 32, y + 166, wir ? 'Wer schießt, wohin und wie fest?' : 'Wohin soll dein Torwart springen?', 28, T.gelb),
+    text(sz, x + 32, y + 202, 'Bis du klickst, steht die Zeit.', 28, T.text2),
+    hauptknopf(sz, x + 32 + 155, y + 284, 310, 48, 'Ich übernehme', () => ladeElfer(sz, ortVon(sz), da => { if (!f.active) return; if (!da) { hinweis.setText('Die Bilder laden gerade nicht. Versuch es noch einmal oder lass den Co-Trainer ran.').setColor(T.schlecht); return; } sz.schliesseFenster(); spiele(sz, p, () => fertig(true), geschossen); })), knopf(sz, x + b - 32 - 155, y + 284, 310, 48, 'Co-Trainer macht das', () => { sz.schliesseFenster(); fertig(false); }, { farbe: K.flaeche }), hinweis]);
+  ton(sz, 'herzschlag', 0.5);
+}
+
 const hell = f => (f >> 16 & 255) * 0.3 + (f >> 8 & 255) * 0.59 + (f & 255) * 0.11, abstand = (a, b) => [16, 8, 0].reduce((s, k) => s + Math.abs((a >> k & 255) - (b >> k & 255)), 0);
 // Vier Trikots, die man auseinanderhält: wir, sie, unser Torwart, ihr Torwart
 function trikots(wir, sie) {
@@ -32,7 +45,8 @@ function trikots(wir, sie) {
 }
 const wort = s => (s > 0.68 ? ['Sehr sicher', T.gut] : s > 0.5 ? ['Sicher', T.gut] : s > 0.34 ? ['Wacklig', T.gelb] : ['Gefährlich', T.schlecht]);
 
-function spiele(sz, p, fertig) {
+function spiele(sz, p, fertig, geschossen = null) {
+  const minute = p.einzel ? sz.stand.lauf.elfer.minute : 0;
   const f = sz.oeffneFenster([abdunkeln(sz, null, 1), sz.add.image(0, 0, ortVon(sz)).setOrigin(0).setDisplaySize(BREITE, HOEHE), sz.add.image(1064, 536, 'elfer_teile', 'flasche').setOrigin(0.5, 1).setScale(0.4)]), [fw, fs, twWir, twSie] = trikots(vereinsDaten(sz.seite.id), vereinsDaten(sz.gegner.id)), namen = [sz.sp.heim, sz.sp.gast].map(id => vereinsDaten(id).name);
   const keeper = [elfermann(sz, 'torwart', twWir), elfermann(sz, 'torwart', twSie)], schuetzen = [elfermann(sz, 'schuetze', fw), elfermann(sz, 'schuetze', fs)];
   const kreuz = sz.add.graphics(), kopf = sz.add.container(0, 0), seiten = sz.add.container(0, 0), ball = sz.add.image(0, 0, 'elfer_teile', 'ball'), mass = 44 / 105;
@@ -46,8 +60,9 @@ function spiele(sz, p, fertig) {
   // Oben: Spielstand mit einem Punkt je Schuss
   function maleKopf() {
     kopf.removeAll(true); const g = sz.add.graphics().fillStyle(F.grund, 0.92).fillRect(0, 0, BREITE, 84).fillStyle(F.grund, 0.6).fillRect(0, 84, BREITE, 52); kopf.add([g, zahl(sz, BREITE / 2, 42, `${p.tore[0]} : ${p.tore[1]}`, 84).setOrigin(0.5)]);
+    if (p.einzel) { for (const [x, t] of [[-1, dran(p) ? '' : 'Elfmeter'], [1, dran(p) ? 'Elfmeter' : '']]) if (t) kopf.add(fett(sz, BREITE / 2 + x * 110, 58, `${t}, ${minute}. Minute`, 24, T.gelb).setOrigin(x < 0 ? 1 : 0, 0.5)); }
     [0, 1].forEach(q => {
-      const m = q ? 1 : -1, x = BREITE / 2 + m * 110; kopf.add(passend(fett(sz, x, 26, namen[q], 28, q === p.ich ? T.text : T.text2).setOrigin(q ? 0 : 1, 0.5), 400));
+      const m = q ? 1 : -1, x = BREITE / 2 + m * 110; kopf.add(passend(fett(sz, x, 26, namen[q], 28, q === p.ich ? T.text : T.text2).setOrigin(q ? 0 : 1, 0.5), 400)); if (p.einzel) return;
       const eigene = p.folge.filter(e => e[0] === q), von = Math.max(0, eigene.length - 5, eigene.length >= 5 && !p.ende && dran(p) === q ? eigene.length - 4 : 0);
       for (let i = 0; i < 5; i++) { const e = eigene[von + i], cx = x + m * 14 + m * (q ? i : 4 - i) * 32; g.lineStyle(2, F.leise, 0.8).strokeCircle(cx, 58, 10); if (e) { g.fillStyle(e[1] ? F.gut : F.schlecht, 1).fillCircle(cx, 58, 10).lineStyle(3, F.grund, 1); if (e[1]) g.lineBetween(cx - 5, 58, cx - 1, 62).lineBetween(cx - 1, 62, cx + 6, 53); else g.lineBetween(cx - 5, 53, cx + 5, 63).lineBetween(cx + 5, 53, cx - 5, 63); } }
     });
@@ -84,7 +99,7 @@ function spiele(sz, p, fertig) {
   function male() {
     seiten.removeAll(true); const wir = wirSchiessen(p); if (phase !== 'wahl') { hilfe.setText(phase === 'fest' ? 'Das Ziel steht. Jetzt gedrückt halten und im grünen Bereich loslassen!' : ''); if (phase === 'fest') ansage.setText(`Wie fest soll ${p.wir.schuetzen[wahl].name} schießen?`); if (phase === 'film') ansage.setText(''); return; }
     if (wir) { maleWahl(); maleVerlauf(); schuetzen[0].haltung(entscheidend(p) && p.wir.schuetzen[wahl].druck > 1.2 ? 'zittert' : 'steht'); } else maleZettel();
-    const druck = entscheidend(p) ? ' Dieser Schuss kann alles entscheiden!' : ''; ansage.setText(wir ? `Runde ${runde(p)}: Wohin soll ${p.wir.schuetzen[wahl].name} schießen?${druck}` : `Runde ${runde(p)}: ${p.sie.schuetzen[p.jetzt.i].name} schießt. Wohin springt ${p.wir.torwart}?${druck}`);
+    const druck = entscheidend(p) ? ' Dieser Schuss kann alles entscheiden!' : '', vor = p.einzel ? 'Elfmeter' : `Runde ${runde(p)}`; ansage.setText(wir ? `${vor}: Wohin soll ${p.wir.schuetzen[wahl].name} schießen?${druck}` : `${vor}: ${p.sie.schuetzen[p.jetzt.i].name} schießt. Wohin springt ${p.wir.torwart}?${druck}`);
     hilfe.setText(wir ? 'Klick, wenn das Fadenkreuz richtig steht. Danach kommt die Kraft.' : 'Handschuhe setzen, gedrückt halten. Loslassen, wenn der Ring am Ball ist!');
   }
   // Aufstellung vor dem Schuss: Torwart auf der Linie, Schütze hinter dem Ball
@@ -130,10 +145,10 @@ function spiele(sz, p, fertig) {
     if (phase !== 'laden') return; const wir = wirSchiessen(p), s = schuetzen[wir ? 0 : 1], k = keeper[wir ? 1 : 0];
     if (wir && kraft() < 0.12) { phase = 'fest'; s.setPosition(PUNKT.x - 86, SCHUETZE_Y).setScale(1).haltung('steht'); male(); return; } // nur angetippt: noch kein Schuss
     if (wir) {
-      const staerke = kraft(), e = schiesse(p, wahl, fest, staerke); if (!e) { neu(); return; }
+      const staerke = kraft(), e = schiesse(p, wahl, fest, staerke); if (!e) { neu(); return; } geschossen?.(e);
       phase = 'film'; male(); sz.tweens.add({ targets: s, x: PUNKT.x - 44, y: PUNKT.y + 22, scale: 0.92, duration: 130, onComplete: () => { if (!f.active) return; s.haltung('schiesst'); ton(sz, 'schuss', 0.4 + 0.6 * staerke); const ms = 520 - 260 * staerke; hechte(k, e, ms * 0.95); fliege(e.ziel, ms, () => ergebnis(e, wir, s, k, `Schusskraft ${Math.round(staerke * 100)} %.`)); } }); return;
     }
-    const zeit = uhr - seit - p.jetzt.anlauf, e = springe(p, zeiger, zeit); if (!e) { neu(); return; }
+    const zeit = uhr - seit - p.jetzt.anlauf, e = springe(p, zeiger, zeit); if (!e) { neu(); return; } geschossen?.(e);
     phase = 'film'; male(); hechte(k, e, zeit < 0 ? 300 : 200); const wort = zeit < -ELFER.frueh ? 'Zu früh gesprungen!' : zeit > ELFER.genau + 0.08 ? 'Zu spät gesprungen.' : Math.abs(zeit) <= ELFER.genau ? 'Perfekt abgesprungen!' : '', schluss = () => ergebnis(e, wir, s, k, wort);
     if (geflogen) fliege(e.ziel, 200, schluss); else { const rest = Math.max(0, -zeit) * 1000; sz.tweens.add({ targets: s, x: PUNKT.x - 44, y: PUNKT.y + 22, scale: 0.92, duration: Math.max(60, rest), onComplete: () => { if (!f.active) return; s.haltung('schiesst'); ton(sz, 'schuss', 0.9); fliege(e.ziel, 340, schluss); } }); }
   }
@@ -154,7 +169,7 @@ function spiele(sz, p, fertig) {
     f.add(w); sz.tweens.add({ targets: w, scale: 1.2, duration: 220, ease: 'Back.easeOut' });
     spaeter(420, () => s.haltung(e.drin ? 'jubelt' : 'kniet')); spaeter(1500, () => { if (zeigt !== e) return; zeigt = null; k.setRotation(0).setPosition(klemme(k.steh, TOR.x + 70, TOR.x + TOR.b - 70), LINIE + 4).haltung(e.drin ? 'sitzt' : 'jubelt'); });
     // Weiter mit einem Klick, sonst nach kurzer Zeit von selbst
-    let weg = false; const weiter = () => { if (weg || !f.active) return; weg = true; w.destroy(); decke.destroy(); if (p.ende) schluss(); else neu(); }, decke = sz.add.rectangle(0, 0, BREITE, HOEHE, 0, 0.001).setOrigin(0).setInteractive(); f.add(decke); spaeter(500, () => decke.on('pointerup', weiter)); spaeter(p.ende ? 2000 : 2500, weiter);
+    let weg = false; const weiter = () => { if (weg || !f.active) return; weg = true; w.destroy(); decke.destroy(); if (p.einzel) { sz.schliesseFenster(); fertig(); } else if (p.ende) schluss(); else neu(); }, decke = sz.add.rectangle(0, 0, BREITE, HOEHE, 0, 0.001).setOrigin(0).setInteractive(); f.add(decke); spaeter(500, () => decke.on('pointerup', weiter)); spaeter(p.ende ? 2000 : 2500, weiter);
   }
   function schluss() {
     phase = 'ende'; ansage.setText(''); const sieg = gewonnen(p), [a, b] = p.tore; zeigt = null; keeper[0].setVisible(true).setRotation(0).setPosition(BREITE / 2 + 280, LINIE + 30).haltung(sieg ? 'jubelt' : 'sitzt'); keeper[1].setVisible(false); schuetzen[1].setVisible(false); schuetzen[0].setVisible(true).setPosition(BREITE / 2 - 220, 706).haltung(sieg ? 'jubelt' : 'kniet'); ball.setPosition(PUNKT.x, PUNKT.y);
@@ -164,9 +179,9 @@ function spiele(sz, p, fertig) {
   function regeln() {
     const b = 860, h = 470, x = (BREITE - b) / 2, y = 125, c = sz.add.container(0, 0), punkte = [
       ['Dein Schuss', 'Erst klicken, wenn das Fadenkreuz richtig steht. Dann gedrückt halten für die Kraft und loslassen. Zu weich, und der Torwart kommt weiter. Zu fest, und der Ball steigt.'],
-      ['Ihr Torwart', 'Er verrät sich mit dem Körper oder mit den Augen. Eins davon stimmt meistens, das andere ist Theater. Rechts steht, was er bisher getan hat. Schießt du oft in die Mitte, bleibt er öfter stehen.'],
+      ['Ihr Torwart', `Er verrät sich mit dem Körper oder mit den Augen. Eins davon stimmt meistens, das andere ist Theater. Rechts steht, was er ${p.einzel ? 'bei früheren Elfmetern' : 'bisher'} getan hat. Schießt du oft in die Mitte, bleibt er öfter stehen.`],
       ['Ihr Schütze', 'Der Zettel zeigt seine letzten Elfmeter und was sein Blick bedeutet. Handschuhe setzen, gedrückt halten, loslassen, wenn der Ring am Ball ist. Was im Kreis ankommt, ist gehalten. Zu früh: Er nimmt die andere Ecke.'],
-      ['Schützen', 'Bei sicheren Schützen wandert das Ziel weniger, und der grüne Bereich ist breiter. Kann ein Schuss alles entscheiden, wird beides schwerer, für Nervenbündel am meisten. Jeder schießt nur einmal, bis alle dran waren.']];
+      ['Schützen', 'Bei sicheren Schützen wandert das Ziel weniger, und der grüne Bereich ist breiter. Kann ein Schuss alles entscheiden, wird beides schwerer, für Nervenbündel am meisten.' + (p.einzel ? '' : ' Jeder schießt nur einmal, bis alle dran waren.')]];
     c.add([abdunkeln(sz, null, 0.7), tafel(sz, x, y, b, h).setInteractive(), zahl(sz, x + 32, y + 40, 'Regeln', 36).setOrigin(0, 0.5)]); punkte.forEach(([k, t], i) => c.add([fett(sz, x + 32, y + 72 + i * 82, k, 28, T.gelb), text(sz, x + 190, y + 72 + i * 82, t, 28, T.text, { wordWrap: { width: b - 222 }, lineSpacing: 2 })]));
     c.add(hauptknopf(sz, BREITE / 2, y + h - 40, 300, 48, 'Alles klar', () => c.destroy())); f.add(c);
   }

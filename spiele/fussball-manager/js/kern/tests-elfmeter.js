@@ -1,12 +1,12 @@
 // Selbsttest für das Elfmeterschießen zum Selberspielen (elfmeter.js). Wird von tests.js mit ausgeführt.
 import { TORWARTMASKEN } from '../daten/elfermaske.js';
-import { ELFER, POSEN, TYPEN, NOTIZEN, ELFERTEXTE } from '../daten/elfmeter.js';
+import { ELFER, POSEN, TYPEN, NOTIZEN, ELFERTEXTE, STRAFSTOSS } from '../daten/elfmeter.js';
 import { CHARAKTERE } from '../daten/charakter.js';
 import { VEREINE } from '../daten/inhalte.js';
 import { zufall } from './zufall.js';
 import { neuesSpiel, saisonVorbei } from './liga.js';
-import { spieltagSpielen, starteSpieltag, beendeSpieltag, startePokal, naechsteMinute, laufVorbei, beendePokal, meinSpiel } from './spieltag.js';
-import { elferAufbauen, imPokal, pokalFaellig } from './pokal.js';
+import { spieltagSpielen, starteSpieltag, beendeSpieltag, startePokal, naechsteMinute, laufVorbei, beendePokal, meinSpiel, loeseStrafstoss, istPokal } from './spieltag.js';
+import { elferAufbauen, strafstossAufbauen, imPokal, pokalFaellig } from './pokal.js';
 import { exportText, importText } from './speicher.js';
 import { neuesElfer, wirSchiessen, dran, freie, entscheidend, ruhe, wackeln, fadenkreuz, gruen, flugziel, lage, fanglage, trifft, beruehrt, reichweiteSie, ankunft, reichweite, gegnerziel, spalte, schiesse, springe, gewonnen, SPALTEN } from './elfmeter.js';
 
@@ -75,4 +75,31 @@ export function elfmeterTests(ok) {
   const A = kopie(stand), B = kopie(stand); spiele(x, denkt, zufall(3)); const a = beendePokal(A, { tore: x.tore, folge: x.folge }), b = beendePokal(B);
   ok('Elfmeter: das selbst gespielte Ergebnis entscheidet, wer weiterkommt, ohne eigenes Spiel wird gewürfelt', a.gewonnen === gewonnen(x) && a.meins.elf.join() === x.tore.join() && imPokal(A) === gewonnen(x) && b.meins.elf[0] !== b.meins.elf[1] && !A.lauf);
   spieltagSpielen(A); ok('Elfmeter: danach läuft die Saison weiter', A.spieltag > stand.spieltag && importText(exportText(A)).ok);
+  strafstossTests(ok);
+}
+
+// Einzelner Elfmeter im laufenden Ligaspiel
+function strafstossTests(ok) {
+  const funde = [[], []], fehler = []; let spieleZahl = 0;
+  for (let k = 1; k < 90 && funde.some(f => f.length < 6); k++) {
+    const S = neuesSpiel(k, VEREINE.filter(v => v.stufe === k % 8)[k % 12].id); starteSpieltag(S); S.lauf.zufall = k * 7919;
+    const sp = meinSpiel(S), ich = sp.heim === S.eigen ? 0 : 1; spieleZahl++;
+    while (!laufVorbei(S)) { const vorher = S.lauf.elfer, e = naechsteMinute(S); if (vorher && S.lauf.elfer === vorher) fehler.push('nicht aufgelöst'); if (e.some(x => x.art === 'elfmeter') !== !!S.lauf.elfer || e.some(x => x.art === 'elfmeter' && x.spiel !== sp)) fehler.push('Ereignis'); if (S.lauf.elfer) funde[S.lauf.elfer.seite === ich ? 0 : 1].push(kopie(S)); }
+  }
+  ok('Elfmeter im Spiel: kommen für uns und gegen uns vor, nur in der eigenen Partie, und werden sonst von selbst entschieden', funde.every(f => f.length >= 6) && !fehler.length, [funde.map(f => f.length), fehler.slice(0, 3), spieleZahl]);
+  const [wir, sie] = funde.map(f => f[0]); if (!wir || !sie) return;
+  const p = strafstossAufbauen(wir), sp = meinSpiel(wir), x = p.ich;
+  ok('Elfmeter im Spiel: genau ein Schuss, Spielstand läuft mit, alte Elfmeter des Torwarts sind bekannt', wirSchiessen(p) && !wirSchiessen(strafstossAufbauen(sie)) && p.tore.join() === sp.tore.join() && p.verlauf.length === STRAFSTOSS.merkt && JSON.stringify(strafstossAufbauen(wir)) === JSON.stringify(p));
+  ok('Elfmeter im Spiel: nach dem Neuladen steht er noch aus, kaputte Angaben werden verworfen', importText(exportText(wir)).stand.lauf.elfer.seed === wir.lauf.elfer.seed && (() => { const K = kopie(wir); K.lauf.elfer.seite = 7; const e = importText(exportText(K)); return !e.stand?.lauf; })());
+  // Selbst geschossen: Tor, Schütze und Statistik passen
+  const A = kopie(wir), q = strafstossAufbauen(A), i = freie(q)[0]; let e = null; for (let n = 1; n < 40 && !e?.drin; n++) { const z = strafstossAufbauen(A); e = schiesse(z, i, { x: (n % 2 ? 1 : -1) * 0.8, y: 0.5 }, 0.76); if (e.drin && (!z.ende || z.tore[x] !== sp.tore[x] + 1)) e = null; A.lauf.elfer.seed++; }
+  const vor = meinSpiel(A).stat[x].schuesse, folge = loeseStrafstoss(A, e), a = meinSpiel(A), tor = a.tore_liste.at(-1);
+  ok('Elfmeter im Spiel: das eigene Tor zählt für den gewählten Schützen', e?.drin && folge[0].art === 'tor' && folge[0].selbst && a.tore[x] === sp.tore[x] + 1 && tor.id === q.wir.schuetzen[i].id && tor.name === q.wir.schuetzen[i].name && a.stat[x].schuesse === vor + 1 && !A.lauf.elfer && !loeseStrafstoss(A, e).length);
+  const B = kopie(sie), z = strafstossAufbauen(B), h = springe(z, { x: z.jetzt.ziel.x, y: z.jetzt.ziel.y }, 0), y = loeseStrafstoss(B, h), b = meinSpiel(B);
+  ok('Elfmeter im Spiel: gehalten oder vorbei ändert den Spielstand nicht', !h.drin && y[0].art === 'elferaus' && b.tore.join() === meinSpiel(sie).tore.join());
+  const auto = funde.flat().map(f => { const K = kopie(f), t = meinSpiel(K).tore.reduce((c, d) => c + d), w = loeseStrafstoss(K); return w.length === 1 && meinSpiel(K).tore.reduce((c, d) => c + d) - t === (w[0].art === 'tor' ? 1 : 0); });
+  ok('Elfmeter im Spiel: der Co-Trainer liefert immer genau ein Ergebnis', auto.every(Boolean));
+  const spaet = kopie(wir); spaet.lauf.elfer.minute = 85; meinSpiel(spaet).tore = [1, 1]; const klar = kopie(spaet); meinSpiel(klar).tore = [4, 0];
+  ok('Elfmeter im Spiel: spät und knapp zählen die Nerven, sonst nicht', entscheidend(strafstossAufbauen(spaet)) && !entscheidend(strafstossAufbauen(klar)));
+  beendeSpieltag(A); spieltagSpielen(A); ok('Elfmeter im Spiel: danach läuft die Saison weiter', !A.lauf && importText(exportText(A)).ok);
 }
