@@ -6,7 +6,7 @@ import { derbyLage, rivale } from '../kern/derby.js';
 import { eigenerVerein, euro, vereinsDaten } from '../kern/liga.js';
 import { staerke } from '../kern/spieler.js';
 import { talentSchaetzung } from '../kern/jugend.js';
-import { medien, briefSpieler, ereignisDaten, entscheide, wirkungText, spielText } from '../kern/medien.js';
+import { medien, briefSpieler, ereignisDaten, entscheide, wirkungText, spielText, hatNachspiel, wahlName } from '../kern/medien.js';
 import { eigenartName, eigenartSymbol } from '../ui/eigenart.js';
 import { talentBild } from '../ui/talentkopf.js';
 import { leuteBild, vorstandsBild } from './leute.js';
@@ -44,9 +44,15 @@ function briefe(sz) {
   const von = text(sz, x + 28, Y + 28, `${p.von}, Saison ${p.saison}`, 24, T.leise).setOrigin(0, 0.5);
   const titel = fett(sz, x + 28, Y + 46, p.titel, 36, T.text, { wordWrap: { width: b - 56 } });
   if (sz.filmLaeuft === p.nr) { sz.rein(von, titel); zeichneFilmrahmen(sz, x + 16, b - 32); return; }
-  const brief = text(sz, x + 28, Y + 60 + titel.height, p.text, 28, T.text2, { wordWrap: { width: p.film ? b - 56 : Math.min(640, b - 56) }, lineSpacing: 6 });
-  if (60 + titel.height + brief.height > platz) brief.setFontSize(schriftGroesse(24)).setLineSpacing(4);
-  if (60 + titel.height + brief.height > platz) { titel.setFontSize(schriftGroesse(28)); brief.setY(Y + 54 + titel.height); }
+  const rueckH = p.rueck ? 62 : 0; // Fortsetzung: Erinnerung an die eigene Antwort von damals
+  if (p.rueck) {
+    const ry = Y + 60 + titel.height;
+    sz.rein(sz.add.rectangle(x + 16, ry, b - 32, 52, F.grund, 0.45).setOrigin(0).setRounded(10), sz.add.rectangle(x + 16, ry, 5, 52, F.gelb).setOrigin(0));
+    sz.rein(fett(sz, x + 34, ry + 15, 'Was bisher geschah', 24, T.gelb).setOrigin(0, 0.5), passend(text(sz, x + 34, ry + 37, p.rueck, 24, T.text2).setOrigin(0, 0.5), b - 72));
+  }
+  const brief = text(sz, x + 28, Y + 60 + titel.height + rueckH, p.text, 28, T.text2, { wordWrap: { width: p.film || p.rueck ? b - 56 : Math.min(640, b - 56) }, lineSpacing: 6 });
+  if (60 + titel.height + rueckH + brief.height > platz) brief.setFontSize(schriftGroesse(24)).setLineSpacing(4);
+  if (!p.rueck && 60 + titel.height + brief.height > platz) { titel.setFontSize(schriftGroesse(28)); brief.setY(Y + 54 + titel.height); }
   sz.rein(von, titel, brief);
   if (p.laune) { // Brief vom Vorstand: sein Gesicht zeigt, wie er es meint
     const oben = brief.y + brief.height + 20, h = Math.min(U - 16 - oben, 340), bb = Math.min(b - 56, h * 16 / 9);
@@ -56,7 +62,7 @@ function briefe(sz) {
   if (kopf !== undefined || wer) { // Brief über einen Spieler: Porträt (Talente und Eigengewächse) und Steckbrief
     const oben = brief.y + brief.height + 20, g = Math.min(U - 16 - wahl.length * (hz + 8) - oben, 240), mitBild = kopf !== undefined && g > 90;
     if (mitBild) sz.rein(talentBild(sz, kopf, x + 28, oben, g, g));
-    if (wer) steckbrief(sz, wer, x + 28 + (mitBild ? g + 24 : 0), oben, R - 28);
+    if (wer) steckbrief(sz, wer, x + 28 + (mitBild ? g + 24 : 0), oben, R - 28, U - 12 - wahl.length * (hz + 8));
   }
   if (frage && ereignisDaten(medien(sz.stand).ereignis.id).derby) derbyVergleich(sz, x + 28, brief.y + brief.height + 20, R - 28);
   if (p.film) zeichneErgebnis(sz, p.film, x + 16, brief.y + brief.height + 14, b - 32);
@@ -81,7 +87,7 @@ function derbyVergleich(sz, x, y, rechts) {
 }
 // Steckbrief, solange die Entscheidung offen ist: links die wichtigsten Angaben, rechts die Werte seiner Position, darunter ein Vergleich.
 // Talente: geschätztes Talent und bester eigener Profi. Profis: Frische, Vertrag, Marktwert und wer ihn ersetzen könnte.
-function steckbrief(sz, { sp, talent }, x, y, rechts) {
+function steckbrief(sz, { sp, talent }, x, y, rechts, unten) {
   const st = sz.stand, v = eigenerVerein(st), mx = Math.max(x + 236, rechts - 330), elf = v.aufstellung.includes(sp.id), lw = talent ? 60 : 90;
   const angabe = (m, name, wert, farbe = T.text) => sz.rein(text(sz, x, m, name, 24, T.text2).setOrigin(0, 0.5), passend(text(sz, x + lw, m, wert, 24, farbe).setOrigin(0, 0.5), mx - 12 - x - lw));
   const kopf = sz.rein(passend(fett(sz, x, y + 12, `${POSITIONEN[sp.pos].name}, ${sp.alter} Jahre`, 28).setOrigin(0, 0.5), 200));
@@ -107,12 +113,12 @@ function steckbrief(sz, { sp, talent }, x, y, rechts) {
   });
   const andere = v.kader.filter(s => s.pos === sp.pos && s !== sp).sort((a, b) => staerke(b) - staerke(a)), einer = talent ? andere[0] : andere.find(s => !v.aufstellung.includes(s.id) && !s.verletzt && !s.sperre);
   const satz = einer ? `${talent ? 'Dein bester Profi auf der Position' : elf ? 'Dein bester Ersatz für ihn' : 'Außer ihm auf der Bank'}: ${einer.vorname} ${einer.name}, Stärke ${runde1(staerke(einer))}` : talent ? '' : 'Auf seiner Position hast du sonst keinen Ersatz.';
-  if (satz) sz.rein(passend(text(sz, x, y + (talent ? 116 : 144), satz, 24, einer ? T.text2 : T.gelb).setOrigin(0, 0.5), rechts - x));
+  if (satz && y + (talent ? 116 : 144) + 14 <= unten) sz.rein(passend(text(sz, x, y + (talent ? 116 : 144), satz, 24, einer ? T.text2 : T.gelb).setOrigin(0, 0.5), rechts - x));
 }
 // Knöpfe für die offene Entscheidung: Name und Wirkung.
 export function optionen(stand) {
   const e = ereignisDaten(medien(stand).ereignis.id);
-  return e.wahl.map((w, i) => ({ id: i, name: w.name, info: w.spiel ? spielText(stand, w.spiel) : wirkungText(stand, w.wirkung, w.wagnis) }));
+  return e.wahl.map((w, i) => ({ id: i, name: wahlName(stand, w), info: (w.spiel ? spielText(stand, w.spiel) : wirkungText(stand, w.wirkung, w.wagnis)) + (hatNachspiel(stand, e.id, i) ? ' · Nachspiel möglich' : '') }));
 }
 export function waehle(sz, id) {
   const sp = ereignisDaten(medien(sz.stand).ereignis?.id)?.wahl[id]?.spiel;

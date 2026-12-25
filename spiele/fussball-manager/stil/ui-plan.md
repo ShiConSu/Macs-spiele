@@ -56,3 +56,4 @@ Großer Bildschirm ist führend (seit 22.12.2026), das Handy bleibt bedienbar, a
 - 2026-12-24 · Charakter der Profis als silbernes Symbol, in Aufstellung und Transfermarkt mit Namen, die Wirkung in der Detailspalte und im Wechselfenster · die Entscheidung fällt dort, wo die Wirkung steht; Farbe bleibt für gut, schlecht und Achtung frei
 - 2026-12-24 · Kapitän: helle Binde mit C ersetzt in Listen das Trikot-Symbol, gewählt wird neben Formation und Ausrichtung · wer die Binde trägt, steht immer in der Elf
 - 2026-12-24 · Rivale mit roter Flamme in Tabelle und Spielplan, Derby in Gelb in der Zentrale, Vergleich beider Vereine direkt im Derbybrief · alles für die Antwort steht dort, wo man antwortet
+- 2026-12-25 · Fortsetzungsbriefe zeigen oben einen gelb markierten Kasten „Was bisher geschah“ mit Spieltag, Brief und eigener Antwort; Antworten mit Folgen tragen „Nachspiel möglich“ · man muss sich nichts merken und weiß vorher, dass die Wahl zählt

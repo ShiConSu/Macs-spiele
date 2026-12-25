@@ -11,7 +11,8 @@ import { ausbauDef, baustelle, naechsteStufe, ausbauFertig, gesperrt } from './v
 import { launeAendern, offenePlaetze } from './sponsoren.js';
 import { karriere } from './karriere.js';
 import { DERBY, DERBY_SCHLAGZEILEN } from '../daten/derby.js';
-import { derbySteht, istDerby, briefWerte, derbyAntwort } from './derby.js';
+import { derbySteht, istDerby, briefWerte, derbyAntwort, rivale } from './derby.js';
+import { GESCHICHTEN } from '../daten/fortsetzungen.js';
 import { zufall } from './zufall.js';
 import { jugend, eigenheit, trainingsMonate, verkaufeTalent, talentAbloese } from './jugend.js';
 
@@ -36,10 +37,12 @@ export function briefSpieler(stand) {
   return sp ? { sp, talent: !!e.talent } : null;
 }
 function spielerName(stand, id) { const s = eigenerVerein(stand).kader.find(x => x.id === id); return s ? s.name : 'ein Spieler'; }
-function werteFuer(stand, e, spielerId) {
+// Name einer Antwort der offenen Entscheidung, mit eingesetztem Spielernamen
+export const wahlName = (stand, w) => { const o = medien(stand).ereignis; return fuelle(w.name, werteFuer(stand, ereignisDaten(o.id), o.spieler, o.wer)); };
+function werteFuer(stand, e, spielerId, wer) {
   const t = e.talent ? talentVon(stand, spielerId) : null;
   const n = naechstesSpiel(stand), erstesGeld = e.wahl.map(w => geldVon(stand, w.wirkung)).find(x => x) ?? 0;
-  return { ...(t ? { talent: `${t.vorname} ${t.name}`, abloese: euro(talentAbloese(stand, t)) } : {}), spieler: spielerName(stand, spielerId), verein: vereinsDaten(stand.eigen).name, ...(e.derby ? briefWerte(stand) : {}), gegner: n ? vereinsDaten(n.gegner).name : 'dem Gegner', geld: euro(Math.abs(erstesGeld)), sponsor: stand.verein?.sponsoren?.haupt?.name ?? 'Unser Hauptsponsor' };
+  return { ...(t ? { talent: `${t.vorname} ${t.name}`, abloese: euro(talentAbloese(stand, t)) } : {}), spieler: spielerName(stand, spielerId), verein: vereinsDaten(stand.eigen).name, wer: wer || spielerName(stand, spielerId), ...(e.derby ? briefWerte(stand) : {}), ...(e.fortsetzung ? { rivale: rivale(stand) ? vereinsDaten(rivale(stand)).name : 'der Nachbarverein' } : {}), gegner: n ? vereinsDaten(n.gegner).name : 'dem Gegner', geld: euro(Math.abs(erstesGeld)), sponsor: stand.verein?.sponsoren?.haupt?.name ?? 'Unser Hauptsponsor' };
 }
 
 // Wirkung als kurzer Text für die Knöpfe, z. B. „−400 €, Fans +1“.
@@ -143,7 +146,7 @@ const talentKandidaten = (stand, e) => [...jugend(stand).spieler].sort((a, b) =>
   .slice(0, e.talent === 'stark' ? 2 : undefined).filter(s => !e.art || eigenheit(s)?.id === e.art);
 function moeglich(stand, e) {
   const n = naechstesSpiel(stand);
-  if (medien(stand).gesehen.includes(e.id) && !e.sonder && !e.presse && !e.derby) return false;
+  if (medien(stand).gesehen.includes(e.id) && !e.sonder && !e.presse && !e.derby && !e.fortsetzung) return false;
   if (e.derby && !derbySteht(stand)) return false;
   if (e.sponsor && !stand.verein?.sponsoren?.haupt) return false;
   if (e.talent && !talentKandidaten(stand, e).length) return false;
@@ -157,27 +160,29 @@ function moeglich(stand, e) {
   if (e.nur === 'keller') return stand.spieltag >= 3 && platz(stand) >= ligaIds(stand).length - 1;
   return true;
 }
-// id: genau dieses Ereignis. nurTalent: ein Brief über ein Talent.
-export function neuesEreignis(stand, r, id, nurTalent = false) {
+// id: genau dieses Ereignis. nurTalent: ein Brief über ein Talent. faden: die Geschichte, die mit diesem Brief weitergeht.
+export function neuesEreignis(stand, r, id, nurTalent = false, faden = null) {
   const m = medien(stand);
   if (m.ereignis || karriere(stand).entlassen || saisonVorbei(stand)) return null;
   // Sonderereignisse nur auf Bestellung (nach einem Erfolg), Krisen nur an ihrem Termin, nie zufällig
-  const liste = EREIGNISSE.filter(e => (id ? e.id === id : nurTalent ? !!e.talent : !e.sonder && !e.krise && !e.presse && !e.talent && !e.derby) && moeglich(stand, e));
+  const liste = EREIGNISSE.filter(e => (id ? e.id === id : nurTalent ? !!e.talent && !e.fortsetzung : !e.fortsetzung && !e.sonder && !e.krise && !e.presse && !e.talent && !e.derby) && moeglich(stand, e));
   if (!liste.length) return null;
-  const e = r.wahl(liste);
+  // Briefe, aus denen eine neue Geschichte werden kann, kommen öfter
+  const e = r.wahl(liste.flatMap(x => Array(!id && x.wahl.some((_, i) => hatNachspiel(stand, x.id, i)) ? MEDIEN.geschichteOefter : 1).fill(x)));
   // Bei „verletzt“ geht es um einen Verletzten, sonst um einen der sechs Besten
   // Bei „kanone“ der eigene Torjäger
   const kader = eigenerVerein(stand).kader, tore = s => stand.statistik?.[s.id]?.[1] ?? 0;
   const kandidaten = e.talent ? talentKandidaten(stand, e) : e.nur === 'verletzt' ? kader.filter(s => s.verletzt >= 2)
     : e.wer === 'torjaeger' ? kader.slice().sort((a, b) => tore(b) - tore(a)).slice(0, 1)
     : kader.filter(s => !s.verletzt).sort((a, b) => staerke(b) - staerke(a)).slice(0, 6);
-  const spieler = kandidaten.length ? r.wahl(kandidaten).id : 0, w = werteFuer(stand, e, spieler);
+  const spieler = faden ? faden.spieler : kandidaten.length ? r.wahl(kandidaten).id : 0, w = werteFuer(stand, e, spieler, faden?.wer);
   if (e.presse) { w.frage = pressefrage(stand, r); m.presseZuletzt = stand.spieltag; }
   const standard = e.wahl[e.standard];
-  const nr = post(stand, e.presse ? r.wahl(PRESSE_MEDIEN) : e.sponsor ? w.sponsor : e.talent ? 'Jugendtrainer' : 'Manager-Assistent', fuelle(e.titel, w), `${fuelle(e.text, w)} Entscheiden Sie bis zum Anpfiff, sonst gilt: ${standard.name}.`);
+  const nr = post(stand, e.von ? e.von : e.presse ? r.wahl(PRESSE_MEDIEN) : e.sponsor ? w.sponsor : e.talent ? 'Jugendtrainer' : 'Manager-Assistent', fuelle(e.titel, w), `${fuelle(e.text, w)} Entscheiden Sie bis zum Anpfiff, sonst gilt: ${fuelle(standard.name, w)}.`);
   if (e.talent) postVon(stand, nr).kopf = talentVon(stand, spieler).kopf; // sein Porträt steht im Brief
-  m.ereignis = { nr, id: e.id, spieler };
-  if (!m.gesehen.includes(e.id)) m.gesehen.push(e.id);
+  if (faden) postVon(stand, nr).rueck = faden.rueck; // Erinnerung an die eigene Entscheidung von damals
+  m.ereignis = { nr, id: e.id, spieler, ...(faden ? { wer: faden.wer } : {}) };
+  if (!e.fortsetzung && !m.gesehen.includes(e.id)) m.gesehen.push(e.id);
   return m.ereignis;
 }
 // ausgang: Ergebnis des Mini-Games ('held', 'glimpflich', 'abgebrannt'), nur bei Wahlen mit spiel. bilanz { anteil, zahlen, titel? } landet im Brief, titel in der Zeitung.
@@ -189,7 +194,7 @@ export function entscheide(stand, wahl, automatisch = false, ausgang = '', bilan
   if (!w) return { ok: false, grund: 'Diese Wahl gibt es nicht' };
   const sp = w.spiel && AUSGAENGE.includes(ausgang) ? w.spiel[ausgang] : null;
   if (w.spiel && !sp) return { ok: false, grund: 'Erst das Mini-Game spielen', spiel: w.spiel.szene };
-  const vor = lage(stand), werte = werteFuer(stand, e, o.spieler); // vor der Wirkung: Ein verkauftes Talent ist danach weg
+  const vor = lage(stand), werte = werteFuer(stand, e, o.spieler, o.wer); // vor der Wirkung: Ein verkauftes Talent ist danach weg
   wirkeAus(stand, w.wirkung, o.spieler);
   // Wagnis: Ausgang mit festem Zufall aus Spielstand, Spieltag und Ereignis (Neuladen ändert nichts)
   let text = w.folge, titel = w.schlagzeile, geklappt = null;
@@ -201,12 +206,52 @@ export function entscheide(stand, wahl, automatisch = false, ausgang = '', bilan
     text = `${w.folge} ${geklappt ? w.wagnis.folgeGut : w.wagnis.folgeSchlecht}`;
     titel = geklappt ? w.wagnis.schlagzeileGut : w.wagnis.schlagzeileSchlecht;
   }
-  const folge = fuelle(text, werte), p = postVon(stand, o.nr);
-  if (p) p.text = `${p.text.replace(/ Entscheiden Sie bis zum Anpfiff.*$/, '')} ${automatisch ? 'Keine Entscheidung, also' : 'Entschieden'}: ${w.name}. ${folge}`.slice(0, 1000);
+  const name = fuelle(w.name, werte), weiter = spinneFaden(stand, e, wahl, sp ? ausgang : geklappt === null ? '' : geklappt ? 'gut' : 'schlecht', o.spieler, werte);
+  const folge = fuelle(text, werte) + (weiter ? ' Fortsetzung folgt.' : ''), p = postVon(stand, o.nr);
+  if (p) p.text = `${p.text.replace(/ Entscheiden Sie bis zum Anpfiff.*$/, '')} ${automatisch ? 'Keine Entscheidung, also' : 'Entschieden'}: ${name}. ${folge}`.slice(0, 1000);
   if (p && sp && bilanz) p.film = { krise: e.id, art: ausgang, anteil: bilanz.anteil, zahlen: [...bilanz.zahlen], vor, nach: lage(stand) };
   if (titel) schlagzeile(stand, fuelle(titel, werte), { thema: sp ? `${e.id}_${ausgang}` : e.id });
   m.ereignis = null;
-  return { ok: true, folge, wahl: w.name, geklappt };
+  return { ok: true, folge, wahl: name, geklappt };
+}
+
+// ---------- Briefe mit Fortsetzung (daten/fortsetzungen.js) ----------
+// m.faeden: Geschichten, die noch weitergehen: { brief, sonst?, wenn?, rest (Spieltage bis zum Brief, negativ = überfällig), spieler, wer, rueck }.
+// m.erzaehlt: Kennung → Saison, in der die Fortsetzung zuletzt kam.
+const erzaehltVorKurzem = (stand, id) => stand.saison - (medien(stand).erzaehlt?.[id] ?? -99) < MEDIEN.geschichtePause;
+const offeneGeschichte = (stand, g) => !!g && !erzaehltVorKurzem(stand, g.brief) && !(medien(stand).faeden ?? []).some(f => f.brief === g.brief);
+// Kann diese Antwort ein Nachspiel haben? Für den Hinweis auf dem Knopf.
+export const hatNachspiel = (stand, id, wahl) => (medien(stand).faeden ?? []).length < MEDIEN.geschichtenMax && ['', '/gut', '/schlecht', ...AUSGAENGE.map(x => '/' + x)].some(x => offeneGeschichte(stand, GESCHICHTEN[`${id}/${wahl}${x}`]));
+function spinneFaden(stand, e, wahl, ausgang, spieler, werte) {
+  const m = medien(stand), k = `${e.id}/${wahl}`, g = GESCHICHTEN[`${k}/${ausgang}`] ?? GESCHICHTEN[k];
+  if (!offeneGeschichte(stand, g) || (m.faeden ??= []).length >= MEDIEN.geschichtenMax) return false;
+  const w = e.wahl[wahl].name;
+  m.faeden.push({ brief: g.brief, ...(g.wenn ? { wenn: g.wenn, sonst: g.sonst } : {}), rest: g.nach, spieler, wer: e.talent ? werte.talent : werte.wer, rueck: fuelle(`${stand.spieltag + 1}. Spieltag ${stand.saison}, „${e.titel}“. Ihre Antwort: ${w}`, werte).slice(0, 200) });
+  return true;
+}
+const LAGE = { sieg: stand => serie(stand) > 0, gerettet: stand => platz(stand) < ligaIds(stand).length - 1 };
+// Ist der Spieler oder das Talent aus dem ersten Brief noch da?
+function nochDa(stand, e, id) {
+  if (e.talent) return !!talentVon(stand, id);
+  return !JSON.stringify(e).includes('{spieler}') || eigenerVerein(stand).kader.some(s => s.id === id);
+}
+// Nach jedem Spieltag: Alle Geschichten rücken einen Tag weiter.
+export function faedenWeiter(stand) {
+  const m = medien(stand); if (!m.faeden) return;
+  for (const f of m.faeden) f.rest--;
+  m.faeden = m.faeden.filter(f => f.rest > -MEDIEN.geschichteWarten);
+}
+// Die am längsten fällige Geschichte bekommt ihren Brief.
+export function faedenBrief(stand, r) {
+  const m = medien(stand);
+  for (const f of [...(m.faeden ?? [])].sort((a, b) => a.rest - b.rest)) {
+    if (m.ereignis || f.rest > 0) return;
+    const id = f.wenn && !LAGE[f.wenn](stand) ? f.sonst : f.brief, e = ereignisDaten(id);
+    if (!nochDa(stand, e, f.spieler)) { m.faeden = m.faeden.filter(x => x !== f); continue; }
+    if (!neuesEreignis(stand, r, id, false, f)) continue; // passt gerade nicht, wartet noch
+    m.faeden = m.faeden.filter(x => x !== f);
+    (m.erzaehlt ??= {})[f.brief] = stand.saison;
+  }
 }
 
 // ---------- Pressekonferenz ----------
@@ -273,6 +318,7 @@ export function nachDemSpiel(stand, sp, r) {
 }
 // Neue Ereignisse und Pressekonferenzen fürs nächste Spiel (ganz am Ende des Spieltags).
 export function neueMedienFragen(stand, r) {
+  faedenWeiter(stand);
   if (saisonVorbei(stand) || karriere(stand).entlassen) return;
   const m = medien(stand);
   derbyBrief(stand, r); // ist an den Spieltag gebunden, darum zuerst
@@ -280,6 +326,7 @@ export function neueMedienFragen(stand, r) {
   while (m.warte?.length && !m.ereignis) neuesEreignis(stand, r, m.warte.shift());
   // Fällige Krise (passt sie gerade nicht, kommt sie am nächsten passenden Spieltag)
   for (const k of krisenTermine(stand)) if (!m.ereignis && stand.spieltag >= k.tag) neuesEreignis(stand, r, k.id);
+  faedenBrief(stand, r); // Fortsetzungen gehen vor neuen Geschichten
   if (!m.ereignis && talentTermine(stand).includes(stand.spieltag)) neuesEreignis(stand, r, '', true);
   if (!m.ereignis && presseFaellig(stand)) neuesEreignis(stand, r, 'phrasenschwein');
   const wurf = r.zahl(); // immer würfeln, damit die Zufallsfolge gleich bleibt
@@ -299,6 +346,7 @@ export function torjaeger(stand) {
 export function medienNeueSaison(stand, vereinswechsel = false) {
   const m = medien(stand);
   if (vereinswechsel || !Array.isArray(m.warte)) m.warte = [];
+  if (vereinswechsel) m.faeden = []; // Die alten Geschichten bleiben beim alten Verein
   m.ereignis = null; m.moral = 1; m.gesehen = []; delete m.fuehrer; m.presseZuletzt = -99; m.presseFrage = '';
 }
 // Zum Saisonstart: ein bestelltes Sonderereignis (z. B. Meisterfeier) gleich zustellen.
