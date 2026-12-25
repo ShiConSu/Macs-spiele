@@ -74,6 +74,18 @@ export function fortsetzungTests(ok) {
   const N = neuesSpiel(5105); medien(N).ereignis = null; const ne = neuesEreignis(N, zufall(2), 'streit'), nn = eigenerVerein(N).kader.find(s => s.id === ne.spieler).name;
   ok('Ereignis: Antworten nennen den Spieler beim Namen', wahlName(N, ereignisDaten('streit').wahl[1]) === `${nn} bestrafen` && entscheide(N, 1).wahl === `${nn} bestrafen`);
   // Nie als Zufall
+  {
+  // Abwechslung über Saisons: Ungesehenes zuerst, danach das Älteste, auch nach dem Laden und bei alten Spielständen
+  const A = neuesSpiel(9750), frei = X => { medien(X).ereignis = null; medien(X).gesehen = []; }, ziehe = (X, i) => { frei(X); return neuesEreignis(X, zufall(i))?.id; };
+  const reihe = Array.from({ length: 25 }, (_, i) => ziehe(A, i));
+  ok('Abwechslung: 25 Briefe über Saisongrenzen hinweg, keiner doppelt', new Set(reihe).size === 25 && !reihe.includes(undefined), reihe);
+  const erste = reihe[0]; medien(A).zuletzt = Object.fromEntries(EREIGNISSE.map(e => [e.id, A.saison])); medien(A).zuletzt[erste] = A.saison - 3; frei(A);
+  const geladen = importText(exportText(A)).stand;
+  ok('Abwechslung: sind alle gesehen, kommt der älteste zuerst, auch nach dem Laden', ziehe(geladen, 1) === erste, medien(geladen).zuletzt?.[erste]);
+  frei(A); medien(A).zuletzt = { quatsch: A.saison, [erste]: 'x', lied: A.saison }; ok('Abwechslung: falsche Angaben im Spielstand fallen weg', JSON.stringify(medien(importText(exportText(A)).stand).zuletzt) === JSON.stringify({ lied: A.saison }));
+  frei(A); delete medien(A).zuletzt; medien(A).zeitung = [{ saison: A.saison - 1, spieltag: 3, titel: 'x', thema: 'lied' }, { saison: A.saison, spieltag: 1, titel: 'y', thema: 'steuerpruefer_held' }]; medien(A).gesehen = ['hund']; const alt = importText(exportText(A)).stand; neuesEreignis(alt, zufall(2));
+  ok('Abwechslung: alte Spielstände lernen aus Zeitung und laufender Saison', medien(alt).zuletzt.lied === A.saison - 1 && medien(alt).zuletzt.steuerpruefer === A.saison && medien(alt).zuletzt.hund === A.saison, medien(alt).zuletzt);
+  }
   const Z = kopie(V); ok('Fortsetzung: kommt nie zufällig, auch nicht als Talentbrief', Array.from({ length: 200 }, (_, i) => { const X = kopie(Z); medien(X).ereignis = null; medien(X).gesehen = []; return neuesEreignis(X, zufall(i), '', i % 2 === 1)?.id; }).every(id => !id || !ereignisDaten(id).fortsetzung));
   // Jeder Brief lässt sich zustellen und beantworten, Texte bleiben ohne offene Platzhalter und kurz genug
   const fehler = []; const st = eigenerVerein(V).kader[3].id;

@@ -36,6 +36,7 @@ export function nachwuchsTests(ok) {
 
   // Briefe
   ok('Talentbriefe: eigene Kennungen, Eigenheit gibt es, Platzhalter bekannt', new Set(EREIGNISSE.map(e => e.id)).size === EREIGNISSE.length && TALENTBRIEFE.every(e => (!e.art || kopf(e.art) >= 0) && (JSON.stringify(e).match(/\{\w+\}/g) ?? []).every(p => ['{talent}', '{abloese}'].includes(p))));
+  ok('Talentbriefe: höchstens drei Antworten, keine Gedankenstriche, genug für vier Saisons', TALENTBRIEFE.length >= 24 && TALENTBRIEFE.every(e => e.wahl.length <= 3 && e.standard < e.wahl.length && !/[–—]/.test(JSON.stringify(e))));
   let texte = true, saetze = '';
   for (const e of TALENTBRIEFE) for (let w = 0; w < e.wahl.length; w++) {
     const S = neuesSpiel(5103); S.kasse = 1e6; if (e.art) jugend(S).spieler[0].kopf = kopf(e.art);
