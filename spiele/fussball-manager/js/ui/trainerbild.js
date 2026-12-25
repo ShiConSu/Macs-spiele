@@ -5,7 +5,7 @@ import { spielsymbol } from './symbole.js';
 import { trainerTyp } from '../kern/trainer.js';
 
 export const trainerTextur = id => 'trainer_' + id;
-export const buestenTextur = id => `trainer_${id}_frei`;
+export const buestenTextur = (id, laune = '') => `trainer_${id}_frei${laune && '_' + laune}`; // laune: '', 'jubel' oder 'aerger'
 const hex = f => '#' + f.toString(16).padStart(6, '0');
 // Einmal gezeichnete Fläche als Bild, x/y = links oben. male(c, b, h) rechnet in Spielpixeln.
 function gemalt(s, name, x, y, b, h, male) {
@@ -42,12 +42,13 @@ export function trainerMedaillon(s, id, x, y, d, { alt = false } = {}) {
   })];
   return q ? o : [...o, ersatz(s, t, x, y, d * 0.5)];
 }
-// Freigestellte Büste, steht mit der Unterkante auf y. x = Mitte, b = Breite, hoch = größte Höhe.
-export function trainerBueste(s, id, x, y, b, hoch = Infinity) {
-  const q = quelle(s, buestenTextur(id));
+// Freigestellte Büste, steht mit der Unterkante auf y. x = Mitte, b = Breite, hoch = größte Höhe, laune = Jubel oder Ärger.
+export function trainerBueste(s, id, x, y, b, hoch = Infinity, laune = '') {
+  if (laune && !quelle(s, buestenTextur(id, laune))) laune = ''; // Bild fehlt: das normale Gesicht
+  const q = quelle(s, buestenTextur(id, laune));
   if (!q) { const t = trainerTyp(id); return [s.add.circle(x, y - b / 2, b * 0.4, t.farbe), ersatz(s, t, x, y - b / 2, b * 0.4)]; }
   const h = Math.round(Math.min(hoch, b * q.height / q.width)), w = Math.round(h * q.width / q.height);
-  return [gemalt(s, `trainerbueste-${id}-${w}`, x, y, w, h, c => c.drawImage(q, 0, 0, w, h)).setOrigin(0.5, 1)];
+  return [gemalt(s, `trainerbueste-${id}-${laune}-${w}`, x, y, w, h, c => c.drawImage(q, 0, 0, w, h)).setOrigin(0.5, 1)];
 }
 // Bühne in der Farbe des Typs mit Scheinwerferlicht, darauf die Büste. Ist die Büste höher als die Bühne, ragt der Kopf oben heraus.
 export function trainerBuehne(s, id, x, y, b, h, breite, r = 12) {

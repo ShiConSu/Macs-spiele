@@ -46,7 +46,7 @@ export class Titel extends Phaser.Scene {
       if (p) {
         const lage = p.vollendet ? 'Karriere vollendet' : p.spieltag >= p.spieltage ? 'Saison beendet' : p.laeuft !== null ? `Spieltag ${p.spieltag + 1} läuft (${p.laeuft}. Minute)` : `Spieltag ${p.spieltag + 1} von ${p.spieltage}` + (p.platz ? `, Platz ${p.platz}` : '');
         g.add([passend(zahl(this, x + 24, y + 80, p.verein, 36).setOrigin(0, 0.5), b - (p.trainer ? 176 : 48)), text(this, x + 24, y + 126, `Saison ${p.saison}`, 28, T.text2).setOrigin(0, 0.5), passend(text(this, x + 24, y + 164, lage, 28, p.vollendet ? T.gelb : T.text2).setOrigin(0, 0.5), b - (p.trainer ? 176 : 48))]);
-        if (p.trainer) g.add(trainerBueste(this, p.trainer.id, x + b - 86, y + 224, 124));
+        if (p.trainer) g.add(trainerBueste(this, p.trainer.id, x + b - 86, y + 224, 124, Infinity, p.vollendet ? 'jubel' : ''));
         if (p.vollendet) g.add(this.add.image(x + b - (p.trainer ? 184 : 54), y + (p.trainer ? 176 : 112), 'feier_grillplatte').setDisplaySize(p.trainer ? 74 : 86, p.trainer ? 86 : 100));
         const wirklich = this.loeschWunsch === nr;
         g.add(knopf(this, m, y + 248, b - 48, 48, wirklich ? 'Wirklich löschen?' : 'Löschen', () => this.loesche(nr), { farbe: wirklich ? K.gefahr : K.flaeche }));

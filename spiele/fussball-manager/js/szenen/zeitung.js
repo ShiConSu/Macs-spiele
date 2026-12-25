@@ -63,9 +63,9 @@ function pressefoto(sz, c, w, h, name) {
   c.imageSmoothingQuality = 'high'; c.drawImage(q, (w - q.width * m) / 2, h * 0.05, q.width * m, q.height * m);
 }
 // Welches Bild gehört zu einer Meldung? Porträt, Ergebnisbild eines Mini-Games oder kleines Motiv; sonst null
-function meldungsbild(sz, m) {
+function meldungsbild(sz, m, art) {
   if (m.kopf !== undefined) return talentName(m.kopf);
-  if (ueberTrainer(sz, m)) return buestenTextur(sz.stand.trainer.typ);
+  if (ueberTrainer(sz, m)) { const id = sz.stand.trainer.typ, mit = buestenTextur(id, { kantersieg: 'jubel', sieg: 'jubel', niederlage: 'aerger', debakel: 'aerger' }[art]); return sz.textures.exists(mit) ? mit : buestenTextur(id); }
   const krise = `ergebnis_${m.thema}_${krisenOrt(stufeVon(sz.stand))}`, teil = MELDUNGSBILD[m.thema?.split('_')[0]];
   if (m.thema && sz.textures.exists(krise)) return krise;
   return teil && sz.textures.exists('zeitungsteile') ? ['zeitungsteile', teil] : null;
@@ -149,7 +149,7 @@ function zeichneSeite(sz) {
   const wer = m => m.kopf !== undefined || ueberTrainer(sz, m);
   const meldungen = a.meldungen.slice(1).sort((p, q) => wer(q) - wer(p)).slice(0, 2);
   meldungen.forEach((m, i) => {
-    const quelle = meldungsbild(sz, m), club = m.club && vereinsDaten(m.club), bb = quelle ? 96 : club ? 56 : 0;
+    const quelle = meldungsbild(sz, m, art.art), club = m.club && vereinsDaten(m.club), bb = quelle ? 96 : club ? 56 : 0;
     const t = titelSatz(sz, rx + (bb ? bb + 12 : 0), y - 3, m.titel, 18, { wordWrap: { width: rb - (bb ? bb + 12 : 0) }, lineSpacing: -3 }), h = Math.max(t.height, quelle ? 72 : club ? 56 : 0);
     if (quelle) { druck(sz, 'zeitungsmeldung' + i, rx, y, 96, 72, String(quelle), (c, w, hh) => { c.fillStyle = '#d9e3cf'; c.fillRect(0, 0, w, hh); if (ueberTrainer(sz, m)) return pressefoto(sz, c, w, hh, quelle); ausschnitt(sz, c, w, hh, quelle, 0, 0.3); }); g.lineStyle(1, 0x1d1a14, 0.8).strokeRect(rx, y, 96, 72); }
     else if (club) sz.rein(wappen(sz, rx + 27, y + 27, club, 48));
