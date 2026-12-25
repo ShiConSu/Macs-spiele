@@ -1,7 +1,7 @@
 // Zentrale: der Startbildschirm im Büro. Links das nächste Spiel, rechts was vorher zu tun ist und die Tabelle.
 // Alle Funktionen bekommen die Büro-Szene (sz) und zeichnen in deren Inhaltsbereich.
 import { text, fett, zahl, knopf, hauptknopf, tafel, zeile, wappen, formZeile, passend, spielsymbol, INHALT, KNOPF_H, runde1, T, F, K, kachel } from '../ui.js';
-import { BRIEFE_JE_SEITE } from './post.js';
+import { BRIEFE_JE_SEITE, postListe } from './post.js';
 import { arenaTextur } from '../ui/arena.js';
 import { comicTextur } from '../ui/dorfplatz.js';
 import { comicOrt, maleAusschnitt } from '../ui/comicstadion.js';
@@ -12,6 +12,7 @@ import { vereinsDaten, eigenerVerein, tabelleSortiert, platz, naechstesSpiel, sa
 import { pokalFaellig, imPokal, rundenName } from '../kern/pokal.js';
 import { rivalenName } from './ligen.js';
 import { derbySteht, derbys, bilanz } from '../kern/derby.js';
+import { medien } from '../kern/medien.js';
 import { festJetzt } from '../kern/feiern.js';
 import { festfarben, wimpelkette } from '../ui/fest.js';
 import { aufgaben, formVon, mannschaftsteile, rotiere } from '../kern/zentrale.js';
@@ -87,7 +88,6 @@ function staerken(sz, heim, gast) {
   });
 }
 
-const briefSeite = (post, i) => Math.floor(Math.max(0, i) / BRIEFE_JE_SEITE); // so viele Briefe je Seite wie in post.js
 // ---------- Rechts: Aufgaben und Tabelle ----------
 export function erledige(sz, a) {
   const [bereich, ansicht, nr] = a.ziel;
@@ -96,8 +96,10 @@ export function erledige(sz, a) {
     sz.meldung = `${n} Spieler gewechselt. So geht die Elf ins Spiel.`;
     return sz.zeige('Aufstellung');
   }
-  if (nr) { sz.postOffen = nr; sz.seite.post = briefSeite(sz.stand.post, sz.stand.post.findIndex(p => p.nr === nr)); }
-  else if (a.id === 'post') { const i = sz.stand.post.findIndex(p => !p.gelesen); sz.postOffen = sz.stand.post[i].nr; sz.seite.post = briefSeite(sz.stand.post, i); }
+  if (nr || a.id === 'post') { // den passenden Brief oder Wochenbericht aufschlagen
+    const l = postListe(sz.stand, ansicht), i = l.findIndex(p => (nr ? p.nr === nr : !p.gelesen && p.nr !== medien(sz.stand).ereignis?.nr));
+    if (i >= 0) { sz[ansicht === 'berichte' ? 'berichtOffen' : 'postOffen'] = l[i].nr; sz.seite[ansicht === 'berichte' ? 'berichte' : 'post'] = Math.floor(i / BRIEFE_JE_SEITE); }
+  }
   sz.gehe(bereich, ansicht);
 }
 function vorDemSpiel(sz) {

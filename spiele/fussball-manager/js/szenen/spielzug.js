@@ -1,7 +1,7 @@
 // Minispiel „Der letzte Pass“ im Spieltag: Angebot, Szene von oben, Ergebnis zurück in den Ticker. Regeln in kern/spielzug.js. sz ist die Szene Spiel.
 import { text, fett, zahl, knopf, hauptknopf, tafel, abdunkeln, ton, spielsymbol, T, F, K } from '../ui.js';
 import { BREITE } from '../daten.js';
-import { ZUG, ZUGTEXTE } from '../daten/spielzuege.js';
+import { ZUG, ZUGTEXTE, STAERKEN, ROLLEN } from '../daten/spielzuege.js';
 import { fuelleSatz } from '../kern/ticker.js';
 import { vereinsDaten } from '../kern/liga.js';
 import { minutenText, szeneAufbauen, szeneBeginnen, loeseSzene } from '../kern/spieltag.js';
@@ -19,7 +19,7 @@ export function bieteSzeneAn(sz, danach = () => sz.nachMinute()) {
   const f = sz.oeffneFenster([abdunkeln(sz, null, 0.6), tafel(sz, x, y, b, h).setInteractive()]);
   const grund = text(sz, x + 32, y + 76, p.grund, 28, T.text, umbruch), wunsch = fett(sz, x + 32, grund.y + grund.height + 18, `${p.kapitaen || 'Dein Kapitän'} schaut zur Bank. Einstudiert ist: „${p.name}“.`, 28, T.gelb, umbruch);
   f.add([zahl(sz, x + 32, y + 42, p.moment, 36, T.akzent).setOrigin(0, 0.5), text(sz, x + b - 32, y + 42, `${minutenText(l)}. Minute, ${sz.sp.tore[0]} : ${sz.sp.tore[1]}`, 28, T.text2).setOrigin(1, 0.5), grund, wunsch,
-    text(sz, x + 32, wunsch.y + wunsch.height + 18, 'Du planst Zug um Zug, die Zeit steht. Rote Pfeile zeigen dir vorher, wohin die Gegner laufen.', 28, T.text2, umbruch),
+    text(sz, x + 32, wunsch.y + wunsch.height + 18, 'Du planst Zug um Zug, die Zeit steht. Rote Pfeile zeigen dir vorher, wohin die Gegner laufen. Was wer kann, steht unter „Regeln“.', 28, T.text2, umbruch),
     hauptknopf(sz, x + 32 + 155, y + 336, 310, 48, 'Ansage machen', () => { szeneBeginnen(sz.stand); sz.sichern(); spiele(sz, p, zurueck); }),
     knopf(sz, x + b - 32 - 155, y + 336, 310, 48, 'Co-Trainer macht das', () => zurueck(null), { farbe: K.flaeche }),
     text(sz, x + b / 2, y + 384, 'Abschalten kannst du das unten mit „Szenen an“.', 24, T.leise).setOrigin(0.5)]);
@@ -70,34 +70,45 @@ function spiele(sz, p, zurueck) {
   const ansage = fett(sz, BREITE / 2, 34, '', 28, T.gelb).setOrigin(0.5), runde = text(sz, BREITE - PX, 34, '', 28, T.text2).setOrigin(1, 0.5), felder = sz.add.graphics(), linien = sz.add.graphics(); f.add([ansage, runde, felder, linien]);
   const setze = (o, q) => { o.setPosition(FX(q.c), FY(q.r)); return o; }, sie = p.sie.map((q, i) => setze(figur(sz, fs, HAAR[(i * 3 + 1) % 5]), q)), keeper = figur(sz, ft, HAAR[1]).setPosition(X(LAENGE - 1.2), Y(BREIT / 2)), wir = p.wir.map((q, i) => setze(figur(sz, fw, HAAR[i % 5], true), q));
   sie.forEach(o => { o.blick = Math.PI; }); keeper.blick = Math.PI;
-  const namen = p.wir.map(s => fett(sz, 0, 0, s.name, 24, T.text, strich).setOrigin(0.5, 0)), neuer = p.neu >= 0 ? fett(sz, 0, 0, `Neu: ${p.sie[p.neu].name}`, 24, T.gelb, strich).setOrigin(0.5, 0) : null;
+  const namen = p.wir.map(s => fett(sz, 0, 0, s.name, 24, T.text, strich).setOrigin(0.5, 0)), koennen = p.wir.map(w => fett(sz, 0, 0, STAERKEN.find(x => x.id === w.staerke)?.name ?? '', 24, T.gelb, strich).setOrigin(0.5, 0)), rollen = p.sie.map((g, i) => fett(sz, 0, 0, i === p.neu ? `Neu: ${g.name}` : ROLLEN[g.rolle].name, 24, i === p.neu ? T.gelb : '#ffb3ab', strich).setOrigin(0.5, 0));
   const ballSchatten = sz.add.ellipse(0, 0, 16, 10, 0x000000, 0.35), ball = spielsymbol(sz, 0, 0, 'ball', 24), mass = ball.scale, pfeile = sz.add.graphics(), schilder = sz.add.container(0, 0);
   const flaeche = sz.add.rectangle(PX, PY, PB + 40, PH, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true });
-  f.add([...[...sie, keeper, ...wir].map(o => o.boden), pfeile, ...sie, keeper, ...wir, ...namen, ...(neuer ? [neuer] : []), ballSchatten, ball, schilder, flaeche]);
+  f.add([...[...sie, keeper, ...wir].map(o => o.boden), pfeile, ...sie, keeper, ...wir, ...namen, ...koennen, ...rollen, ballSchatten, ball, schilder, flaeche]);
   const amFuss = () => ({ x: wir[p.hat].x + 26, y: wir[p.hat].y + 4 }), flug = { hoch: 0 }; ball.setPosition(amFuss().x, amFuss().y);
 
   // Zustand der Bedienung: 'lauf' (wer soll laufen, gewaehlt = Mitspieler), 'ball' (wohin mit dem Ball), 'film' (Figuren laufen), 'ende'
   let phase = 'lauf', gewaehlt = -1;
-  const links = knopf(sz, PX + 170, 680, 340, 48, '', () => { if (phase === 'lauf') { phase = 'ball'; gewaehlt = -1; } else if (phase === 'ball') { if (p.gelaufen) { const i = p.gelaufen.i; laufZurueck(p); sz.tweens.add({ targets: wir[i], x: FX(p.wir[i].c), y: FY(p.wir[i].r), duration: 200 }); } phase = 'lauf'; } male(); }, { farbe: K.flaeche });
+  const links = knopf(sz, PX + 170, 680, 340, 48, '', () => { if (phase === 'lauf') { phase = 'ball'; gewaehlt = -1; } else if (phase === 'ball') { if (p.laeufe.length) { const i = p.laeufe.at(-1).i; laufZurueck(p); sz.tweens.add({ targets: wir[i], x: FX(p.wir[i].c), y: FY(p.wir[i].r), duration: 200 }); } phase = 'lauf'; } male(); }, { farbe: K.flaeche });
   const schuss = hauptknopf(sz, BREITE / 2, 680, 300, 48, 'Schuss', () => { if (phase === 'lauf' || phase === 'ball') tu(() => schiesse(p)); });
-  const legende = [[fw, true, 'Wir', 850], [fs, false, 'Gegner', 1010]].flatMap(([farbe, unser, wort, x]) => { const o = figur(sz, farbe, HAAR[0], unser).setScale(0.6); o.setPosition(x, 680); o.boden.setPosition(x, 680).setScale(0.6); return [o.boden, o, fett(sz, x + 28, 680, wort, 28).setOrigin(0, 0.5)]; });
-  f.add([links, schuss, ...legende]);
+  const legende = [[fw, true, 'Wir', 830], [fs, false, 'Gegner', 940]].flatMap(([farbe, unser, wort, x]) => { const o = figur(sz, farbe, HAAR[0], unser).setScale(0.6); o.setPosition(x, 680); o.boden.setPosition(x, 680).setScale(0.6); return [o.boden, o, fett(sz, x + 28, 680, wort, 28).setOrigin(0, 0.5)]; });
+  const hilfe = knopf(sz, BREITE - PX - 65, 680, 130, 48, 'Regeln', () => zeigeRegeln(), { farbe: K.flaeche });
+  f.add([links, schuss, ...legende, hilfe]);
 
+  // Alles zum Nachschlagen, die Zeit steht ja
+  function zeigeRegeln() {
+    const b = 960, h = 560, x = (BREITE - b) / 2, y = 80, c = sz.add.container(0, 0), zeile = (yy, kopf, satz, farbe) => c.add([fett(sz, x + 32, yy, kopf, 28, farbe).setOrigin(0, 0.5), text(sz, x + 250, yy, satz, 28).setOrigin(0, 0.5)]);
+    c.add([abdunkeln(sz, null, 0.7), tafel(sz, x, y, b, h).setInteractive(), zahl(sz, x + 32, y + 40, 'Regeln', 36).setOrigin(0, 0.5),
+      text(sz, x + 32, y + 72, 'Erst dürfen zwei Mitspieler laufen, dann kommt der Ball, dann laufen die Gegner den roten Pfeilen nach. Wer den Ball hat und erreicht wird, verliert ihn.', 28, T.text2, { wordWrap: { width: b - 64 }, lineSpacing: 4 })]);
+    STAERKEN.forEach((k, i) => zeile(y + 172 + i * 36, k.name, k.text, T.gelb)); Object.values(ROLLEN).forEach((k, i) => zeile(y + 338 + i * 36, k.name, k.text, '#ffb3ab'));
+    c.add([text(sz, x + 32, y + 446, 'Jeder Gegner direkt neben dem Ball greift an. Gelbe Strichlinie: hoher Pass, weil einer im Weg steht.', 28, T.text2).setOrigin(0, 0.5), hauptknopf(sz, BREITE / 2, y + h - 48, 300, 48, 'Alles klar', () => c.destroy())]); f.add(c);
+  }
   const pfeil = (g, x1, y1, x2, y2, farbe, dicke = 7) => { const w = Math.atan2(y2 - y1, x2 - x1), l = Math.hypot(x2 - x1, y2 - y1); if (l < 20) return; const ex = x2 - Math.cos(w) * 14, ey = y2 - Math.sin(w) * 14; g.lineStyle(dicke, farbe, 1).lineBetween(x1, y1, ex, ey).fillStyle(farbe, 1).fillTriangle(x2, y2, x2 - Math.cos(w - 0.5) * 26, y2 - Math.sin(w - 0.5) * 26, x2 - Math.cos(w + 0.5) * 26, y2 - Math.sin(w + 0.5) * 26); };
   const feldFarbe = (q, farbe, a, rand = 0) => { const x = PX + q.c * ZB + 4, y = PY + q.r * ZH + 4; felder.fillStyle(farbe, a).fillRoundedRect(x, y, ZB - 8, ZH - 8, 12); if (rand) felder.lineStyle(3, farbe, rand).strokeRoundedRect(x, y, ZB - 8, ZH - 8, 12); };
   const schild = (x, y, zeilen, farbe) => { const t = fett(sz, x, y, zeilen, 24, farbe, { align: 'center', lineSpacing: -2 }).setOrigin(0.5), h = sz.add.graphics().fillStyle(F.grund, 0.88).fillRoundedRect(x - t.width / 2 - 10, y - t.height / 2 - 4, t.width + 20, t.height + 8, 8); schilder.add([h, t]); };
   const strichel = (a, b, farbe) => { const l = Math.hypot(b.x - a.x, b.y - a.y), n = Math.floor(l / 22); linien.lineStyle(6, farbe, 0.9); for (let k = 1; k < n - 1; k += 2) linien.lineBetween(a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n, a.x + (b.x - a.x) * (k + 1) / n, a.y + (b.y - a.y) * (k + 1) / n); };
   // Zeichnet alles, was man gerade wissen und antippen kann
   function male() {
+    koennen.forEach(n => n.setVisible(phase === 'lauf' && p.zugNr < ZUG.zuege)); rollen.forEach(n => n.setVisible(phase !== 'ende'));
     felder.clear(); linien.clear(); pfeile.clear(); schilder.removeAll(true); if (phase === 'film' || phase === 'ende') { links.setAktiv(false); schuss.setAktiv(false); ansage.setText(''); return; }
     const traeger = p.wir[p.hat], von = { x: FX(traeger.c), y: FY(traeger.r) };
     for (const g of p.sie) if (g.absicht.c !== g.c || g.absicht.r !== g.r) { feldFarbe(g.absicht, ROT, 0.16); const w = Math.atan2(FY(g.absicht.r) - FY(g.r), FX(g.absicht.c) - FX(g.c)); pfeil(pfeile, FX(g.c) + Math.cos(w) * 32, FY(g.r) + Math.sin(w) * 32, FX(g.absicht.c), FY(g.absicht.r), ROT); }
+    for (const g of p.sie) if (g.rolle === 'mann' && g.mann && !g.schlaeft) { const m = p.wir[g.mann]; linien.lineStyle(2, 0xffb3ab, 0.6).lineBetween(FX(g.c), FY(g.r), FX(m.c), FY(m.r)); }
     const letzter = p.zugNr === ZUG.zuege;
     if (letzter) ansage.setText('Letzter Zug: Schieß!');
     else if (phase === 'lauf') {
       if (gewaehlt >= 0) for (const q of laufFelder(p, gewaehlt)) feldFarbe(q, 0xffffff, 0.2, 0.7);
-      p.wir.forEach((s, i) => { if (i !== p.hat) linien.lineStyle(i === gewaehlt ? 7 : 4, i === gewaehlt ? F.gelb : 0xffffff, 1).strokeCircle(FX(s.c), FY(s.r), 40); });
-      ansage.setText(gewaehlt >= 0 ? `Wohin soll ${p.wir[gewaehlt].name} laufen?` : '1. Wer soll laufen?'); links.beschrifte('Keiner läuft');
+      p.wir.forEach((s, i) => { if (laufFelder(p, i).length) linien.lineStyle(i === gewaehlt ? 7 : 4, i === gewaehlt ? F.gelb : 0xffffff, 1).strokeCircle(FX(s.c), FY(s.r), 40); });
+      ansage.setText(gewaehlt >= 0 ? `Wohin soll ${p.wir[gewaehlt].name} laufen?` : p.laeufe.length ? 'Soll noch einer laufen?' : '1. Wer soll laufen?'); links.beschrifte(p.laeufe.length ? 'Weiter zum Ball' : 'Keiner läuft');
     } else {
       for (const q of dribbelFelder(p)) { const rot = !!wirdErreicht(p, q), w = dribbelWert(p, q); feldFarbe(q, rot ? ROT : F.akzent, rot ? 0.1 : 0.16, rot ? 0.5 : 0.6); if (!rot && w < 1) schild(FX(q.c), FY(q.r) - 34, `${Math.round(w * 100)} %`, T.gelb); }
       p.wir.forEach((s, i) => {
@@ -106,7 +117,7 @@ function spiele(sz, p, zurueck) {
         const { hoch, wert } = passWert(p, i), c = nachher(p, { i }); if (hoch) strichel(von, zu, F.gelb); else linien.lineStyle(6, F.akzent, 0.9).lineBetween(von.x, von.y, zu.x, zu.y);
         schild(zu.x, oben, `${hoch ? 'Hoher Pass' : 'Pass'} ${Math.round(wert * 100)} %\n${c ? `dann Schuss ${Math.round(c * 100)} %` : 'wird gestellt!'}`, c ? hoch ? T.gelb : T.text : T.schlecht);
       });
-      ansage.setText('2. Wohin mit dem Ball?'); links.beschrifte(p.gelaufen ? 'Laufweg zurücknehmen' : 'Doch noch laufen');
+      ansage.setText('2. Wohin mit dem Ball?'); links.beschrifte(p.laeufe.length ? 'Laufweg zurücknehmen' : 'Doch noch laufen');
     }
     if (wirdErreicht(p, traeger)) linien.lineStyle(7, ROT, 1).strokeCircle(von.x, von.y, 42); else linien.lineStyle(7, F.akzent, 1).strokeCircle(von.x, von.y, 42);
     links.setVisible(!letzter).setAktiv(!letzter); schuss.setAktiv(true).beschrifte(`Schuss: ${Math.round(torchance(p) * 100)} %`); runde.setText(`Zug ${p.zugNr} von ${ZUG.zuege}`);
@@ -131,8 +142,8 @@ function spiele(sz, p, zurueck) {
     if (x > PX + PB) { tu(() => schiesse(p)); return; } if (p.zugNr === ZUG.zuege) return;
     const q = { c: Math.floor((x - PX) / ZB), r: Math.min(ZUG.reihen - 1, Math.floor((y - PY) / ZH)) }, da = p.wir.findIndex(s => s.c === q.c && s.r === q.r);
     if (phase === 'lauf') {
-      if (da >= 0) { gewaehlt = da === p.hat || da === gewaehlt ? -1 : da; if (da === p.hat) phase = 'ball'; ton(sz, 'klick', 0.35); }
-      else if (gewaehlt >= 0 && laufe(p, gewaehlt, q)) { lauf(wir[gewaehlt], q, 260); gewaehlt = -1; phase = 'ball'; ton(sz, 'klick', 0.35); }
+      if (da >= 0) { gewaehlt = da === gewaehlt || !laufFelder(p, da).length ? -1 : da; if (da === p.hat) phase = 'ball'; ton(sz, 'klick', 0.35); }
+      else if (gewaehlt >= 0 && laufe(p, gewaehlt, q)) { lauf(wir[gewaehlt], q, 260); gewaehlt = -1; if (p.laeufe.length >= ZUG.laeufe) phase = 'ball'; ton(sz, 'klick', 0.35); }
       male(); return;
     }
     if (da >= 0 && da !== p.hat) { if (kannPassen(p, da)) tu(() => passe(p, da)); } else if (dribbelFelder(p).some(k => k.c === q.c && k.r === q.r)) tu(() => dribble(p, q));
@@ -140,7 +151,7 @@ function spiele(sz, p, zurueck) {
   flaeche.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, z => tippe(z.worldX, z.worldY));
   let zu = false;
   function zeigeEnde(e) {
-    if (phase === 'ende' || !f.active) return; phase = 'ende'; male(); [links, schuss].forEach(o => o.setVisible(false)); runde.setText('');
+    if (phase === 'ende' || !f.active) return; phase = 'ende'; male(); [links, schuss, hilfe].forEach(o => o.setVisible(false)); runde.setText('');
     const WORT = { tor: 'TOR!', parade: 'Gehalten!', daneben: 'Daneben!', abgefangen: 'Abgefangen!', gestellt: 'Ball weg!', vorbei: 'Zu spät!' }, gut = Math.round(plan * 100), c = Math.round((e.chance ?? 0) * 100);
     const satz = e.chance ? `Torchance ${c} %. ${c >= gut ? 'Besser hätte es der Co-Trainer auch nicht geplant.' : `Mit dem besten Plan wären ${gut} % drin gewesen.`}` : `${e.gegner ? `${e.gegner} war schneller.` : 'Die Abwehr steht wieder.'} Mit dem besten Plan wären ${gut} % drin gewesen.`;
     if (e.art === 'tor') ton(sz, 'netz', 0.8); else if (!e.chance) ton(sz, 'fehler', 0.4);
@@ -150,7 +161,7 @@ function spiele(sz, p, zurueck) {
   }
   function schliesse() { if (zu || !f.active) return; zu = true; const e = p.ende; zurueck({ art: e.art, schuetze: p.wir[e.schuetze]?.spieler, vorlage: e.art === 'tor' ? p.wir[e.vorlage]?.spieler : undefined, gegner: e.gegner, zug: p.zug }); }
   const takt = (_, ms) => {
-    const dt = Math.min(0.1, ms / 1000); [...sie, keeper, ...wir].forEach(o => o.zeige(dt)); namen.forEach((n, i) => n.setPosition(wir[i].x, wir[i].y + 32)); neuer?.setPosition(sie[p.neu].x, sie[p.neu].y + 28);
+    const dt = Math.min(0.1, ms / 1000); [...sie, keeper, ...wir].forEach(o => o.zeige(dt)); namen.forEach((n, i) => n.setPosition(wir[i].x, wir[i].y + 32)); koennen.forEach((n, i) => n.setPosition(wir[i].x, wir[i].y + (wir[i].y > FY(ZUG.reihen - 1) - 20 ? -64 : 53))); rollen.forEach((n, i) => n.setPosition(sie[i].x, sie[i].y + 26));
     ball.setScale(mass * (1 + flug.hoch * 0.7)); ballSchatten.setPosition(ball.x + 3 + flug.hoch * 16, ball.y + 8 + flug.hoch * 26);
   };
   sz.events.on(Phaser.Scenes.Events.UPDATE, takt); sz.zug = { p, tippe, FX, FY, phase: () => phase };

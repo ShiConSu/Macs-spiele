@@ -218,10 +218,27 @@ export function saisonFinanzen(stand, saison = stand.saison) {
 // ---------- Post ----------
 export function schreibePost(stand, art, werte) {
   const v = POST[art];
-  stand.post.unshift({ nr: ++stand.postNr, saison: stand.saison, spieltag: stand.spieltag, von: v.von, titel: fuelle(v.titel, werte), text: fuelle(v.text, werte), gelesen: false, ...(werte.laune ?? v.laune ? { laune: werte.laune ?? v.laune } : {}) });
+  if (stand.sammel && WOCHE[art]) { stand.sammel.push({ art: WOCHE[art], titel: fuelle(v.titel, werte), text: fuelle(v.text, werte) }); return; }
+  stand.post.unshift({ nr: ++stand.postNr, saison: stand.saison, spieltag: stand.spieltag, von: v.von, titel: fuelle(v.titel, werte), text: fuelle(v.text, werte), gelesen: art === 'pokal', ...(werte.laune ?? v.laune ? { laune: werte.laune ?? v.laune } : {}), ...(BERICHTE.includes(art) ? { bericht: true } : {}) });
   if (stand.post.length > WERTE.postMax) stand.post.length = WERTE.postMax;
 }
-export const ungelesen = stand => stand.post.filter(p => !p.gelesen).length;
+export const ungelesen = stand => stand.post.filter(p => !p.gelesen && !p.bericht).length;
+export const ungeleseneBerichte = stand => stand.post.filter(p => !p.gelesen && p.bericht).length;
+// Alles Alltägliche eines Spieltags landet in einem Wochenbericht: Solange stand.sammel da ist, werden diese Nachrichten nur
+// gesammelt und am Ende an den Spielbericht gehängt. Er meldet sich nur als neu, wenn jemand ausfällt.
+export const BERICHTE = ['bericht', 'training', 'ausfall', 'pokal'];
+export const WOCHE = { ausfall: 'ausfall', training: 'training', ausverkauft: 'verein', sponsorAuto: 'verein', sponsorAutoViele: 'verein', sponsorWieder: 'verein' };
+const REIHE = ['ausfall', 'training', 'verein'];
+export function wochenbericht(stand) {
+  const teile = (stand.sammel ?? []).sort((a, b) => REIHE.indexOf(a.art) - REIHE.indexOf(b.art)); delete stand.sammel;
+  const p = stand.post.find(x => x.bericht && x.spieltag === stand.spieltag && x.saison === stand.saison && /^\d+\. Spieltag/.test(x.titel));
+  if (!p) return;
+  if (teile.length) p.teile = teile;
+  for (const x of stand.post) if (x.bericht) x.gelesen = true; // Ausfälle von letzter Woche sind überholt
+  p.gelesen = !teile.some(t => t.art === 'ausfall');
+}
+// Kurzfassung für die Liste: „2 Ausfälle, 3 Fortschritte“
+export const berichtKurz = p => (p.teile ?? []).map(t => t.art === 'verein' ? t.titel : t.art === 'ausfall' ? 'Ausfälle' : t.titel.replace('Training: ', '')).join(', ');
 
 // Ende der Saison: Prämie, Rückblick (Torjäger, eigene Besten, Finanzen, Schlagzeile) und Vereinschronik.
 // Der Wechsel in die nächste Saison passiert erst mit naechsteSaison().

@@ -286,17 +286,21 @@ const filmOk = f => {
 function pruefeMedien(m, vids) {
   if (!m || !zahl(m.moral, 0.8, 1.25)) return null;
   const e = m.ereignis;
-  if (!(e === null || (e && ganz(e.nr, 1, 1e9) && EREIGNISSE.some(x => x.id === e.id) && ganz(e.spieler, 0, 1e6)))) return null;
+  if (!(e === null || (e && ganz(e.nr, 1, 1e9) && EREIGNISSE.some(x => x.id === e.id) && ganz(e.spieler, 0, 1e6) && (e.wer === undefined || textOk(e.wer, 82))))) return null;
   if (!Array.isArray(m.gesehen) || m.gesehen.length > EREIGNISSE.length || !m.gesehen.every(id => EREIGNISSE.some(x => x.id === id))) return null;
   if (!Array.isArray(m.zeitung) || m.zeitung.length > MEDIEN.zeitungMax || !m.zeitung.every(z => z && ganz(z.saison, 2000, 2200) && ganz(z.spieltag, 0, SPIELTAGE_MAX) && textOk(z.titel, 200) && (z.kopf === undefined || (ganz(z.kopf, 0, KOEPFE - 1) && textOk(z.wer, 82))) && (z.thema === undefined || (typeof z.thema === 'string' && /^[a-z_]{1,40}$/i.test(z.thema))) && (z.club === undefined || !!vereinsDaten(z.club)))) return null;
   if (!(m.fuehrer === undefined || vids.includes(m.fuehrer))) return null;
   const presseZuletzt = ganz(m.presseZuletzt, -99, SPIELTAGE_MAX) ? m.presseZuletzt : -99, presseFrage = textOk(m.presseFrage, 300) ? m.presseFrage : ''; // fehlen bei älteren Spielständen
   const sonder = id => EREIGNISSE.some(x => x.id === id && x.sonder);
+  // Briefe mit Fortsetzung (fehlen bei älteren Spielständen)
+  const folge = id => EREIGNISSE.some(x => x.id === id && x.fortsetzung), fadenOk = f => f && folge(f.brief) && ganz(f.rest, -MEDIEN.geschichteWarten, 60) && ganz(f.spieler, 0, 1e6) && textOk(f.wer, 82) && textOk(f.rueck, 200) && (f.wenn === undefined ? f.sonst === undefined : ['sieg', 'gerettet'].includes(f.wenn) && folge(f.sonst));
+  const faeden = Array.isArray(m.faeden) && m.faeden.length <= MEDIEN.geschichtenMax && m.faeden.every(fadenOk) ? m.faeden.map(f => ({ brief: f.brief, ...(f.wenn ? { wenn: f.wenn, sonst: f.sonst } : {}), rest: f.rest, spieler: f.spieler, wer: f.wer, rueck: f.rueck })) : undefined;
+  const erzaehlt = m.erzaehlt && typeof m.erzaehlt === 'object' ? Object.fromEntries(Object.entries(m.erzaehlt).filter(([id, s]) => folge(id) && ganz(s, 2000, 2200))) : undefined;
   const warte = Array.isArray(m.warte) && m.warte.length <= 20 && m.warte.every(sonder) ? [...m.warte] : [];
   return {
-    ereignis: e && { nr: e.nr, id: e.id, spieler: e.spieler }, // die alte Pressefrage mit drei Antworten (bis Dezember 2026) fällt weg
+    ereignis: e && { nr: e.nr, id: e.id, spieler: e.spieler, ...(e.wer === undefined ? {} : { wer: e.wer }) }, // die alte Pressefrage mit drei Antworten (bis Dezember 2026) fällt weg
     moral: m.moral, gesehen: [...m.gesehen], zeitung: m.zeitung.map(z => ({ saison: z.saison, spieltag: z.spieltag, titel: z.titel, ...(z.kopf === undefined ? {} : { kopf: z.kopf, wer: z.wer }), ...(z.thema === undefined ? {} : { thema: z.thema }), ...(z.club === undefined ? {} : { club: z.club }) })),
-    presseZuletzt, presseFrage, warte, ...(m.fuehrer !== undefined ? { fuehrer: m.fuehrer } : {})
+    presseZuletzt, presseFrage, warte, ...(faeden ? { faeden } : {}), ...(erzaehlt ? { erzaehlt } : {}), ...(m.fuehrer !== undefined ? { fuehrer: m.fuehrer } : {})
   };
 }
 
@@ -359,6 +363,11 @@ export function pruefeStand(s) {
     if (!Array.isArray(s.post) || s.post.length > WERTE.postMax || !s.post.every(p => p && ganz(p.nr, 1, 1e9) && textOk(p.von, 40) && textOk(p.titel, 200) && textOk(p.text, 1000) && typeof p.gelesen === 'boolean')) return null;
     for (const p of s.post) if (p.film !== undefined && !filmOk(p.film)) delete p.film; // Ergebnis eines Mini-Games, nur Anzeige
     for (const p of s.post) if (p.laune !== undefined && !['gut', 'mittel', 'schlecht'].includes(p.laune)) delete p.laune; // Gesicht des Vorstands, nur Anzeige
+    for (const p of s.post) if (p.rueck !== undefined && !textOk(p.rueck, 200)) delete p.rueck; // Rückblick einer Fortsetzung, nur Anzeige
+    for (const p of s.post) { // Wochenberichte: Teile prüfen, bei älteren Spielständen Spielberichte und Trainingsmeldungen erkennen
+      if (p.teile !== undefined && !(Array.isArray(p.teile) && p.teile.length <= 12 && p.teile.every(t => t && ['ausfall', 'training', 'verein'].includes(t.art) && textOk(t.titel, 200) && textOk(t.text, 1000)))) delete p.teile;
+      if (p.bericht !== undefined) { if (p.bericht !== true) delete p.bericht; } else if (p.von === 'Co-Trainer' && /^(\d+\. Spieltag|Training|Pokal): |^Ausfälle für den /.test(p.titel)) { p.bericht = true; p.gelesen = true; }
+    }
     for (const p of s.post) if (p.kopf !== undefined && !ganz(p.kopf, 0, KOEPFE - 1)) delete p.kopf; // Porträt eines Talents, nur Anzeige
     if (!Array.isArray(s.buchungen) || s.buchungen.length > BUCHUNGEN_MAX || !s.buchungen.every(b => b && textOk(b.art, 20) && zahl(b.betrag, -1e10, 1e10) && ganz(b.saison, 2000, 2200))) return null;
     if (!Array.isArray(s.ergebnisse) || s.ergebnisse.length !== s.spieltag) return null;

@@ -20,13 +20,13 @@ import { charakter, lageFaktor, kapitaenVon, kapitaenFaktor, kapitaenDerElf, kar
 import { medien, vorDemSpiel, nachDemSpiel, neueMedienFragen } from './medien.js';
 import { rekordeSpieltag } from './rekorde.js';
 import { neuerZug } from './spielzug.js';
-import { SPIELZUEGE, ZUG, MOMENTE, MOMENT } from '../daten/spielzuege.js';
+import { SPIELZUEGE, ZUG, MOMENTE, MOMENT, STAERKEN } from '../daten/spielzuege.js';
 import { istDerby, derbyFouls, nachDerby } from './derby.js';
 import { ferneLigen } from './welt.js';
 import { feierBestellen } from './feiern.js';
 import {
   vereinsDaten, eigenerVerein, spielerVon, besteElf, pruefeAufstellung, ersetzeAusfaelle, werteAus, verfuegbar, wertAuf,
-  leereTabelle, eintragen, tabelleSortiert, platz, saisonVorbei, naechstesSpiel, wochenGehaelter, buche, schreibePost, saisonAbschluss, euro,
+  leereTabelle, eintragen, tabelleSortiert, platz, saisonVorbei, naechstesSpiel, wochenGehaelter, buche, schreibePost, saisonAbschluss, euro, wochenbericht,
   stufeVon, spielplan, nachEinsatz, erholen
 } from './liga.js';
 
@@ -321,7 +321,7 @@ function wirdSzene(stand, sp, i, s, m, r) {
 export function szeneAufbauen(stand) {
   const sp = meinSpiel(stand), z = sp?.szene; if (!z) return null;
   const r = zufall(z.seed), i = z.seite, moment = MOMENTE.find(x => x.id === z.grund), kann = SPIELZUEGE.filter(x => moment.zuege.includes(x.id)), zug = r.wahl(kann.filter(x => x.id !== stand.letzterZug));
-  const feld = q => spielerAufPlatz(stand, sp.seiten[q]).filter(k => k.s && k.pos !== 'TW'), rest = feld(i), gegner = feld(1 - i).sort((a, b) => (b.s.id === z.neu) - (a.s.id === z.neu) || (b.pos === 'AB') - (a.pos === 'AB')).slice(0, 4), neu = gegner[0]?.s.id === z.neu;
+  const feld = q => spielerAufPlatz(stand, sp.seiten[q]).filter(k => k.s && k.pos !== 'TW'), rest = feld(i), gegner = feld(1 - i).sort((a, b) => (b.s.id === z.neu) - (a.s.id === z.neu) || (b.pos === 'AB') - (a.pos === 'AB')).slice(0, 5), neu = gegner[0]?.s.id === z.neu;
   const schnitt = f => gegner.reduce((a, k) => a + f(k), 0) / Math.max(1, gegner.length), mass = (x, mal = 1) => Math.max(0.8, Math.min(1.25, 1 + ZUG.einfluss * mal * x));
   const g = { wert: schnitt(k => wertJetzt(sp, 1 - i, k.s, k.pos)), tmp: schnitt(k => k.s.werte.tmp), kopf: schnitt(k => (k.s.werte.ueb + k.s.werte.tec) / 2) };
   const hol = pos => { const da = rest.filter(k => k.pos === pos), k = r.wahl(da.length ? da : rest); rest.splice(rest.indexOf(k), 1); return k; };
@@ -330,7 +330,7 @@ export function szeneAufbauen(stand) {
   zug.wir.forEach((q, n) => { leute[n] ??= hol(q.pos); });
   const p = neuerZug(z.seed, leute.map(k => {
     const kond = sp.seiten[i].kond[k.s.id] ?? k.s.frische;
-    return { spieler: k.s.id, name: k.s.name, tempo: mass(k.s.werte.tmp - g.tmp, 0.5) * (0.92 + 0.08 * kond / 100), pass: mass((k.s.werte.ueb + k.s.werte.tec) / 2 - g.kopf), schuss: mass(wertJetzt(sp, i, k.s, k.pos) - g.wert) * (charakter(k.s)?.tore ?? 1) };
+    return { spieler: k.s.id, name: k.s.name, staerke: STAERKEN.reduce((a, x) => (k.s.werte[x.wert] > k.s.werte[a.wert] ? x : a)).id, tempo: mass(k.s.werte.tmp - g.tmp, 0.5) * (0.92 + 0.08 * kond / 100), pass: mass((k.s.werte.ueb + k.s.werte.tec) / 2 - g.kopf), schuss: mass(wertJetzt(sp, i, k.s, k.pos) - g.wert) * (charakter(k.s)?.tore ?? 1) };
   }), { namen: gegner.map(k => k.s.name), ...(neu ? { schlaefer: 0 } : {}), ...(z.grund === 'rot' ? { weniger: 1 } : {}) }, zug.id);
   const dauer = (sp.nv ? 120 : 90) - z.minute, werte = { neu: neu ? gegner[0].s.name : 'Der Neue', rest: dauer < 1 ? 'wenige Augenblicke' : dauer === 1 ? 'eine Minute' : `${dauer} Minuten`, fehlt: sp.tore[i] < sp.tore[1 - i] ? 'zum Ausgleich' : 'zum Sieg' };
   return Object.assign(p, { moment: moment.titel, grund: moment.text.replace(/\{(neu|rest|fehlt)\}/g, (_, k) => werte[k]), kapitaen: kapitaenVon(stand.vereine[stand.eigen], aufPlatz(stand.vereine[stand.eigen], sp.seiten[i]))?.name ?? '', neu: neu ? 0 : -1 });
@@ -456,6 +456,7 @@ export function beendeSpieltag(stand) {
   if (!lauf) return null;
   loeseSzene(stand);
   for (let i = 0; i < 200 && !laufVorbei(stand); i++) naechsteMinute(stand);
+  stand.sammel = []; // Alltägliches sammeln, siehe wochenbericht
   if (scoutHilft(stand)) merkeNutzen(stand, 'scout', 1);
   const r = zufall(lauf.zufall), naechstes = naechstesSpiel(stand), eigen = eigenerVerein(stand);
   const alle = [...lauf.spiele, ...andereLigen(stand, r)]; // die Nachbarligen spielen im Hintergrund
@@ -539,6 +540,7 @@ export function beendeSpieltag(stand) {
     if (ausfaelle.length) schreibePost(stand, 'ausfall', { spieltag: stand.spieltag + 1, namen: ausfaelle.join(', ') });
     neueMedienFragen(stand, r);
   }
+  wochenbericht(stand);
   return { heim: sp.heim, gast: sp.gast, th: sp.tore[0], tg: sp.tore[1], zuschauer, stat: sp.stat };
 }
 

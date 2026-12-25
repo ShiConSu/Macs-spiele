@@ -10,6 +10,8 @@ import { eigengewaechsTests } from './tests-eigengewaechs.js';
 import { charakterTests } from './tests-charakter.js';
 import { spielzugTests } from './tests-spielzug.js';
 import { derbyTests } from './tests-derby.js';
+import { fortsetzungTests } from './tests-fortsetzung.js';
+import { postTests } from './tests-post.js';
 import { feiernTests } from './tests-feiern.js';
 import { prestigeTests } from './tests-prestige.js';
 import { tickerTests } from './tests-ticker.js';
@@ -128,7 +130,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   const heim = erstes.heim === s.eigen;
   const bu = s.buchungen, bsumme = bu.reduce((x, b) => x + b.betrag, 0);
   ok('Kasse: jede Bewegung ist gebucht, Gehälter und Sponsor dabei', Math.abs(s.kasse - kasse0 - bsumme) < 1e-6 && bu.some(b => b.art === 'gehaelter' && b.betrag === -lohn) && bu.some(b => b.art === 'sponsor' && b.betrag > 0) && (!heim || bu.some(b => b.art === 'zuschauer' && b.betrag > 0)), { vorher: kasse0, nachher: s.kasse });
-  ok('Post: Spielbericht nach dem Spieltag', s.post.some(p => p.titel.startsWith('1. Spieltag') && !p.gelesen));
+  ok('Post: Spielbericht nach dem Spieltag', s.post.some(p => p.titel.startsWith('1. Spieltag') && p.bericht));
   ok('Frische: Eingesetzte verlieren, Bank bleibt voll', eigenerVerein(s).kader.every(x => einsatz[x.id] && einsatz[x.id][1] > einsatz[x.id][0] ? x.frische < 100 : x.frische === 100));
   while (!saisonVorbei(s)) spieltagSpielen(s);
   const tab = Object.values(s.tabelle);
@@ -356,7 +358,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   ok('Fans: Sieg hebt, Niederlage senkt die Stimmung', S1.verein.fans > S.verein.fans && S2.verein.fans < S.verein.fans);
   const A = neuesSpiel(92); A.verein.sponsoren.bande2 = null; A.verein.sponsorAngebote.bande2 = [];
   spieltagSpielen(A); const angeboten = A.verein.sponsorAngebote.bande2.length; spieltagSpielen(A); spieltagSpielen(A);
-  ok('Sponsor: leerer Platz bekommt Angebote, nach 2 Spieltagen unterschreibt der Assistent', angeboten === 3 && A.verein.sponsoren.bande2 && A.post.some(p => p.titel.startsWith('Neuer Sponsor')));
+  ok('Sponsor: leerer Platz bekommt Angebote, nach 2 Spieltagen unterschreibt der Assistent', angeboten === 3 && A.verein.sponsoren.bande2 && A.post.some(p => p.teile?.some(t => t.titel.startsWith('Neuer Sponsor'))));
   const E = kopie(A); E.verein.sponsoren.haupt.bis = E.saison; E.spieltag = E.plan.length; E.abschluss = { platz: 3, praemie: 0, ziel: 4 };
   naechsteSaison(E);
   ok('Sponsor: Vertrag endet mit der Saison, neue Angebote kommen', !E.verein.sponsoren.haupt && E.verein.sponsorAngebote.haupt.length === 3);
@@ -928,7 +930,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   ok('Einzeltraining: Herausnehmen und Abgänge räumen die Liste auf', einzel(E).length === 1 && einzel(E)[0].id === ek[2].id);
   // Wochenbericht
   const W = neuesSpiel(1122); let berichte = 0, merker = 0;
-  for (let i = 0; i < 30; i++) { W.post = []; spieltagSpielen(W); karriere(W).entlassen = false; const b = W.post.find(p => p.titel.startsWith('Training:')); if (b) { berichte++; if (W.letzteFortschritte.length && W.letzteFortschritte.every(([id]) => b.text.includes(spielerVon(eigenerVerein(W), id)?.name ?? '?'))) merker++; } }
+  for (let i = 0; i < 30; i++) { W.post = []; spieltagSpielen(W); karriere(W).entlassen = false; const b = W.post.find(p => p.teile)?.teile.find(t => t.art === 'training'); if (b) { berichte++; if (W.letzteFortschritte.length && W.letzteFortschritte.every(([id]) => b.text.includes(spielerVon(eigenerVerein(W), id)?.name ?? '?'))) merker++; } }
   ok('Training: Wochenbericht nennt, wer besser wurde (Merker für ▲ passt dazu)', berichte >= 2 && merker === berichte, { berichte, merker });
 
   // Pate: Talent mit Pate (gleiche Position) lernt schneller als ohne
@@ -1066,7 +1068,7 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   let anzahl = 0, doppelt = false;
   for (const seed of [1460, 1461]) {
     const X = neuesSpiel(seed), ids = [];
-    while (!saisonVorbei(X)) { const vor = medien(X).ereignis?.id; spieltagSpielen(X); karriere(X).entlassen = false; const jetzt = medien(X).ereignis?.id; if (jetzt && jetzt !== vor && !['phrasenschwein', 'derby'].includes(jetzt)) { if (ids.includes(jetzt)) doppelt = true; ids.push(jetzt); } }
+    while (!saisonVorbei(X)) { const vor = medien(X).ereignis?.id; spieltagSpielen(X); karriere(X).entlassen = false; const jetzt = medien(X).ereignis?.id; if (jetzt && jetzt !== vor && !['phrasenschwein', 'derby'].includes(jetzt) && !EREIGNISSE.find(x => x.id === jetzt).fortsetzung) { if (ids.includes(jetzt)) doppelt = true; ids.push(jetzt); } }
     anzahl += ids.length;
   }
   ok('Ereignisse: etwa 8 bis 14 je Saison, keines doppelt', anzahl >= 14 && anzahl <= 30 && !doppelt, anzahl);
@@ -1159,7 +1161,9 @@ export function regelTests(teile = typeof window === 'undefined' ? null : TEILE_
   teil(24, () => prestigeTests(ok)); // Prestige des Vereins
   teil(25, () => derbyTests(ok)); // Rivale, Derby, Wette
   teil(26, () => feiernTests(ok)); // Feiern, Finale, Spielende
-  teil(27, () => spielzugTests(ok)); // Minispiel „Der letzte Pass“
+  teil(27, () => fortsetzungTests(ok)); // Briefe mit Fortsetzung
+  teil(28, () => postTests(ok)); // Wochenberichte statt vieler Einzelbriefe
+  teil(29, () => spielzugTests(ok)); // Minispiel „Der letzte Pass“
   zentraleTests(ok);
   zeitungTests(ok);
   nachwuchsTests(ok);
