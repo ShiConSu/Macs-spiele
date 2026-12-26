@@ -6,6 +6,7 @@ import { BREITE, HOEHE } from '../daten.js';
 import { krisenOrt, ruhig } from './lehrfilm.js';
 import { vereinsDaten } from '../kern/liga.js';
 import { jubelBei, pokalGehoben, feierOffen, vollendet } from '../kern/feiern.js';
+import { HEBEN } from '../daten/feiern.js';
 import { LIGEN } from '../daten/inhalte.js';
 
 export const FEST_BILDER = ['meisterpokal', 'pokal', 'schale', 'szene_dorf', 'szene_balkon', 'szene_klasse', 'szene_bus', 'szene_finale'];
@@ -75,34 +76,46 @@ export function polaroid(s, x, y, b, h, foto) {
 }
 
 // Pokal heben: Halten lässt den Jubel steigen, auf dem Höhepunkt loslassen. fertig(stufe) kommt nach dem Jubel.
-// Bedienung: Taste irgendwo auf dem Bild oder Leertaste. s.stadion regelt die Lautstärke der Ränge.
+// Bedienung: irgendwo auf dem Bild oder die Leertaste gedrückt halten; ein kurzes Tippen zählt noch nicht. s.stadion regelt die Lautstärke der Ränge.
 export function pokalHeben(s, { stand, bild, titel, unter, rein, fertig }) {
   const x = BREITE / 2, unten = 486, oben = 392, my = 150, mh = 400, mx = 1010, farben = festfarben(stand);
   const strahl = rein(strahlen(s, x, unten, F.gelb)).setAlpha(0.25), pokal = rein(s.add.image(x, unten, 'feier_' + bild)), mass = 380 / pokal.height; pokal.setScale(mass);
   rein(zahl(s, x, 60, titel, 84, T.gelb, { shadow: { offsetY: 4, color: '#000000', blur: 16, fill: true } }).setOrigin(0.5)); rein(text(s, x, 108, unter, 28, T.text2).setOrigin(0.5));
-  const hinweis = rein(fett(s, x, 690, 'Gedrückt halten und auf dem Höhepunkt loslassen', 28, T.text).setOrigin(0.5));
+  const flaeche = rein(s.add.rectangle(x, 684, 400, 52, F.akzent).setRounded(10)), hinweis = rein(fett(s, x, 684, 'Hier gedrückt halten', 28, T.akzentText).setOrigin(0.5));
+  const zeig = (t, farbe = F.akzent) => { if (hinweis.text !== t) { hinweis.setText(t); flaeche.setFillStyle(farbe); } };
   // Jubelanzeige: oben das goldene Feld, dort klingt es am lautesten
   rein(s.add.rectangle(mx, my, 44, mh, F.nacht, 0.75).setOrigin(0.5, 0).setRounded(22)); rein(s.add.rectangle(mx, my, 44, mh * 0.14, F.gelb, 0.45).setOrigin(0.5, 0).setRounded(22));
+  const ziel = rein(s.add.container(mx + 32, my + mh * 0.07, [s.add.triangle(0, 0, 0, 12, 18, 0, 18, 24, F.gelb).setOrigin(0, 0.5), fett(s, 28, 0, 'Hier loslassen', 28, T.gelb).setOrigin(0, 0.5)]));
+  // Bis zum ersten Halten macht ein blasser Balken vor, was passiert
+  const vor = rein(s.add.rectangle(mx, my + mh, 32, 32, F.weiss, 0.3).setOrigin(0.5, 1).setRounded(16)), probe = { h: 0 };
+  const vormachen = ruhig() ? null : s.tweens.add({ targets: probe, h: 1, duration: 1900, hold: 500, repeatDelay: 500, repeat: -1, ease: 'Sine.easeIn', onUpdate: () => { vor.setSize(32, Math.max(32, mh * probe.h)).setOrigin(0.5, 1).setRounded(16); ziel.setScale(probe.h > 0.88 ? 1.08 : 1); } });
+  if (!vormachen) vor.setVisible(false);
   const saeule = rein(s.add.rectangle(mx, my + mh, 32, 32, F.akzent).setOrigin(0.5, 1).setRounded(16)); rein(fett(s, mx, my - 20, 'Jubel', 28, T.text).setOrigin(0.5));
   let seit = null, vorbei = false;
   const lage = laut => { pokal.setY(unten + (oben - unten) * laut).setScale(mass * (0.86 + 0.2 * laut)); strahl.setY(pokal.y).setAlpha(0.25 + 0.75 * laut); saeule.setSize(32, Math.max(32, mh * laut)).setOrigin(0.5, 1).setRounded(16).setFillStyle(laut > 0.86 ? F.gelb : F.akzent); };
   lage(0);
-  const start = () => { if (seit === null && !vorbei) { seit = s.time.now; hinweis.setAlpha(0.5); } };
-  const los = () => { if (seit !== null && !vorbei) ende(s.time.now - seit); };
+  const start = () => { if (seit === null && !vorbei) { seit = s.time.now; vormachen?.pause(); vor.setVisible(false); ziel.setScale(1); zeig('Weiter halten …'); } };
+  const los = () => {
+    if (seit === null || vorbei) return;
+    const ms = s.time.now - seit;
+    if (ms >= HEBEN.tippen * 1000) return ende(ms);
+    seit = null; lage(0); pokal.setX(x); zeig('Nicht tippen, gedrückt halten'); if (vormachen) { vor.setVisible(true); vormachen.restart(); }
+  };
   const takt = s.time.addEvent({ delay: 16, loop: true, callback: () => {
     if (seit === null || vorbei) return;
     const ms = s.time.now - seit, laut = jubelBei(ms);
-    lage(laut); s.stadion?.auf(0.35 + 0.6 * laut, 100);
+    lage(laut); if (laut >= HEBEN.stufen[0].ab) { zeig('Jetzt loslassen!', F.gelb); ziel.setScale(1.15); }
+    s.stadion?.auf(0.35 + 0.6 * laut, 100);
     if (!ruhig()) pokal.setX(x + Math.sin(ms / 38) * 3 * laut);
     if (ms >= 3600) ende(ms);
   } });
   const E = Phaser.Input.Events, taste = s.input.keyboard;
   s.input.on(E.POINTER_DOWN, start); s.input.on(E.POINTER_UP, los); taste?.on('keydown-SPACE', start); taste?.on('keyup-SPACE', los);
-  const auf = () => { takt.remove(); s.input.off(E.POINTER_DOWN, start); s.input.off(E.POINTER_UP, los); taste?.off('keydown-SPACE', start); taste?.off('keyup-SPACE', los); };
+  const auf = () => { takt.remove(); vormachen?.stop(); s.input.off(E.POINTER_DOWN, start); s.input.off(E.POINTER_UP, los); taste?.off('keydown-SPACE', start); taste?.off('keyup-SPACE', los); };
   function ende(ms) {
-    vorbei = true; auf();
+    vorbei = true; auf(); flaeche.setVisible(false); ziel.setVisible(false);
     const stufe = pokalGehoben(stand, ms), gut = stufe.fans;
-    hinweis.setText(`${stufe.text} Fans +${gut}`).setColor(T.gelb).setAlpha(1);
+    hinweis.setText(`${stufe.text} Fans +${gut}`).setColor(T.gelb);
     s.tweens.add({ targets: pokal, y: oben, x, scale: mass * (1.02 + 0.05 * gut), duration: 420, ease: 'Back.easeOut' }); strahl.setAlpha(1).setY(oben);
     s.cameras.main.flash(260, 255, 226, 140); if (!ruhig()) s.cameras.main.shake(300, 0.002 * gut);
     ton(s, 'meister', 0.8); s.stadion?.menge('jubel', 0.6 + 0.13 * gut, 0); s.stadion?.auf(0.9, 200); if (gut > 1) s.time.delayedCall(500, () => ton(s, 'horn', 0.5));

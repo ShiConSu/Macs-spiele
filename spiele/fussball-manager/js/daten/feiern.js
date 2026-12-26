@@ -48,6 +48,7 @@ export const FEIERN = {
 export const HEBEN = {
   anstieg: 2.4,                        // Sekunden bis zum Höhepunkt
   ende: 3.6,                           // danach geht der Pokal von allein nach oben
+  tippen: 0.4,                         // kürzer ist nur getippt und zählt nicht
   stufen: [ // ab: Güte von 0 bis 1, fans: Zugabe
     { ab: 0.88, fans: 3, text: 'Perfekter Moment! Das Stadion bebt.' },
     { ab: 0.55, fans: 2, text: 'Was für ein Jubel!' },
