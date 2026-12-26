@@ -85,6 +85,7 @@ function pruefeLauf(l, s) {
     const nachOk = n => n === undefined || (Array.isArray(n) && n.length === 2 && n.every(x => ganz(x, -1, 10)));
     if (!(l.plus === undefined || ganz(l.plus, 0, 10)) || !nachOk(l.nach)) return false;
     if (!textOk(l.ansprache, 12) || !Array.isArray(l.ticker) || l.ticker.length > 60 || !l.ticker.every(t => t && textOk(t.text, 300) && textOk(t.farbe, 10) && (t.m === undefined || textOk(t.m, 8)) && (t.art === undefined || textOk(t.art, 16)))) return false;
+    if (l.elfer !== undefined && !(l.elfer && !pokal && ganz(l.elfer.seite, 0, 1) && ganz(l.elfer.minute, 1, 90) && ganz(l.elfer.plus, 0, 10) && ganz(l.elfer.seed, 1, 2 ** 31))) return false; // Elfmeter, der noch nicht geschossen ist
     if (!verlaufOk(l.druck)) return false; // Verlaufsleiste (fehlt bei älteren Spielständen)
     if (!Array.isArray(l.spiele) || l.spiele.length !== n / 2) return false;
     return l.spiele.every(sp => sp && vids.includes(sp.heim) && vids.includes(sp.gast) && Array.isArray(sp.tore) && sp.tore.every(t => ganz(t, 0, 99))

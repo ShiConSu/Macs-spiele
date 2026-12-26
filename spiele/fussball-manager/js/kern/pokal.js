@@ -13,7 +13,7 @@ import { vereinsDaten, eigenerVerein, stufeVon, buche, schreibePost, euro, erset
 import { FAZIT, LIGEN } from '../daten/inhalte.js';
 import { pokalPraemie } from './geld.js';
 import { rekordePokal } from './rekorde.js';
-import { ELFER } from '../daten/elfmeter.js';
+import { ELFER, STRAFSTOSS } from '../daten/elfmeter.js';
 
 export function neuerPokal(stand) {
   const alt = stand.ligen.length < LIGEN.length; // Spielstand mit drei kleinen Ligen: 16 Vereine, die Landesliga kommt später dazu
@@ -69,12 +69,21 @@ const elferQuote = (stand, heim, gast) => [gast, heim].map(imTor => POKAL.elfmet
 export function elferAufbauen(stand) {
   const sp = istPokal(stand.lauf) ? meinSpiel(stand) : null;
   if (!sp?.nv || sp.tore[0] !== sp.tore[1]) return null;
+  const [ich, wir, sie] = elferTeams(stand, sp);
+  return neuesElfer((stand.lauf.zufall ^ 0xe1fe) >>> 0, ich, wir, sie, stabWert(stand, 'elfmeter'));
+}
+// Ein einzelner Elfmeter im laufenden Ligaspiel (lauf.elfer, siehe spieltag.js)
+export function strafstossAufbauen(stand) {
+  const l = stand.lauf, q = l?.elfer, sp = q && meinSpiel(stand); if (!sp) return null;
+  const [ich, wir, sie] = elferTeams(stand, sp), druck = q.minute >= STRAFSTOSS.spaet && Math.abs(sp.tore[0] - sp.tore[1]) <= 1;
+  return neuesElfer(q.seed, ich, wir, sie, stabWert(stand, 'elfmeter'), { seite: q.seite, druck, tore: sp.tore });
+}
+function elferTeams(stand, sp) {
   const ich = sp.heim === stand.eigen ? 0 : 1;
-  const [wir, sie] = [ich, 1 - ich].map(i => {
+  return [ich, ...[ich, 1 - ich].map(i => {
     const da = spielerAufPlatz(stand, sp.seiten[i]).filter(k => k.s), tw = da.find(k => k.pos === 'TW')?.s ?? da[0].s;
     return { torwart: { name: tw.name, wert: tw.werte.tor }, schuetzen: da.filter(k => k.s !== tw).map(({ s }) => ({ id: s.id, name: s.name, wert: s.werte.tec * 0.6 + s.werte.kra * 0.4, typ: charakter(s)?.id, art: charakter(s)?.name, muede: (sp.seiten[i].kond[s.id] ?? s.frische) < ELFER.muede })) };
-  });
-  return neuesElfer((stand.lauf.zufall ^ 0xe1fe) >>> 0, ich, wir, sie, stabWert(stand, 'elfmeter'));
+  })];
 }
 
 // Auslosung der nächsten Runde: Paarungen mit Heimrecht für den klassentieferen Verein.

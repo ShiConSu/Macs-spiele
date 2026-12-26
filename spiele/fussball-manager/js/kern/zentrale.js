@@ -77,7 +77,7 @@ export function aufgaben(stand) {
 // ---------- Spielverlauf ----------
 // Druck je 5 Minuten und Seite für die Verlaufsleiste im Spieltag. Reine Anzeige: ändert nichts am Spiel.
 export const VERLAUF_SCHRITT = 5, VERLAUF_MAX = 24;
-const GEWICHT = { tor: 3, parade: 2, chance: 1, ecke: 1 };
+const GEWICHT = { tor: 3, parade: 2, elferaus: 2, chance: 1, ecke: 1 };
 export const verlaufStelle = minute => Math.min(VERLAUF_MAX - 1, Math.floor((Math.max(1, minute) - 1) / VERLAUF_SCHRITT));
 export function merkeVerlauf(lauf, sp, ereignisse) {
   const d = lauf.druck ??= [Array(VERLAUF_MAX).fill(0), Array(VERLAUF_MAX).fill(0)];
