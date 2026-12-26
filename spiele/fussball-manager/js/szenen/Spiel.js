@@ -269,7 +269,7 @@ export class Spiel extends Phaser.Scene {
     }
     return anhalten;
   }
-  // Elfmeter im eigenen Ligaspiel: Das Spiel wartet, bis geschossen ist. Selbst schießen oder halten, oder der Co-Trainer macht es.
+  // Elfmeter im eigenen Spiel: Das Spiel wartet, bis geschossen ist. Selbst schießen oder halten, oder der Co-Trainer macht es.
   strafstoss(weiter) {
     const p = strafstossAufbauen(this.stand), l = this.stand.lauf; let folge = null;
     const loese = e => { folge = loeseStrafstoss(this.stand, e); merkeVerlauf(l, this.sp, folge); this.sichern(); };

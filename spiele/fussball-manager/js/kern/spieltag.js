@@ -119,7 +119,7 @@ const remis = sp => sp.tore[0] === sp.tore[1];
 export const verlaengerungSteht = l => istPokal(l) && l.verl < 0 && l.minute === 90 && regulaerVorbei(l) && l.spiele.some(remis);
 export const laufVorbei = stand => {
   const l = stand.lauf;
-  if (!l || !regulaerVorbei(l)) return false;
+  if (!l || l.elfer || !regulaerVorbei(l)) return false; // ein offener Elfmeter wird immer noch geschossen, auch nach Ablauf der Zeit
   if (!istPokal(l)) return true;
   return l.minute >= 120 || l.verl === 0 || (l.verl < 0 && !l.spiele.some(remis));
 };
@@ -291,7 +291,7 @@ function treffer(sp, i, m, plus, s, name, mehr = {}) {
   const socken = torFolge(sp.seiten, i, m, fokus); // Fokus-Spieler trifft oder Glückssocken wirken: Moral ändert sich
   return { minute: m, spiel: sp, seite: i, art: 'tor', spieler: name, ...(fokus ? { fokus } : {}), ...(joker ? { joker } : {}), ...(socken ? { socken } : {}), ...mehr };
 }
-// Elfmeter im eigenen Ligaspiel: spielMinute merkt ihn in lauf.elfer vor, danach entscheidet hier der Spieler (e aus kern/elfmeter.js) oder der Co-Trainer (ohne e).
+// Elfmeter im eigenen Spiel, in der Liga und im Pokal: spielMinute merkt ihn in lauf.elfer vor, danach entscheidet hier der Spieler (e aus kern/elfmeter.js) oder der Co-Trainer (ohne e).
 // Wer nichts entscheidet, bekommt ihn vor der nächsten Minute automatisch.
 export function loeseStrafstoss(stand, e = null) {
   const q = stand.lauf?.elfer, sp = q && meinSpiel(stand); if (!sp) return [];
@@ -309,7 +309,7 @@ function spielMinute(stand, sp, m, r, plus = 0) {
   if (!plus) for (const i of [0, 1]) { kiTaktik(stand, sp, i, m, ereignisse); ki(stand, sp, i, m, r, ereignisse); }
   // Ballbesitz
   const b0 = (w[0].angriff + w[0].abwehr) * 1.04, b1 = w[1].angriff + w[1].abwehr, anteil = b0 / Math.max(0.1, b0 + b1);
-  const lauf = stand.lauf, elferOk = !!lauf && !istPokal(lauf) && sp === meinSpiel(stand); // Elfmeter nur im eigenen Ligaspiel, dafür fallen aus dem Spiel heraus etwas weniger Tore
+  const lauf = stand.lauf, elferOk = !!lauf && sp === meinSpiel(stand); // Elfmeter nur im eigenen Spiel, dafür fallen aus dem Spiel heraus etwas weniger Tore
   const zuTor = elferOk ? (WERTE.chanceZuTor - STRAFSTOSS.anteil * STRAFSTOSS.quote) / (1 - STRAFSTOSS.anteil) : WERTE.chanceZuTor;
   sp.stat[0].besitz += anteil; sp.stat[1].besitz += 1 - anteil;
   for (const i of [0, 1]) {
@@ -365,6 +365,7 @@ export function naechsteMinute(stand) {
   if (!lauf || laufVorbei(stand)) return [];
   ordne(lauf);
   const r = zufall(lauf.zufall), alle = loeseStrafstoss(stand), h = lauf.minute >= 90 ? 1 : 0;
+  if (alle.length && laufVorbei(stand)) return alle; // der Elfmeter war die letzte Aktion
   if (verlaengerungSteht(lauf)) { // Anpfiff zur Verlängerung für alle unentschiedenen Partien
     lauf.verl = 1;
     for (const sp of lauf.spiele) if (remis(sp)) { sp.nv = true; bisZurVerlaengerung(sp); alle.push({ minute: 90, spiel: sp, seite: 0, art: 'verlaengerung' }); }
@@ -380,7 +381,7 @@ export function naechsteMinute(stand) {
     lauf.nach[hh] = Math.max(...lauf.spiele.map(sp => sp.nach[hh]));
   }
   if (m === 105 && lauf.verl === 1) for (const sp of lauf.spiele) if (sp.nv) alle.push({ minute: m, spiel: sp, seite: 0, art: 'seitenwechsel' });
-  if (istPokal(lauf) && lauf.verl < 0 && regulaerVorbei(lauf) && !lauf.spiele.some(remis)) lauf.verl = 0;
+  if (istPokal(lauf) && lauf.verl < 0 && !lauf.elfer && regulaerVorbei(lauf) && !lauf.spiele.some(remis)) lauf.verl = 0;
   lauf.zufall = r.s;
   if (istHalbzeit(lauf)) lauf.halbzeit = true;
   return alle;

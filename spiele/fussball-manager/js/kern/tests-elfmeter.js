@@ -5,7 +5,7 @@ import { CHARAKTERE } from '../daten/charakter.js';
 import { VEREINE } from '../daten/inhalte.js';
 import { zufall } from './zufall.js';
 import { neuesSpiel, saisonVorbei } from './liga.js';
-import { spieltagSpielen, starteSpieltag, beendeSpieltag, startePokal, naechsteMinute, laufVorbei, beendePokal, meinSpiel, loeseStrafstoss, istPokal } from './spieltag.js';
+import { spieltagSpielen, starteSpieltag, beendeSpieltag, startePokal, naechsteMinute, laufVorbei, beendePokal, meinSpiel, loeseStrafstoss, verlaengerungSteht } from './spieltag.js';
 import { elferAufbauen, strafstossAufbauen, imPokal, pokalFaellig } from './pokal.js';
 import { exportText, importText } from './speicher.js';
 import { neuesElfer, wirSchiessen, dran, freie, entscheidend, ruhe, wackeln, fadenkreuz, gruen, flugziel, lage, fanglage, trifft, beruehrt, reichweiteSie, ankunft, reichweite, gegnerziel, spalte, schiesse, springe, gewonnen, SPALTEN } from './elfmeter.js';
@@ -78,7 +78,7 @@ export function elfmeterTests(ok) {
   strafstossTests(ok);
 }
 
-// Einzelner Elfmeter im laufenden Ligaspiel
+// Einzelner Elfmeter im laufenden Spiel
 function strafstossTests(ok) {
   const funde = [[], []], fehler = []; let spieleZahl = 0;
   for (let k = 1; k < 90 && funde.some(f => f.length < 6); k++) {
@@ -101,5 +101,15 @@ function strafstossTests(ok) {
   ok('Elfmeter im Spiel: der Co-Trainer liefert immer genau ein Ergebnis', auto.every(Boolean));
   const spaet = kopie(wir); spaet.lauf.elfer.minute = 85; meinSpiel(spaet).tore = [1, 1]; const klar = kopie(spaet); meinSpiel(klar).tore = [4, 0];
   ok('Elfmeter im Spiel: spät und knapp zählen die Nerven, sonst nicht', entscheidend(strafstossAufbauen(spaet)) && !entscheidend(strafstossAufbauen(klar)));
+  // Pokal: vorne in der letzten Aktion, der Gegner bekommt Elfmeter. Trifft er, geht es in die Verlängerung, sonst sind wir weiter.
+  let basis = null; for (let k = 1; k < 80 && !basis; k++) { const S = neuesSpiel(k, VEREINE.filter(v => v.stufe === 0)[k % 12].id); while (!pokalFaellig(S) && !saisonVorbei(S)) { starteSpieltag(S); beendeSpieltag(S); } if (imPokal(S)) { startePokal(S); basis = S; } }
+  const ende = (tore, seite, drin, minute = 90, verl = -1) => { const K = kopie(basis), l = K.lauf, m = meinSpiel(K), ich = m.heim === K.eigen ? 0 : 1; l.minute = minute; l.plus = minute === 90 ? 3 : 0; l.nach = [1, 3]; l.verl = verl; for (const s of l.spiele) { s.nach = [1, 3]; s.tore = [2, 0]; if (verl === 1) s.nv = s === m; } m.tore = ich ? [tore[1], tore[0]] : [...tore]; const q = seite ? 1 - ich : ich; l.elfer = { seite: q, minute, plus: l.plus, seed: 5 }; const offen = !laufVorbei(K); loeseStrafstoss(K, { seite: q, drin, womit: drin ? '' : 'hand', id: 0 }); return { K, m, offen, vorbei: laufVorbei(K), steht: verlaengerungSteht(l) }; };
+  if (basis) {
+    const aus = ende([1, 0], 1, true), hielt = ende([1, 0], 1, false), sieg = ende([0, 0], 0, true), rest = ende([0, 0], 0, false), nv = ende([1, 1], 0, true, 120, 1), nvAus = ende([1, 1], 0, false, 120, 1);
+    ok('Elfmeter im Pokal: Ausgleich mit der letzten Aktion führt in die Verlängerung, ein Sieg vom Punkt beendet das Spiel', [aus, hielt, sieg, rest, nv, nvAus].every(q => q.offen) && !aus.vorbei && aus.steht && hielt.vorbei && sieg.vorbei && !rest.vorbei && rest.steht && nv.vorbei && !elferAufbauen(nv.K) && nvAus.vorbei && !!elferAufbauen(nvAus.K));
+    naechsteMinute(aus.K); ok('Elfmeter im Pokal: die Verlängerung läuft danach wirklich an', aus.m.nv && aus.K.lauf.minute === 91 && aus.K.lauf.verl === 1);
+    let pokale = 0, passt = 0, elfer = 0; for (let k = 1; k <= 60; k++) { const K = kopie(basis), m = meinSpiel(K); K.lauf.zufall = k * 7919; let zurueck = true; while (!laufVorbei(K)) { if (naechsteMinute(K).some(e => e.art === 'elfmeter')) { elfer++; zurueck &&= !!importText(exportText(K)).stand?.lauf?.elfer; } } const remis = m.tore[0] === m.tore[1], e = beendePokal(K); pokale++; if (zurueck && !K.lauf && e.meins.th === m.tore[0] && e.meins.tg === m.tore[1] && !!e.meins.elf === remis && (!remis || m.nv)) passt++; }
+    ok('Elfmeter im Pokal: ganze Pokalspiele laufen sauber durch, auch mit Neuladen vor dem Schuss', elfer > 5 && passt === pokale, { elfer, passt, pokale });
+  } else ok('Elfmeter im Pokal: Pokalspiel gefunden', false);
   beendeSpieltag(A); spieltagSpielen(A); ok('Elfmeter im Spiel: danach läuft die Saison weiter', !A.lauf && importText(exportText(A)).ok);
 }

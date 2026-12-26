@@ -72,7 +72,7 @@ export function elferAufbauen(stand) {
   const [ich, wir, sie] = elferTeams(stand, sp);
   return neuesElfer((stand.lauf.zufall ^ 0xe1fe) >>> 0, ich, wir, sie, stabWert(stand, 'elfmeter'));
 }
-// Ein einzelner Elfmeter im laufenden Ligaspiel (lauf.elfer, siehe spieltag.js)
+// Ein einzelner Elfmeter im laufenden Spiel (lauf.elfer, siehe spieltag.js)
 export function strafstossAufbauen(stand) {
   const l = stand.lauf, q = l?.elfer, sp = q && meinSpiel(stand); if (!sp) return null;
   const [ich, wir, sie] = elferTeams(stand, sp), druck = q.minute >= STRAFSTOSS.spaet && Math.abs(sp.tore[0] - sp.tore[1]) <= 1;

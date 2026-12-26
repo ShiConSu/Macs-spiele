@@ -1,5 +1,5 @@
 // Elfmeterschießen im Pokal zum Selberspielen: Angebot, Blick vom Punkt aufs Tor, Ergebnis zurück ins Spiel. Regeln in kern/elfmeter.js. sz ist die Szene Spiel.
-// Dieselbe Szene zeigt auch einen einzelnen Elfmeter im laufenden Ligaspiel (p.einzel): ein Schuss, danach geht das Spiel weiter.
+// Dieselbe Szene zeigt auch einen einzelnen Elfmeter im laufenden Spiel (p.einzel): ein Schuss, danach geht das Spiel weiter.
 // Eigener Schuss in zwei Schritten: Ein Klick legt das Ziel fest, dann lädt gedrückt halten die Kraft und Loslassen schießt. Beim Gegner läuft der Schütze an, solange man drückt, und Loslassen ist der Sprung. Vor dem Drücken steht die Zeit.
 import { text, fett, zahl, passend, knopf, hauptknopf, tafel, abdunkeln, ton, T, F, K } from '../ui.js';
 import { BREITE, HOEHE } from '../daten.js';
@@ -25,7 +25,7 @@ export function bieteElferAn(sz, p, fertig) {
   ton(sz, 'herzschlag', 0.5);
 }
 
-// Elfmeter im laufenden Ligaspiel. satz: was passiert ist. geschossen(e) kommt sofort nach dem Schuss, damit das Ergebnis gleich gespeichert ist, fertig(selbst) beim Schließen.
+// Elfmeter im laufenden Liga- oder Pokalspiel. satz: was passiert ist. geschossen(e) kommt sofort nach dem Schuss, damit das Ergebnis gleich gespeichert ist, fertig(selbst) beim Schließen.
 export function bieteStrafstossAn(sz, p, satz, geschossen, fertig) {
   const b = 700, h = 372, x = (BREITE - b) / 2, y = 164, wir = wirSchiessen(p), f = sz.oeffneFenster([abdunkeln(sz, null, 0.7), tafel(sz, x, y, b, h).setInteractive()]);
   const hinweis = text(sz, x + b / 2, y + 336, wir ? 'Beim Co-Trainer schießt der beste Techniker.' : 'Beim Co-Trainer entscheidet der Torwart allein.', 24, T.leise).setOrigin(0.5);
